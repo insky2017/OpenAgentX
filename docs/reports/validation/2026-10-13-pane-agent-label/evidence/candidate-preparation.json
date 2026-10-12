@@ -1,0 +1,4 @@
+{
+  "first_attempt": "git apply inherited /home/sky repository and skipped all paths; byte equality assertion rejected unpatched source before build",
+  "correction": "initialize isolated source repository then apply exact patch"
+}

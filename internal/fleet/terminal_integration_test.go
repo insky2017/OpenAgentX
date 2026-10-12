@@ -57,7 +57,7 @@ func TestIsolatedTmuxTerminalRepairAndRollback(t *testing.T) {
 			}
 			injected := &terminalFailRunner{CommandRunner: runner, option: failure}
 			warning := ""
-			workspace := Workspace{Runner: injected, PaneLabel: func(string) string { return NativeTerminalLabel }, Warn: func(err error) { warning = err.Error() }}
+			workspace := Workspace{Runner: injected, PaneLabel: NativeTerminalLabel, Warn: func(err error) { warning = err.Error() }}
 			location, err := workspace.PreflightAttach(ctx)
 			if err != nil {
 				t.Fatal(err)
@@ -106,6 +106,10 @@ func TestIsolatedTmuxTerminalRepairAndRollback(t *testing.T) {
 			}
 			if err := verifyWindowIdentity(requireIntegrationWindow(t, ctx, plain, id), "quote"); err != nil {
 				t.Fatal(err)
+			}
+			label, err := runner.Run(ctx, "show-options", "-w", "-v", "-t", id, "pane-border-format")
+			if err != nil || strings.TrimSpace(label) != "OAX · quote · Codex 原生终端" {
+				t.Fatalf("repaired native label=%q err=%v", label, err)
 			}
 		})
 	}

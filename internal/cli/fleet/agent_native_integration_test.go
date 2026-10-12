@@ -94,7 +94,7 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 				t.Fatalf("unrelated window options changed: %s -> %s", beforeOther, after)
 			}
 			if success && scenario != "non-oax" {
-				for name, want := range map[string]string{fleetmodel.ManagedOption: "1", fleetmodel.AgentIDOption: "quote", "automatic-rename": "off", "allow-rename": "off", "remain-on-exit": "on", "pane-border-format": fleetmodel.NativeTerminalLabel} {
+				for name, want := range map[string]string{fleetmodel.ManagedOption: "1", fleetmodel.AgentIDOption: "quote", "automatic-rename": "off", "allow-rename": "off", "remain-on-exit": "on", "pane-border-format": "OAX · quote · Codex 原生终端"} {
 					if got := run("show-options", "-w", "-v", "-t", target, name); got != want {
 						t.Fatalf("%s=%q want %q", name, got, want)
 					}

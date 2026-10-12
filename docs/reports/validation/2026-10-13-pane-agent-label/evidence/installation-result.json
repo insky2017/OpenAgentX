@@ -1,0 +1,65 @@
+{
+  "installed_binary_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "labels": {
+    "openagentx": "OAX · openagentx · Codex 原生终端",
+    "oneaxe-voice": "OAX · oneaxe-voice · Codex 原生终端",
+    "rhythm": "OAX · rhythm · Codex 原生终端",
+    "pay-service": "OAX · pay-service · Codex 原生终端",
+    "quote-service": "OAX · quote-service · Codex 原生终端",
+    "identity-service": "OAX · identity-service · Codex 原生终端"
+  },
+  "all_window_panes_and_other_options_unchanged": true,
+  "continuity": {
+    "agents": {
+      "openagentx": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      },
+      "rhythm": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      },
+      "pay-service": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      },
+      "quote-service": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      },
+      "identity-service": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      },
+      "oneaxe-voice": {
+        "service_unchanged": true,
+        "thread_unchanged": true,
+        "config_unchanged": true,
+        "terminal_unchanged": true,
+        "worker_identity_unchanged": true
+      }
+    },
+    "all_nonoverview_panes_preserved": true,
+    "daemon_unchanged": true,
+    "fleet_unchanged": true,
+    "pass": true
+  },
+  "restarted_services": [],
+  "model_tasks_dispatched": 0,
+  "pass": true
+}

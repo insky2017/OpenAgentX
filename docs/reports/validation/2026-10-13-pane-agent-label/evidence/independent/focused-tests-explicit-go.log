@@ -1,0 +1,69 @@
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835863935822907 pane processes preserved="%1:0:479317\n%2:1:479330\n" failure="" result={Status:bound AgentID:quote OriginalName:sleep CurrentName:quote Mutated:true} err=<nil>
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=automatic-rename
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835865349062727 pane processes preserved="%1:0:480405\n%2:1:480422\n" failure="automatic-rename" result={Status: AgentID: OriginalName: CurrentName: Mutated:false} err=tmux binding failed and original state was restored: set automatic-rename: injected terminal option failure: automatic-rename
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=allow-rename
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835866232562980 pane processes preserved="%1:0:480882\n%2:1:480920\n" failure="allow-rename" result={Status: AgentID: OriginalName: CurrentName: Mutated:false} err=tmux binding failed and original state was restored: set allow-rename: injected terminal option failure: allow-rename
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=remain-on-exit
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835867105811895 pane processes preserved="%1:0:481368\n%2:1:481394\n" failure="remain-on-exit" result={Status: AgentID: OriginalName: CurrentName: Mutated:false} err=tmux binding failed and original state was restored: set remain-on-exit: injected terminal option failure: remain-on-exit
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=@openagentx_managed
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835868025108322 pane processes preserved="%1:0:481868\n%2:1:481889\n" failure="@openagentx_managed" result={Status: AgentID: OriginalName: CurrentName: Mutated:false} err=tmux binding failed and original state was restored: set @openagentx_managed: injected terminal option failure: @openagentx_managed
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=@openagentx_agent_id
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835868950606779 pane processes preserved="%1:0:482373\n%2:1:482387\n" failure="@openagentx_agent_id" result={Status: AgentID: OriginalName: CurrentName: Mutated:false} err=tmux binding failed and original state was restored: set @openagentx_agent_id: injected terminal option failure: @openagentx_agent_id
+=== RUN   TestIsolatedTmuxTerminalRepairAndRollback/failure=pane-border-format
+    terminal_integration_test.go:71: isolated server=openagentx-adr008-task05-479088-1791835869869819170 pane processes preserved="%1:0:482874\n%2:1:482892\n" failure="pane-border-format" result={Status:bound AgentID:quote OriginalName:sleep CurrentName:quote Mutated:true} err=<nil>
+--- PASS: TestIsolatedTmuxTerminalRepairAndRollback (7.33s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure= (1.41s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=automatic-rename (0.88s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=allow-rename (0.87s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=remain-on-exit (0.92s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=@openagentx_managed (0.93s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=@openagentx_agent_id (0.92s)
+    --- PASS: TestIsolatedTmuxTerminalRepairAndRollback/failure=pane-border-format (1.39s)
+=== RUN   TestIsolatedTmuxTerminalCapabilityLabelDoesNotChangeLivePane
+--- PASS: TestIsolatedTmuxTerminalCapabilityLabelDoesNotChangeLivePane (0.95s)
+=== RUN   TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation
+--- PASS: TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation (1.89s)
+PASS
+ok  	openagentx/internal/fleet	10.171s
+=== RUN   TestIsolatedTmuxNativeOpenIdentity
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/exact-pane
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835865165529336 scenario=exact-pane exact pane=%0 bridge called=true processes="%0:0:480335\n%1:1:480347\n%2:0:480354" result=<nil>
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/same-identity
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835866145472989 scenario=same-identity exact pane=%0 bridge called=true processes="%0:0:480842\n%1:1:480852\n%2:0:480859" result=<nil>
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/overview
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835867104996199 scenario=overview exact pane=%0 bridge called=false processes="%0:0:481350\n%1:1:481357\n%2:0:481365" result=current tmux location is OAX:overview.0; switch to an Agent window before Attach
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/pane-one
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835867778459486 scenario=pane-one exact pane=%1 bridge called=false processes="%0:0:481753\n%1:1:481769\n%2:0:481778" result=current tmux location is OAX:scratch.1; switch to OAX:scratch.0
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/other-identity
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835868495005068 scenario=other-identity exact pane=%0 bridge called=false processes="%0:0:482093\n%1:1:482112\n%2:0:482124" result=current window is bound to Agent "risk"; rebinding to "quote" requires explicit confirmation in the Task 06 Console UI
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/duplicate-name
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835869317048036 scenario=duplicate-name exact pane=%0 bridge called=false processes="%0:0:482567\n%1:1:482587\n%2:0:482606" result=unmanaged or incompatible tmux window "quote" occupies the target name; no binding was performed
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/duplicate-marker
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835870137220104 scenario=duplicate-marker exact pane=%0 bridge called=false processes="%0:0:483017\n%1:1:483029\n%2:0:483039" result=Agent marker "quote" is duplicated by tmux windows "quote" and "unrelated"
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/non-oax
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835870855558352 scenario=non-oax exact pane=%0 bridge called=true processes="%0:0:483744\n%1:1:483759\n%2:0:483765" result=<nil>
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/missing-pane
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835871430396066 scenario=missing-pane exact pane= bridge called=false processes="%0:0:484076\n%1:1:484089\n%2:0:484096" result=cannot identify exact current tmux pane: TMUX_PANE is missing or invalid
+=== RUN   TestIsolatedTmuxNativeOpenIdentity/missing-target
+    agent_native_integration_test.go:108: isolated server=oax-native-identity-479843-1791835872032839163 scenario=missing-target exact pane=%99999999 bridge called=false processes="%0:0:484410\n%1:1:484427\n%2:0:484436" result=tmux returned an invalid current session name
+--- PASS: TestIsolatedTmuxNativeOpenIdentity (7.43s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/exact-pane (0.98s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/same-identity (0.96s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/overview (0.67s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/pane-one (0.72s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/other-identity (0.82s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/duplicate-name (0.82s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/duplicate-marker (0.72s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/non-oax (0.57s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/missing-pane (0.60s)
+    --- PASS: TestIsolatedTmuxNativeOpenIdentity/missing-target (0.57s)
+=== RUN   TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane
+=== RUN   TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane/false
+=== RUN   TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane/true
+--- PASS: TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane (0.01s)
+    --- PASS: TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane/false (0.00s)
+    --- PASS: TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacingLivePane/true (0.00s)
+PASS
+ok  	openagentx/internal/cli/fleet	7.450s

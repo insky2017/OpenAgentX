@@ -36,7 +36,7 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 			return fmt.Errorf("cannot identify exact current tmux pane: TMUX_PANE is invalid")
 		}
 		workspace := fleetmodel.Workspace{Runner: deps.Tmux, CurrentTarget: pane,
-			PaneLabel: func(string) string { return fleetmodel.NativeTerminalLabel },
+			PaneLabel: fleetmodel.NativeTerminalLabel,
 			Warn:      func(err error) { fmt.Fprintf(deps.Err, "终端标签告警: %v\n", err) },
 		}
 		session, err := workspace.CurrentSession(ctx)

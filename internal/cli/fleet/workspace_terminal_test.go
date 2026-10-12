@@ -62,6 +62,9 @@ func TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacing
 			if !strings.Contains(calls, "pane-border-format OAX 状态 Console · 原生交互终端尚未适配") {
 				t.Fatalf("fallback pane has no visible capability label: %s", calls)
 			}
+			if !consoleOnly && !strings.Contains(calls, "pane-border-format OAX · quote · Codex 原生终端") {
+				t.Fatalf("native pane has no Agent identity label: %s", calls)
+			}
 			tmux := deps.Tmux.(*testTmux)
 			tmux.calls = nil
 			if code := Execute(append(f.args("workspace"), "--respawn-dead"), deps); code != 0 {

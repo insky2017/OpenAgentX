@@ -250,7 +250,7 @@ func Execute(args []string, deps Dependencies) int {
 		workspace.PaneLabel = func(agentID string) string {
 			mode := modes[agentID]
 			if mode.Mode == "native" {
-				return fleetmodel.NativeTerminalLabel
+				return fleetmodel.NativeTerminalLabel(agentID)
 			}
 			if mode.NativeSupported {
 				return "OAX 状态 Console · 已显式选择 --console"

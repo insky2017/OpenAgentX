@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "utc": "2026-10-12T20:13:24.593457+00:00",
+  "installed_binary": "/home/sky/.local/bin/openagentx",
+  "installed_binary_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "seven_services_pid_starttime_runtime_sha_and_backends_preserved": true,
+  "six_thread_records_preserved": true,
+  "all_oax_pane_records_preserved": true,
+  "six_worker_identity_records_preserved": true,
+  "all_windows_snapshots_equal": true,
+  "all_window_panes_count": 45,
+  "all_window_options_count": 26,
+  "all_window_options_boundary": "六目标窗口忽略预期变化 pane-border-format 与运行态 @oax_state；普通窗口 options 全量hash及全局 options hash比较一致。",
+  "live_six_window_identity_and_label_readback": {
+    "openagentx": "OAX|@8|%11|0|963097|openagentx|1|openagentx|OAX · openagentx · Codex 原生终端",
+    "oneaxe-voice": "OAX|@11|%17|0|211866|oneaxe-voice|1|oneaxe-voice|OAX · oneaxe-voice · Codex 原生终端",
+    "rhythm": "OAX|@28|%55|0|203909|rhythm|1|rhythm|OAX · rhythm · Codex 原生终端",
+    "pay-service": "OAX|@27|%54|0|205708|pay-service|1|pay-service|OAX · pay-service · Codex 原生终端",
+    "quote-service": "OAX|@3|%3|0|207800|quote-service|1|quote-service|OAX · quote-service · Codex 原生终端",
+    "identity-service": "OAX|@30|%60|0|209621|identity-service|1|identity-service|OAX · identity-service · Codex 原生终端"
+  },
+  "note": "OpenAgentX Worker /proc/exe 因原子安装出现 (deleted) 后缀；PID、starttime、exe SHA不变，确认仍运行旧工件；本核验只读，未重跑测试、未重启、未派模型任务。",
+  "input_evidence_sha256": {
+    "before.json": "b84b501c0c04edec8595574ce53274a8b1f31fcae787f639f59e3b2cb7fa2560",
+    "after.json": "91c369199b4fcbcc360fed0d752ccf1539c8528ed13f86847dc01f83e06f8539",
+    "all-windows-before.json": "d590b8419b4736b07d6e55ab5f7cabf603af9c38a58d423a6d2998068837712e",
+    "all-windows-after.json": "d590b8419b4736b07d6e55ab5f7cabf603af9c38a58d423a6d2998068837712e",
+    "installation-result.json": "90b2e57ef2f409faa352b0fcc00d94c0a44ce48db427f66eaaa09d6c11acb480"
+  }
+}

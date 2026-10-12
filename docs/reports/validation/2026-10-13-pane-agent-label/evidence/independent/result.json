@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "utc": "2026-10-12T20:11:46.997562+00:00",
+  "source_base_commit": "5e82727a7b7e88192417faa4d209ab244b2a4e31",
+  "candidate_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "source_manifest_verified_files": 322,
+  "changed_paths_against_base": [
+    "internal/cli/fleet/agent_native.go",
+    "internal/cli/fleet/agent_native_integration_test.go",
+    "internal/cli/fleet/command.go",
+    "internal/cli/fleet/workspace_terminal_test.go",
+    "internal/fleet/terminal.go",
+    "internal/fleet/terminal_integration_test.go",
+    "internal/fleet/workspace_integration_test.go"
+  ],
+  "schema_source_version": 6,
+  "new_session_source_absent": true,
+  "candidate_agent_help_exit": 0,
+  "candidate_new_session_rejection_exit": 2,
+  "focused_test_exit": 0,
+  "focused_tests": 5,
+  "first_test_attempt": {
+    "exit_code": 127,
+    "reason": "shell PATH did not resolve go; no test ran",
+    "log": "focused-tests.log"
+  },
+  "successful_retry": "explicit /home/sky/tools/go/bin/go, umask 022",
+  "boundary": "真实隔离 tmux 集成 + 候选 CLI 帮助/拒绝入口；OpenNative seam 未运行模型或 Worker；Console 路由是夹具验证；未部署、未修改 live tmux/服务或产品代码。"
+}

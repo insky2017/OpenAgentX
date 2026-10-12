@@ -12,6 +12,8 @@
 
 ## 当前实施约定（2026-10-03）
 
+- **2026-10-13 原生 pane 身份标题修复**：六域顶栏已更新为 `OAX · <agentID> · Codex 原生终端`，Fleet 创建及原生重开入口统一。仅安装 `5e82727` 基线加标题补丁的 CLI（SHA `b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da`），不含未部署的新会话功能；七服务、六 thread/pane 及普通窗口保持，无重启。见[本批交付](docs/reports/validation/2026-10-13-pane-agent-label/DELIVERY.md)。
+
 - **2026-10-07 新会话交接源码交付（未部署）**：产品 `e644511` 新增 `agent new-session`，默认只读预览，显式原 thread/版本及交接资料初始化新 thread，成功后原子发布活动会话与 managed 协作上下文；身份、职责、目录、模型、peer 和旧历史保留。隔离真实 Codex/原生 PTY 共 6 Run 验证预览/busy/幂等/旧 view 拒绝、nonce 继承、协作及 Worker 重启后继续新 thread，已通过；全仓 Go 检查通过。工件 SHA `d3dd1a32311badf5f053fdee2305c49bb84f6cd4138a01fa7810e9cedac241a1` 未安装，不因合入源码切换业务 thread；schema v7 只在隔离环境验证。Overview 用户已确认是多 pane，并非退出，本批不改。详见[交付与边界](docs/reports/validation/2026-10-07-session-handoff/DELIVERY.md)和[操作入口](docs/operations/agent-new-session.md)。
 
 - **2026-10-07 OpenAgentX 长会话恢复**：原会话响应 33,858,086 字节超过 32 MiB，导致 TUI resume 失败；产品 `5e82727` 将本地 RPC 响应限额提高至有限的 128 MiB。正式 CLI、OpenAgentX Worker 和原 `%11` 已切换到 SHA `4c448f6e7cdf94ccc4ad1c0c6e5de61ee4a4c3f86d70affa12dda009d5166f39`，原 thread/pane 与模型保持，真实 query Task/Run 及 TUI 回复通过。daemon 和其他五域进程仍保留上一批工件，不宣称全部升级。旧失败 Task 未重放；参见[恢复证据与边界](docs/design/2026-10-07-large-session-recovery.md)。

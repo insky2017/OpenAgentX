@@ -1,0 +1,147 @@
+diff --git a/internal/cli/fleet/agent_native.go b/internal/cli/fleet/agent_native.go
+index aa2d756..256a4a6 100644
+--- a/internal/cli/fleet/agent_native.go
++++ b/internal/cli/fleet/agent_native.go
+@@ -36,7 +36,7 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
+ 			return fmt.Errorf("cannot identify exact current tmux pane: TMUX_PANE is invalid")
+ 		}
+ 		workspace := fleetmodel.Workspace{Runner: deps.Tmux, CurrentTarget: pane,
+-			PaneLabel: func(string) string { return fleetmodel.NativeTerminalLabel },
++			PaneLabel: fleetmodel.NativeTerminalLabel,
+ 			Warn:      func(err error) { fmt.Fprintf(deps.Err, "终端标签告警: %v\n", err) },
+ 		}
+ 		session, err := workspace.CurrentSession(ctx)
+diff --git a/internal/cli/fleet/agent_native_integration_test.go b/internal/cli/fleet/agent_native_integration_test.go
+index 114fc26..5bbc742 100644
+--- a/internal/cli/fleet/agent_native_integration_test.go
++++ b/internal/cli/fleet/agent_native_integration_test.go
+@@ -94,7 +94,7 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
+ 				t.Fatalf("unrelated window options changed: %s -> %s", beforeOther, after)
+ 			}
+ 			if success && scenario != "non-oax" {
+-				for name, want := range map[string]string{fleetmodel.ManagedOption: "1", fleetmodel.AgentIDOption: "quote", "automatic-rename": "off", "allow-rename": "off", "remain-on-exit": "on", "pane-border-format": fleetmodel.NativeTerminalLabel} {
++				for name, want := range map[string]string{fleetmodel.ManagedOption: "1", fleetmodel.AgentIDOption: "quote", "automatic-rename": "off", "allow-rename": "off", "remain-on-exit": "on", "pane-border-format": "OAX · quote · Codex 原生终端"} {
+ 					if got := run("show-options", "-w", "-v", "-t", target, name); got != want {
+ 						t.Fatalf("%s=%q want %q", name, got, want)
+ 					}
+diff --git a/internal/cli/fleet/command.go b/internal/cli/fleet/command.go
+index 5b9305f..a76624b 100644
+--- a/internal/cli/fleet/command.go
++++ b/internal/cli/fleet/command.go
+@@ -250,7 +250,7 @@ func Execute(args []string, deps Dependencies) int {
+ 		workspace.PaneLabel = func(agentID string) string {
+ 			mode := modes[agentID]
+ 			if mode.Mode == "native" {
+-				return fleetmodel.NativeTerminalLabel
++				return fleetmodel.NativeTerminalLabel(agentID)
+ 			}
+ 			if mode.NativeSupported {
+ 				return "OAX 状态 Console · 已显式选择 --console"
+diff --git a/internal/cli/fleet/workspace_terminal_test.go b/internal/cli/fleet/workspace_terminal_test.go
+index ce08baa..81ba843 100644
+--- a/internal/cli/fleet/workspace_terminal_test.go
++++ b/internal/cli/fleet/workspace_terminal_test.go
+@@ -62,6 +62,9 @@ func TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacing
+ 			if !strings.Contains(calls, "pane-border-format OAX 状态 Console · 原生交互终端尚未适配") {
+ 				t.Fatalf("fallback pane has no visible capability label: %s", calls)
+ 			}
++			if !consoleOnly && !strings.Contains(calls, "pane-border-format OAX · quote · Codex 原生终端") {
++				t.Fatalf("native pane has no Agent identity label: %s", calls)
++			}
+ 			tmux := deps.Tmux.(*testTmux)
+ 			tmux.calls = nil
+ 			if code := Execute(append(f.args("workspace"), "--respawn-dead"), deps); code != 0 {
+diff --git a/internal/fleet/terminal.go b/internal/fleet/terminal.go
+index a9d14bb..3a3eccf 100644
+--- a/internal/fleet/terminal.go
++++ b/internal/fleet/terminal.go
+@@ -1,6 +1,9 @@
+ package fleet
+ 
+-const (
+-	NativeTerminalLabel  = "Codex 受管原生终端 · 后台 Worker 独立运行"
+-	ConsoleTerminalLabel = "OAX 状态 Console"
+-)
++const ConsoleTerminalLabel = "OAX 状态 Console"
++
++// NativeTerminalLabel receives an Agent ID validated by the Fleet entrypoints.
++// Identifier characters cannot introduce tmux format expressions.
++func NativeTerminalLabel(agentID string) string {
++	return "OAX · " + agentID + " · Codex 原生终端"
++}
+diff --git a/internal/fleet/terminal_integration_test.go b/internal/fleet/terminal_integration_test.go
+index d5a5fc6..7354f20 100644
+--- a/internal/fleet/terminal_integration_test.go
++++ b/internal/fleet/terminal_integration_test.go
+@@ -57,7 +57,7 @@ func TestIsolatedTmuxTerminalRepairAndRollback(t *testing.T) {
+ 			}
+ 			injected := &terminalFailRunner{CommandRunner: runner, option: failure}
+ 			warning := ""
+-			workspace := Workspace{Runner: injected, PaneLabel: func(string) string { return NativeTerminalLabel }, Warn: func(err error) { warning = err.Error() }}
++			workspace := Workspace{Runner: injected, PaneLabel: NativeTerminalLabel, Warn: func(err error) { warning = err.Error() }}
+ 			location, err := workspace.PreflightAttach(ctx)
+ 			if err != nil {
+ 				t.Fatal(err)
+@@ -107,6 +107,10 @@ func TestIsolatedTmuxTerminalRepairAndRollback(t *testing.T) {
+ 			if err := verifyWindowIdentity(requireIntegrationWindow(t, ctx, plain, id), "quote"); err != nil {
+ 				t.Fatal(err)
+ 			}
++			label, err := runner.Run(ctx, "show-options", "-w", "-v", "-t", id, "pane-border-format")
++			if err != nil || strings.TrimSpace(label) != "OAX · quote · Codex 原生终端" {
++				t.Fatalf("repaired native label=%q err=%v", label, err)
++			}
+ 		})
+ 	}
+ }
+diff --git a/internal/fleet/workspace_integration_test.go b/internal/fleet/workspace_integration_test.go
+index e488165..647abe7 100644
+--- a/internal/fleet/workspace_integration_test.go
++++ b/internal/fleet/workspace_integration_test.go
+@@ -438,7 +438,14 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
+ 
+ 	currentRunner := runner
+ 	currentRunner.CurrentTarget = windowID + ".0"
+-	workspace := Workspace{Runner: currentRunner}
++	workspace := Workspace{Runner: currentRunner, PaneLabel: NativeTerminalLabel}
++	assertLabel := func(want string) {
++		t.Helper()
++		label, err := runner.Run(ctx, "show-options", "-w", "-v", "-t", windowID, "pane-border-format")
++		if err != nil || strings.TrimSpace(label) != want {
++			t.Fatalf("native label=%q want %q err=%v", label, want, err)
++		}
++	}
+ 	location, err := workspace.PreflightAttach(ctx)
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -451,6 +458,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
+ 	if quote.Name != "quote" || quote.Managed != (OptionValue{Set: true, Value: "1"}) || quote.AgentID != (OptionValue{Set: true, Value: "quote"}) || !reflect.DeepEqual(quote.PaneIndices, []int{0, 1, 2}) {
+ 		t.Fatalf("initial binding changed name/markers/panes incorrectly: %+v", quote)
+ 	}
++	assertLabel("OAX · quote · Codex 原生终端")
+ 
+ 	location, err = workspace.PreflightAttach(ctx)
+ 	if err != nil {
+@@ -463,6 +471,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
+ 	if unchanged := requireIntegrationWindow(t, ctx, workspace, windowID); !reflect.DeepEqual(unchanged, quote) {
+ 		t.Fatalf("idempotent binding mutated real tmux state: before=%+v after=%+v", quote, unchanged)
+ 	}
++	assertLabel("OAX · quote · Codex 原生终端")
+ 
+ 	location, err = workspace.PreflightAttach(ctx)
+ 	if err != nil {
+@@ -476,6 +485,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
+ 	if unchanged := requireIntegrationWindow(t, ctx, workspace, windowID); !reflect.DeepEqual(unchanged, quote) {
+ 		t.Fatalf("unconfirmed binding mutated real tmux state: before=%+v after=%+v", quote, unchanged)
+ 	}
++	assertLabel("OAX · quote · Codex 原生终端")
+ 
+ 	result, err = workspace.BindCurrent(ctx, location, "risk", true)
+ 	if err != nil || result.Status != BindingCreated || !result.Mutated || result.OriginalName != "quote" || result.CurrentName != "risk" {
+@@ -485,6 +495,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
+ 	if risk.Name != "risk" || risk.Managed != (OptionValue{Set: true, Value: "1"}) || risk.AgentID != (OptionValue{Set: true, Value: "risk"}) || !reflect.DeepEqual(risk.PaneIndices, []int{0, 1, 2}) {
+ 		t.Fatalf("confirmed rebinding changed name/markers/panes incorrectly: %+v", risk)
+ 	}
++	assertLabel("OAX · risk · Codex 原生终端")
+ }
+ 
+ func TestIsolatedTmuxAttachRejectsWrongPaneAndMissingPaneZero(t *testing.T) {

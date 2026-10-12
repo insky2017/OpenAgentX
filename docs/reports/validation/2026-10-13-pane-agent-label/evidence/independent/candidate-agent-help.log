@@ -1,0 +1,5 @@
+       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)
+Usage: openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]
+       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]
+       openagentx agent <open|pause|resume|status> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]
+       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials

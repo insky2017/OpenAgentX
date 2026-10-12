@@ -438,7 +438,14 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
 
 	currentRunner := runner
 	currentRunner.CurrentTarget = windowID + ".0"
-	workspace := Workspace{Runner: currentRunner}
+	workspace := Workspace{Runner: currentRunner, PaneLabel: NativeTerminalLabel}
+	assertLabel := func(want string) {
+		t.Helper()
+		label, err := runner.Run(ctx, "show-options", "-w", "-v", "-t", windowID, "pane-border-format")
+		if err != nil || strings.TrimSpace(label) != want {
+			t.Fatalf("native label=%q want %q err=%v", label, want, err)
+		}
+	}
 	location, err := workspace.PreflightAttach(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -451,6 +458,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
 	if quote.Name != "quote" || quote.Managed != (OptionValue{Set: true, Value: "1"}) || quote.AgentID != (OptionValue{Set: true, Value: "quote"}) || !reflect.DeepEqual(quote.PaneIndices, []int{0, 1, 2}) {
 		t.Fatalf("initial binding changed name/markers/panes incorrectly: %+v", quote)
 	}
+	assertLabel("OAX · quote · Codex 原生终端")
 
 	location, err = workspace.PreflightAttach(ctx)
 	if err != nil {
@@ -463,6 +471,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
 	if unchanged := requireIntegrationWindow(t, ctx, workspace, windowID); !reflect.DeepEqual(unchanged, quote) {
 		t.Fatalf("idempotent binding mutated real tmux state: before=%+v after=%+v", quote, unchanged)
 	}
+	assertLabel("OAX · quote · Codex 原生终端")
 
 	location, err = workspace.PreflightAttach(ctx)
 	if err != nil {
@@ -476,6 +485,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
 	if unchanged := requireIntegrationWindow(t, ctx, workspace, windowID); !reflect.DeepEqual(unchanged, quote) {
 		t.Fatalf("unconfirmed binding mutated real tmux state: before=%+v after=%+v", quote, unchanged)
 	}
+	assertLabel("OAX · quote · Codex 原生终端")
 
 	result, err = workspace.BindCurrent(ctx, location, "risk", true)
 	if err != nil || result.Status != BindingCreated || !result.Mutated || result.OriginalName != "quote" || result.CurrentName != "risk" {
@@ -485,6 +495,7 @@ func TestIsolatedTmuxBindCurrentPreservesPanesAndRequiresConfirmation(t *testing
 	if risk.Name != "risk" || risk.Managed != (OptionValue{Set: true, Value: "1"}) || risk.AgentID != (OptionValue{Set: true, Value: "risk"}) || !reflect.DeepEqual(risk.PaneIndices, []int{0, 1, 2}) {
 		t.Fatalf("confirmed rebinding changed name/markers/panes incorrectly: %+v", risk)
 	}
+	assertLabel("OAX · risk · Codex 原生终端")
 }
 
 func TestIsolatedTmuxAttachRejectsWrongPaneAndMissingPaneZero(t *testing.T) {

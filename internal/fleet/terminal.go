@@ -1,6 +1,9 @@
 package fleet
 
-const (
-	NativeTerminalLabel  = "Codex 受管原生终端 · 后台 Worker 独立运行"
-	ConsoleTerminalLabel = "OAX 状态 Console"
-)
+const ConsoleTerminalLabel = "OAX 状态 Console"
+
+// NativeTerminalLabel receives an Agent ID validated by the Fleet entrypoints.
+// Identifier characters cannot introduce tmux format expressions.
+func NativeTerminalLabel(agentID string) string {
+	return "OAX · " + agentID + " · Codex 原生终端"
+}
