@@ -1,0 +1,38 @@
+$ go test -count=1 -v ./cmd/openagentx -run ^TestDaemonMuxesKeepCLIAuthUDSOnly$
+=== RUN   TestDaemonMuxesKeepCLIAuthUDSOnly
+--- PASS: TestDaemonMuxesKeepCLIAuthUDSOnly (0.00s)
+PASS
+ok  	openagentx/cmd/openagentx	0.008s
+exit 0
+
+$ go test -count=1 -v ./internal/auth ./internal/auth/web -run ^Test(WebAuthorizerCarriesEffectiveIdleExpiry|PersistentSessionSurvivesManagerReplacementAndRotatesCSRF|PasswordHashAndSessionSecurity)$
+=== RUN   TestWebAuthorizerCarriesEffectiveIdleExpiry
+--- PASS: TestWebAuthorizerCarriesEffectiveIdleExpiry (0.44s)
+PASS
+ok  	openagentx/internal/auth	0.464s
+=== RUN   TestPasswordHashAndSessionSecurity
+--- PASS: TestPasswordHashAndSessionSecurity (0.71s)
+=== RUN   TestPersistentSessionSurvivesManagerReplacementAndRotatesCSRF
+--- PASS: TestPersistentSessionSurvivesManagerReplacementAndRotatesCSRF (0.27s)
+PASS
+ok  	openagentx/internal/auth/web	1.012s
+exit 0
+
+$ go test -count=1 -v ./internal/persistence/sqlite -run ^Test(ExternalFailedRotationKeepsPriorCredentialAndExpiryRejects|ManagedFailedUncertainAndRevokedRecipientPauseContinuation|ManagedBindingCannotTakeOverExternalOrForeignContext)$
+=== RUN   TestExternalFailedRotationKeepsPriorCredentialAndExpiryRejects
+--- PASS: TestExternalFailedRotationKeepsPriorCredentialAndExpiryRejects (0.13s)
+=== RUN   TestManagedFailedUncertainAndRevokedRecipientPauseContinuation
+=== RUN   TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/failed
+=== RUN   TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/uncertain
+=== RUN   TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/revoked
+=== RUN   TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/role_changed
+--- PASS: TestManagedFailedUncertainAndRevokedRecipientPauseContinuation (0.38s)
+    --- PASS: TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/failed (0.10s)
+    --- PASS: TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/uncertain (0.09s)
+    --- PASS: TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/revoked (0.09s)
+    --- PASS: TestManagedFailedUncertainAndRevokedRecipientPauseContinuation/role_changed (0.10s)
+=== RUN   TestManagedBindingCannotTakeOverExternalOrForeignContext
+--- PASS: TestManagedBindingCannotTakeOverExternalOrForeignContext (0.08s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	0.605s
+exit 0

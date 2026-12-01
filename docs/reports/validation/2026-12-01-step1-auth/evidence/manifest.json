@@ -1,0 +1,8 @@
+{
+  "sha256": {
+    "baseline.json": "5c49e5b5a7b4b5e6eb49e162d88edb487ad6e32443a3d4e052c4935babcd998e",
+    "existing-checks.log": "9ee75bc43631d35810684796b259b880a05a650e46725876bec389615ac33186",
+    "local-contract.json": "afa0359653a655e5154235a01af6ef87fc2c8ac8aa32a31fa82688db0286236c",
+    "peercred.json": "3d0eaac3a94e34aa1fde5d14c622f1e6434a1b1e7a46510d63ad4a85202aeafc"
+  }
+}

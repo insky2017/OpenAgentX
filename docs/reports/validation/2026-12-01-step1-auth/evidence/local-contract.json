@@ -1,0 +1,130 @@
+{
+  "contract": "same_uid_local_owner_without_credentials",
+  "started_at": "2026-12-01T11:35:00.193790+00:00",
+  "binary": "/home/sky/.local/bin/openagentx",
+  "binary_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+  "harness_sha256": "4a47b7c9ff8a9a06aac04c6db62f9d0754d2e603cac63c9c3923b61e65cdef69",
+  "uid": 1000,
+  "commands": {
+    "init": [
+      "/home/sky/.local/bin/openagentx",
+      "init",
+      "--db",
+      "<fixture>/db.sqlite"
+    ],
+    "serve": [
+      "/home/sky/.local/bin/openagentx",
+      "serve",
+      "--db",
+      "<fixture>/db.sqlite",
+      "--socket",
+      "<fixture>/daemon.sock",
+      "--http-addr",
+      "127.0.0.1:44693",
+      "--web-dir",
+      "<fixture>/web"
+    ],
+    "status": [
+      "/home/sky/.local/bin/openagentx",
+      "status",
+      "--socket",
+      "<fixture>/daemon.sock"
+    ]
+  },
+  "scope": "isolated real init/serve/status, UDS and loopback GET; no Worker or model",
+  "cases": [
+    {
+      "name": "same_uid_cli_status",
+      "status": "FAIL",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "reports_empty_fleet": false
+    },
+    {
+      "name": "same_uid_owner_session",
+      "status": "FAIL",
+      "http_status": 401,
+      "expected_http_status": 200,
+      "verified_peer_owner": false
+    },
+    {
+      "name": "same_uid_uds_protected_read",
+      "status": "FAIL",
+      "http_status": 401,
+      "expected_http_status": 200,
+      "valid_empty_agent_page": false
+    },
+    {
+      "name": "loopback_web_requires_auth",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401
+    },
+    {
+      "name": "loopback_forged_headers_rejected",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401,
+      "header_names": [
+        "X-Forwarded-For",
+        "X-Local-UID",
+        "X-OpenAgentX-Auth-Kind",
+        "X-OpenAgentX-UID",
+        "X-Real-IP",
+        "X-Remote-User"
+      ]
+    },
+    {
+      "name": "uds_explicit_bad_bearer_rejected",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401
+    },
+    {
+      "name": "web_cannot_access_cli_session",
+      "status": "PASS",
+      "http_status": 404,
+      "expected_http_status": 404
+    },
+    {
+      "name": "no_cli_token_issued",
+      "status": "PASS",
+      "issued": 0
+    },
+    {
+      "name": "isolated_daemon_cleanup",
+      "status": "PASS",
+      "forced_kill": false,
+      "alive_before_cleanup": true
+    },
+    {
+      "name": "no_credentials_file_or_lock_created",
+      "status": "PASS",
+      "matching_files": 0
+    }
+  ],
+  "init": {
+    "exit_code": 0,
+    "password_prompts_answered": 2
+  },
+  "daemon_pid": 31780,
+  "daemon_exit_code": 0,
+  "finished_at": "2026-12-01T11:35:00.834548+00:00",
+  "passed": false,
+  "process_exit": 1,
+  "first_fixture": {
+    "reason": "首版把 --credentials 传入默认 peer 验收，实际会选中显式 Bearer。修正后改用独立 OPENAGENTX_HOME，并另行验证 owner 会话和零 Token 签发。",
+    "initial_invocation_status_argv": [
+      "<binary>",
+      "status",
+      "--socket",
+      "<fixture>/daemon.sock",
+      "--credentials",
+      "<fixture>/profile/credentials.json"
+    ],
+    "initial_cli_exit": 1,
+    "initial_uds_code": 401,
+    "initial_harness_sha256": "109d917d7cba2d37fe2ec944cca83590ca7574a9af6dbd48deb8362d316b93cb",
+    "initial_report_sha256": "c1336b9bfad4d8d3555ec7374d70b785333f2a767ac2514b122c926eec2f5869"
+  }
+}

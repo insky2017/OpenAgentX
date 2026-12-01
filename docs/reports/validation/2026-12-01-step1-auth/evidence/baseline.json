@@ -1,0 +1,117 @@
+{
+  "sample_utc": "2026-12-01T11:26:35.100054+00:00",
+  "source_commit": "69a5be521e6f8dc52d2bd6f3acfd8174bbf29626",
+  "frozen_adr008_sha256": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d",
+  "cli_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+  "oaxctl": {
+    "installed_sha256": "674e38a2618da69f07c0e2ebbf03377c9d7c711a88efa64ffe0f96e17fec893b",
+    "repository_sha256": "674e38a2618da69f07c0e2ebbf03377c9d7c711a88efa64ffe0f96e17fec893b"
+  },
+  "schema_meta_version": 6,
+  "database": "~/.openagentx/data/openagentx.db",
+  "database_read": "SQLite URI mode=ro, PRAGMA query_only=ON; SELECT under one read transaction",
+  "web_listener": "127.0.0.1:18100",
+  "unix_socket": {
+    "path": "~/.openagentx/run/openagentx.sock",
+    "owner_uid": 1000,
+    "mode": "0o600",
+    "parent": {
+      "owner_uid": 1000,
+      "mode": "0o700"
+    }
+  },
+  "services": [
+    {
+      "name": "openagentx-worker@identity-service.service",
+      "active": "active",
+      "pid": 1755610,
+      "process_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    {
+      "name": "openagentx-worker@oneaxe-voice.service",
+      "active": "active",
+      "pid": 1756205,
+      "process_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    {
+      "name": "openagentx-worker@openagentx.service",
+      "active": "active",
+      "pid": 1756890,
+      "process_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    {
+      "name": "openagentx-worker@pay-service.service",
+      "active": "active",
+      "pid": 1757059,
+      "process_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    {
+      "name": "openagentx-worker@rhythm.service",
+      "active": "active",
+      "pid": 1756300,
+      "process_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    {
+      "name": "openagentx.service",
+      "active": "active",
+      "pid": 189741,
+      "process_sha256": "259ffc489f5a85a369c5ab40577fbba762846b15d18cc2e7aeaed195cb833e69"
+    }
+  ],
+  "active_human_owners": 1,
+  "binding_groups_mode_state_ttl_count": [
+    [
+      "managed",
+      "active",
+      "expired",
+      2
+    ]
+  ],
+  "web_session_state_count": [
+    [
+      "expired",
+      171
+    ],
+    [
+      "revoked",
+      4
+    ]
+  ],
+  "unauthenticated_readonly_probes": [
+    {
+      "transport": "UDS",
+      "method": "GET",
+      "path": "/api/auth/v1/cli/session",
+      "credentials_supplied": false,
+      "status": 401
+    },
+    {
+      "transport": "loopback TCP",
+      "method": "GET",
+      "path": "/api/auth/v1/session",
+      "credentials_supplied": false,
+      "status": 401
+    },
+    {
+      "transport": "loopback TCP",
+      "method": "GET",
+      "path": "/api/auth/v1/cli/session",
+      "credentials_supplied": false,
+      "status": 404
+    }
+  ],
+  "deployment_source": {
+    "verified_inputs": 325,
+    "source_manifest_sha256": "af939dd9633846aa5bfe52adbe4ff9cfa9693c30b939d7b3595c4716f85d07bf",
+    "backup_candidate_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+    "contains_v7_migration": false,
+    "main_contains_v7_migration": true,
+    "fresh_baseline_build": {
+      "command": "go build -trimpath -buildvcs=false -o <private>/baseline-openagentx ./cmd/openagentx",
+      "go": "go version go1.22.4 linux/amd64",
+      "exit": 0,
+      "sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+      "identical_to_installed_cli": true
+    }
+  }
+}

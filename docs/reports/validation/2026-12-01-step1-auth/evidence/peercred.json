@@ -1,0 +1,127 @@
+{
+  "scope": "Linux 已连接 socket 的内核取证。此处使用独立探测程序，产品对受保护路由的授权另验。",
+  "environment": {
+    "case": "environment",
+    "utc": "2026-12-01T11:19:59Z",
+    "kernel": "7.0.0-31-generic",
+    "python": "3.12.3",
+    "uid": 1000,
+    "gid": 1000,
+    "scope": "private kernel primitive only; no product E2E"
+  },
+  "host_cases": [
+    {
+      "case": "same_uid_pathname_uds_real_child",
+      "server_uid": 1000,
+      "server_pid": 4117052,
+      "peer": {
+        "bytes": 12,
+        "pid": 4117117,
+        "uid": 1000,
+        "gid": 1000
+      },
+      "owner_candidate": true,
+      "client_exit": 0,
+      "stdout": "{\"pid\": 4117117, \"uid\": 1000, \"gid\": 1000, \"reply\": \"owner-candidate\"}\n",
+      "stderr": "",
+      "result": "PASS_PRIMITIVE"
+    },
+    {
+      "case": "tcp_loopback_real_child",
+      "server_uid": 1000,
+      "server_pid": 4117052,
+      "peer": {
+        "bytes": 12,
+        "pid": 0,
+        "uid": -1,
+        "gid": -1
+      },
+      "owner_candidate": false,
+      "client_exit": 0,
+      "stdout": "{\"pid\": 4117135, \"uid\": 1000, \"gid\": 1000, \"reply\": \"reject-local-owner\"}\n",
+      "stderr": "",
+      "result": "PASS_PRIMITIVE"
+    },
+    {
+      "case": "different_uid_user_namespace_real_child",
+      "client_exit": 127,
+      "stdout": "",
+      "stderr": "unshare: failed to execute newuidmap: No such file or directory\n",
+      "result": "NOT_TESTED: different UID connection unavailable"
+    },
+    {
+      "case": "unconnected_uds_invalid_peer",
+      "peer": {
+        "bytes": 12,
+        "pid": 0,
+        "uid": -1,
+        "gid": -1
+      },
+      "owner_candidate": false,
+      "result": "PASS_PRIMITIVE"
+    },
+    {
+      "case": "closed_fd_peercred_unreadable",
+      "peer": {
+        "errno": 9,
+        "error": "[Errno 9] Bad file descriptor"
+      },
+      "owner_candidate": false,
+      "result": "PASS_PRIMITIVE"
+    }
+  ],
+  "different_uid_container": {
+    "image_id": "sha256:493218ed0f404132311952996fea8ce85e50c49f5a717f26f25c52a25fcb2e56",
+    "runtime_options": "\"none\" true [\"ALL\"] [\"no-new-privileges\"] null {\"/tmp\":\"rw,exec,nosuid,size=16m,mode=1777\"} \"1000:1000\"",
+    "build_sha256": "36487bb635ff4e06fedee4ae1fa5642ba579f30a44509331d81b77ce0a45ef22",
+    "executed": [
+      {
+        "command": [
+          "docker",
+          "exec",
+          "--user",
+          "1001:1001",
+          "oax-peercred-uid-1796124209",
+          "/tmp/probe",
+          "client",
+          "/tmp/private.sock"
+        ],
+        "exit_code": 3,
+        "output": [
+          "{\"connect_error\":\"dial unix /tmp/private.sock: connect: permission denied\",\"uid\":1001}"
+        ]
+      },
+      {
+        "command": [
+          "docker",
+          "exec",
+          "--user",
+          "1001:1001",
+          "oax-peercred-uid-1796124209",
+          "/tmp/probe",
+          "client",
+          "/tmp/reachable.sock"
+        ],
+        "exit_code": 0,
+        "output": [
+          "{\"server_reply\":\"reject-local-owner\",\"uid\":1001}"
+        ]
+      },
+      {
+        "command": [
+          "docker",
+          "logs",
+          "oax-peercred-uid-1796124209"
+        ],
+        "exit_code": 0,
+        "output": [
+          "{\"private_mode\":\"0600\",\"ready\":true,\"server_pid\":1,\"server_uid\":1000,\"test_reachable_mode\":\"0666\"}",
+          "{\"accepted_connection\":true,\"owner_candidate\":false,\"peer_gid\":1001,\"peer_pid\":37,\"peer_uid\":1001,\"server_uid\":1000}"
+        ]
+      }
+    ],
+    "server_exit": "0",
+    "removed": true
+  },
+  "private_source_manifest_sha256": "576f3531e9895dc86ca428611a2bd98e1efad2aa23fc8ee2dc637627240f78ea"
+}

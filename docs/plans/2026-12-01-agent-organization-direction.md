@@ -84,6 +84,9 @@ flowchart LR
 ## 四、三大现实痛点的改进计划（分四步落地）
 
 ### 第一步：消除登录痛点（本机彻底免登录，远程滑动续期）
+
+本步的身份边界、v6 部署基线、负向验收与切换顺序见[Step 1 设计与部署方案](2026-12-01-step1-auth.md)。
+
 - **问题根源**：本机 CLI 令牌固定 30 天硬过期且不顺延（[service.go](../../internal/auth/cli/service.go)），内部协作凭据同样 30 天过期（[托管协作说明](../operations/managed-collaboration.md)），导致本机同用户看状态、开终端周期性瘫痪。
 - **落地动作**：
   1. 本机 Unix Socket 启用 Linux 内核 `SO_PEERCRED` 校验：当调用方进程 UID 与 daemon UID 一致时，直接识别为本机 owner，**本机所有 CLI 命令与内部 Agent 调用 100% 免登录、无本地凭据文件、永不过期**。
