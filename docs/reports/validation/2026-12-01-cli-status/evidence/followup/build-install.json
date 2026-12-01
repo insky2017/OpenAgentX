@@ -1,0 +1,133 @@
+{
+  "product_commit": "00a71802a7fafc7ba27e040fe6bd0f120b7bc749",
+  "v6_build": {
+    "source_main_before": "9aa36cacf5a132d5b5dae4dba27e2b6b38cee40a",
+    "baseline_installed_sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+    "verified_baseline_inputs": 324,
+    "changed_candidate_inputs": {
+      "internal/cli/fleet/command_test.go": "237b0ab43b58b0c14716060374154b0d60535826a59272e94bd931299566e1e0",
+      "internal/cli/fleet/session_errors.go": "5d522bdca13dfe55b710e4ea906306547b3393c5766bc19d7b1b613a47a68374",
+      "internal/cli/fleet/status.go": "5126e077a3b0f5bcd9a7252a70450586e34962bfad558ec13bea304aa57ca1aa",
+      "internal/cli/fleet/status_test.go": "33ba52f28d1b606b0390e1de084b164f15bb53c44010cc7fc9e97deb699c9b08"
+    },
+    "candidate_inputs": 325,
+    "v6_schema_source_sha256": "e70de3123dc8eb9352706f23e4c3d6cfd54780eeed68f600b6c6f2b9731d9f7b",
+    "go_version": "go version go1.22.4 linux/amd64",
+    "build_command": "go build -trimpath -buildvcs=false -o openagentx ./cmd/openagentx"
+  },
+  "baseline_rebuild_sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+  "candidate_source_manifest_sha256": "af939dd9633846aa5bfe52adbe4ff9cfa9693c30b939d7b3595c4716f85d07bf",
+  "main_build_sha256": "af0af11d34447bff45cf20a569af0f114ada65e3bddaa171f779ac401949bc22",
+  "installed_path": "~/.local/bin/openagentx",
+  "installation": {
+    "timestamp_utc": "2026-12-01T09:11:23+00:00",
+    "old_sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+    "new_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+    "mode": "0755",
+    "before": {
+      "exit": 1,
+      "output": "本机用户服务 openagentx.service  active\n控制面 socket  \"/home/sky/.openagentx/run/openagentx.sock\"  已连接\nWorker  未知\nCLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login"
+    },
+    "after": {
+      "exit": 1,
+      "output": "本机用户服务 openagentx.service  active\n控制面 socket  \"/home/sky/.openagentx/run/openagentx.sock\"  已连接\nCLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\nWorker  未知"
+    },
+    "service_units_before": {
+      "openagentx-worker@identity-service.service": {
+        "MainPID": "1755610",
+        "ExecMainStartTimestampMonotonic": "5009664725467",
+        "ActiveState": "active",
+        "InvocationID": "ff78752773b64b188906d4f013ec6e57"
+      },
+      "openagentx-worker@oneaxe-voice.service": {
+        "MainPID": "1756205",
+        "ExecMainStartTimestampMonotonic": "5009668239499",
+        "ActiveState": "active",
+        "InvocationID": "ca2e678f96e844e6b55b715f7b5dfbce"
+      },
+      "openagentx-worker@openagentx.service": {
+        "MainPID": "1756890",
+        "ExecMainStartTimestampMonotonic": "5009671483363",
+        "ActiveState": "active",
+        "InvocationID": "798c288ebde4425daf77a6024c18c802"
+      },
+      "openagentx-worker@pay-service.service": {
+        "MainPID": "1757059",
+        "ExecMainStartTimestampMonotonic": "5009671979296",
+        "ActiveState": "active",
+        "InvocationID": "d70d09c124174f808ddc0d5b9ed54739"
+      },
+      "openagentx-worker@rhythm.service": {
+        "MainPID": "1756300",
+        "ExecMainStartTimestampMonotonic": "5009669231450",
+        "ActiveState": "active",
+        "InvocationID": "a391fc20db89416eb5d78b3ed6fc32e8"
+      },
+      "openagentx.service": {
+        "MainPID": "189741",
+        "ExecMainStartTimestampMonotonic": "590587346362",
+        "ActiveState": "active",
+        "InvocationID": "c14a5811d9e047a3a2e3f5ef3753036e"
+      }
+    },
+    "service_units_after": {
+      "openagentx-worker@identity-service.service": {
+        "MainPID": "1755610",
+        "ExecMainStartTimestampMonotonic": "5009664725467",
+        "ActiveState": "active",
+        "InvocationID": "ff78752773b64b188906d4f013ec6e57"
+      },
+      "openagentx-worker@oneaxe-voice.service": {
+        "MainPID": "1756205",
+        "ExecMainStartTimestampMonotonic": "5009668239499",
+        "ActiveState": "active",
+        "InvocationID": "ca2e678f96e844e6b55b715f7b5dfbce"
+      },
+      "openagentx-worker@openagentx.service": {
+        "MainPID": "1756890",
+        "ExecMainStartTimestampMonotonic": "5009671483363",
+        "ActiveState": "active",
+        "InvocationID": "798c288ebde4425daf77a6024c18c802"
+      },
+      "openagentx-worker@pay-service.service": {
+        "MainPID": "1757059",
+        "ExecMainStartTimestampMonotonic": "5009671979296",
+        "ActiveState": "active",
+        "InvocationID": "d70d09c124174f808ddc0d5b9ed54739"
+      },
+      "openagentx-worker@rhythm.service": {
+        "MainPID": "1756300",
+        "ExecMainStartTimestampMonotonic": "5009669231450",
+        "ActiveState": "active",
+        "InvocationID": "a391fc20db89416eb5d78b3ed6fc32e8"
+      },
+      "openagentx.service": {
+        "MainPID": "189741",
+        "ExecMainStartTimestampMonotonic": "590587346362",
+        "ActiveState": "active",
+        "InvocationID": "c14a5811d9e047a3a2e3f5ef3753036e"
+      }
+    },
+    "service_identity_unchanged": true,
+    "credential_files_unchanged": true,
+    "v6_new_session_unavailable": true
+  },
+  "installed_usage": [
+    {
+      "args": [
+        "status",
+        "--help"
+      ],
+      "exit": 0,
+      "output": "用法  openagentx status [--socket PATH] [--credentials PATH]\n查看本机用户服务、所选控制面、CLI 登录及 Worker 状态。"
+    },
+    {
+      "args": [
+        "status",
+        "unexpected-argument"
+      ],
+      "exit": 2,
+      "output": "用法  openagentx status [--socket PATH] [--credentials PATH]\n查看本机用户服务、所选控制面、CLI 登录及 Worker 状态。"
+    }
+  ]
+}

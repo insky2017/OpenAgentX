@@ -1,0 +1,52 @@
+main
+$ go test ./internal/cli/fleet ./internal/client/console ./internal/credentialstore ./cmd/openagentx
+ok  	openagentx/internal/cli/fleet	15.564s
+ok  	openagentx/internal/client/console	(cached)
+ok  	openagentx/internal/credentialstore	(cached)
+ok  	openagentx/cmd/openagentx	0.571s
+exit 0
+
+schema v6 安装候选
+$ go test ./internal/cli/fleet ./internal/client/console ./internal/credentialstore ./cmd/openagentx
+ok  	openagentx/internal/cli/fleet	15.627s
+ok  	openagentx/internal/client/console	0.031s
+ok  	openagentx/internal/credentialstore	0.404s
+ok  	openagentx/cmd/openagentx	0.524s
+exit 0
+
+main
+$ go test -count=1 -v ./internal/cli/fleet -run ^TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket$
+=== RUN   TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket
+=== RUN   TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/mixed-near-expiry
+=== RUN   TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/mixed-at-72h
+=== RUN   TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/empty-long-validity
+=== RUN   TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/service-unknown-control-reachable
+--- PASS: TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket (0.08s)
+    --- PASS: TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/mixed-near-expiry (0.03s)
+    --- PASS: TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/mixed-at-72h (0.02s)
+    --- PASS: TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/empty-long-validity (0.02s)
+    --- PASS: TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket/service-unknown-control-reachable (0.02s)
+PASS
+ok  	openagentx/internal/cli/fleet	0.085s
+exit 0
+
+$ go vet ./...
+
+exit 0
+$ ./scripts/check-legacy-control-paths.sh --release
+CLEAN path cmd/agentbus
+CLEAN path internal/connector/tmux.go
+CLEAN path integrations/agy/hooks.json.example
+CLEAN agentbus_runtime_naming
+CLEAN agentbus_current_docs
+CLEAN tmux_control
+CLEAN pane_manifest
+CLEAN pane_lifecycle
+CLEAN agy_stop_hook
+CLEAN legacy_schema
+CLEAN legacy_runtime_paths
+Legacy control-path release check passed.
+exit 0
+$ gofmt -l internal/cli/fleet/status.go internal/cli/fleet/session_errors.go internal/cli/fleet/command_test.go internal/cli/fleet/status_test.go
+
+exit 0

@@ -1,6 +1,6 @@
 # OpenAgentX 用户易用性评估（2026-12-01）
 
-评估基线为 `5cbb742`。下文保留修正前实际运行 `openagentx`、`oaxctl`、`oaxops` 帮助和状态命令时观察到的问题。首批状态诊断与文档修正的安装情况、验证结果和剩余问题见[交付记录](../../validation/2026-12-01-cli-status/DELIVERY.md)。
+评估基线为 `5cbb742`。下文保留当时运行 `openagentx`、`oaxctl`、`oaxops` 帮助和状态命令时观察到的问题。后续修正及剩余事项见文末[处理进展](#处理进展)。
 
 ## 一、最影响日常使用的问题（建议优先处理）
 
@@ -17,7 +17,7 @@
 ### 2. 缺少一屏看清整体状态和日志的入口
 
 - **现象 / 证据：**
-  - 运行 `openagentx status` 与 `openagentx doctor` 均返回 `Unknown command`（exit 1）。
+  - 在评估基线的安装版运行 `openagentx status` 与 `openagentx doctor` 均返回 `Unknown command`（exit 1）。现已交付 `status`。
   - 当时的安装指南把服务状态、两组日志、`schema verify` 和 Fleet 状态列在同一个代码块。`schema verify` 打开 SQLite 后可能初始化或迁移数据库，适用于显式安装或升级。[安装与启动指南](../../../operations/openagentx-user-install-guide.md)
 - **建议：**
   - 用 `openagentx status` 诊断本机服务、所选 socket 和登录。只有从控制面读回才能报告 Worker 状态，无法读取时显示“未知”。已登录用户从 `openagentx overview` 查看任务与阻塞原因。
@@ -54,16 +54,15 @@
   - 正文输入支持直接参数、`-`（stdin）和 `@文件`，与 `oaxctl` 的交互习惯保持一致。
   - 使用 `collaborate instructions --agent <id>` 获取填好身份和路径的命令。权限与身份继续由受管绑定验证。
 
-## 三、文档：用户手册与交付证据混杂，且存在失效命令
+## 三、手册与交付证据混排，旧发布命令已修正
 
 - **现象 / 证据：**
-  - [安装与启动指南](../../../operations/openagentx-user-install-guide.md) 全文共 1121 行，其中第 653 行起约 470 行均为“附录 A：本机迁移验证记录”（历史问题排查和演练流水）。
+  - 基线版本的[安装与启动指南](../../../operations/openagentx-user-install-guide.md) 全文共 1121 行，其中约 470 行是附录 A 的本机迁移验证记录。
   - [README](../../../../README.md) 前半部分主要堆叠版本基线、commit SHA、评估报告和交付验证链接，“首次初始化”排到第 76 行之后；各操作指南中也普遍穿插 commit 号和验收报告链接。
-  - 评估时 README 的发布步骤引用了缺失的 `scripts/check_docs.py`。这个问题也记录在[早期部署评估 OPS-02](../2026-09-23/06-deployment-and-observability.md)。
+  - `9aa36ca` 已删除旧 README 中失效的 `scripts/check_docs.py` 指令，现行发布检查为 `./scripts/check-legacy-control-paths.sh --release`。[当前发布步骤](../../../../README.md#数据与发布)
 - **建议：**
   - 用户面向文档按任务场景重写与组织，拆分出清晰的“首次安装”、“日常使用”、“故障排查”，并在 README 开头放置“5 分钟上手”。
   - 所有版本 SHA、交付声明、审计边界和历史验证流水统一收归 `docs/reports/`，避免混入操作步骤。
-  - 删除 README 中失效的 `python3 scripts/check_docs.py` 命令，或实际补全该检查脚本。
 
 ## 四、功能层面影响便捷性的缺口
 
@@ -74,7 +73,7 @@
 
 ### 2. `oaxctl` 首次配置步骤偏繁琐
 
-- **现象 / 证据：** [oaxctl 使用指南](../../../operations/oaxctl.md) 的“首次使用”要求手动建立配置目录并用 heredoc 创建 `config.json`（填入 `url` 和 `username`）后再执行 `oaxctl login`。
+- **基线现象**　原指南把手写 `config.json` 列为首次登录的必经步骤。`9aa36ca` 已把单行登录列为默认方式，持久配置改为可选项。[现行 oaxctl 指南](../../../operations/oaxctl.md)
 - **建议：** 默认服务用 `OAXCTL_USER=owner oaxctl login`，自建服务另设 `OAXCTL_URL`。持久化 JSON 配置作为可选项。[客户端实现](../../../../clients/oaxctl)
 
 ### 3. 本地备份与历史残留较多
@@ -87,3 +86,9 @@
 1. 首批修正三个状态入口和日用指引。验收检查缺凭据、连接失败、权限不足的提示和正常读回，并核对顶层诊断的本地文件和业务数据副作用。
 2. 再根据使用反馈调整帮助分组、日志入口和快速上手篇幅。
 3. Web 结果预览单独评估任务产物归属与读取权限。
+
+## 处理进展
+
+- **首批已验收**　`eceeee3` 实现顶层 `status`，修正本机、Agent 和 Fleet 状态查询的登录、连接与权限提示，重排 Agent 帮助。`9aa36ca` 更新恢复、升级、远程首登及新会话适用范围，移除失效发布命令。[首批交付](../../validation/2026-12-01-cli-status/DELIVERY.md)
+- **第二批已安装**　`00a7180` 用中文汇总 Worker 状态，逐个列出非在线 Agent 和下一步。缺凭据时先提示登录，令牌有效期不足 72 小时时提醒续登。[第二批验收](../../validation/2026-12-01-cli-status/DELIVERY.md#第二批审核修正)
+- **后续事项**　日志与帮助、深度诊断、协作参数、Web 产物和安装附录分别登记。Console 的详情刷新失败有独立复现命令和关闭条件。[待办与取舍](../../validation/2026-12-01-cli-status/DELIVERY.md#待办与取舍) · [Console 详情刷新](../../validation/2026-12-01-cli-status/DELIVERY.md#console-验收详情刷新)

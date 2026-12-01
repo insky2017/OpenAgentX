@@ -629,7 +629,11 @@ systemctl --user status openagentx.service --no-pager
 
 ## 10. 排查入口
 
-先运行 `openagentx status`。它显示本机用户服务和所选 socket 的实际连接结果，登录有效后按控制面汇总 Worker 状态。无法读取 Worker 时显示“未知”，并给出下一步。读回成功返回 0，诊断未完成返回 1，参数错误返回 2。自定义实例可指定 `--socket` 和 `--credentials`。
+先运行 `openagentx status`。它依次报告本机用户服务、所选 socket、CLI 登录和 Worker。控制面返回数据后，汇总显示在线、启动中、降级、排空中和离线的数量，并逐项列出非在线 Agent 的 ID 和下一步。启动或排空中的 Worker 可以等待后复查。对于离线 Worker，只有控制面给出恢复建议时才显示单 Agent 恢复命令。无法读取列表时会先说明原因，再显示“Worker 未知”。
+
+登录验证通过且距离到期不足 72 小时时会提示 `openagentx console login`。在交互终端显式登录会替换同一安装实例上该用户的旧令牌，因此状态查询只作提醒。登录后重新运行查询，已发出的写请求先核对结果。自定义实例使用 `--socket` 和 `--credentials`，提示中的命令沿用所选路径。
+
+退出码 0 表示读回成功，1 表示诊断未完成，2 表示参数错误。部分 Worker 离线时，只要状态已成功读回，退出码仍为 0。
 
 按故障选择日志或详细状态。
 

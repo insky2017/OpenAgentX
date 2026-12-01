@@ -1,0 +1,461 @@
+{
+  "candidate_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+  "independent_result": {
+    "status": "PASS",
+    "real_daemon": true,
+    "real_login": true,
+    "two_real_offline_agents": true,
+    "merged_and_pty_order": true,
+    "selected_profile_preserved": true,
+    "business_readonly": true
+  },
+  "normalization": "临时路径前缀记作 <fixture>，省略 PTY 颜色和位置查询并统一换行。相同的终端记录仅保留一次。",
+  "real_daemon": {
+    "setup": [
+      {
+        "name": "apply-status-alpha",
+        "args": [
+          "agent",
+          "apply",
+          "--file",
+          "<fixture>/status-alpha.yaml"
+        ],
+        "exit": 0,
+        "output": "Owner password: \nCreated Agent \"status-alpha\" in Organization \"default\"\n"
+      },
+      {
+        "name": "apply-status-beta",
+        "args": [
+          "agent",
+          "apply",
+          "--file",
+          "<fixture>/status-beta.yaml"
+        ],
+        "exit": 0,
+        "output": "Owner password: \nCreated Agent \"status-beta\" in Organization \"default\"\n"
+      },
+      {
+        "name": "login",
+        "args": [
+          "console",
+          "login"
+        ],
+        "exit": 0,
+        "output": "Console username: owner\nConsole password: \nCLI session established for owner; expires 2026-12-31T09:08:36Z\n"
+      }
+    ],
+    "combined_output": [
+      {
+        "name": "empty-profile",
+        "args": [
+          "status"
+        ],
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/empty/run/openagentx.sock\"  未能确认连接\n无法连接控制面。请检查服务和所选 socket。\nls -ld -- '<fixture>/empty/run/openagentx.sock'\nCLI 登录  未知（本地文件缺失）\nWorker  未知\n"
+      },
+      {
+        "name": "missing-credentials-merged",
+        "args": [
+          "status"
+        ],
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\nWorker  未知\n"
+      },
+      {
+        "name": "explicit-missing",
+        "args": [
+          "status",
+          "--socket",
+          "<fixture>/profile/run/openagentx.sock",
+          "--credentials",
+          "<fixture>/explicit's credentials.json"
+        ],
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login --socket '<fixture>/profile/run/openagentx.sock' --credentials '<fixture>/explicit'\"'\"'s credentials.json'\nWorker  未知\n"
+      },
+      {
+        "name": "two-real-offline-agents",
+        "args": [
+          "status"
+        ],
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T17:08:36+08:00\nWorker  登记 Agent 2 个  在线 0  启动中 0  降级 0  排空中 0  离线 2\n  status-alpha  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-alpha' --no-open\n  status-beta  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-beta' --no-open\n"
+      },
+      {
+        "name": "explicit-selected-profile",
+        "args": [
+          "status",
+          "--socket",
+          "<fixture>/profile/run/openagentx.sock",
+          "--credentials",
+          "<fixture>/profile/credentials.json"
+        ],
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T17:08:36+08:00\nWorker  登记 Agent 2 个  在线 0  启动中 0  降级 0  排空中 0  离线 2\n  status-alpha  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-alpha' --no-open --socket '<fixture>/profile/run/openagentx.sock' --credentials '<fixture>/profile/credentials.json'\n  status-beta  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-beta' --no-open --socket '<fixture>/profile/run/openagentx.sock' --credentials '<fixture>/profile/credentials.json'\n"
+      },
+      {
+        "name": "next-step-status-alpha",
+        "args": [
+          "agent",
+          "status",
+          "status-alpha"
+        ],
+        "exit": 0,
+        "merged_output": "status-alpha (status-alpha) · 后台未运行\n  当前：无\n  最近：暂无结果\n  打开：openagentx agent open status-alpha\n  恢复：openagentx agent resume status-alpha\n\n"
+      },
+      {
+        "name": "next-step-status-beta",
+        "args": [
+          "agent",
+          "status",
+          "status-beta"
+        ],
+        "exit": 0,
+        "merged_output": "status-beta (status-beta) · 后台未运行\n  当前：无\n  最近：暂无结果\n  打开：openagentx agent open status-beta\n  恢复：openagentx agent resume status-beta\n\n"
+      },
+      {
+        "name": "disconnected",
+        "args": [
+          "status"
+        ],
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  未能确认连接\n无法连接控制面。请检查服务和所选 socket。\nls -ld -- '<fixture>/profile/run/openagentx.sock'\nCLI 登录  未知（本地文件存在，有效性未知）\nWorker  未知\n"
+      }
+    ],
+    "pty": [
+      {
+        "name": "missing-credentials-pty",
+        "args": [
+          "status"
+        ],
+        "exit": 1,
+        "output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\nWorker  未知\n"
+      },
+      {
+        "name": "two-real-offline-agents-pty",
+        "args": [
+          "status"
+        ],
+        "exit": 0,
+        "output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T17:08:36+08:00\nWorker  登记 Agent 2 个  在线 0  启动中 0  降级 0  排空中 0  离线 2\n  status-alpha  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-alpha' --no-open\n  status-beta  离线  如需运行，可显式恢复\n    openagentx agent resume 'status-beta' --no-open\n"
+      }
+    ],
+    "readonly": {
+      "method": "按表记录行数与内容摘要，对按键排序的表清单取 SHA-256。服务端认证使用记录单独统计。",
+      "compared_tables": 45,
+      "before_sha256": "96f5aace3e87b65a47269e5579ec6749a8ebf7cd15570abc0c1cd169f2c21e18",
+      "after_sha256": "96f5aace3e87b65a47269e5579ec6749a8ebf7cd15570abc0c1cd169f2c21e18",
+      "business_unchanged": true,
+      "credentials_unchanged": true,
+      "no_credential_lock": true,
+      "no_unused_profile_created": true,
+      "table_samples": {
+        "agents": {
+          "rows": 2,
+          "digest": "eae273606d0a9e6658e0000ddad2b9df82565245c4352d46aa0615def6877e3f"
+        },
+        "tasks": {
+          "rows": 0,
+          "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "run_attempts": {
+          "rows": 0,
+          "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "worker_instances": {
+          "rows": 0,
+          "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "event_journal": {
+          "rows": 8,
+          "digest": "7aebe68455132dc13fbaddad9a731e840cc9189c0d653e1757b09de65ede8103"
+        }
+      }
+    }
+  },
+  "protocol_fixture": {
+    "description": "候选 CLI 经 Unix socket 对受控 HTTP 响应进行真实查询。TTL 和 Worker 状态由夹具提供。",
+    "cases": [
+      {
+        "name": "mixed-five-states",
+        "input_hours": 100,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-05T21:08:16+08:00\nWorker  登记 Agent 5 个  在线 1  启动中 1  降级 1  排空中 1  离线 1\n  fixture-1  启动中  请等待启动完成，稍后复查\n    openagentx agent status 'fixture-1'\n  fixture-2  降级  查看该 Agent 状态\n    openagentx agent status 'fixture-2'\n  fixture-3  排空中  待当前工作结束后复查\n    openagentx agent status 'fixture-3'\n  fixture-4  离线  查看该 Agent 状态\n    openagentx agent status 'fixture-4'\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "known-resume-suggestion",
+        "input_hours": 100,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-05T21:08:16+08:00\nWorker  登记 Agent 1 个  在线 0  启动中 0  降级 0  排空中 0  离线 1\n  fixture-4  离线  如需运行，可显式恢复\n    openagentx agent resume 'fixture-4' --no-open\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "all-online",
+        "input_hours": 100,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-05T21:08:16+08:00\nWorker  登记 Agent 1 个  在线 1  启动中 0  降级 0  排空中 0  离线 0\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "zero-agents",
+        "input_hours": 100,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-05T21:08:16+08:00\nWorker  登记 Agent 0 个  在线 0  启动中 0  降级 0  排空中 0  离线 0\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "ttl-73h-no-reminder",
+        "input_hours": 73,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-04T18:08:16+08:00\nWorker  登记 Agent 0 个  在线 0  启动中 0  降级 0  排空中 0  离线 0\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "ttl-71h-reminder",
+        "input_hours": 71,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-04T16:08:16+08:00（将在 72 小时内到期）。需要续登时运行\nopenagentx console login\nWorker  登记 Agent 0 个  在线 0  启动中 0  降级 0  排空中 0  离线 0\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "ttl-near-zero-valid",
+        "input_hours": 0.001,
+        "mode": "normal",
+        "exit": 0,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-01T17:08:20+08:00（将在 72 小时内到期）。需要续登时运行\nopenagentx console login\nWorker  登记 Agent 0 个  在线 0  启动中 0  降级 0  排空中 0  离线 0\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      },
+      {
+        "name": "ttl-expired",
+        "input_hours": -1,
+        "mode": "normal",
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  CLI 登录凭据已过期。请在交互终端登录。\nopenagentx console login\nWorker  未知\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          }
+        ]
+      },
+      {
+        "name": "session-rejected",
+        "input_hours": 100,
+        "mode": "reject",
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  CLI 登录凭据已失效或被控制面拒绝（HTTP 401）。请在交互终端登录。\nopenagentx console login\nWorker  未知\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          }
+        ]
+      },
+      {
+        "name": "permission-denied",
+        "input_hours": 100,
+        "mode": "permission",
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\nWorker  未知\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          }
+        ]
+      },
+      {
+        "name": "agent-list-failure",
+        "input_hours": 100,
+        "mode": "list-failure",
+        "exit": 1,
+        "merged_output": "本机用户服务 openagentx.service  active\n控制面 socket  \"<fixture>/protocol/socket\"  已连接\nCLI 登录  有效至 2026-12-05T21:08:17+08:00\nWorker 查询失败。控制面请求失败（HTTP 503）。请检查所选控制面的日志。本机用户服务日志可用以下命令读取。\njournalctl --user -u openagentx.service -n 50 --no-pager\nWorker  未知\n",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/installation"
+          },
+          {
+            "method": "GET",
+            "path": "/api/auth/v1/cli/session"
+          },
+          {
+            "method": "GET",
+            "path": "/api/console/v1/agents"
+          }
+        ]
+      }
+    ]
+  },
+  "fixture_failures": [
+    {
+      "type": "fixture assertion mismatch",
+      "cause": "Expected offline advice to be agent status, but approved candidate correctly displays explicit resume --no-open when server suggests it.",
+      "product_failure": false,
+      "continuation": "Same isolated profile, no repeated init/apply/login."
+    },
+    {
+      "type": "fixture setup error",
+      "cause": "Continuation omitted alternate-profile environment definition; no candidate failure.",
+      "passed_before_failure": [
+        "real offline merged output",
+        "real offline PTY"
+      ],
+      "next": "Continue only explicit-profile and readonly verification using same existing profile."
+    }
+  ],
+  "final_checks": {
+    "candidate_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+    "candidate_unchanged": true,
+    "resume_argv_keeps_selected_profile": true,
+    "all_isolated_daemons_stopped": true,
+    "production_service_not_modified": true,
+    "note": "Local systemctl show is read-only and correctly reports the local production unit separately from selected isolated socket."
+  }
+}
