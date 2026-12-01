@@ -1,0 +1,438 @@
+{
+  "timestamp_utc": "2026-12-01T07:51:10.309931+00:00",
+  "artifact": {
+    "binary": "$VALIDATION/openagentx",
+    "sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+    "pid": 2609070,
+    "socket": "$FIXTURE/profile/run/openagentx.sock"
+  },
+  "result": "PASS",
+  "real_cases": [
+    {
+      "name": "empty-status",
+      "args": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/empty-status/run/openagentx.sock\"  未能确认连接\nCLI 凭据  本地文件缺失\nWorker  未知\n",
+      "stderr": "无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/empty-status/run/openagentx.sock'\n",
+      "expected": "退出 1；报告控制面不可达；不创建 profile、数据库、凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "empty-agent-status",
+      "args": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/empty-agent/run/openagentx.sock'\n",
+      "expected": "退出 1；报告控制面不可达；不创建 profile、数据库、凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "empty-fleet-status",
+      "args": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/empty-fleet/run/openagentx.sock'\n",
+      "expected": "退出 1；报告控制面不可达；不创建 profile、数据库、凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "missing-credential-status",
+      "args": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nWorker  未知\n",
+      "stderr": "CLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告缺少凭据并给出交互登录命令；顶层 status 不创建凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "missing-credential-agent-status",
+      "args": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告缺少凭据并给出交互登录命令；顶层 status 不创建凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "missing-credential-fleet-status",
+      "args": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告缺少凭据并给出交互登录命令；顶层 status 不创建凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "explicit-missing-credentials",
+      "args": [
+        "status",
+        "--socket",
+        "$FIXTURE/profile/run/openagentx.sock",
+        "--credentials",
+        "$FIXTURE/explicit's credentials.json"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nWorker  未知\n",
+      "stderr": "CLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login --socket '$FIXTURE/profile/run/openagentx.sock' --credentials '$FIXTURE/explicit'\"'\"'s credentials.json'\n",
+      "expected": "退出 1；报告缺少凭据并给出交互登录命令；顶层 status 不创建凭据或锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "success-status",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T15:49:19+08:00\nWorker  登记 Agent 1 个  offline 1\n",
+      "stderr": "",
+      "expected": "退出 0；真实控制面数据可读；业务表不变；顶层 status 不创建锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "success-agent-status",
+      "args": [
+        "agent",
+        "status"
+      ],
+      "exit": 0,
+      "stdout": "Status Acceptance (status-acceptance) · 后台未运行\n  当前：无\n  最近：暂无结果\n  打开：openagentx agent open status-acceptance\n  恢复：openagentx agent resume status-acceptance\n\n",
+      "stderr": "",
+      "expected": "退出 0；真实控制面数据可读；业务表不变；顶层 status 不创建锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "success-fleet-status",
+      "args": [
+        "fleet",
+        "status"
+      ],
+      "exit": 0,
+      "stdout": "{\n  \"agents\": [\n    {\n      \"readiness_reason\": \"后台未运行\",\n      \"next_action\": \"openagentx agent resume status-acceptance\",\n      \"agent_id\": \"status-acceptance\",\n      \"organization_id\": \"default\",\n      \"display_name\": \"Status Acceptance\",\n      \"worker_status\": \"offline\",\n      \"generation\": 0\n    }\n  ],\n  \"fleet_agents\": [\n    {\n      \"AgentID\": \"status-acceptance\",\n      \"IdentityFile\": \"\",\n      \"WorkerConfig\": \"$FIXTURE/profile/workers/status-acceptance.yaml\",\n      \"Enabled\": false\n    }\n  ],\n  \"foreground_takeover\": \"Foreground Takeover（规划中，暂不可用）\",\n  \"pane_startup\": {\n    \"status-acceptance\": {\n      \"mode\": \"console\",\n      \"native_supported\": false,\n      \"note\": \"OAX 状态 Console；此 Runtime 的受管原生交互终端尚未适配（包括 AGY），不能在此使用原生提示词交互\"\n    }\n  },\n  \"session\": \"OAX\",\n  \"windows\": [],\n  \"workers\": {\n    \"status-acceptance\": \"inactive\"\n  },\n  \"workspace_status\": \"missing_or_unavailable\"\n}\n",
+      "stderr": "",
+      "expected": "退出 0；真实控制面数据可读；业务表不变；顶层 status 不创建锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "explicit-success",
+      "args": [
+        "status",
+        "--socket",
+        "$FIXTURE/profile/run/openagentx.sock",
+        "--credentials",
+        "$FIXTURE/profile/credentials.json"
+      ],
+      "exit": 0,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T15:49:19+08:00\nWorker  登记 Agent 1 个  offline 1\n",
+      "stderr": "",
+      "expected": "退出 0；真实控制面数据可读；业务表不变；顶层 status 不创建锁。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "revoked-token-status",
+      "args": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nWorker  未知\n",
+      "stderr": "CLI 登录  CLI 登录凭据已失效或被控制面拒绝（HTTP 401）。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告 HTTP 401 并给出登录命令；顶层保留已有凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "revoked-token-agent-status",
+      "args": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：CLI 登录凭据已失效或被控制面拒绝（HTTP 401）。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告 HTTP 401 并给出登录命令；顶层保留已有凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "revoked-token-fleet-status",
+      "args": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：CLI 登录凭据已失效或被控制面拒绝（HTTP 401）。请在交互终端登录。\nopenagentx console login\n",
+      "expected": "退出 1；报告 HTTP 401 并给出登录命令；顶层保留已有凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "disconnected-status",
+      "args": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  未能确认连接\nCLI 凭据  本地文件存在，有效性未知\nWorker  未知\n",
+      "stderr": "无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/profile/run/openagentx.sock'\n",
+      "expected": "退出 1；说明控制面连接失败，不提示重新登录，不改凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "disconnected-agent-status",
+      "args": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/profile/run/openagentx.sock'\n",
+      "expected": "退出 1；说明控制面连接失败，不提示重新登录，不改凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    },
+    {
+      "name": "disconnected-fleet-status",
+      "args": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：无法连接控制面。请检查服务和所选 socket。\nls -ld -- '$FIXTURE/profile/run/openagentx.sock'\n",
+      "expected": "退出 1；说明控制面连接失败，不提示重新登录，不改凭据。",
+      "pass": true,
+      "evidence_level": "真实 CLI + 真实隔离 daemon/SQLite/Unix socket"
+    }
+  ],
+  "permission_integration_cases": [
+    {
+      "mode": "scope",
+      "cmd": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/protocol/socket\"  已连接\nWorker  未知\n",
+      "stderr": "CLI 登录  当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    },
+    {
+      "mode": "scope",
+      "cmd": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    },
+    {
+      "mode": "scope",
+      "cmd": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    },
+    {
+      "mode": "role",
+      "cmd": [
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/protocol/socket\"  已连接\nWorker  未知\n",
+      "stderr": "CLI 登录  当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    },
+    {
+      "mode": "role",
+      "cmd": [
+        "agent",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent：当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    },
+    {
+      "mode": "role",
+      "cmd": [
+        "fleet",
+        "status"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Fleet：当前 CLI 身份缺少所需角色或 scope（role: viewer，scope: console.read）。\n请管理员核对当前身份对目标资源的权限。\n",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/installation"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/v1/cli/session"
+        }
+      ],
+      "expected": "退出 1；区分权限不足与凭据失效，不建议登录，不更改凭据，不进入业务 API。",
+      "pass_": true,
+      "evidence_level": "真实 CLI + Unix socket 协议响应夹具；不属于真实授权 E2E"
+    }
+  ],
+  "extra_cases": [
+    {
+      "cmd": [
+        "agent",
+        "status",
+        "does-not-exist"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Agent does-not-exist 不存在。可用 openagentx agent status 查看已登记的 Agent。\n"
+    },
+    {
+      "cmd": [
+        "strace",
+        "-f",
+        "-e",
+        "trace=%file",
+        "$VALIDATION/openagentx",
+        "status"
+      ],
+      "exit": 0,
+      "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"$FIXTURE/profile/run/openagentx.sock\"  已连接\nCLI 登录  有效至 2026-12-31T15:49:20+08:00\nWorker  登记 Agent 1 个  offline 1\n",
+      "stderr": ""
+    }
+  ],
+  "invariants": {
+    "business_tables_unchanged": true,
+    "no_worker_or_model_started": true,
+    "empty_profiles_not_created": true,
+    "top_status_missing_credential_no_lock": true,
+    "top_status_valid_credential_no_lock": true,
+    "top_status_revoked_credential_preserved": true,
+    "disconnected_credentials_preserved": true,
+    "explicit_quoted_paths_roundtrip": true,
+    "isolated_daemons_stopped": true
+  },
+  "limits": [
+    "角色/scope 不足使用协议响应夹具。真实正式 Login 给所有支持角色赋予 console.read，当前公开接口无法自然签发可认证但缺少该 scope 的 Token。",
+    "未测试生产部署、服务重启、真实 Worker/runtime 或模型任务；本批仅 CLI 状态与失败分类。",
+    "只读指不修改业务与本地凭据；真实认证服务仍按既有机制更新 token last_used。",
+    "初始 Agent/manifest/worker 配置由隔离 fixture 准备；未启动任何 Worker。"
+  ]
+}

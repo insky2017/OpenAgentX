@@ -1,6 +1,8 @@
 # 托管领域 Agent：终端工作与自动咨询
 
-本指南适用于由 OAX Worker 执行的 Codex Agent。当前安装 `886ba7f` / schema v5；原 Rhythm / Pay 已按用户授权保留原 thread 迁入托管，真实只读咨询、完整答复与自动续办 PASS，见[当前交付](../reports/validation/2026-10-03-rhythm-pay-managed/DELIVERY.md)、[独立核查](../reports/validation/2026-10-03-rhythm-pay-managed/evidence/independent-review.json)及[日用与切换实录](rhythm-pay-managed-handoff.md)。此前独立身份验证见[历史交付](../reports/validation/2026-10-03-managed-collaboration/DELIVERY.md)。其他 Desktop 会话仍须先确认旧宿主释放，不直接抢占。
+由 OAX Worker 托管的 Agent 可运行 `openagentx collaborate instructions --agent <id>`，取得当前身份可用的咨询命令。仍在原 Desktop 或 CLI 中工作的 Agent 用 `openagentx external inbox --agent <id>` 收信。[原宿主收信与答复](external-session-entry.md)
+
+Rhythm 和 Pay 的托管迁移使用 `886ba7f` / schema v5，保留原 thread。迁移其他 Desktop 会话时，先确认旧宿主已释放。迁移时的只读咨询、完整答复与自动续办见[交付](../reports/validation/2026-10-03-rhythm-pay-managed/DELIVERY.md)、[独立核查](../reports/validation/2026-10-03-rhythm-pay-managed/evidence/independent-review.json)及[日用与切换实录](rhythm-pay-managed-handoff.md)。此前独立身份验证见[历史交付](../reports/validation/2026-10-03-managed-collaboration/DELIVERY.md)。
 
 ## 使用者看到什么
 

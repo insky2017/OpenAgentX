@@ -1,0 +1,9 @@
+{
+  "sha256": {
+    "acceptance.json": "51c5e2c478fda682348da0c048785de7e20cfc9e321683b2451316278e1ebda6",
+    "build.json": "c92ac45fb3b6b25f71c654471e1aea6ebf7704d20f0b33ba616367db4aac560c",
+    "go-tests.log": "b3b9684ad41242a0bcff1e53c081a5f26bf19085c1e062ef0cd689d5cd095f61",
+    "installation.json": "b4fcd2d2de2273b805517904d1937d7f42292dd2ed881a8b3abd2beaba89a632",
+    "readonly.json": "4a82a691a7c5bbb7e18447cfc9ec0807034c0fa31dce91e9f252fe117f2a9e55"
+  }
+}

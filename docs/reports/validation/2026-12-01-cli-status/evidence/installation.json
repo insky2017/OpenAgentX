@@ -1,0 +1,99 @@
+{
+  "installed_at_utc": "2026-12-01T07:53:17+00:00",
+  "installation": "atomic CLI replacement",
+  "before_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "after_sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+  "mode": "0o755",
+  "service_units_before": {
+    "openagentx-worker@identity-service.service": {
+      "MainPID": "1755610",
+      "ExecMainStartTimestampMonotonic": "5009664725467",
+      "ActiveState": "active",
+      "InvocationID": "ff78752773b64b188906d4f013ec6e57"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "MainPID": "1756205",
+      "ExecMainStartTimestampMonotonic": "5009668239499",
+      "ActiveState": "active",
+      "InvocationID": "ca2e678f96e844e6b55b715f7b5dfbce"
+    },
+    "openagentx-worker@openagentx.service": {
+      "MainPID": "1756890",
+      "ExecMainStartTimestampMonotonic": "5009671483363",
+      "ActiveState": "active",
+      "InvocationID": "798c288ebde4425daf77a6024c18c802"
+    },
+    "openagentx-worker@pay-service.service": {
+      "MainPID": "1757059",
+      "ExecMainStartTimestampMonotonic": "5009671979296",
+      "ActiveState": "active",
+      "InvocationID": "d70d09c124174f808ddc0d5b9ed54739"
+    },
+    "openagentx-worker@rhythm.service": {
+      "MainPID": "1756300",
+      "ExecMainStartTimestampMonotonic": "5009669231450",
+      "ActiveState": "active",
+      "InvocationID": "a391fc20db89416eb5d78b3ed6fc32e8"
+    },
+    "openagentx.service": {
+      "MainPID": "189741",
+      "ExecMainStartTimestampMonotonic": "590587346362",
+      "ActiveState": "active",
+      "InvocationID": "c14a5811d9e047a3a2e3f5ef3753036e"
+    }
+  },
+  "service_units_after": {
+    "openagentx-worker@identity-service.service": {
+      "MainPID": "1755610",
+      "ExecMainStartTimestampMonotonic": "5009664725467",
+      "ActiveState": "active",
+      "InvocationID": "ff78752773b64b188906d4f013ec6e57"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "MainPID": "1756205",
+      "ExecMainStartTimestampMonotonic": "5009668239499",
+      "ActiveState": "active",
+      "InvocationID": "ca2e678f96e844e6b55b715f7b5dfbce"
+    },
+    "openagentx-worker@openagentx.service": {
+      "MainPID": "1756890",
+      "ExecMainStartTimestampMonotonic": "5009671483363",
+      "ActiveState": "active",
+      "InvocationID": "798c288ebde4425daf77a6024c18c802"
+    },
+    "openagentx-worker@pay-service.service": {
+      "MainPID": "1757059",
+      "ExecMainStartTimestampMonotonic": "5009671979296",
+      "ActiveState": "active",
+      "InvocationID": "d70d09c124174f808ddc0d5b9ed54739"
+    },
+    "openagentx-worker@rhythm.service": {
+      "MainPID": "1756300",
+      "ExecMainStartTimestampMonotonic": "5009669231450",
+      "ActiveState": "active",
+      "InvocationID": "a391fc20db89416eb5d78b3ed6fc32e8"
+    },
+    "openagentx.service": {
+      "MainPID": "189741",
+      "ExecMainStartTimestampMonotonic": "590587346362",
+      "ActiveState": "active",
+      "InvocationID": "c14a5811d9e047a3a2e3f5ef3753036e"
+    }
+  },
+  "default_profile_credential_files_before": {
+    "exists": false,
+    "lock_exists": true
+  },
+  "default_profile_credential_files_after": {
+    "exists": false,
+    "lock_exists": true
+  },
+  "live_status": {
+    "exit": 1,
+    "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"~/.openagentx/run/openagentx.sock\"  已连接\nWorker  未知",
+    "stderr": "CLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login"
+  },
+  "help_exit": 0,
+  "unsupported_new_session_exit": 2,
+  "git_main_candidate_installed": false
+}

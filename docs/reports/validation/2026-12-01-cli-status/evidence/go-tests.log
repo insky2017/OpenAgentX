@@ -1,0 +1,82 @@
+go-main.log
+?   	openagentx/internal/api/external	[no test files]
+ok  	openagentx/cmd/openagentx	0.730s
+ok  	openagentx/internal/api	0.006s
+ok  	openagentx/internal/api/admin	1.550s
+ok  	openagentx/internal/api/auth	1.508s
+?   	openagentx/internal/runtime/conformance	[no test files]
+?   	openagentx/internal/runtime/descriptors	[no test files]
+?   	openagentx/internal/runtime/fake	[no test files]
+?   	openagentx/internal/runtime/registry	[no test files]
+ok  	openagentx/internal/api/console	9.347s
+ok  	openagentx/internal/api/panel	31.710s
+ok  	openagentx/internal/api/workerapi	0.012s
+ok  	openagentx/internal/auth	0.752s
+ok  	openagentx/internal/auth/cli	8.817s
+ok  	openagentx/internal/auth/web	2.117s
+ok  	openagentx/internal/cli/admin	3.002s
+--- FAIL: TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident (33.55s)
+    workflow_integration_test.go:295: review detail did not refresh
+FAIL
+FAIL	openagentx/internal/cli/console	38.920s
+ok  	openagentx/internal/cli/external	0.017s
+ok  	openagentx/internal/cli/fleet	20.843s
+ok  	openagentx/internal/cli/overview	2.208s
+ok  	openagentx/internal/cli/worker	2.584s
+ok  	openagentx/internal/client/console	(cached)
+ok  	openagentx/internal/client/worker	0.020s
+ok  	openagentx/internal/consolemodel	0.523s
+ok  	openagentx/internal/controlplane	13.964s
+ok  	openagentx/internal/credentialstore	(cached)
+ok  	openagentx/internal/domain	0.007s
+ok  	openagentx/internal/fleet	28.853s
+ok  	openagentx/internal/localprofile	0.019s
+ok  	openagentx/internal/nativebridge	0.406s
+ok  	openagentx/internal/network/secretstore	0.626s
+ok  	openagentx/internal/persistence/sqlite	38.420s
+ok  	openagentx/internal/persistence/sqlite/migrations	18.372s
+ok  	openagentx/internal/runtime	0.016s
+ok  	openagentx/internal/runtime/acp	0.195s
+ok  	openagentx/internal/runtime/agy	10.871s
+ok  	openagentx/internal/runtime/codebuddy	2.294s
+ok  	openagentx/internal/runtime/codex	5.742s
+ok  	openagentx/internal/runtime/network	0.611s
+ok  	openagentx/internal/runtime/spec	0.033s
+ok  	openagentx/internal/safeoutput	0.275s
+ok  	openagentx/internal/testkit	0.578s
+ok  	openagentx/internal/transport/remotehttps	0.470s
+ok  	openagentx/internal/transport/unixhttp	0.071s
+ok  	openagentx/internal/worker	2.901s
+FAIL
+
+go-console-recheck.log
+--- FAIL: TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident (30.65s)
+    workflow_integration_test.go:295: review detail did not refresh
+FAIL
+FAIL	openagentx/internal/cli/console	30.661s
+FAIL
+
+go-baseline-console.log
+--- FAIL: TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident (32.43s)
+    workflow_integration_test.go:295: review detail did not refresh
+FAIL
+FAIL	openagentx/internal/cli/console	32.443s
+FAIL
+
+go-console-others.log
+ok  	openagentx/internal/cli/console	3.635s
+
+go-main-focused.log
+ok  	openagentx/internal/cli/fleet	15.961s
+ok  	openagentx/internal/client/console	(cached)
+ok  	openagentx/internal/credentialstore	(cached)
+ok  	openagentx/cmd/openagentx	(cached)
+
+go-v6-final.log
+ok  	openagentx/internal/cli/fleet	16.011s
+ok  	openagentx/internal/client/console	(cached)
+ok  	openagentx/internal/credentialstore	(cached)
+ok  	openagentx/cmd/openagentx	(cached)
+
+./scripts/check-legacy-control-paths.sh --release
+Legacy control-path release check passed.

@@ -1,5 +1,7 @@
 # 同一 Agent 交接到新 thread
 
+`main` 自 `e644511` 起包含此命令。当前宿主的 CLI 和服务尚未部署新会话协议。本机可用 `openagentx agent --help` 核对 CLI 入口，真正交接还需 daemon 与目标 Worker 均支持该协议。[源码交付与部署范围](../reports/validation/2026-10-07-session-handoff/DELIVERY.md)
+
 `agent new-session` 保留稳定 Agent ID、角色、工作目录、模型偏好和协作对象，创建全新的 Codex thread。旧 thread 及其任务记录保留。它适合长会话收口后的接班；首次加入 OAX 仍用 `$oax-join`。
 
 ## 使用

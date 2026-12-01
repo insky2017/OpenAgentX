@@ -10,7 +10,7 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 | 手机或远程查询、派发任务 | `oaxctl` | [远程客户端](docs/operations/oaxctl.md) |
 | 宿主授权维护与跨重启核验 | `oaxops` | [宿主运维](docs/operations/oaxops.md) |
 
-客户端开发参见 [HTTP 接口契约](docs/api/http-client.md)。
+本机排障先运行 `openagentx status`。交互查看各 Agent 的任务和阻塞原因用 `openagentx overview`。客户端开发参见 [HTTP 接口契约](docs/api/http-client.md)。
 
 ## 架构
 
@@ -42,6 +42,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 聚焦长期 Domain Agent、跨 Agent 协作、等待唤醒与结果交付。
 新增 [Buzz 研究与八项目对照](docs/reports/assessment/2026-09-26-buzz/README.md)，
 比较人机协作工作区、Relay/执行 Harness、就绪与停止反馈，以及平台复杂度。
+新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
 
 ```text
 OpenAgentX daemon
@@ -193,11 +194,10 @@ openagentx fleet force-stop --confirm-force-stop --confirm-active-run-uncertain
 
 ## 数据与发布
 
-目标 schema 版本由 daemon 严格校验；旧数据库不会在线迁移或兼容运行。正式发布只提供 `openagentx` 命令、OpenAgentX socket、数据库和环境变量命名。发布前执行：
+daemon 打开数据库时会初始化空库，或迁移支持的旧 schema。升级前按[安装指南](docs/operations/openagentx-user-install-guide.md)备份数据库。发布前运行以下检查。
 
 ```bash
 ./scripts/check-legacy-control-paths.sh --release
-python3 scripts/check_docs.py
 ```
 
 ADR-001 的分阶段实机验收入口见 [ADR-001 测试计划](docs/plans/2026-08-30-openagentx-adr-001-test-plan.md)。测试按 T01-T10 顺序执行，失败关卡修复并重测后才能继续。

@@ -13,17 +13,12 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
   termux-fix-shebang "$HOME/.local/bin/oaxctl"
 fi
 
-oaxctl_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/oaxctl"
-mkdir -p "$oaxctl_config_dir"
-cat > "$oaxctl_config_dir/config.json" <<'JSON'
-{"url": "https://agentx.oneaxe.cn", "username": "owner"}
-JSON
-oaxctl login
+OAXCTL_USER=owner oaxctl login
 ```
 
-上述配置创建仅用于首次使用；已有配置直接编辑。将 PATH 那一行加入自己的 `~/.bashrc` 或 `~/.zshrc`，新终端即可使用。
+将 `owner` 换成你的账号，按提示输入密码。默认服务为 `https://agentx.oneaxe.cn`。自建服务请先 `export OAXCTL_URL=https://你的服务域名`，后续命令也使用同一地址。将 PATH 配置加入自己的 `~/.bashrc` 或 `~/.zshrc` 后，新终端即可使用。
 
-密码在登录提示中输入，不写入配置或命令参数；自动化可用受控环境变量 `OAXCTL_PASSWORD`。`OAXCTL_URL`、`OAXCTL_USER` 覆盖配置，`OAXCTL_UA` 自定义 User-Agent。会话自动保存于 `${XDG_STATE_HOME:-$HOME/.local/state}/oaxctl/`，目录 0700、文件 0600。
+要记住服务和用户名，可在 `${XDG_CONFIG_HOME:-$HOME/.config}/oaxctl/config.json` 保存 `{"url":"https://agentx.oneaxe.cn","username":"owner"}`。`OAXCTL_URL`、`OAXCTL_USER` 优先于文件配置。自动化可经受控环境传入 `OAXCTL_PASSWORD`，自定义 User-Agent 用 `OAXCTL_UA`。会话保存在 `${XDG_STATE_HOME:-$HOME/.local/state}/oaxctl/`，目录权限为 0700，文件为 0600。
 
 ## 常用命令
 

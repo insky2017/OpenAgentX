@@ -1,0 +1,29 @@
+{
+  "main_product_commit": "eceeee32fd4baf79075ebc76c83bdb4c535b19db",
+  "main_sha256": "d284112293cd6441927d62d00deb3894d433097df65ce8a11d69695c82299c57",
+  "installed_candidate_sha256": "5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf",
+  "installed_baseline_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "previous_source_base": "5e82727a7b7e88192417faa4d209ab244b2a4e31",
+  "previous_title_patch_sha256": "5acd18583e73dafcd4ec9d9630de65237223c9ce009358706727c27d8efea80f",
+  "previous_inputs_verified": 322,
+  "candidate_inputs": 324,
+  "build_command": "go build -trimpath -buildvcs=false -o openagentx ./cmd/openagentx",
+  "go_version": "go version go1.22.4 linux/amd64",
+  "changed_candidate_inputs": {
+    "cmd/openagentx/main.go": "2c2adb7c58039926a672b08c9746c0d1fa77c9f9c9a0d87815878c48f04be672",
+    "internal/cli/fleet/agent.go": "c51d35698a2ad51135a8202ae26e647e7c7655edb3c39e149494ab2394ee392a",
+    "internal/cli/fleet/agent_remove.go": "a012a2c447ed5466fdb5bb43da5163739866b14acb1428f33355c7ab6a763b64",
+    "internal/cli/fleet/agent_resume_identity.go": "9addfbec3a3b1ccbb507bf27e78131dff6ab7bb51c80ec1a1e7d3db868575d97",
+    "internal/cli/fleet/agent_resume_identity_test.go": "b6973eed022771cac473be99ea460e18cf1cc111b9775e60684a946c620da426",
+    "internal/cli/fleet/command.go": "c96e828d083d2438428a552e3240d4bd653f83fa7018823a38d6484e6f2cca20",
+    "internal/cli/fleet/command_test.go": "fa181f5bea376156034f2ec898747c3f7bdbd20edc02c5e910680a4994b0591b",
+    "internal/cli/fleet/session_errors.go": "8a259b83d269caac4fc6dd3faf4083799654db63e1e0acaf19c09de2448a4809",
+    "internal/cli/fleet/status.go": "133324cbca3795223db20ced4d952e9e7c84e6b1f4ff3cddd50e93d465e043d0",
+    "internal/client/console/client.go": "fae164bc8e364b83435add72e9f52ae686db67049eb7e8e0d1e04b3979bf6521",
+    "internal/client/console/client_test.go": "4d05071aa6a2af011a2796163edbd084d4909d6ba548549838617b46bfbc3b71",
+    "internal/credentialstore/store.go": "0990e5482a73b4a8af10aaac657a08e9f14389e3dfeec12f5407d9164042a842"
+  },
+  "unchanged_migrations_go_sha256": "e70de3123dc8eb9352706f23e4c3d6cfd54780eeed68f600b6c6f2b9731d9f7b",
+  "baseline_schema": 6,
+  "source_derivation": "以十月标题修复的已安装源码为基线，应用本次共有文件变更。跳过只在 main 提供的 agent_session.go，并在 agent.go 中保留 v6 的命令集合。其余源码和模块文件逐项匹配旧清单。"
+}

@@ -306,7 +306,6 @@ openagentx agent apply --file /absolute/path/to/identity.yaml
 systemctl --user daemon-reload
 systemctl --user enable --now openagentx.service
 systemctl --user status openagentx.service --no-pager
-openagentx schema verify
 curl --fail --silent --show-error \
   http://127.0.0.1:18100/api/observe/v1/health
 ```
@@ -517,14 +516,17 @@ openagentx fleet workspace --respawn-dead
 
 ## 7. 日常使用
 
-daemon 已启用时，日常恢复 Worker 和 Console：
+daemon 已启用时，按需要选择一条命令。
 
-```bash
-openagentx fleet workspace --respawn-dead
-openagentx fleet up
-openagentx fleet status
-tmux attach-session -t OAX
-```
+| 场景 | 命令 |
+| --- | --- |
+| 查看本机服务、登录及 Worker 状态 | `openagentx status` |
+| 查看 Agent 的当前任务和阻塞原因 | `openagentx overview` |
+| 重新进入已有 Codex Agent 的原生终端 | `openagentx agent open <agent-id> --native` |
+| 恢复一个已暂停的 Worker 并等待就绪 | `openagentx agent resume <agent-id> --no-open` |
+| 启动 Fleet 中所有启用的 Worker | `openagentx fleet up` |
+
+若仅断开 tmux 客户端，用 `tmux attach-session -t OAX` 回到现有窗口。
 
 关闭 tmux client、window、session、SSH 或 Console 不影响 user-systemd Worker。普通停止必须使用
 持久化 graceful drain-and-stop：
@@ -575,13 +577,15 @@ install -m 0644 deploy/systemd/openagentx-user.service \
 install -m 0644 deploy/systemd/openagentx-worker-user@.service \
   ~/.config/systemd/user/openagentx-worker@.service
 systemctl --user daemon-reload
+openagentx schema verify
 systemctl --user start openagentx.service
 
-openagentx schema verify
 openagentx fleet workspace --respawn-dead
 openagentx fleet up
 openagentx fleet status
 ```
+
+`schema verify` 会初始化空数据库，或对支持的旧 schema 执行迁移。升级时在备份完成、daemon 停止后执行。
 
 更新后重复 daemon health、运行二进制摘要和 `fleet status` 验证。若 CLI credential 已过期、被撤销或
 installation 不匹配，先运行 `openagentx console login`；不要把 Token 放入命令参数。
@@ -625,11 +629,14 @@ systemctl --user status openagentx.service --no-pager
 
 ## 10. 排查入口
 
+先运行 `openagentx status`。它显示本机用户服务和所选 socket 的实际连接结果，登录有效后按控制面汇总 Worker 状态。无法读取 Worker 时显示“未知”，并给出下一步。读回成功返回 0，诊断未完成返回 1，参数错误返回 2。自定义实例可指定 `--socket` 和 `--credentials`。
+
+按故障选择日志或详细状态。
+
 ```bash
 systemctl --user status openagentx.service --no-pager
 journalctl --user -u openagentx.service -n 100 --no-pager
 journalctl --user -u openagentx-worker@quote-service.service -n 100 --no-pager
-openagentx schema verify
 openagentx fleet status
 loginctl show-user "$(id -un)" -p Linger
 ```

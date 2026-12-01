@@ -12,6 +12,8 @@
 
 ## 当前实施约定（2026-10-03）
 
+- **2026-12-01 本机状态诊断**　正式 CLI 已在十月标题修复的 schema v6 基线上更新为 SHA `5e012cf8b626de47925a15e90c81d200fbea98cccfdc564d581f3453d51155cf`。原服务进程继续运行，新会话协议仍待部署。详见[状态命令与安装核验](docs/reports/validation/2026-12-01-cli-status/DELIVERY.md)。
+
 - **2026-10-13 原生 pane 身份标题修复**：六域顶栏已更新为 `OAX · <agentID> · Codex 原生终端`，Fleet 创建及原生重开入口统一。仅安装 `5e82727` 基线加标题补丁的 CLI（SHA `b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da`），不含未部署的新会话功能；七服务、六 thread/pane 及普通窗口保持，无重启。见[本批交付](docs/reports/validation/2026-10-13-pane-agent-label/DELIVERY.md)。
 
 - **2026-10-07 新会话交接源码交付（未部署）**：产品 `e644511` 新增 `agent new-session`，默认只读预览，显式原 thread/版本及交接资料初始化新 thread，成功后原子发布活动会话与 managed 协作上下文；身份、职责、目录、模型、peer 和旧历史保留。隔离真实 Codex/原生 PTY 共 6 Run 验证预览/busy/幂等/旧 view 拒绝、nonce 继承、协作及 Worker 重启后继续新 thread，已通过；全仓 Go 检查通过。工件 SHA `d3dd1a32311badf5f053fdee2305c49bb84f6cd4138a01fa7810e9cedac241a1` 未安装，不因合入源码切换业务 thread；schema v7 只在隔离环境验证。Overview 用户已确认是多 pane，并非退出，本批不改。详见[交付与边界](docs/reports/validation/2026-10-07-session-handoff/DELIVERY.md)和[操作入口](docs/operations/agent-new-session.md)。
