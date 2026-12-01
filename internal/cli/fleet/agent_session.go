@@ -119,7 +119,7 @@ func agentNewSession(args []string, deps Dependencies) error {
 	}
 	base, _, err := authenticateFleetClient(ctx, paths, role, scope, deps)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s", sessionError(err, paths.socket, paths.credentials))
 	}
 	client, ok := base.(sessionClient)
 	if !ok {

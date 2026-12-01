@@ -200,12 +200,12 @@ func Execute(args []string, deps Dependencies) int {
 	}
 	client, session, err := authenticateFleetClient(ctx, paths, requiredRole, requiredScope, deps)
 	if err != nil {
-		fmt.Fprintf(deps.Err, "Fleet CLI session failed: %v; run openagentx console login\n", safeAuthError(err))
+		fmt.Fprintf(deps.Err, "Fleet：%s\n", sessionError(err, paths.socket, paths.credentials))
 		return 1
 	}
 	options, err := client.ListAgentOptions(ctx)
 	if err != nil {
-		fmt.Fprintf(deps.Err, "Fleet Agent list failed: %v\n", safeAuthError(err))
+		fmt.Fprintf(deps.Err, "Fleet Agent 列表：%s\n", sessionError(err, paths.socket, paths.credentials))
 		return 1
 	}
 	optionMap, err := validateAgentOptions(options)
@@ -428,36 +428,46 @@ func authenticateFleetClient(ctx context.Context, paths fleetPaths, role domain.
 	}
 	store, err := deps.NewCredentialStore(paths.credentials)
 	if err != nil {
-		return nil, openapi.CLISessionResponse{}, err
+		return nil, openapi.CLISessionResponse{}, &credentialReadError{err: err}
 	}
 	credential, err := store.Load(paths.socket, probe.InstallationID, "")
 	if err != nil {
-		return nil, openapi.CLISessionResponse{}, err
+		return nil, openapi.CLISessionResponse{}, &credentialReadError{err: err}
 	}
-	if !deps.Now().UTC().Before(credential.AbsoluteExpires.UTC()) {
-		_, _ = store.Delete(credential)
-		return nil, openapi.CLISessionResponse{}, fmt.Errorf("stored CLI credential is expired")
-	}
-	if err := client.UseCredential(ctx, credential.InstallationID, credential.Token); err != nil {
-		return nil, openapi.CLISessionResponse{}, err
-	}
-	session, err := client.Session(ctx)
+	session, err := verifyFleetSession(ctx, client, credential, role, scope, deps.Now)
 	if err != nil {
 		var apiErr *consoleclient.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == 401 && apiErr.Code == openapi.ErrorCLIUnauthenticated {
+		var sessionErr *sessionRequestError
+		if errors.Is(err, errCredentialExpired) || (errors.As(err, &sessionErr) && errors.As(err, &apiErr) && apiErr.StatusCode == 401 && apiErr.Code == openapi.ErrorCLIUnauthenticated) {
 			_, _ = store.Delete(credential)
 		}
 		return nil, openapi.CLISessionResponse{}, err
 	}
+	return client, session, nil
+}
+
+// verifyFleetSession checks the stored identity and required permissions without
+// changing the credential store or retrying any request.
+func verifyFleetSession(ctx context.Context, client consoleClient, credential credentialstore.Credential, role domain.WebRole, scope domain.CLIScope, now func() time.Time) (openapi.CLISessionResponse, error) {
+	if !now().UTC().Before(credential.AbsoluteExpires.UTC()) {
+		return openapi.CLISessionResponse{}, errCredentialExpired
+	}
+	if err := client.UseCredential(ctx, credential.InstallationID, credential.Token); err != nil {
+		return openapi.CLISessionResponse{}, err
+	}
+	session, err := client.Session(ctx)
+	if err != nil {
+		return openapi.CLISessionResponse{}, &sessionRequestError{err: err}
+	}
 	if session.InstallationID != credential.InstallationID || session.Principal.TokenID != credential.TokenID ||
 		session.Principal.Username != credential.Username || !session.AbsoluteExpiresAt.Equal(credential.AbsoluteExpires) ||
-		!deps.Now().UTC().Before(session.AbsoluteExpiresAt.UTC()) {
-		return nil, openapi.CLISessionResponse{}, fmt.Errorf("server CLI session does not match stored credential")
+		!now().UTC().Before(session.AbsoluteExpiresAt.UTC()) {
+		return openapi.CLISessionResponse{}, errSessionMismatch
 	}
 	if !roleAllowed(session.Principal.Roles, role) || !contains(session.Principal.Scopes, string(scope)) {
-		return nil, openapi.CLISessionResponse{}, fmt.Errorf("CLI session lacks required role %s and scope %s", role, scope)
+		return openapi.CLISessionResponse{}, &sessionPermissionError{role: role, scope: scope}
 	}
-	return client, session, nil
+	return session, nil
 }
 
 func roleAllowed(roles []string, required domain.WebRole) bool {

@@ -38,7 +38,7 @@ func verifyRegisteredResume(ctx context.Context, o agentOptions, deps Dependenci
 	}
 	client, session, err := authenticateFleetClient(ctx, o.paths, domain.WebRoleOwner, domain.CLIScopeFleetLifecycle, deps)
 	if err != nil {
-		return false, fmt.Errorf("registered Agent resume requires owner/fleet.lifecycle authentication: %s", safeAuthError(err))
+		return false, fmt.Errorf("%s", sessionError(err, o.paths.socket, o.paths.credentials))
 	}
 	installation, err := repo.InstallationID(ctx)
 	if err != nil {

@@ -35,6 +35,11 @@ type APIError struct {
 	Message    string
 }
 
+var (
+	ErrInvalidSocket      = errors.New("Console socket path is not a Unix socket")
+	ErrCredentialMismatch = errors.New("Console installation identity does not match the stored credential")
+)
+
 type terminalFollowError struct{ err error }
 
 type ConnectionState string
@@ -68,13 +73,13 @@ func NewUnixClient(socketPath string) (*Client, error) {
 	}
 	info, err := os.Stat(socketPath)
 	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("Console socket does not exist: %s", socketPath)
+		return nil, fmt.Errorf("Console socket does not exist: %w", err)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("inspect Console socket: %w", err)
 	}
 	if info.Mode()&os.ModeSocket == 0 {
-		return nil, fmt.Errorf("Console socket path is not a Unix socket: %s", socketPath)
+		return nil, fmt.Errorf("%w: %s", ErrInvalidSocket, socketPath)
 	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
@@ -119,7 +124,7 @@ func (c *Client) UseCredential(ctx context.Context, installationID, token string
 		return err
 	}
 	if strings.TrimSpace(installationID) == "" || probe.InstallationID != installationID {
-		return fmt.Errorf("Console installation identity does not match the stored credential")
+		return ErrCredentialMismatch
 	}
 	if strings.TrimSpace(token) == "" {
 		return fmt.Errorf("Console credential token is empty")

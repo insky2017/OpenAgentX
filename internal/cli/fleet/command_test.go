@@ -3,14 +3,19 @@ package fleet
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -852,6 +857,223 @@ func TestFleetAuthenticationChecksRoleScopeExpiryAndDeletesOnlyUnauthenticated(t
 				t.Fatalf("deleted=%d", len(store.deleted))
 			}
 		})
+	}
+}
+
+// Exercise the actual Unix HTTP client and secure credential store. These are
+// local protocol integration cases; they do not claim a running daemon E2E.
+func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
+	for _, entry := range []struct {
+		name    string
+		execute func([]string, Dependencies) int
+	}{{"agent", ExecuteAgent}, {"fleet", Execute}, {"top", func(args []string, deps Dependencies) int {
+		return ExecuteStatus(args[1:], deps)
+	}}} {
+		for _, tc := range []struct {
+			name, want string
+			login      bool
+		}{
+			{"missing-socket", "无法连接控制面", false},
+			{"refused-socket", "无法连接控制面", false},
+			{"missing-credential", "尚未保存", true},
+			{"missing-default-credential", "尚未保存", true},
+			{"socket-permission", "无权限访问控制面 socket", false},
+			{"credential-permission", "本地 CLI 凭据", false},
+			{"expired", "已过期", true},
+			{"unsafe-file", "本地 CLI 凭据", false},
+			{"bad-document", "本地 CLI 凭据", false},
+			{"unauthenticated", "HTTP 401", true},
+			{"forbidden", "HTTP 403", false},
+			{"role", "缺少所需角色", false},
+			{"server-error", "HTTP 500", false},
+			{"invalid-response", "尚不能判定", false},
+			{"late-forbidden", "HTTP 403", false},
+		} {
+			t.Run(entry.name+"/"+tc.name, func(t *testing.T) {
+				// UDS addresses have a small platform limit; keep the path short.
+				root, err := os.MkdirTemp("", "oax-diag-")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer os.RemoveAll(root)
+				socket := filepath.Join(root, "control.sock")
+				credentials := filepath.Join(root, "credentials 'custom'.json")
+				now := time.Now().UTC().Truncate(time.Second)
+				credential := credentialstore.Credential{SocketPath: socket, InstallationID: "install-1", Username: "owner", TokenID: "token-1", Token: base64.RawURLEncoding.EncodeToString([]byte("private-fixture-token-material-1234567890")), AbsoluteExpires: now.Add(time.Hour)}
+				if tc.name == "expired" {
+					credential.AbsoluteExpires = now.Add(-time.Hour)
+				}
+				if tc.name != "missing-credential" && tc.name != "missing-default-credential" {
+					store, err := credentialstore.New(credentials, credentialstore.Options{})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := store.Save(credential); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.name == "credential-permission" {
+					if os.Geteuid() == 0 {
+						t.Skip("root bypasses file access permissions")
+					}
+					if err := os.Chmod(credentials, 0000); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.name == "unsafe-file" {
+					if err := os.Chmod(credentials, 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.name == "bad-document" {
+					if err := os.WriteFile(credentials, []byte("private-invalid-document"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var mu sync.Mutex
+				requests := make(map[string]int)
+				if tc.name != "missing-socket" {
+					listener, err := net.Listen("unix", socket)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if tc.name == "refused-socket" {
+						listener.(*net.UnixListener).SetUnlinkOnClose(false)
+						if err := listener.Close(); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+							mu.Lock()
+							requests[r.Method+" "+r.URL.Path]++
+							mu.Unlock()
+							if r.Method != http.MethodGet {
+								t.Errorf("unexpected mutation %s %s", r.Method, r.URL.Path)
+								w.WriteHeader(500)
+								return
+							}
+							if r.URL.Path == openapi.CLIInstallationProbePath {
+								json.NewEncoder(w).Encode(openapi.CLIInstallationResponse{InstallationID: "install-1"})
+								return
+							}
+							if r.Header.Get("Authorization") != "Bearer "+credential.Token {
+								t.Error("credential not sent to expected control plane")
+							}
+							if r.URL.Path == openapi.CLIAuthSessionPath && tc.name != "late-forbidden" {
+								switch tc.name {
+								case "unauthenticated":
+									w.WriteHeader(401)
+								case "forbidden":
+									w.WriteHeader(403)
+								case "server-error":
+									w.WriteHeader(500)
+								case "invalid-response":
+									fmt.Fprint(w, "private-invalid-response")
+									return
+								default:
+									session := ownerConsole(now).session
+									if tc.name == "role" {
+										session.Principal.Roles = nil
+									}
+									json.NewEncoder(w).Encode(session)
+									return
+								}
+								fmt.Fprint(w, `{"code":"private-server-code","message":"private-server-message"}`)
+								return
+							}
+							if r.URL.Path == openapi.CLIAuthSessionPath {
+								json.NewEncoder(w).Encode(ownerConsole(now).session)
+								return
+							}
+							w.WriteHeader(403)
+							fmt.Fprint(w, "private-response-body")
+						})}
+						go server.Serve(listener)
+						defer server.Close()
+						if tc.name == "socket-permission" {
+							if os.Geteuid() == 0 {
+								t.Skip("root bypasses socket access permissions")
+							}
+							if err := os.Chmod(socket, 0000); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+				}
+				var out, stderr bytes.Buffer
+				deps := DefaultDependencies()
+				deps.Out, deps.Err = &out, &stderr
+				deps.Now = func() time.Time { return now }
+				deps.RunSystemctl = func(_ context.Context, args ...string) (string, error) {
+					if entry.name != "top" || strings.Join(args, " ") != "--user show openagentx.service --property=ActiveState --value" {
+						t.Fatalf("unexpected systemctl invocation: %v", args)
+					}
+					return "active", nil
+				}
+				if tc.name == "missing-default-credential" {
+					t.Setenv("OPENAGENTX_SOCKET_PATH", socket)
+					t.Setenv("OPENAGENTX_CREDENTIALS_PATH", credentials)
+				}
+				code := entry.execute([]string{"status", "--socket", socket, "--credentials", credentials}, deps)
+				if code != 1 || !strings.Contains(stderr.String(), tc.want) {
+					t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), stderr.String())
+				}
+				if entry.name == "top" {
+					if !strings.Contains(out.String(), "Worker  未知") {
+						t.Fatalf("missing partial diagnostic: %q", out.String())
+					}
+					switch tc.name {
+					case "missing-credential", "missing-default-credential":
+						if _, err := os.Lstat(credentials + ".lock"); !errors.Is(err, os.ErrNotExist) {
+							t.Fatal("read-only status created a credential lock")
+						}
+					case "expired", "unauthenticated":
+						if _, err := os.Lstat(credentials); err != nil {
+							t.Fatalf("read-only status changed credential state: %v", err)
+						}
+					}
+				} else if out.Len() != 0 {
+					t.Fatalf("unexpected status output: %q", out.String())
+				}
+				if got := strings.Count(stderr.String(), "openagentx console login"); (got == 1) != tc.login || got > 1 {
+					t.Fatalf("unexpected login advice: %s", stderr.String())
+				}
+				if tc.name == "missing-default-credential" && strings.Contains(stderr.String(), "--socket") {
+					t.Fatalf("default command unnecessarily expanded: %s", stderr.String())
+				}
+				if tc.login && tc.name != "missing-default-credential" && (!strings.Contains(stderr.String(), "--socket "+quoteLoginPath(socket)) || !strings.Contains(stderr.String(), "--credentials "+quoteLoginPath(credentials))) {
+					t.Fatalf("custom profile lost: %s", stderr.String())
+				}
+				if strings.Contains(stderr.String(), "private-") || strings.Contains(stderr.String(), credential.Token) {
+					t.Fatalf("private diagnostic leaked: %s", stderr.String())
+				}
+				switch tc.name {
+				case "missing-socket", "refused-socket", "socket-permission":
+					if !strings.Contains(stderr.String(), "ls -ld -- "+quoteLoginPath(socket)) {
+						t.Fatalf("missing socket inspection command: %s", stderr.String())
+					}
+				case "role":
+					if !strings.Contains(stderr.String(), "role: viewer，scope: console.read") {
+						t.Fatalf("missing required permission: %s", stderr.String())
+					}
+				case "server-error", "invalid-response":
+					if !strings.Contains(stderr.String(), "journalctl --user -u openagentx.service -n 50 --no-pager") {
+						t.Fatalf("missing log command: %s", stderr.String())
+					}
+				case "unsafe-file", "credential-permission", "bad-document":
+					if !strings.Contains(stderr.String(), "ls -ld -- "+quoteLoginPath(root)+" "+quoteLoginPath(credentials)) {
+						t.Fatalf("missing credential inspection command: %s", stderr.String())
+					}
+				}
+				mu.Lock()
+				for request, count := range requests {
+					if request != "GET "+openapi.CLIInstallationProbePath && count > 1 {
+						t.Errorf("request replayed: %s count=%d", request, count)
+					}
+				}
+				mu.Unlock()
+			})
+		}
 	}
 }
 

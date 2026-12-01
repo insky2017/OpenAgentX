@@ -117,7 +117,7 @@ func executeAgentRemove(args []string, deps Dependencies) int {
 func removeAgents(ctx context.Context, o agentRemovalOptions, deps Dependencies) error {
 	client, session, err := authenticateFleetClient(ctx, o.paths, domain.WebRoleOwner, domain.CLIScopeFleetLifecycle, deps)
 	if err != nil {
-		return fmt.Errorf("owner/fleet.lifecycle authentication required: %s", safeAuthError(err))
+		return fmt.Errorf("%s", sessionError(err, o.paths.socket, o.paths.credentials))
 	}
 	repo, err := sqlite.OpenMaintenance(ctx, o.paths.database, true, sqlite.Options{Now: deps.Now})
 	if err != nil {

@@ -131,7 +131,7 @@ func TestRegisteredResumeUsesCurrentIdentityInsteadOfBootstrapReceipt(t *testing
 			client.probe.InstallationID = "other-installation"
 			store.credential.InstallationID = "other-installation"
 		}, "installation does not match"},
-		{"unauthorized", func() { client.session.Principal.Roles = []string{"viewer"} }, "authentication"},
+		{"unauthorized", func() { client.session.Principal.Roles = []string{"viewer"} }, "缺少所需角色或 scope"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {

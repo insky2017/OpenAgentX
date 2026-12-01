@@ -97,26 +97,40 @@ func (s *Store) Load(socketPath, installationID, username string) (Credential, e
 	}
 	var result Credential
 	err := s.withExclusiveLock(false, func() error {
-		doc, err := s.readUnlocked(false)
-		if err != nil {
-			return err
-		}
-		if username == "" {
-			selected, ok := doc.Current[socketPath]
-			if !ok || selected.InstallationID != installationID {
-				return ErrNotFound
-			}
-			username = selected.Username
-		}
-		for _, credential := range doc.Credentials {
-			if credential.SocketPath == socketPath && credential.InstallationID == installationID && credential.Username == username {
-				result = credential
-				return nil
-			}
-		}
-		return ErrNotFound
+		var err error
+		result, err = s.readCredential(socketPath, installationID, username)
+		return err
 	})
 	return result, err
+}
+
+// ReadCurrentSnapshot reads the atomically published credential file without
+// creating a lock. A diagnostic must verify the selected token with the server.
+func (s *Store) ReadCurrentSnapshot(socketPath, installationID string) (Credential, error) {
+	if err := validateLookup(socketPath, installationID, "", true); err != nil {
+		return Credential{}, err
+	}
+	return s.readCredential(socketPath, installationID, "")
+}
+
+func (s *Store) readCredential(socketPath, installationID, username string) (Credential, error) {
+	doc, err := s.readUnlocked(false)
+	if err != nil {
+		return Credential{}, err
+	}
+	if username == "" {
+		selected, ok := doc.Current[socketPath]
+		if !ok || selected.InstallationID != installationID {
+			return Credential{}, ErrNotFound
+		}
+		username = selected.Username
+	}
+	for _, credential := range doc.Credentials {
+		if credential.SocketPath == socketPath && credential.InstallationID == installationID && credential.Username == username {
+			return credential, nil
+		}
+	}
+	return Credential{}, ErrNotFound
 }
 
 func (s *Store) LoadCurrentForSocket(socketPath string) (Credential, error) {

@@ -137,19 +137,19 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	}
 	client, session, err := authenticateFleetClient(ctx, o.paths, role, scope, deps)
 	if err != nil {
-		fmt.Fprintf(deps.Err, "Agent 登录不可用: %v；运行 openagentx console login --socket %s --credentials %s\n", safeAuthError(err), o.paths.socket, o.paths.credentials)
+		fmt.Fprintf(deps.Err, "Agent：%s\n", sessionError(err, o.paths.socket, o.paths.credentials))
 		return 1
 	}
 	api, err := newAgentAPI(o.paths, session, deps)
 	if err != nil {
-		fmt.Fprintln(deps.Err, err)
+		fmt.Fprintln(deps.Err, sessionError(err, o.paths.socket, o.paths.credentials))
 		return 1
 	}
 	defer api.http.CloseIdleConnections()
 	if command == "status" {
 		for {
 			if err = printAgentStatus(ctx, api, client, o, deps); err != nil {
-				fmt.Fprintln(deps.Err, err)
+				fmt.Fprintln(deps.Err, sessionError(err, o.paths.socket, o.paths.credentials))
 				return 1
 			}
 			if !o.watch {
@@ -255,9 +255,12 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 }
 
 func agentUsage(w io.Writer) {
+	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
+	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
+	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
 	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
 	fmt.Fprintln(w, "       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)")
-	fmt.Fprintln(w, "Usage: openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]\n       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]\n       openagentx agent <open|pause|resume|status> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]\n       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials")
+	fmt.Fprintln(w, "       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials")
 }
 func parseAgentOptions(command string, args []string, deps Dependencies) (agentOptions, error) {
 	var o agentOptions
@@ -606,14 +609,14 @@ type agentAPI struct {
 func newAgentAPI(paths fleetPaths, session openapi.CLISessionResponse, deps Dependencies) (*agentAPI, error) {
 	store, err := deps.NewCredentialStore(paths.credentials)
 	if err != nil {
-		return nil, err
+		return nil, &credentialReadError{err: err}
 	}
 	credential, err := store.Load(paths.socket, session.InstallationID, session.Principal.Username)
 	if err != nil {
-		return nil, err
+		return nil, &credentialReadError{err: err}
 	}
 	if credential.TokenID != session.Principal.TokenID {
-		return nil, fmt.Errorf("CLI credential changed; retry")
+		return nil, errCredentialChanged
 	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", paths.socket)
@@ -648,7 +651,10 @@ func (a *agentAPI) call(ctx context.Context, method, path string, body, dst any)
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("API %s returned HTTP %d (request was not assumed successful)", path, res.StatusCode)
+		if method != http.MethodGet {
+			return fmt.Errorf("API %s returned HTTP %d (request was not assumed successful)", path, res.StatusCode)
+		}
+		return &consoleclient.APIError{StatusCode: res.StatusCode}
 	}
 	if dst == nil {
 		return nil
@@ -993,7 +999,7 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 		}
 	}
 	if o.id != "" && !found {
-		return fmt.Errorf("Agent %s 不存在", o.id)
+		return missingStatusAgent(o.id)
 	}
 	if !found && !o.jsonOutput {
 		fmt.Fprintln(&frame, "暂无 Agent；运行 openagentx agent add 添加。")
