@@ -1,0 +1,39 @@
+{
+  "read_at": "2026-12-01T13:09:06.747915+00:00",
+  "daemon_pid": 189741,
+  "http_addr": "127.0.0.1:18100",
+  "control_socket": {
+    "path": "/home/sky/.openagentx/run/openagentx.sock",
+    "uid": 1000,
+    "mode": "0o600",
+    "parent_mode": "0o700"
+  },
+  "localhost_addresses": [
+    "127.0.0.1"
+  ],
+  "cloudflared_unit": {
+    "exit_code": 0,
+    "properties": {
+      "MainPID": "4129176",
+      "RootDirectory": "",
+      "RootImage": "",
+      "User": "",
+      "Group": "",
+      "PrivateMounts": "no",
+      "ProtectHome": "no",
+      "BindPaths": "",
+      "BindReadOnlyPaths": "",
+      "ActiveState": "active"
+    }
+  },
+  "cloudflared_journal_identity": {
+    "_PID": "4129176",
+    "_UID": "0",
+    "_GID": "0",
+    "_SYSTEMD_UNIT": "cloudflared.service"
+  },
+  "web_listener": [
+    "LISTEN 0      4096                                127.0.0.1:18100 0.0.0.0:* users:((\"openagentx\",pid=189741,fd=12))                      "
+  ],
+  "container_mounts_exposing_control_socket": []
+}

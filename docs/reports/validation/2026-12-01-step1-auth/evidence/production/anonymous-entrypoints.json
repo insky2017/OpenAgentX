@@ -1,0 +1,15 @@
+{
+  "127.0.0.1": {
+    "http_status": 401,
+    "authenticated": false,
+    "tls_cert_verified": false,
+    "content_type": "text/plain; charset=utf-8"
+  },
+  "agentx.oneaxe.cn": {
+    "http_status": 401,
+    "authenticated": false,
+    "tls_cert_verified": true,
+    "content_type": "text/plain; charset=utf-8"
+  },
+  "at": "2026-12-01T13:38:19.800784+00:00"
+}

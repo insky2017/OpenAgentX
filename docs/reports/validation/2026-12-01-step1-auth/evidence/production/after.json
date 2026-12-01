@@ -1,0 +1,298 @@
+{
+  "schema": 6,
+  "has_v7": false,
+  "workers": {
+    "identity-service": {
+      "agent_id": "identity-service",
+      "worker_instance_id": "worker-d1275ae1-b10f-4cf2-a3fd-9ea8962845a8",
+      "generation": 23,
+      "status": "online"
+    },
+    "oneaxe-voice": {
+      "agent_id": "oneaxe-voice",
+      "worker_instance_id": "worker-f7388ee1-a825-40b4-93df-865afd0d5fad",
+      "generation": 23,
+      "status": "online"
+    },
+    "openagentx": {
+      "agent_id": "openagentx",
+      "worker_instance_id": "worker-bcddb110-76a6-44f0-a0dd-8ecdef97cda7",
+      "generation": 23,
+      "status": "online"
+    },
+    "orchestrator": {
+      "agent_id": "orchestrator",
+      "worker_instance_id": "worker-749bc7cb-68c4-4781-acee-1a540b30be1d",
+      "generation": 34,
+      "status": "offline"
+    },
+    "pay-service": {
+      "agent_id": "pay-service",
+      "worker_instance_id": "worker-14294f16-9445-4e85-8bdd-b48a1306bfb1",
+      "generation": 23,
+      "status": "online"
+    },
+    "quote-service": {
+      "agent_id": "quote-service",
+      "worker_instance_id": "worker-8d2d4066-ba7b-410f-85ba-b7bac19b7917",
+      "generation": 55,
+      "status": "offline"
+    },
+    "rhythm": {
+      "agent_id": "rhythm",
+      "worker_instance_id": "worker-2bb8dbb4-e898-4231-914f-330f48dd5430",
+      "generation": 21,
+      "status": "online"
+    }
+  },
+  "bindings": [
+    {
+      "binding_id": "external-ba325428-275c-4e62-b2f3-4ebe2015a26f",
+      "agent_id": "pay-service",
+      "thread_id": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "generation": 4,
+      "state": "active",
+      "mode": "managed",
+      "token_expires_at": "1970-01-01T00:00:00Z",
+      "allowed_peer_agent_ids_json": "[\"rhythm\"]",
+      "managed_context_task_id": "task-b7622c6b-3501-4fde-9834-0e541bdfea6a",
+      "managed_backend_id": "codex"
+    },
+    {
+      "binding_id": "external-9319b8fa-c496-43e4-af5b-829cbe7ea2e3",
+      "agent_id": "rhythm",
+      "thread_id": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "generation": 4,
+      "state": "active",
+      "mode": "managed",
+      "token_expires_at": "1970-01-01T00:00:00Z",
+      "allowed_peer_agent_ids_json": "[\"pay-service\"]",
+      "managed_context_task_id": "task-20c0ff59-07a8-4b2b-89ae-87adb5b43289",
+      "managed_backend_id": "codex"
+    }
+  ],
+  "open_work": {
+    "tasks": [],
+    "run_attempts": []
+  },
+  "business_counts": {
+    "tasks": {
+      "canceled": 23,
+      "failed": 2,
+      "queued": 1,
+      "succeeded": 41,
+      "uncertain": 91
+    },
+    "run_attempts": {
+      "canceled": 15,
+      "failed": 2,
+      "succeeded": 119,
+      "uncertain": 22
+    }
+  },
+  "at": "2026-12-01T13:38:02.989259+00:00",
+  "services": {
+    "openagentx.service": {
+      "MainPID": 989491,
+      "ActiveState": "active",
+      "InvocationID": "2bbc380066c04e6e8a5f327c09a0556e",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@identity-service.service": {
+      "MainPID": 989768,
+      "ActiveState": "active",
+      "InvocationID": "bf5bc34a2b4c4173aaddff35a7da9cb7",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "MainPID": 993118,
+      "ActiveState": "active",
+      "InvocationID": "6c3a60909d2a4483b989a4b91e46293e",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@rhythm.service": {
+      "MainPID": 995629,
+      "ActiveState": "active",
+      "InvocationID": "db8aab166ede4dc5aa459b31a14bced7",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@openagentx.service": {
+      "MainPID": 998271,
+      "ActiveState": "active",
+      "InvocationID": "56ed2056152a4586a3e122c46378e978",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@pay-service.service": {
+      "MainPID": 1001020,
+      "ActiveState": "active",
+      "InvocationID": "82bc446e63cd4f508a4111633334d79b",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@quote-service.service": {
+      "MainPID": 0,
+      "ActiveState": "inactive",
+      "InvocationID": ""
+    }
+  },
+  "threads": {
+    "identity-service": {
+      "state": "restored_unconfirmed",
+      "thread_id": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "task_id": "task-55f1be87-1312-4fff-a95c-3ecb8df14b5d",
+      "run_id": "run-f0cf34ce-d657-42eb-8334-38254cf7b60b"
+    },
+    "oneaxe-voice": {
+      "state": "restored_unconfirmed",
+      "thread_id": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "task_id": "task-9c796040-32e7-40ae-900c-c82c0f1bb384",
+      "run_id": "run-c6c64b6a-071c-446c-941e-eae771983ffa"
+    },
+    "rhythm": {
+      "state": "restored_unconfirmed",
+      "thread_id": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "task_id": "task-e874026e-8b81-4706-9c6d-22956462b841",
+      "run_id": "run-4fe00945-b4a4-4e0f-87d1-d6c53da990eb"
+    },
+    "openagentx": {
+      "state": "restored_unconfirmed",
+      "thread_id": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+      "task_id": "task-2173039c-ff78-4b13-b5d9-b882ce0f8eaa",
+      "run_id": "run-e5fd68fc-cbf8-43a8-aa1b-e0c228f1f92b"
+    },
+    "pay-service": {
+      "state": "restored_unconfirmed",
+      "thread_id": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "task_id": "task-f645e6fa-aa85-4f0c-aec0-f14693efa9e7",
+      "run_id": "run-01d99954-9286-4bfa-a8c3-5cf64e7d1f16"
+    },
+    "quote-service": {
+      "state": "closed",
+      "thread_id": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+      "task_id": "task-0032e316-4ed6-46a6-9a2f-7e366a529840",
+      "run_id": "run-11fb2978-e8e9-4e0a-a929-e9a09a7cc2d0"
+    }
+  },
+  "panes": [
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%83",
+      "index": "0",
+      "pid": "296503",
+      "dead": "0",
+      "agent": "openagentx"
+    },
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%158",
+      "index": "1",
+      "pid": "3545744",
+      "dead": "0",
+      "agent": "openagentx"
+    },
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%162",
+      "index": "2",
+      "pid": "3845722",
+      "dead": "0",
+      "agent": "openagentx"
+    },
+    {
+      "session": "OAX",
+      "window": "@11",
+      "pane": "%155",
+      "index": "0",
+      "pid": "1201781",
+      "dead": "0",
+      "agent": "oneaxe-voice"
+    },
+    {
+      "session": "OAX",
+      "window": "@11",
+      "pane": "%168",
+      "index": "1",
+      "pid": "885323",
+      "dead": "0",
+      "agent": "oneaxe-voice"
+    },
+    {
+      "session": "OAX",
+      "window": "@28",
+      "pane": "%164",
+      "index": "0",
+      "pid": "546541",
+      "dead": "0",
+      "agent": "rhythm"
+    },
+    {
+      "session": "OAX",
+      "window": "@27",
+      "pane": "%154",
+      "index": "0",
+      "pid": "1194320",
+      "dead": "0",
+      "agent": "pay-service"
+    },
+    {
+      "session": "OAX",
+      "window": "@3",
+      "pane": "%113",
+      "index": "0",
+      "pid": "3019374",
+      "dead": "0",
+      "agent": "quote-service"
+    },
+    {
+      "session": "OAX",
+      "window": "@3",
+      "pane": "%150",
+      "index": "1",
+      "pid": "1535635",
+      "dead": "0",
+      "agent": "quote-service"
+    },
+    {
+      "session": "OAX",
+      "window": "@3",
+      "pane": "%108",
+      "index": "2",
+      "pid": "2866216",
+      "dead": "0",
+      "agent": "quote-service"
+    },
+    {
+      "session": "OAX",
+      "window": "@3",
+      "pane": "%151",
+      "index": "3",
+      "pid": "2314414",
+      "dead": "0",
+      "agent": "quote-service"
+    },
+    {
+      "session": "OAX",
+      "window": "@30",
+      "pane": "%103",
+      "index": "0",
+      "pid": "315245",
+      "dead": "0",
+      "agent": "identity-service"
+    }
+  ],
+  "cli_sha": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "ctl_sha": "11ef368e30184a2954db89ffcf5f205c1dec4c21a7f6087087306f89aeb67998",
+  "web": {
+    "assets/app.css": "0160b18a815f3d2ea8dd32c4b9063514202072e9003ffc27d1411a4f435bef8a",
+    "assets/app.js": "f6a6c52f73931f44d45b3f80c8ca0b828064dabd10572a05493a15a815b51906",
+    "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "index.html": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+    "manifest.webmanifest": "4a2b8f3a8773ac45410f90cd05c9412e711c8406edfdcd1c3697802f975e995c",
+    "sw.js": "d8c8313657d08152836de7f29e735da5c2704a8a7a12b781a13170ac3190f381"
+  },
+  "default_credentials": false
+}

@@ -1,0 +1,5 @@
+{
+  "binary": "/tmp/oax-local-test-work/daily-final/oax9-1203015656/home/.local/bin/openagentx",
+  "binary_sha256": "05eb4a9a5b2a29bc2775782da539b6bd9fd878365e1c9f48485264f5cdcdbb9c",
+  "scope": "supplemental fingerprint of actual isolated lifecycle executable"
+}

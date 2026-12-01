@@ -1,0 +1,1367 @@
+{
+  "cgo_enabled": "1",
+  "files": {
+    "cmd/openagentx/main.go": [
+      "product",
+      "35b779dad422afcb4e34683b3d25d1ee3a494759687aaa2a035ce41995d17804"
+    ],
+    "cmd/openagentx/main_test.go": [
+      "product",
+      "3a384558b2e3fa1dc66350c332dc5e2c2030f7fc2460f9069424967732f11f7c"
+    ],
+    "cmd/openagentx/recovery.go": [
+      "product",
+      "d0bb5a3100baa57abe74a5fe35536015ec2eff08fe7f3a007f9d205a4d212124"
+    ],
+    "cmd/openagentx/recovery_test.go": [
+      "product",
+      "994fe8c337b7e08c80c83c5803347e40cef631c16d4b68b33704357e31b62076"
+    ],
+    "go.mod": [
+      "product",
+      "038e7b837fa5a074ac57f5b20cb0d94d9c9e129328d3d74de7f4b6a97cff06c9"
+    ],
+    "go.sum": [
+      "product",
+      "723a68b74910174c7ed968e485b23b54128b2ea4b4003ebd5f4e0eaf2502df99"
+    ],
+    "internal/api/admin.go": [
+      "product",
+      "8e9ffd847cdcbb227f7307924f327c49d1a6d39beb0559c736f497db29fa82c5"
+    ],
+    "internal/api/admin/handler.go": [
+      "product",
+      "f30801a11a693968448f27fbc9549a54c942d5cee7e5361febca22c34c5248eb"
+    ],
+    "internal/api/admin/handler_test.go": [
+      "product",
+      "0de424bdeee4449b4de2ddba4b1a2d25df12416b7064ab9f1ef2fc011994ab58"
+    ],
+    "internal/api/auth.go": [
+      "product",
+      "8a459dde841f89fe867dcca9869e36f5fe677bf4a99c05916b147692df24d6ca"
+    ],
+    "internal/api/auth/cli_handler.go": [
+      "product",
+      "874f54dfb7429894d6087b6958ab9c66888e8d597be14a204aa59e65172986d9"
+    ],
+    "internal/api/auth/cli_handler_test.go": [
+      "product",
+      "763c3a73d13b5d68465ae157a2778361290145aa41efe82b16ada30e27709b41"
+    ],
+    "internal/api/auth/handler.go": [
+      "product",
+      "b434e9cf8b64130f0ea52bed9379ae2a8a7362922e0b7ba68c2031325fc41057"
+    ],
+    "internal/api/auth/handler_test.go": [
+      "product",
+      "2cfde763ff9046a00421911bc195c8a3c4fd2f59343eeafcd6bad1de2adc97fb"
+    ],
+    "internal/api/console/handler.go": [
+      "v6",
+      "ae4858d240fa6d694da142600ecaf01ab3870d182cb0090f94fc92ab656203e2"
+    ],
+    "internal/api/console/handler_test.go": [
+      "product",
+      "f0807174068824031fe65e0e28e1ddbe6dc16be8f5ec9761d9f6cc41ee3133ab"
+    ],
+    "internal/api/console/model_settings.go": [
+      "product",
+      "9bbfc6cffb7b8fb042c8c2f0c1671d96031efb828d285fb96e1618be9de3450d"
+    ],
+    "internal/api/console/result_workflow_test.go": [
+      "product",
+      "3727c1db876e6748d52529fc1953803bd8d400831b5a82eb61baf1f29394f3f0"
+    ],
+    "internal/api/console/task_projection.go": [
+      "product",
+      "05c98387a97fb67764aa1dc5d96077bbd0dfa2dec6a468f0ec672e544ed30f67"
+    ],
+    "internal/api/console/task_projection_test.go": [
+      "product",
+      "f05e041d3ab667f4b15f368ba0772361f8a8ec45b07f938efe17747e25597d7f"
+    ],
+    "internal/api/console/web_sessions.go": [
+      "product",
+      "17e751f67a08ccc4b5cb139b240fcc91e1fcd05914d6777afab5feebd5baced7"
+    ],
+    "internal/api/contracts.go": [
+      "product",
+      "3ae177c669b84f11550bbad849c38ac61c219010b2b6e42c48830a557ef68e0b"
+    ],
+    "internal/api/contracts_test.go": [
+      "product",
+      "ff264d6a163d6308071c2b773ea1850a88460741df3d0cbdf138630cc40bfcc9"
+    ],
+    "internal/api/control.go": [
+      "v6",
+      "092ff5dcf5359c459b601a5e9f9b2a65c35cedefedbe02ded3665dded185ab3e"
+    ],
+    "internal/api/external/handler.go": [
+      "product",
+      "b7f90bdcf520ed7ac80285f1f92c3f611592da3576d2260f5c5fd771d99d1869"
+    ],
+    "internal/api/observe.go": [
+      "product",
+      "99f7dafcf7b91f0f59f41a1c8a28890ce1c16f2eccde5549cd391a8d0b351081"
+    ],
+    "internal/api/panel/handler.go": [
+      "product",
+      "877c45f47f60061a961f5b75d1a336e739a31ad60c7ea7e2ba7e4cdbbe68fca9"
+    ],
+    "internal/api/panel/handler_test.go": [
+      "product",
+      "dfc10b1e4d7a2af333042e2d1b8e1cdffd4d229aa82700f5c219df814adfad3b"
+    ],
+    "internal/api/panel/integration_http_test.go": [
+      "product",
+      "fd0f926dbc7cedb7bfa1f18a7c18317d99450dbae0f75b0f3dfda40627a3dee8"
+    ],
+    "internal/api/panel/overview_cursor_test.go": [
+      "product",
+      "56ad48ac557f65e3539ed56a8adc6ffb6fe59175d7a1eb528a1a54b23f707c20"
+    ],
+    "internal/api/panel/readiness.go": [
+      "product",
+      "9adf23989d3ca09892c5911e159a968fd932605adca8ea401f86099faa522f98"
+    ],
+    "internal/api/panel/readiness_test.go": [
+      "product",
+      "85fc4a15a27948fee797103b540b217e2ddaae1d80044d9128a33a998930a815"
+    ],
+    "internal/api/panel/safe_projection_test.go": [
+      "product",
+      "7fcef8c4a3974f7e7f1e3b0b83b6ee0403b2366341275ce577c52263f15cd143"
+    ],
+    "internal/api/panel/task_continue_test.go": [
+      "product",
+      "ef05cc743036ae9fea319f02293ef14fde09c486ac823d3368d482fa6b8f1672"
+    ],
+    "internal/api/panel/task_intent_test.go": [
+      "product",
+      "5e026809d31452eeae307507ce345986350b9fc1ae8cce274729baaf6c34091e"
+    ],
+    "internal/api/panel/task_review.go": [
+      "product",
+      "9430fca6de0a79fb9dbac00744b3a11c808d421cb02a944137095f8dc09cc93e"
+    ],
+    "internal/api/panel/task_review_test.go": [
+      "product",
+      "3e9846661e80d7abdc03ee67e5b4bb67253259a892f95a5fa45c3cb4b3b29d4c"
+    ],
+    "internal/api/readiness.go": [
+      "product",
+      "ecd72c16b593aacab2d96ce0b5fd1ba19b60fe7a5c0d86d361d5a647863fe377"
+    ],
+    "internal/api/task_review.go": [
+      "product",
+      "af2dad4e549728e14e82415f40d18c5bf768d8499834ce1e185471a774e6d469"
+    ],
+    "internal/api/worker.go": [
+      "product",
+      "4f9895855ac0602ea3c690367f47bc24df931856e3f52cde8c11f9d04e2a25fc"
+    ],
+    "internal/api/workerapi/handler.go": [
+      "product",
+      "f5856a4412e74455c0a34b7aa27fd139b7d873a791745ee1a5abf81ab5977466"
+    ],
+    "internal/api/workerapi/handler_test.go": [
+      "product",
+      "e732bcf096b52c24edf92fc72cae765d268111ab304fbb76aa9f9d79988c6217"
+    ],
+    "internal/auth/cli/local_peer_integration_test.go": [
+      "product",
+      "e2f40638f068bff90ce7482b2e6de54ed5d907497d5d2b96acf0f8821580b840"
+    ],
+    "internal/auth/cli/service.go": [
+      "product",
+      "f0b964cc4b4c778aeada58e120fae0e0ae78296da2a9221dd715aefa733f4feb"
+    ],
+    "internal/auth/cli/service_test.go": [
+      "product",
+      "be169968b6d2828b29b2ea229ead0a76f255d7e61896aded2e8805c275f59bf1"
+    ],
+    "internal/auth/localpeer/context.go": [
+      "product",
+      "0d8c85ebeb54b62acd1b8f5fc771536c770a4ad6e9380c96b2d166e0d1245969"
+    ],
+    "internal/auth/localpeer/peer_linux.go": [
+      "product",
+      "128b9407a07d5efc13b3bd3a9915be6979126a6fbc866158b999c4d05245ed32"
+    ],
+    "internal/auth/localpeer/peer_other.go": [
+      "product",
+      "1cd9f86e811d90c1ef4d25b064075e331af91022b6dab89bc04e5ddffc4756f3"
+    ],
+    "internal/auth/request.go": [
+      "product",
+      "bf1ce727b94e9555550f14ea6c3330f5ae2b159c0d4604eee4ccab3a636d344d"
+    ],
+    "internal/auth/request_test.go": [
+      "product",
+      "c745ab577e144b8d8a2af787742f36c4da6bc7462ae7bc886296cae3cfc28e47"
+    ],
+    "internal/auth/web/auth.go": [
+      "product",
+      "293b3f52dbda5b2a73e60dd2410da18f81fc2f4c3a431f5ae53b8f887366a904"
+    ],
+    "internal/auth/web/auth_test.go": [
+      "product",
+      "e51511055e793d04413611559e51bce369c264b4d3f53f86b3a7a94db85edb70"
+    ],
+    "internal/auth/web/store.go": [
+      "product",
+      "dcd8aa69cd398845ce98ebf7cfb4d6fe83b36442c9a37b0595fe6d72f279c7a9"
+    ],
+    "internal/cli/admin/command.go": [
+      "product",
+      "79c4beb9f067373c3e4c690ae51ebd8182dd676ccb0abd7e1633434e12faf785"
+    ],
+    "internal/cli/admin/command_test.go": [
+      "product",
+      "29149c876b57d391d44ead7940f155de69845525a5d610d7e30d07f5ebbf6ca9"
+    ],
+    "internal/cli/console/application.go": [
+      "product",
+      "9160e5c8a6cd330b80ecb7634698c501d23d0e1b72fa41dc6733d0e483442e70"
+    ],
+    "internal/cli/console/application_test.go": [
+      "product",
+      "63196ce919f062a5f1cd20f0f36df9e891da4ce3caf37d7103c6c48d698fd96b"
+    ],
+    "internal/cli/console/command.go": [
+      "product",
+      "86e2303ec5fac09f84b995b997662679e479a38d5ef76713b1105c762ec48138"
+    ],
+    "internal/cli/console/command_test.go": [
+      "product",
+      "fe0aac29f1308573887deba9a6767e8ec54dcce8294c2a4a2e39b910fc9c25ea"
+    ],
+    "internal/cli/console/intent_test.go": [
+      "product",
+      "17e746ceae99649ee556494fa961a2bbd68a85cc0c2446da13af3a00ef6037df"
+    ],
+    "internal/cli/console/result_workflow_test.go": [
+      "product",
+      "9dc59ae840890ca721706376d68a08cb40e4de2e2734ac1bfc493221371232ea"
+    ],
+    "internal/cli/console/smoke_test.go": [
+      "product",
+      "588225942b0990bb6f7b9b9417960ac25b83c489b85d44f709be2079d9926f58"
+    ],
+    "internal/cli/console/tui.go": [
+      "product",
+      "0c7081ccb65e0f45617b7ea0cb51a2e274ede0dfb22efec25f18211a72560c0e"
+    ],
+    "internal/cli/console/tui_test.go": [
+      "product",
+      "4b9b301e86f46750450ab5fb63f4d4753dcf5cf470442c01be300ec4f5489b8e"
+    ],
+    "internal/cli/console/workflow_integration_test.go": [
+      "product",
+      "c43a42695ad8d254b50cae4b4407d5cf98ba3334b938126681a1c30b47bdf8c6"
+    ],
+    "internal/cli/external/command.go": [
+      "product",
+      "a1ba4ef0f6ca80690d06131207a1c78ae049190f0dcdc08c83e1816c6709084b"
+    ],
+    "internal/cli/external/command_test.go": [
+      "product",
+      "52b410c4eb06d29c67baac99ae44bf0f1142bd30f34f0d4bd55eed8fdce5f865"
+    ],
+    "internal/cli/external/managed.go": [
+      "product",
+      "fcd25eade1b096dfef9e5ea6f34ea9d7180bc69fd286d56df2d8b819a3148f3f"
+    ],
+    "internal/cli/external/managed_test.go": [
+      "product",
+      "c8c24755a3e08c62025d510c5bba25ddca678af6a58720a5ff5278857f95855d"
+    ],
+    "internal/cli/fleet/agent.go": [
+      "product",
+      "5829224b717e86e6ff68b840002db3de7ac34251dbda292b9511f3d3f98d4b29"
+    ],
+    "internal/cli/fleet/agent_enable.go": [
+      "product",
+      "9219c626e52c58170489d5bdb71535d2a8d23b926db99e47dd4becc28a7582f3"
+    ],
+    "internal/cli/fleet/agent_enable_test.go": [
+      "product",
+      "cf09f38a3ccd6a8dd2b00f5488783f5f0784577dc2f83354c64b7c7d05a5e1b8"
+    ],
+    "internal/cli/fleet/agent_environment.go": [
+      "product",
+      "c4d0364d19a4e9e5633b1c189bc57e6c4321d3f38d7cb1be548ff5249dc33f12"
+    ],
+    "internal/cli/fleet/agent_join.go": [
+      "product",
+      "c7b79aad9c7418e7af240ff6563b5fcd173d0d84b0dce0b3933b8f6105ca20a6"
+    ],
+    "internal/cli/fleet/agent_join_test.go": [
+      "product",
+      "086b1094f8abf38da58d695f76bc3dc724534418e2cca0b9031f1baa38daaf5a"
+    ],
+    "internal/cli/fleet/agent_native.go": [
+      "product",
+      "9bcd5d4fe4fb5acf6fef250c10d974cb2e1531069f2f8c3eda3708eabd07be2d"
+    ],
+    "internal/cli/fleet/agent_native_integration_test.go": [
+      "product",
+      "408c2697ab236c178aecbfa37b7cfb42d6da89f0440bb650f521c16255405165"
+    ],
+    "internal/cli/fleet/agent_remove.go": [
+      "product",
+      "a012a2c447ed5466fdb5bb43da5163739866b14acb1428f33355c7ab6a763b64"
+    ],
+    "internal/cli/fleet/agent_remove_local.go": [
+      "product",
+      "98809d0f95edb4270d0838c71bfdb97a0f669bbcc6bec8d908537d3c7e011f7e"
+    ],
+    "internal/cli/fleet/agent_remove_test.go": [
+      "product",
+      "fd84206c262317efe22c1ca7045f2f128b780ccf88c3d561ee21a60f49bec443"
+    ],
+    "internal/cli/fleet/agent_resume_identity.go": [
+      "product",
+      "9addfbec3a3b1ccbb507bf27e78131dff6ab7bb51c80ec1a1e7d3db868575d97"
+    ],
+    "internal/cli/fleet/agent_resume_identity_test.go": [
+      "product",
+      "b6973eed022771cac473be99ea460e18cf1cc111b9775e60684a946c620da426"
+    ],
+    "internal/cli/fleet/agent_test.go": [
+      "product",
+      "8de1fa5cafbc9007e865077200c9a2061f705dbf6dcb022799ef54fbceab20d8"
+    ],
+    "internal/cli/fleet/command.go": [
+      "product",
+      "f926ca08e80250a9593e8f8e36b77c38000893b6c95f2fcd1701b2f292bf2b22"
+    ],
+    "internal/cli/fleet/command_test.go": [
+      "product",
+      "5cb852fed6a762b50b8047fdc483a946c52076c3022444436e2a56bd654f9d29"
+    ],
+    "internal/cli/fleet/session_errors.go": [
+      "product",
+      "5d522bdca13dfe55b710e4ea906306547b3393c5766bc19d7b1b613a47a68374"
+    ],
+    "internal/cli/fleet/status.go": [
+      "product",
+      "e5f501d9a9eec2954314be5e022160e89439e655387e89f093eef6132c7c7347"
+    ],
+    "internal/cli/fleet/status_test.go": [
+      "product",
+      "33ba52f28d1b606b0390e1de084b164f15bb53c44010cc7fc9e97deb699c9b08"
+    ],
+    "internal/cli/fleet/systemd.go": [
+      "product",
+      "dea4290fc4a2361aea8f5cf4c92f65297e08777da3aed3eba52802640d2a5bed"
+    ],
+    "internal/cli/fleet/systemd_test.go": [
+      "product",
+      "61055e6ef041674a8e0bcdfb3efe9b7cfa302bc2dad2fbb8ea474835783321c9"
+    ],
+    "internal/cli/fleet/workspace_terminal.go": [
+      "product",
+      "3669681988d4e9265f9f4bc28b190cb43615730ca41c15b8cf8e0bedd6d5052d"
+    ],
+    "internal/cli/fleet/workspace_terminal_test.go": [
+      "product",
+      "f4b0053149138aac1d2c6b12ec71ad2d0734f176bb7754339ba9eaa3e2cbc852"
+    ],
+    "internal/cli/overview/command.go": [
+      "product",
+      "3c1a9ed87d73d640383d140b76a33c5c2dedb9e6e95d28bd3af82065dbba4373"
+    ],
+    "internal/cli/overview/integration_test.go": [
+      "product",
+      "a4db7fb31f9b8ff041d88e7963397096e54d5a129ec65d542a8e7404d00e33bc"
+    ],
+    "internal/cli/overview/model.go": [
+      "product",
+      "b2684c24a9a1c222b7069a82d4e0a0ae77aa2206ee14995adb71a5e6ea5da91d"
+    ],
+    "internal/cli/overview/navigation.go": [
+      "product",
+      "98602776c0a642187c067a874e03fc4d75eab1d3e8e172318289b4c73d453538"
+    ],
+    "internal/cli/overview/reader.go": [
+      "product",
+      "5dd53acd05bc93d7222fc394e1ce306543e00a9525f57216cfaf5255c5e01e99"
+    ],
+    "internal/cli/overview/view.go": [
+      "product",
+      "9dd01bd36e275b107e03c454f78ccc75ba7e50e040bccfa7a74b3ae9ab28ecd1"
+    ],
+    "internal/cli/worker/codebuddy_assembly_test.go": [
+      "product",
+      "971e391331d09c6879acd6bbd9b9c598fe42d0fb85569ee0fed4b22dbd238bcb"
+    ],
+    "internal/cli/worker/command.go": [
+      "product",
+      "a59305346356e74da500e7ad45789c5b57d027d22b0d0de202a7f11214e9eb71"
+    ],
+    "internal/cli/worker/command_test.go": [
+      "product",
+      "d0ebe114683711be27c7dfd5d65f478ee4703f09c78190954c49186b4e61cab3"
+    ],
+    "internal/cli/worker/process_remotehttps_test.go": [
+      "product",
+      "30c559fa932fd9486f3f62abdf53028f428550422221e9104d3236ea971677f8"
+    ],
+    "internal/cli/worker/process_test.go": [
+      "product",
+      "53624b1f4d5e68302828933c0c06df295696c3ff8bd5d87f5e6bb6b9e32ac261"
+    ],
+    "internal/client/console/client.go": [
+      "product",
+      "bea634e11d76a34a27c9b8ba7e377c7bf06c174949df45e61158a7feda388e2a"
+    ],
+    "internal/client/console/client_test.go": [
+      "product",
+      "4d05071aa6a2af011a2796163edbd084d4909d6ba548549838617b46bfbc3b71"
+    ],
+    "internal/client/console/local_session.go": [
+      "product",
+      "eb5a4f0e29d41638b3ac901bb56567236d618fabed014ca8eb737c0ef4f5c234"
+    ],
+    "internal/client/console/model_settings.go": [
+      "product",
+      "5d64eee9a9cd5a3ffe7f95642cef8fba7225e87863ca1bea8ea099d7d5bb986e"
+    ],
+    "internal/client/console/result_review_test.go": [
+      "product",
+      "db80ebf788cdc59768afba70048c11a7fba85cfe030db6f3b4f0fb05d947038c"
+    ],
+    "internal/client/worker/client.go": [
+      "product",
+      "a7c5853624063ba7b2c2acf0acecc59022a91e76e43cae0d557069a0a32d5bfb"
+    ],
+    "internal/client/worker/client_test.go": [
+      "product",
+      "669a3b80e921c0030975766f5118c32a7833e755e1dbb45b37d063bd1aaf830d"
+    ],
+    "internal/consolemodel/completion_basis_test.go": [
+      "product",
+      "3da4265001351bcb0e9ae1ed410ac878883dc721661755bb46fcf1b2c8533d38"
+    ],
+    "internal/consolemodel/reducer.go": [
+      "product",
+      "84d1fda82fa5c3641c34138780016cd722f77168f426b51aee10963d76127161"
+    ],
+    "internal/consolemodel/reducer_test.go": [
+      "product",
+      "150a255dd19e75dbce712259eb9ed16f38bd6c6149ec29f732d4b551efa59d46"
+    ],
+    "internal/consolemodel/result_review_test.go": [
+      "product",
+      "328e1c190e5957c607e00d4faec2270d0ec786a3c55470a4938e2d35e541aa95"
+    ],
+    "internal/consolemodel/task_intent_test.go": [
+      "product",
+      "7419ea7ccad7a0a4279b911add021ff917f5e919c28c0144777759e16b680997"
+    ],
+    "internal/consolemodel/task_state.go": [
+      "product",
+      "b2db9361b17d707c1bc0fe90268a24183c6e6f5197d6277ef94c6ea74d181557"
+    ],
+    "internal/consolemodel/task_state_test.go": [
+      "product",
+      "82c8a06f6ce95e66363ce00fcb35bef48a744eeb5781a35db67d1ec44a891841"
+    ],
+    "internal/controlplane/admin_service.go": [
+      "product",
+      "6f5a06e85386f56a332e9406effea232ab40327479881d230790896e3196832f"
+    ],
+    "internal/controlplane/admin_service_test.go": [
+      "product",
+      "b72117b74b6d51429cdd5990154fe474ebf4deabf388d54dd737807eba8aea4a"
+    ],
+    "internal/controlplane/agy_inputs_test.go": [
+      "product",
+      "8db0ef5a85dd0ff7105f39a1ec347823ab7a9ca56387fcf7d08534fc80f358ad"
+    ],
+    "internal/controlplane/broker.go": [
+      "product",
+      "5fd1bd2cb062568538d0b451a166e65577b47eea1a135a82ef0095c1e5a129b4"
+    ],
+    "internal/controlplane/codex_session_test.go": [
+      "product",
+      "12477bbae0dd5e1ab3f8bc89ea53d60906d42bdc4bfbc6f990bfde9fc60f161d"
+    ],
+    "internal/controlplane/command_service.go": [
+      "v6",
+      "0127de823a70a34a24824aaf0800d9cc0197b6a2c90e57306a0e542aac96ed25"
+    ],
+    "internal/controlplane/external_session_service.go": [
+      "product",
+      "7e618e96438f59cac2d2564207f4f80678b09e2f8e9bc0f7f5f0eaa79f776b61"
+    ],
+    "internal/controlplane/network_workflow_service.go": [
+      "product",
+      "a3014163e27e0ce25910cbb9d42ecb262406ad956f1c14ef5daf93d5a0b0f30a"
+    ],
+    "internal/controlplane/task_review.go": [
+      "product",
+      "f239b0aaa3cf3b5c7d5221cbdf34a3ed54a9c33015a824b989d23e725e19be63"
+    ],
+    "internal/controlplane/transaction.go": [
+      "product",
+      "f20ca2c0934e6e619d392fa821887d4486e5fe19cd7960e25478095bc60152de"
+    ],
+    "internal/controlplane/transaction_test.go": [
+      "product",
+      "a00f51118d4fd128f8d12c1e8be65610889c45cc80eb9fe825b47cf8bed14db0"
+    ],
+    "internal/controlplane/worker_recovery_test.go": [
+      "product",
+      "04564b9f0b346839b2246c5957d63461c936efda4c321a19590683f424784994"
+    ],
+    "internal/controlplane/worker_remotehttps_test.go": [
+      "product",
+      "aa0e8705613bece16a460d9be4551bddbd6edb8298c79dc9960e834a0b770743"
+    ],
+    "internal/controlplane/worker_service.go": [
+      "v6",
+      "51916bf49fa5f8ae5ebc3432f82f07a7fa019c9c40a70c30adf51fb676373e76"
+    ],
+    "internal/controlplane/worker_service_test.go": [
+      "product",
+      "7b66c0266dff838b828835a70a14df1b09320e349c50e5334d334b88c2899d7e"
+    ],
+    "internal/controlplane/worker_uds_test.go": [
+      "product",
+      "2d686a45efcaa3f232b4477816d01d2a0087f546dea273e14f6e9af438d51b33"
+    ],
+    "internal/credentialstore/store.go": [
+      "product",
+      "d98b425e13ae22417280b0308969d33b84746895b127100e7305452a69c5c516"
+    ],
+    "internal/credentialstore/store_test.go": [
+      "product",
+      "b3972cabbe0bbf07c0038312b8f36d8035da974062629443f94679842f9574de"
+    ],
+    "internal/domain/agent_model_settings.go": [
+      "v6",
+      "3e48654c5bd4a4ebe1b85dc66eded88e653a4cc07b720da4961b23a033b34db2"
+    ],
+    "internal/domain/agent_removal.go": [
+      "product",
+      "324dbc188c0807bc0635753a3a8fae90253adf53d97aa966de23a756b337386b"
+    ],
+    "internal/domain/approval_contract.go": [
+      "product",
+      "677f6664d79e8f742f1a18504ed006ea723490e8f8409c2e5019c735a978fe52"
+    ],
+    "internal/domain/cli_token.go": [
+      "product",
+      "8e19a13f2209050b10892e0913f5117ac15259abc4d135e97397514e765f67c8"
+    ],
+    "internal/domain/console_agent.go": [
+      "product",
+      "6afd68b6d80b292a63c589bac776fc3f0847e80e501e935cce28b44cb26a6bdc"
+    ],
+    "internal/domain/console_contract.go": [
+      "product",
+      "b0e3d6660483526ba3d5150cb64dd90fb99555894c4ffd8996247781de6f305e"
+    ],
+    "internal/domain/contract.go": [
+      "product",
+      "c267c1db27be8bd3170274fddf9c9f59550357593c89a4c6d3c4aff99860e3a8"
+    ],
+    "internal/domain/errors.go": [
+      "product",
+      "d206ecdab7254200652101c6db0a8b960842083dc0b38b23015330e74266a419"
+    ],
+    "internal/domain/execution_contract.go": [
+      "v6",
+      "63dd4e999c54158eb836a146064a3503fd740daf61191139405d50cccb2dd5bb"
+    ],
+    "internal/domain/external_session.go": [
+      "product",
+      "fbeae8b56dfdc9e3187d21e45a8f735806f5fe618310de6b85df9ba8facc0916"
+    ],
+    "internal/domain/identifiers.go": [
+      "product",
+      "f51937082a52076112855ff2ea2629f920373a1ceb5c67cfa32d23b0dc9267f5"
+    ],
+    "internal/domain/identity_contract.go": [
+      "product",
+      "32d62543740fadd9c61d6f63e78276cd45a24a18451a578408d1b20edb2d5383"
+    ],
+    "internal/domain/journal_contract.go": [
+      "product",
+      "2cada1790fa2332b47af122d7fa2d39b4b07029db0132b7b93d77fbf4b9aee00"
+    ],
+    "internal/domain/mailbox_contract.go": [
+      "product",
+      "43ac10c93dae1b74a0bae1af16ac5412a1a6579367bea811ade99c1c5d681b3b"
+    ],
+    "internal/domain/message.go": [
+      "product",
+      "e07b7ac5e4371acdbe853edad13f22b263d089f944a6004d0db82d958825eaa5"
+    ],
+    "internal/domain/network.go": [
+      "product",
+      "f487e759a8010093528dc71146a953c778762e397743b902479b3528e9097c50"
+    ],
+    "internal/domain/network_profile.go": [
+      "product",
+      "77ac95f20cdd47485b8af8cfb66bb2e7c74ef06bece345b93c9e99d1df736f4a"
+    ],
+    "internal/domain/network_workflow.go": [
+      "product",
+      "27f6d926f72a547c46d3df3bc69a323fc8f53b6b204ea497e8e13b837eb61c96"
+    ],
+    "internal/domain/organization_contract.go": [
+      "product",
+      "a24acb6a0585b3352b47d553914a7862144c3522ef780c09051d796f21903530"
+    ],
+    "internal/domain/organization_contract_test.go": [
+      "product",
+      "44c1a5736979d65a21d716fed6ce01c443a35997aa6a3c91156b96ed2b4b5ca9"
+    ],
+    "internal/domain/profile.go": [
+      "product",
+      "ee928eeae75d4872cd8b40304e1015908d3f85a8369aa33aed2a02e5ba907020"
+    ],
+    "internal/domain/profile_contract.go": [
+      "product",
+      "8fe73b4c98a02a360d7b5f4d58bdcd56964ce2f4bf36eb6132110f2fa76b72de"
+    ],
+    "internal/domain/run_contract.go": [
+      "product",
+      "e671d0d6503c307503d3d7a1189ad7dab572a3205e85787b73a71b9b6d05f2f4"
+    ],
+    "internal/domain/runtime_session.go": [
+      "product",
+      "8b5d76609ed75aa6cf82c35856257141c8a2e9242ce17154518dc89d8f69f4ff"
+    ],
+    "internal/domain/target_contract_test.go": [
+      "product",
+      "f0579b87bd6663216dd95612cecf0e196c915437652d127fee477b7a9e928a85"
+    ],
+    "internal/domain/task.go": [
+      "product",
+      "fe7a533bb0e87538d6e3d062a1d97fca82d81184b7305d070435f054abd7889c"
+    ],
+    "internal/domain/task_completion.go": [
+      "product",
+      "6461cd06c0a460e8a5e050b906b770590cdfa649823be1a111ee12b4cf98118b"
+    ],
+    "internal/domain/task_completion_test.go": [
+      "product",
+      "11f85bd04f59c94c204950a4d2864519031407e8249286e211fe0fd30cc4a26f"
+    ],
+    "internal/domain/task_intent_test.go": [
+      "product",
+      "666174c262f5cb5809a59ebaf2d33e2d227bc963c82f4a1d81e601e8c001dd09"
+    ],
+    "internal/domain/task_review.go": [
+      "product",
+      "78b9161c275ae56b986406629a694ba80773df1d9992a141ec6683bbfa7f6772"
+    ],
+    "internal/domain/transaction_contract.go": [
+      "product",
+      "4b6d8552cbea866c3476a3bdb485646983fc84656d1bb7d11eaa3100bc9f0c7a"
+    ],
+    "internal/domain/web_session_revocation.go": [
+      "product",
+      "9f42c48959ab8be12dc88384aa94a2b2c6b1d5b2f099e372902cb747c4319dfa"
+    ],
+    "internal/domain/worker_contract.go": [
+      "product",
+      "f8c965697af0adc6aa5d432011999b29f57c7d1c6fbcadb1540cd2f5b110a0c3"
+    ],
+    "internal/domain/worker_security_contract.go": [
+      "product",
+      "f235b46282d863547957975062c14425335cb2e7f480f053d6837d1ec6a122c2"
+    ],
+    "internal/fleet/atomicfile.go": [
+      "product",
+      "eaf9d261c1b0bf9ca5a0323ecc03e68ccbbe4f17cf543ef7a5012776d6b71a0c"
+    ],
+    "internal/fleet/atomicfile_test.go": [
+      "product",
+      "ac4a8b3a0213804a24cb8ee92910180e003ece7d5978f7476790ed0a7bb992b7"
+    ],
+    "internal/fleet/binding.go": [
+      "product",
+      "2e90651f7350a918b17cdff50e274c1bc1fba547016cb889df188f8ba935f9f9"
+    ],
+    "internal/fleet/binding_test.go": [
+      "product",
+      "34d8c8040a818a3333beedc981dcdb4f529b7dc6b10111751c669e380012ea06"
+    ],
+    "internal/fleet/incremental.go": [
+      "product",
+      "f577cde279faec601853c2e3f2f5fc6f5eb745fdabce31c9a66dae9519a15575"
+    ],
+    "internal/fleet/incremental_test.go": [
+      "product",
+      "4ae3465f87fa34146503646deac75ffb6e8d6565bec031da2baa4833f2c0bfd6"
+    ],
+    "internal/fleet/manifest.go": [
+      "product",
+      "542544f61bf2020afb86446df91d5b4046c2da5c83a4526256bb91f39d8a3b7d"
+    ],
+    "internal/fleet/manifest_test.go": [
+      "product",
+      "3759e79334f738442cfa5144c090d547236ec0bd46441a29dac94c6172269979"
+    ],
+    "internal/fleet/terminal.go": [
+      "product",
+      "9c9fbb266c8165dd9721d8c4dffe58812f00efc093794dff1ec0038814346202"
+    ],
+    "internal/fleet/terminal_integration_test.go": [
+      "product",
+      "1b485f205f98343cdcedcefcb311ac7daa7ea1f5140413a56743e8488ec5d56a"
+    ],
+    "internal/fleet/work_status.go": [
+      "product",
+      "01949d9a2ed6bda15b553ee6decbca7ee65e725f9294ec6fd8bb68d647a52ed4"
+    ],
+    "internal/fleet/work_status_integration_test.go": [
+      "product",
+      "d50ec4f6871d6acb699442fb20c4330ca5421167e184d5c192c9d7c8441c8f77"
+    ],
+    "internal/fleet/workspace.go": [
+      "product",
+      "178d47d12462a9c66bf8a0306a88e475810e4104f008485ec1cd36b10ee00c3c"
+    ],
+    "internal/fleet/workspace_integration_test.go": [
+      "product",
+      "bc6a3b7fc6bd9de9044e44423b6c8abbeea0e9a2839b3686fe87aac03ad6fc6c"
+    ],
+    "internal/fleet/workspace_test.go": [
+      "product",
+      "c48c146630ec26d31e51e32087593d773f46cbe9cc6aa5d1a99a5085aed1d228"
+    ],
+    "internal/localprofile/profile.go": [
+      "product",
+      "6f4a129a4c4236a7866399ad51329a6c4d6dc29d09eb2a453a35a8207299ba9d"
+    ],
+    "internal/localprofile/profile_test.go": [
+      "product",
+      "e456a9b8304c256bc3c0b964daa049a9ea93e422786c63ea83b9f6413d5a9a31"
+    ],
+    "internal/nativebridge/bridge.go": [
+      "product",
+      "a025834da972cc59a3a85b20e6ca70cb6d62ac602f49c1a3800553fa68a21361"
+    ],
+    "internal/nativebridge/bridge_test.go": [
+      "product",
+      "cb20a2effe7673cffd6aebfc4738ae4712125ba0d50140ccee5dade9416957b9"
+    ],
+    "internal/nativebridge/event_order.go": [
+      "product",
+      "97754ca0f50bf317a752d4557502f312a495291008844e86ba46607df22d3cd8"
+    ],
+    "internal/nativebridge/input_receipts.go": [
+      "product",
+      "debdb49f4ff74adce4827966f793b118e6f1ae74391dda9599c1daf512d01b3b"
+    ],
+    "internal/nativebridge/input_receipts_test.go": [
+      "product",
+      "6f305d1fa8e8b5001bd7e2a5d67b96aca23c0c25be51ef3dd7bdd840d55ebbfc"
+    ],
+    "internal/nativebridge/model_settings.go": [
+      "v6",
+      "65269883e3a87c824f118b7f98b7caac0bb0e5ff07f23847ca05bd89dab8bcd8"
+    ],
+    "internal/nativebridge/model_settings_test.go": [
+      "product",
+      "62e8beacb0aedf63ee32a018ad99a59e3f52069a2c82b3d3b17d6a196d0662de"
+    ],
+    "internal/nativebridge/testdata/codex-0.160.1-user-message.json": [
+      "product",
+      "d6481f0dc2d684155b6be7f02bf24a5f8d453ffd7d2bc80cad9602eb6a6f44fc"
+    ],
+    "internal/network/secretstore/file_store.go": [
+      "product",
+      "2773d4797af9be8ce760978750601ed9cd62adad4dc3a89cc8f8c23f083e00cf"
+    ],
+    "internal/network/secretstore/file_store_test.go": [
+      "product",
+      "4266bddc73ada68550ecd851facb529fe00f076e1cba66390090df34e78f3f11"
+    ],
+    "internal/persistence/sqlite/agent_model_settings.go": [
+      "v6",
+      "f8a1472cd0c9ed89101c1d345beaac65de9640e597f90607e144d89f09507a2e"
+    ],
+    "internal/persistence/sqlite/agent_model_settings_test.go": [
+      "product",
+      "7a59b1219afed06dd9eec41c20a22adf5e92bcc0ce7ef60e3043f6c3cb01d462"
+    ],
+    "internal/persistence/sqlite/agent_removal.go": [
+      "v6",
+      "aa16f28c3618b35b0da3043dbab498fdae6366849851b37c6d2f0e6262de4efa"
+    ],
+    "internal/persistence/sqlite/agent_removal_test.go": [
+      "v6",
+      "cfc3df0edd25ce4cf2bd3cb2082a44ea77903d9afe449fed138531f3cc213a2d"
+    ],
+    "internal/persistence/sqlite/bootstrap_repository.go": [
+      "product",
+      "1fc500bf816abf79c4fb60c06ef80b85eb54a17765aae26a9ad262317be9710b"
+    ],
+    "internal/persistence/sqlite/bootstrap_repository_test.go": [
+      "product",
+      "c0c4711dc92cd047b6454d050db5dc870c8c9c576cc9dfdf0ff68342cb97c504"
+    ],
+    "internal/persistence/sqlite/cancel_idle_repository_test.go": [
+      "product",
+      "ed702df2bc487c4cd13d870c42fa7e71a6021979a87f853fbc0989a9ee7f1af8"
+    ],
+    "internal/persistence/sqlite/cli_token_repository.go": [
+      "product",
+      "8360dc0b1b05f92550272201ca21ce8c999eabba22090cb8ba4a3eda17c774ce"
+    ],
+    "internal/persistence/sqlite/cli_token_repository_test.go": [
+      "product",
+      "00125c45c595c30e6a66c3025bca19a1c077cc68235f947073852d4301b0feb0"
+    ],
+    "internal/persistence/sqlite/console_agent_options.go": [
+      "product",
+      "98455836d0519a9a60993265d1889e081dcd56f9d6c5066216763950d0a37831"
+    ],
+    "internal/persistence/sqlite/console_agent_options_test.go": [
+      "product",
+      "f86407a0abe7bb45c04386a742949ccc8fcbcdb14db07e053a67d34318ed2caa"
+    ],
+    "internal/persistence/sqlite/console_snapshot.go": [
+      "product",
+      "056ef9c78b707970fb9b7d212b956e55bc5671b4f0c8a3e102cbaca6a27bf5fc"
+    ],
+    "internal/persistence/sqlite/console_snapshot_test.go": [
+      "product",
+      "7192aea61753459fa260ce43d9bf020ba5cfb24eb97c53e67041eae8ff6895ca"
+    ],
+    "internal/persistence/sqlite/console_task_snapshot.go": [
+      "product",
+      "8f5effc5edc234438b46cac048432d7f5a4f85a8e3f9d492614b2366ebf34c87"
+    ],
+    "internal/persistence/sqlite/console_task_snapshot_test.go": [
+      "product",
+      "48c7ed85a38012702d5bcf06794d0d52a32ac98b2988a49baa6eab5b1b5551f4"
+    ],
+    "internal/persistence/sqlite/control_input_repository.go": [
+      "v6",
+      "18f93128c4e0009254bf870f1a6cf3ae71685fb1f22b848a80c6affc72ba3358"
+    ],
+    "internal/persistence/sqlite/control_input_repository_test.go": [
+      "product",
+      "ceb532e44c5ece3bfe2912f5b20fc20309d6f705948b55d8674d144893246d7c"
+    ],
+    "internal/persistence/sqlite/execution_repository.go": [
+      "v6",
+      "9b53827ae4cbbc5d37fce8d97ca54a6c2718c64653b9e8bd4f799265e24517a4"
+    ],
+    "internal/persistence/sqlite/external_credential_expiry.go": [
+      "product",
+      "db88194a87b555a7d62148057b0ec72109b1e3ca781c9f21ea0e9cb4786dcc46"
+    ],
+    "internal/persistence/sqlite/external_http_test.go": [
+      "product",
+      "3a19349deaf668a12cf46d0e7a9de2140d839fbe3a57282d14b874030f46d5af"
+    ],
+    "internal/persistence/sqlite/external_roles_repository.go": [
+      "product",
+      "03f0a10724ad19427103a3553b024576d5602ad42f5b29659d7e112df57138df"
+    ],
+    "internal/persistence/sqlite/external_roles_repository_test.go": [
+      "product",
+      "7adcac586e10b3961f42a1f560d834f1be52165b72e2bef3f58a0a7ec061a422"
+    ],
+    "internal/persistence/sqlite/external_session_repository.go": [
+      "product",
+      "73a69b5b9ef22bc4745916991f9cb8aca1189b83f853ef33777d437c55d80449"
+    ],
+    "internal/persistence/sqlite/external_session_repository_test.go": [
+      "product",
+      "58805666f94a6cdaebf1570fae16bb892cd46b6550b6dbdefa7e052e6a794fa1"
+    ],
+    "internal/persistence/sqlite/identity_repository.go": [
+      "product",
+      "79eef04d81bfbeeba922796825301deb78671f2b3a8c70d60f577e8f0678c926"
+    ],
+    "internal/persistence/sqlite/journal.go": [
+      "product",
+      "066b326fe468ea917dd99e4c7cf0a6dd821b71df60813f3242ae56c6d888ebe4"
+    ],
+    "internal/persistence/sqlite/local_owner_repository.go": [
+      "product",
+      "433bd80811ac2129ae0c46042df4eb918e4deac9fba64e9553af624875250376"
+    ],
+    "internal/persistence/sqlite/mailbox_repository.go": [
+      "product",
+      "3da16e18e828fb7ae93154b80f3038e03bed27d788ce95ad47a3b7fac4a37b97"
+    ],
+    "internal/persistence/sqlite/managed_collaboration_repository.go": [
+      "product",
+      "703968032ef0595906a7d70e61334102be0997ab38c3b6ead23b70a1698b9d3c"
+    ],
+    "internal/persistence/sqlite/managed_collaboration_repository_test.go": [
+      "product",
+      "67ccc611264b8220e331bf8cd6b13e31ad2fa4de3793926d27e0e9c900ca154e"
+    ],
+    "internal/persistence/sqlite/managed_credential_cli_test.go": [
+      "product",
+      "965f2cbb3e95734a0383fadc4fc11abc755eb2b5b8788a027ade6bbfccdec8f5"
+    ],
+    "internal/persistence/sqlite/managed_credential_lifetime_test.go": [
+      "product",
+      "32acebe06f2c49c37b57704c6ee6bd7cfc56b0ed58c7011c67bb88feb43d8283"
+    ],
+    "internal/persistence/sqlite/managed_final_reply_test.go": [
+      "product",
+      "100dee96fd233bf34ced227b90a55c8a1a704fa816f232b092e50e188c3a2b57"
+    ],
+    "internal/persistence/sqlite/message_routing_test.go": [
+      "product",
+      "1a4d13a6bbd09ffca7a94f6e52a0d80c808362b8919d43f3376618ec359cc309"
+    ],
+    "internal/persistence/sqlite/migrations/001_target_schema.sql": [
+      "product",
+      "bccfe3f1aa78d87197daf6f62bb0107f4b35f8803bc48cc9e2d5cfb181c62d19"
+    ],
+    "internal/persistence/sqlite/migrations/003_external_sessions.sql": [
+      "product",
+      "c2263aa64024fd76a8210eaf2cb643d434c7ce6d123bc06c212c225a17e9d3c2"
+    ],
+    "internal/persistence/sqlite/migrations/004_external_roles.sql": [
+      "product",
+      "8103ea64320e4d77f9f3924963c077a4e165c27955dd61cb7c36e2e8739694dc"
+    ],
+    "internal/persistence/sqlite/migrations/005_managed_collaboration.sql": [
+      "product",
+      "372d8870c5f7e3522ed260e701589bc108b0760df1882fae1b9f5bee2c4b5f8e"
+    ],
+    "internal/persistence/sqlite/migrations/006_agent_removal.sql": [
+      "product",
+      "9b60d3f77747b1b90c3d5ed35cf8c7da9693d0effc3b3a5a97234ce597d6d5ac"
+    ],
+    "internal/persistence/sqlite/migrations/agent_removal.go": [
+      "v6",
+      "77ab7149785ed1e4d0d59b64158a85351e878cfc82346ee18417b0b48fbdd7df"
+    ],
+    "internal/persistence/sqlite/migrations/agent_removal_test.go": [
+      "product",
+      "fc89f64d20edad00cf2ed6fca803c05623b0a59859d9ce13a550d5cb215e417c"
+    ],
+    "internal/persistence/sqlite/migrations/atomic_test.go": [
+      "product",
+      "eb6774edd019797ac33820d524c40b9025f41964070abeae7507a89247a09595"
+    ],
+    "internal/persistence/sqlite/migrations/external_roles_test.go": [
+      "product",
+      "78cd6349112bd830a3a1749ae410694e28de6bc2586d974ed47873357bb87b9d"
+    ],
+    "internal/persistence/sqlite/migrations/external_sessions.go": [
+      "product",
+      "9f89e093d8e3b5ed4bac78719e89e4ad50fa169138e0cc815cb44d65201d9a92"
+    ],
+    "internal/persistence/sqlite/migrations/external_sessions_test.go": [
+      "product",
+      "e57ce8b1032b3cceddc5c9ad8cc9b2822eee60bfab8022361bc250720ad2215f"
+    ],
+    "internal/persistence/sqlite/migrations/managed_collaboration_test.go": [
+      "product",
+      "1820ca6b2aed04422935c14a4cfcfc492b70db7e3bd5c7a0f103148e96c31931"
+    ],
+    "internal/persistence/sqlite/migrations/migrations.go": [
+      "v6",
+      "e70de3123dc8eb9352706f23e4c3d6cfd54780eeed68f600b6c6f2b9731d9f7b"
+    ],
+    "internal/persistence/sqlite/migrations/migrations_test.go": [
+      "product",
+      "37ce53710fc58a780cb31c400b6398e423261f07243986aab4aeaf071c4fca8c"
+    ],
+    "internal/persistence/sqlite/migrations/task_intent_internal_test.go": [
+      "product",
+      "325072a8bcccc0a32d2559497363ca6ed00bad61de0203b812362f2a39700585"
+    ],
+    "internal/persistence/sqlite/multiturn_test.go": [
+      "product",
+      "625a43e73a8cf6c44ebe7b601d22d75618407b8b8e557c69b5c2d7082a9be060"
+    ],
+    "internal/persistence/sqlite/native_session_task_test.go": [
+      "product",
+      "d79c8e8b080a54bcb49b79dfbad9a17bb0a772792d59af2aa5c5e203ea2b98fc"
+    ],
+    "internal/persistence/sqlite/network_mode_workflow_test.go": [
+      "product",
+      "767c63055dec08d2ed55539262439114c5153631124db113d9a44b679efc2ac6"
+    ],
+    "internal/persistence/sqlite/network_profile_repository.go": [
+      "product",
+      "fdb8c369ddefc3867d19683a1af0d852e3716cefcf528cec6244010aeb6033ad"
+    ],
+    "internal/persistence/sqlite/network_profile_repository_test.go": [
+      "product",
+      "e06cc563286c5b0a6f301ca73c258f57eb1b1bce6455b8021c34f003dff46a3d"
+    ],
+    "internal/persistence/sqlite/network_workflow_repository.go": [
+      "product",
+      "8b37aa19ca2bf7c326fa9d6b9fb33fcd396d8593ae9fbedd6e5ff83f06af897b"
+    ],
+    "internal/persistence/sqlite/observe_repository.go": [
+      "product",
+      "9349fb6b28c733409b3a825144fca048de65f2cdb7a5148cfe805b666455e32e"
+    ],
+    "internal/persistence/sqlite/observe_task_query.go": [
+      "product",
+      "a8a62c9ceb76769f7907cd66bc3db15abaf1e5784c20068bacae6b44e3ec69fc"
+    ],
+    "internal/persistence/sqlite/observe_task_query_test.go": [
+      "product",
+      "cf627131c2d6b0e08450bf31fdef459d93c4b107934a9b2306959fa57fda0a73"
+    ],
+    "internal/persistence/sqlite/preflight_begin_repository_test.go": [
+      "product",
+      "4597dfa123b29e7f5b38b4076c14f0c454a583089a3837125e842ec7493f1f31"
+    ],
+    "internal/persistence/sqlite/queued_unverified_reply_test.go": [
+      "product",
+      "995cb5f9d421db35ef3bbb9ca0cf2cba1971f60143390983f022e8e9b5aeaed1"
+    ],
+    "internal/persistence/sqlite/recovery_repository.go": [
+      "v6",
+      "ef7af3ebdeeebde084bed4385b9a29091489dfa78fc2fe7540b3eefd19b24e57"
+    ],
+    "internal/persistence/sqlite/recovery_repository_test.go": [
+      "product",
+      "1c66f62ea07d02ad3fa117bb644c2ed9756fb6356c618a7ba113694cf9048545"
+    ],
+    "internal/persistence/sqlite/repository.go": [
+      "product",
+      "9e1688fc4841665ea9c46ff91c309928cd97224e3c2fbfabaa4c26e2183561e0"
+    ],
+    "internal/persistence/sqlite/repository_test.go": [
+      "product",
+      "81f74071badbafb69c13150df43959d18562657a7adf22c4cc723d5c56ba7d5f"
+    ],
+    "internal/persistence/sqlite/runtime_session_binding_test.go": [
+      "product",
+      "e6b21b624740c9525eedbe09519aa85e439c30a8bedffa62f2f6b9b2a15e63f9"
+    ],
+    "internal/persistence/sqlite/task_completion_test.go": [
+      "product",
+      "792315ccabd6b852d00ab079443b4b00bf9ba67a2da06796b83cfb81b054ecc8"
+    ],
+    "internal/persistence/sqlite/task_repository.go": [
+      "v6",
+      "f30b771f2799b191d3bc8789cc962f8706ac34f90017aa216bbcfcf3e695327b"
+    ],
+    "internal/persistence/sqlite/task_review_repository.go": [
+      "product",
+      "d6e4c1448e5157e8293f42c0eafe987fc1b912cdbd67a422d84f321d129225a7"
+    ],
+    "internal/persistence/sqlite/task_review_repository_test.go": [
+      "product",
+      "699000cdfbe1f100f93220466d66f7134d8286df3dd19f1e44a8646f8526ba36"
+    ],
+    "internal/persistence/sqlite/time_key_driver.go": [
+      "product",
+      "70d622fcda47bbc0c2aa63f9c3e95d02815ee3d4fa81307a5c5662affaabe532"
+    ],
+    "internal/persistence/sqlite/web_session_browser_test.go": [
+      "product",
+      "4e5baa5e515614171c6949aa36e3197f751c23ec8809a3e3f39ce47a582d05a8"
+    ],
+    "internal/persistence/sqlite/web_session_repository.go": [
+      "product",
+      "d29b0c78aa9fc6e2f29da56365349560c9790c6faa90e95f72cce2fc40d44487"
+    ],
+    "internal/persistence/sqlite/web_session_sliding_test.go": [
+      "product",
+      "ff1a0e021dd0ec8b91b4e4922b589eb37e5c74355702a79c6934272a2702984c"
+    ],
+    "internal/persistence/sqlite/worker_command_repository.go": [
+      "product",
+      "c3d527865122db764c5ad284cc61f59a0dae22f3a736f6349aa295a29b961156"
+    ],
+    "internal/persistence/sqlite/worker_command_repository_test.go": [
+      "product",
+      "c1df29309c955946ea9c641f32d179aa057bfa87a008097af89c1905e9cc56ac"
+    ],
+    "internal/persistence/sqlite/worker_control_repository.go": [
+      "product",
+      "b6e5244fe38b5dbe9af4368ffcd078fcd159ab2dad400b059c5dbb84eab23036"
+    ],
+    "internal/persistence/sqlite/worker_execution_repository.go": [
+      "v6",
+      "4784cc8232ac52f32998602882c8d97c630ecb32c1cdae99ffd7cdfff283edd8"
+    ],
+    "internal/persistence/sqlite/worker_network_consistency_test.go": [
+      "product",
+      "bba3da591c579451f0b2fe221601406a488e3951ccb6172baf48fb4e1a3b9640"
+    ],
+    "internal/persistence/sqlite/worker_network_plan_validation_test.go": [
+      "product",
+      "c357ea62d19f904ec51d36cbc02d1ef2e3b0a855a6aab32b66c694ada977d827"
+    ],
+    "internal/persistence/sqlite/worker_payload_repository_test.go": [
+      "product",
+      "e882baeacccd85ee9d9fc48148fd2ac893246d2c74e2a1d30c40a873a4504cb7"
+    ],
+    "internal/runtime/acp/adapter.go": [
+      "product",
+      "aca1ea85d6b23a4f3408c5f22a9c5bbe3472a360a10f587ffd5482b53fea65e1"
+    ],
+    "internal/runtime/acp/adapter_test.go": [
+      "product",
+      "6c6cff86b5480486831d5800f951024d1c0727fa5ad0b4bb55f00a4dda114a66"
+    ],
+    "internal/runtime/agy/adapter.go": [
+      "product",
+      "06405669052b94e2ffec3637000705136d410cc1b1ce709ceaf0289efde91b85"
+    ],
+    "internal/runtime/agy/adapter_test.go": [
+      "product",
+      "e213722c19f690d875f5d044012757673630319485cd3685ec8a042f5e9b3cd0"
+    ],
+    "internal/runtime/agy/final_reply_test.go": [
+      "product",
+      "52773898d970f0a07385faadb057d9e700c8cd64d480313612f01022045de68c"
+    ],
+    "internal/runtime/agy/inputs_test.go": [
+      "product",
+      "6ab94e3aa802036b4d1a1baa92bc002356b3465d1cf9e142c5acc8c7b767406f"
+    ],
+    "internal/runtime/agy/stream.go": [
+      "product",
+      "61840632fe2035360fb1bd5294759d88e9e2ca9dfb72b1d8b00f1be51457cefe"
+    ],
+    "internal/runtime/codebuddy/adapter.go": [
+      "product",
+      "2558ab15e9c1b05deaf34daf6ef6950655684ac12e8d83a62553d1dd39caf859"
+    ],
+    "internal/runtime/codebuddy/adapter_test.go": [
+      "product",
+      "714e37982d5ca0273eed3559d8793839304015ea6dc9665d2d284c4c3060bbe6"
+    ],
+    "internal/runtime/codex/adapter.go": [
+      "v6",
+      "7a0d5c4559baef89519588fc46b63d1222e7bcf00f80ec97198bb4f5012219c2"
+    ],
+    "internal/runtime/codex/adapter_test.go": [
+      "product",
+      "7592604d3523557179824e5c1b39fa5732e26b23ae10d47c33c29eada337f60d"
+    ],
+    "internal/runtime/codex/model_catalog.go": [
+      "product",
+      "1dd490ba737f4f8634a3b25b8e9093aadcd828a971935e9c5e2a3f9f5622d8c9"
+    ],
+    "internal/runtime/codex/process.go": [
+      "product",
+      "a2ebf23b01d21dee37529679cc3acb4f433b5f424f2b6ee287c7d4714fac87e1"
+    ],
+    "internal/runtime/codex/process_test.go": [
+      "product",
+      "204337a7ca9aa4759fc408718954d0a0f7954e5271b13408286f4ad9b97983d7"
+    ],
+    "internal/runtime/codex/real_test.go": [
+      "product",
+      "91dabfa9a35ba6805f2145e8385df9c891cf781ba4c07bf063c082549ee2765a"
+    ],
+    "internal/runtime/codex/rpc.go": [
+      "product",
+      "9a44896239516fdfd3107d7365314c546087718495388436077aeb4498b9b371"
+    ],
+    "internal/runtime/codex/rpc_large_history_test.go": [
+      "product",
+      "67c9aea1da346ff600f9f139484e7538b323711569994e0f47527b41e7ccbfdb"
+    ],
+    "internal/runtime/codex/tool_cancel.go": [
+      "product",
+      "fc0ff039e09b8bc6854e427fdaca0c2c07d3d7f80e1f0d0ed75598d2249c0761"
+    ],
+    "internal/runtime/codex/turn.go": [
+      "product",
+      "972af551de2173301df439520a2c1abadfebbe3c1e82587afed2686e49b81dc3"
+    ],
+    "internal/runtime/conformance/suite.go": [
+      "product",
+      "65c5dfad43e3ce7527561d214ac7f02436e9393a1d6b5e4850f989aac6a28196"
+    ],
+    "internal/runtime/contract.go": [
+      "v6",
+      "37d54050d3b989e3e5e5fc86b8a57742ff6f87c1774578d07cb382fb22b4a3f7"
+    ],
+    "internal/runtime/contract_test.go": [
+      "product",
+      "7e36ab68b83c59e950393a13e780ac3f5a3f5b9a5a53d5ee648d0f88365c6b60"
+    ],
+    "internal/runtime/descriptors/catalog.go": [
+      "product",
+      "e5595948ea0d1f7b3f9afa6ec121863f7aa46928153c8fa3cabda6a99e77e5ed"
+    ],
+    "internal/runtime/fake/adapter.go": [
+      "product",
+      "2ced48bc4e85b690f3a4cc8b1b327f35f7f33209088c8dcf4410ac190c4cadaf"
+    ],
+    "internal/runtime/network/environment.go": [
+      "product",
+      "a621defd0416d5e3e23f8f1c7dfba9bd87cd1465b5d3ec8c21dc8403a49fb21e"
+    ],
+    "internal/runtime/network/environment_test.go": [
+      "product",
+      "555de13413503f8d82897b8a5801a29249d2ed447a2f60f4c643e53b4d4b0711"
+    ],
+    "internal/runtime/network/identity.go": [
+      "product",
+      "fd51b64a337a4f1c4e0d5bb80920f529d88a52defcc88b10962a59f951d3b18e"
+    ],
+    "internal/runtime/network/identity_test.go": [
+      "product",
+      "aeb0fbe405b47c75e22930e0c38656656f569a6ebda9d2e2bef7ee563fc8c3c0"
+    ],
+    "internal/runtime/network/materializer.go": [
+      "product",
+      "b25a1cbf028c201a40be772fd235129cd5927a215c1f1068c9300c916cc023b2"
+    ],
+    "internal/runtime/network/materializer_test.go": [
+      "product",
+      "aec9562634a82e7cb08a877cd7154dd35f3667a5323b356566c8fdf5c2ba1ba3"
+    ],
+    "internal/runtime/network/prober.go": [
+      "product",
+      "aa9c204720c52fee718d11c2b2f576044faf0b669a569049f30dcb162614d379"
+    ],
+    "internal/runtime/network/prober_test.go": [
+      "product",
+      "67fcd7174a59843749a581227258a28193f024aca0acbbc61a210776ab8b0583"
+    ],
+    "internal/runtime/registry/registry.go": [
+      "product",
+      "219e19b50a7ca6fc3be3cace4ff21e7b20a676f55e0370385239e461ef20d0b3"
+    ],
+    "internal/runtime/spec/resolver.go": [
+      "product",
+      "8d21d6b37906da5ac0c3826a289dea88b82af49c5eaa7650a1d7e7c6507ce5f5"
+    ],
+    "internal/runtime/spec/resolver_test.go": [
+      "product",
+      "1583feaa0fb0514b78aa8932acbdf88c1ab9ed2404f2a31ede45778c57048bb2"
+    ],
+    "internal/safeoutput/projector.go": [
+      "product",
+      "703935110d1b3ccd72d5795a6b4824d60d0f92315e69ff5116a60619145fdec2"
+    ],
+    "internal/safeoutput/projector_test.go": [
+      "product",
+      "7d8f623cc970ee532f304a03957c921ebc676b6211bcca6f7e01900711aeb8d8"
+    ],
+    "internal/safeoutput/testdata/pay-consultation-final.txt": [
+      "product",
+      "ba475c905c33ba55df4cff06f221a317f986ac97749dbd88801f545a9de8481d"
+    ],
+    "internal/testkit/barrier.go": [
+      "product",
+      "2bddaf9a84420702ae0fdeccc285e1c1967d042a4d980b8fde4f2ef87b9f17da"
+    ],
+    "internal/testkit/broker.go": [
+      "product",
+      "f461ce0701eb4145d0543486b099d428314fbf2ed4368acabfa846486e883e3c"
+    ],
+    "internal/testkit/clock.go": [
+      "product",
+      "1db4dd7acbe595a70f6b9112752d5692c0f39867ea15f3cf5345e82891566553"
+    ],
+    "internal/testkit/runtime.go": [
+      "product",
+      "6f22da1fb1ac7b8675aec7376fd2daefdc1ecee557cf3cb423a323df1106c7b1"
+    ],
+    "internal/testkit/sqlite.go": [
+      "product",
+      "30db42eb95e21746cd5412cb0f0d8944d324af032eac1a1f62977f09e59b1702"
+    ],
+    "internal/testkit/testkit_test.go": [
+      "product",
+      "cccfea8121a2ad160f4d020ed19aafc1f953bfd7d5065c3203a16199bd70a7ec"
+    ],
+    "internal/transport/remotehttps/client.go": [
+      "product",
+      "e80dab1efff512d2c6e1a4f5b63f6b3817ce7ce2ba71918f6cb949bc0ac97a74"
+    ],
+    "internal/transport/remotehttps/principal.go": [
+      "product",
+      "0dbe40e8f4d2b958576e1318d104c28d22093001c1a64548d8fb77123c87ea26"
+    ],
+    "internal/transport/remotehttps/server.go": [
+      "product",
+      "0f6cda41f58bb10aceae91ed53cc8a66c17f41ac5e3e0db86f2fbd1e7b2ab867"
+    ],
+    "internal/transport/remotehttps/server_test.go": [
+      "product",
+      "37446f04fe66c576f055a6bcc5b03fe108eb98a7467f07dbf516567621e9a94c"
+    ],
+    "internal/transport/remotehttps/tls.go": [
+      "product",
+      "7f937bcfb9703de008d122fe23873c6e97d0f24dbf390005d94a867577002de3"
+    ],
+    "internal/transport/unixhttp/server.go": [
+      "product",
+      "f6a201a1811e847068569774a749a5bec438d1c96eba74c4ddd71788c3064bee"
+    ],
+    "internal/transport/unixhttp/server_test.go": [
+      "product",
+      "d5e1571cd563fb4051dfc02e018710667869ef94a48a81a9afd73d95caf97f90"
+    ],
+    "internal/worker/backend_pool.go": [
+      "product",
+      "e316e22e22f81977829438a0bb583b8dacb62bbf868d634878e66894ac439194"
+    ],
+    "internal/worker/backend_pool_test.go": [
+      "product",
+      "866c2efa45e1149eddf55de02f03ee568aa38bf58eb579d0c2e1b9c293b13d21"
+    ],
+    "internal/worker/config.go": [
+      "product",
+      "19b3f0c97555408db1a75032e1633bb53f3411c363de48697f9571e50efff74d"
+    ],
+    "internal/worker/file_config.go": [
+      "product",
+      "030ac43744082f0ec3cebc2e79bc3e4048829af157975d37759a70ec234641c6"
+    ],
+    "internal/worker/file_config_test.go": [
+      "product",
+      "114aed3b03c1bc38cefff46c2314b95c059ce7c8051a5c267822ca032449f3c3"
+    ],
+    "internal/worker/run_manager.go": [
+      "product",
+      "243158e8c04f5c57895c6d349117a39ce7b40270e8ded2f2f844c6abdef25755"
+    ],
+    "internal/worker/runner.go": [
+      "product",
+      "8fe43e8041dd28cac2419ab217796fd945b3b94029b21a72617a8fcab244b839"
+    ],
+    "internal/worker/runner_test.go": [
+      "product",
+      "567b972b6c5f8e5f0e6c889a99947f5c66fbd5897597cbd4dac1ccd7e3016af2"
+    ],
+    "internal/worker/runtime_identity_test.go": [
+      "product",
+      "2a6cd0edd4300c509a5085a72290c176c9692ef09c9f1ab2f15d05170f8a9100"
+    ],
+    "internal/worker/work_activity.go": [
+      "product",
+      "7124cbdec7fcfc4b4ccbab1163482e9057d871c26d5b0c247b50be584f949ad7"
+    ],
+    "internal/worker/work_activity_integration_test.go": [
+      "product",
+      "fc80ebd79c5602300e076fca6cb5138711bfe991fa166e3b8c10111a9e7630f7"
+    ]
+  },
+  "format": "files[path] = [source key before overlay, final SHA-256]",
+  "go": "go1.22.4 linux/amd64",
+  "goamd64": "v1",
+  "overlay_sha256": "ee89bb4e3dc3bbffac718a2d67b44924dce1c554fea295f60644a8505283b6a0",
+  "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "source_count": 338,
+  "sources": {
+    "product": "ac150f7f29af8ede37e2ea7b5a7e138d26c037c6",
+    "v6": "5e82727a7b7e88192417faa4d209ab244b2a4e31"
+  }
+}

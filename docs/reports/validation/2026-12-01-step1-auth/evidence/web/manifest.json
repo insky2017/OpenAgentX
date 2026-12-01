@@ -1,0 +1,57 @@
+{
+  "base": "69a5be5",
+  "production_mutated": false,
+  "raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth/web-20261201T212345",
+  "ttl_hours": 336,
+  "renew_only_when_remaining_less_than_hours": 288,
+  "limitations": [
+    "Browser/HTTPS fixture uses a valid 264h finite session to exercise legacy adoption; default336h/exact288h/old30m boundary verified in Go integration tests.",
+    "No production installation or restart; v6 candidate, runtime deployment and formal UDS rollback endpoint rehearsal are owned by root agent.",
+    "Browser bootstrap failure was missing expected Chromium1200; rerun used explicit existing Chromium1208, no browser download.",
+    "Final oaxctl origin-guard is additionally verified by independent real HTTP processes; it does not affect the already verified same-origin HTTPS path.",
+    "Browser validation script module resolution was made portable after the real run; node syntax check and optional module-root resolution passed. Browser interaction logic is unchanged."
+  ],
+  "commands": [
+    "go test ./internal/auth/... ./internal/api/auth ./internal/api/panel ./internal/api/console ./internal/persistence/sqlite",
+    "go test -race ./internal/persistence/sqlite -run TestWebSliding|TestWebBulk|TestWebRenewalRacing|TestLegacyWebSession -count=1",
+    "python3 -m unittest tests/client/oaxctl_http_test.py",
+    "npm --prefix web run build",
+    "OAX_WEB_BROWSER_DIR=<private-dir> go test ./internal/persistence/sqlite -run ^TestWebSessionBrowserHarness$ -v -count=1 -timeout 16m",
+    "PLAYWRIGHT_MODULE_ROOT=<optional-installed-module-root> PLAYWRIGHT_CHROMIUM_EXECUTABLE=<existing-chromium> node scripts/validation/web_session_browser.mjs <private-dir>",
+    "python3 scripts/validation/oaxctl_sliding_https.py <private-dir>"
+  ],
+  "sources": {
+    "clients/oaxctl": "11ef368e30184a2954db89ffcf5f205c1dec4c21a7f6087087306f89aeb67998",
+    "internal/auth/web/auth.go": "293b3f52dbda5b2a73e60dd2410da18f81fc2f4c3a431f5ae53b8f887366a904",
+    "internal/auth/web/store.go": "dcd8aa69cd398845ce98ebf7cfb4d6fe83b36442c9a37b0595fe6d72f279c7a9",
+    "internal/auth/request.go": "bf1ce727b94e9555550f14ea6c3330f5ae2b159c0d4604eee4ccab3a636d344d",
+    "internal/api/auth/handler.go": "b434e9cf8b64130f0ea52bed9379ae2a8a7362922e0b7ba68c2031325fc41057",
+    "internal/api/auth/handler_test.go": "2cfde763ff9046a00421911bc195c8a3c4fd2f59343eeafcd6bad1de2adc97fb",
+    "internal/api/panel/handler.go": "6fe87009d7f1fb945fe478406d578c99375b86172d9d463f62de5b60800927ab",
+    "internal/api/console/handler.go": "56f1c6259a2963afcadd2a7092695f25aebcb7f14e567acd93cf320f6499a134",
+    "internal/api/console/web_sessions.go": "17e751f67a08ccc4b5cb139b240fcc91e1fcd05914d6777afab5feebd5baced7",
+    "internal/domain/web_session_revocation.go": "9f42c48959ab8be12dc88384aa94a2b2c6b1d5b2f099e372902cb747c4319dfa",
+    "internal/persistence/sqlite/web_session_repository.go": "d29b0c78aa9fc6e2f29da56365349560c9790c6faa90e95f72cce2fc40d44487",
+    "internal/persistence/sqlite/web_session_sliding_test.go": "ff1a0e021dd0ec8b91b4e4922b589eb37e5c74355702a79c6934272a2702984c",
+    "internal/persistence/sqlite/web_session_browser_test.go": "4e5baa5e515614171c6949aa36e3197f751c23ec8809a3e3f39ce47a582d05a8",
+    "web/src/main.jsx": "0c547063bb00465cdc7ec6fdca38048c4b83d1f73e315e7ad0b7b5e9975f040a",
+    "web/src/session-activity.js": "838fd3806866d540d5744f9b0b72b26b17b2dfda06c9e4e38d87a7b343988da9",
+    "tests/client/oaxctl_http_test.py": "1756671f0426beca54f9f8db9070c0907b5b4d8b3da103775f4775279a456ff0",
+    "scripts/validation/web_session_browser.mjs": "abb53e76c92336d838ba149d3d4455e6189ca8fd4eaf02013866db9ee9975941",
+    "scripts/validation/oaxctl_sliding_https.py": "9a09b35a4388a5abd561cbae7f95101fc4a371c5678539a74d74051f43a27e9b"
+  },
+  "artifacts": {
+    "oaxctl-result.json": "185024ffcffe391b32fd94c1129eb489fa47a8df376fb73b19bc7a267389c716",
+    "harness-final.log": "6f6f45b2abc46111ccb7c63212c0fa6b3c93cf911e2db308a9a2537186f8b5bc",
+    "browser-final.log": "c1876833b15a436dca1bfda4c1b792f01e44ae6ad1c99501d8fd9393db5da72d",
+    "go-cookie-throttle.log": "58d4de126cfc3c001d7ec9881f7b389355cec19f9a57de5b1079fba7aa586993",
+    "web-build.log": "c582a1a1c42a725866f97368b5b2ac550ff9694ba9531d1a99d160461f7ab451",
+    "browser-first-failure.log": "244c2110aa4bd97296bd8db98d0de1acda39c0323c46f2c4643955c4fc22a363",
+    "browser-result.json": "8042e6cf3d36265fc4d0fe72af59de4595f74e0a1218a05eda97c856f70ba370",
+    "go-final-tests.log": "38d6803a5a827e8f51e22e574f61cafaa80d4509c0857f53be590f40d1dcb1b6",
+    "mobile.png": "81bc71b7d127f74040cdd1997b1e144e31be1a36c6ddccc9f6c017da45b43b7c",
+    "go-existing-tests.log": "65c32f542c6251efae570eb1cf10ea25d9db779e4bfa6618892f5bb20b83caee",
+    "client-contract.log": "4ee550b0a310c815e749a95c551c714f63e3eb21bb7579840d91796c5db16a65",
+    "go-race.log": "0f49fd80b1941888dcfa2e40f72ae301e3e6ab899ccad2d762081f5efba182da"
+  }
+}

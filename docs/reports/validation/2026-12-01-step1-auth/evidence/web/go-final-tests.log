@@ -1,0 +1,5 @@
+ok  	openagentx/internal/api/auth	1.539s
+ok  	openagentx/internal/auth/web	1.277s
+ok  	openagentx/internal/auth	0.567s
+ok  	openagentx/internal/api/panel	22.785s
+ok  	openagentx/internal/api/console	4.377s

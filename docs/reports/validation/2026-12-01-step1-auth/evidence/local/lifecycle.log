@@ -1,0 +1,5 @@
+=== RUN   TestLocalPeerDailyCLIAndConsoleWorkflow
+    workflow_integration_test.go:68: Persistent isolated fixture: /tmp/oax-local-test-work/daily-final/oax9-1203015656
+--- PASS: TestLocalPeerDailyCLIAndConsoleWorkflow (25.60s)
+PASS
+ok  	openagentx/internal/cli/console	25.612s

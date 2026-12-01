@@ -1,0 +1,36 @@
+{
+  "sha256": "259ffc489f5a85a369c5ab40577fbba762846b15d18cc2e7aeaed195cb833e69",
+  "oaxctl_sha256": "674e38a2618da69f07c0e2ebbf03377c9d7c711a88efa64ffe0f96e17fec893b",
+  "at": "2026-12-01T13:54:05.649563+00:00",
+  "checks": {
+    "real_init": true,
+    "archived_client_login_over_verified_tls": true,
+    "archived_client_persisted_cookie": true,
+    "separate_old_clients_use_authenticated_reads": true,
+    "legacy_web_still_refuses_anonymous_session": true
+  },
+  "request_statuses": [
+    [
+      "POST",
+      "/api/auth/v1/login",
+      200
+    ],
+    [
+      "GET",
+      "/api/observe/v1/overview",
+      200
+    ],
+    [
+      "GET",
+      "/api/observe/v1/tasks?limit=20",
+      200
+    ],
+    [
+      "GET",
+      "/api/auth/v1/session",
+      401
+    ]
+  ],
+  "test_boundary": "Separate new isolated database with archived daemon, Web directory and oaxctl, no production account or credential.",
+  "status": "PASS"
+}

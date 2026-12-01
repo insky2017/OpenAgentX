@@ -1,0 +1,15 @@
+{
+  "boundary": "real CLI/daemon/Worker/tmux; fixture user-manager; real Codex app-server; no model turn",
+  "cli_tokens": 0,
+  "final_generation": 3,
+  "initial_generation": 1,
+  "overview": "OAX 总览  ·  观察与终端导航\n在线  |  上次同步 21:27:22  |  1 个 Agent\n控制面：/tmp/oax-local-test-work/daily-final/oax9-1203015656/home/.openagentx/r…\n  Agent                状态         当前工作 / 阻塞与待处理\n› quote-service        未就绪       后台未运行\n\n── 选中详情 · Tab 进入详情 · Agent 1/1 ──\nQuote Service (quote-service)\n就绪：后台未运行\n建议操作：openagentx agent resume quote-service\nWorker：offline · generation 2 · 心跳 1s\n当前没有已知活动任务。待处理提示不代表所有历史任务总数。\nEnter 只跳转已验证的现有受管 pane 0，不启动或停止 Agent。\n\n\n\n\n\n\n\n\n提示：只读观察 · 待处理为已知任务提示，不是全局总计\n↑↓/PgUp/PgDn 滚动 · Tab 列表/详情 · Enter 跳转 · r 刷新 · q 退出\n\n",
+  "pids": [
+    905827,
+    907716,
+    909353
+  ],
+  "resumed_generation": 2,
+  "tasks": 0,
+  "wrong_command_actors": 0
+}

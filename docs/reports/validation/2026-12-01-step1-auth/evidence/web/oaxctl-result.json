@@ -1,0 +1,13 @@
+{
+  "cases": {
+    "separate_process_renews_same_cookie": true,
+    "cookie_and_session_metadata_persist": true,
+    "concurrent_processes_preserve_cookie_and_throttle": true,
+    "health_does_not_extend": true,
+    "ordinary_queries_health_and_throttling_preserve_cookie_inode_mtime": true,
+    "explicit_new_login_replaces_prior_identity": true,
+    "private_atomic_state": true
+  },
+  "processes": 9,
+  "transport": "real HTTPS; isolated SQLite"
+}

@@ -1,0 +1,2759 @@
+[
+  {
+    "case": "TestLegacyManagedDeadlineIsNotResurrected_admission",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_admission.sqlite",
+    "sha256": "e8a8bc385682692194b87f847e671188674dd21befee654be5bb2e8ca3bf6c58",
+    "bindings": [
+      {
+        "binding_id": "external-b931d0e0-a780-4f12-a817-d383f539dfae",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 2,
+        "state": "active",
+        "token_expires_at": "2026-09-29T12:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-2f6657d4-5d3c-4cb5-9fae-52919613326e",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-10716a6b01bb59b996c7fe5afc3b3d89",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [],
+    "messages": [
+      {
+        "message_id": "external-message-4a40c1d3-ac20-4b03-a5f4-c8e071dceef9",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-2f6657d4-5d3c-4cb5-9fae-52919613326e",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "pending",
+        "processing_state": "accepted",
+        "processing_note": "Accepted for a read-only managed query; task=managed-task-10716a6b01bb59b996c7fe5afc3b3d89"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-4a40c1d3-ac20-4b03-a5f4-c8e071dceef9",
+        "task_id": "managed-task-10716a6b01bb59b996c7fe5afc3b3d89",
+        "role": "consultation",
+        "binding_id": "external-b931d0e0-a780-4f12-a817-d383f539dfae",
+        "binding_generation": 2,
+        "state": "queued",
+        "result_message_id": null,
+        "completed_run_id": null
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-524bbd87-9f61-4d36-b7b5-8fb4c415bfaf",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-2f6657d4-5d3c-4cb5-9fae-52919613326e",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-c97111b5-dc91-4fce-84d7-f9f09cd2cde1",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-b931d0e0-a780-4f12-a817-d383f539dfae",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-bfbfa60c-7058-4a68-adbd-a893c91a3003",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-c992e701-7dc3-457a-b728-c9c672e4b9ab",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-b931d0e0-a780-4f12-a817-d383f539dfae",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-7103a595-31a2-4bf0-bb4d-a67b63ba6d1a",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-4a40c1d3-ac20-4b03-a5f4-c8e071dceef9",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-b9c7325b-c0ea-4180-b7ad-be696cab7ffd",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-10716a6b01bb59b996c7fe5afc3b3d89",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-b074f455-c605-4a71-a839-3566a17e2ca7",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-4a40c1d3-ac20-4b03-a5f4-c8e071dceef9",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-16f82f82-4a74-41fb-9406-e16bba95d4cd",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-10716a6b01bb59b996c7fe5afc3b3d89",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestLegacyManagedDeadlineIsNotResurrected_answering_binding_continuation",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_answering_binding_continuation.sqlite",
+    "sha256": "a5ea5833da43d6169df2985ad7a6bc81dc8469fa8dd8342b40c3388549c14219",
+    "bindings": [
+      {
+        "binding_id": "external-e5839938-d6ea-4bb7-987c-5af2956e7f74",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 2,
+        "state": "active",
+        "token_expires_at": "2026-09-29T12:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-390f461f-0f72-410f-8087-d809e0eec3f8",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-390f461f-0f72-410f-8087-d809e0eec3f8",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-6ed4ba84bcf0450c092df5bf4a865909"
+      },
+      {
+        "message_id": "managed-result-6ed4ba84bcf0450c092df5bf4a865909",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-e5839938-d6ea-4bb7-987c-5af2956e7f74",
+        "sender_generation": 2,
+        "kind": "result",
+        "reply_to_message_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": "needs_review: answering Agent binding changed"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "task_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "role": "consultation",
+        "binding_id": "external-e5839938-d6ea-4bb7-987c-5af2956e7f74",
+        "binding_generation": 2,
+        "state": "needs_review",
+        "result_message_id": "managed-result-6ed4ba84bcf0450c092df5bf4a865909",
+        "completed_run_id": "managed-run-pay"
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-81db9d0d-ce01-4127-aa9e-fd7e2cd0f080",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-390f461f-0f72-410f-8087-d809e0eec3f8",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-96078084-5dad-402a-9099-84ce0c6bf85e",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-e5839938-d6ea-4bb7-987c-5af2956e7f74",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-0e362e9d-53b4-4d56-972f-d5b952e48d25",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-cac6f285-793a-49f2-a924-0120ffe1a44e",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-e5839938-d6ea-4bb7-987c-5af2956e7f74",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-e3886c44-f3ef-4c07-b5e6-c4046ac637ff",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-fb5b4f38-b406-42b3-a3a0-5dc7a577465c",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-cfcbab9a-777d-40b0-af22-c3c4c028a9d5",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-2ce022df-d062-4b31-8ef8-f32c1f80efe3",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-f383e32b-f128-4963-8dfe-2a11c7e23a21",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-29253c70-3b5b-43e7-b53e-c8d9954f8d7d",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-afa9bd4a-4fe8-4456-8c97-c1678e8bae41",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-9533bd1b-b03f-4bc6-b1ed-76cfd7e638fd",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "external_message.continuation_needs_review",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-6ed4ba84bcf0450c092df5bf4a865909",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestLegacyManagedDeadlineIsNotResurrected_authentication_and_delivery",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_authentication_and_delivery.sqlite",
+    "sha256": "3a89aae87c34b07d61239f59d696bec115e6dc0f46e434edf9ed6ace3212378d",
+    "bindings": [
+      {
+        "binding_id": "external-d015b780-6844-466f-8934-66837554d38a",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 2,
+        "state": "active",
+        "token_expires_at": "2026-09-29T12:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-1355caeb-91f0-4ed9-88ce-7e55f92ed85c",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-4bf5648bdd389a8a8aa960875d68fc3c",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [],
+    "messages": [
+      {
+        "message_id": "external-message-73b33cca-f843-437c-900c-f8b44a2c4851",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-1355caeb-91f0-4ed9-88ce-7e55f92ed85c",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "pending",
+        "processing_state": "accepted",
+        "processing_note": "Accepted for a read-only managed query; task=managed-task-4bf5648bdd389a8a8aa960875d68fc3c"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-73b33cca-f843-437c-900c-f8b44a2c4851",
+        "task_id": "managed-task-4bf5648bdd389a8a8aa960875d68fc3c",
+        "role": "consultation",
+        "binding_id": "external-d015b780-6844-466f-8934-66837554d38a",
+        "binding_generation": 2,
+        "state": "queued",
+        "result_message_id": null,
+        "completed_run_id": null
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-56f5def4-b08d-4249-aad8-7af2750479fe",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-1355caeb-91f0-4ed9-88ce-7e55f92ed85c",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-85a04193-1310-4438-b655-4e22eca5f48e",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-d015b780-6844-466f-8934-66837554d38a",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-1294360b-38c4-4822-a252-4449d3148127",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-925ba13f-0f68-46f0-8ba6-a83046968f2a",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-d015b780-6844-466f-8934-66837554d38a",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-67b16c7e-9d10-4b5e-8c01-302f09cf15b3",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-73b33cca-f843-437c-900c-f8b44a2c4851",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-14bd64d4-8650-4d5d-8b48-ce13c49acff2",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-4bf5648bdd389a8a8aa960875d68fc3c",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-69c3817d-f215-4abb-8277-a2c870223c29",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-73b33cca-f843-437c-900c-f8b44a2c4851",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-9a49d4ee-a1ca-45dd-aa6e-193348a23496",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-4bf5648bdd389a8a8aa960875d68fc3c",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestLegacyManagedDeadlineIsNotResurrected_requester_binding_continuation",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_requester_binding_continuation.sqlite",
+    "sha256": "25bf208bf2e9911c9e46d1e2419063b2adc25380e66d7189af397522b88a44f4",
+    "bindings": [
+      {
+        "binding_id": "external-4c1d46e4-02ab-46ae-9672-c10091fbe571",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-efdc3984-820c-49d3-83c9-03c52e6a7582",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 2,
+        "state": "active",
+        "token_expires_at": "2026-09-29T12:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-efdc3984-820c-49d3-83c9-03c52e6a7582",
+        "sender_generation": 2,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-35d3a41d39c3d1f3440de87aa48bf6c9"
+      },
+      {
+        "message_id": "managed-result-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-4c1d46e4-02ab-46ae-9672-c10091fbe571",
+        "sender_generation": 1,
+        "kind": "result",
+        "reply_to_message_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": "needs_review: requester binding changed or expired"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "task_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "role": "consultation",
+        "binding_id": "external-4c1d46e4-02ab-46ae-9672-c10091fbe571",
+        "binding_generation": 1,
+        "state": "needs_review",
+        "result_message_id": "managed-result-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "completed_run_id": "managed-run-pay"
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-76555d1a-31b2-4231-b378-119552a0662b",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-efdc3984-820c-49d3-83c9-03c52e6a7582",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-167f865d-7f60-459f-a4b4-29cc45e88b0b",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-4c1d46e4-02ab-46ae-9672-c10091fbe571",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-673f43a5-937a-4c21-a12b-6763c9619375",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-c1f9b8e8-7be4-41f6-9735-60f97cf4783b",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-efdc3984-820c-49d3-83c9-03c52e6a7582",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-5b761196-1a78-4bd3-9988-12057a649a27",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-6259b62b-c55c-4a90-a53c-b3314a3d04ff",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-f2a4f19f-ca86-45b6-b964-1292404dcb17",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-817bd3c5-9f1c-408a-874f-945e77b42f85",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-db73f167-d9bb-4ca4-85d4-a7d119e8ffd3",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-1c8f739a-ad83-42ce-adb7-2beec2d43db9",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-7bfdce0b-406b-43f3-b3bc-bd51642f2191",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-b131dae7-81f8-49a4-a2cb-eff25ed51b4c",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "external_message.continuation_needs_review",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-35d3a41d39c3d1f3440de87aa48bf6c9",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedLifetimeCLIEnablePersistAndAuthenticate",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeCLIEnablePersistAndAuthenticate.sqlite",
+    "sha256": "9db4bb9b35beb1d734e581e5de1c6c42c3407aeb5c0301ce87b7ed9f6e62f497",
+    "bindings": [
+      {
+        "binding_id": "external-2c4d03e0-f00e-4b83-8860-48acb09868c3",
+        "agent_id": "oneaxe-pay",
+        "host_id": "managed-worker",
+        "thread_id": "isolated-thread-oneaxe-pay",
+        "generation": 2,
+        "state": "revoked",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"rhythm\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-cli-context-oneaxe-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-88b3b7cc-ab74-4de6-b59f-e9eddbb5b07e",
+        "agent_id": "rhythm",
+        "host_id": "managed-worker",
+        "thread_id": "isolated-thread-rhythm",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"oneaxe-pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-cli-context-rhythm",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "task-cli-context-oneaxe-pay",
+        "target_agent_id": "oneaxe-pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-cli-context-rhythm",
+        "target_agent_id": "rhythm",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [],
+    "messages": [],
+    "managed_tasks": [],
+    "journal": [
+      {
+        "event_id": "event-owner-cli-token",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-cli-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-daemon-cli-token",
+        "aggregate_type": "principal",
+        "aggregate_id": "daemon",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-org-cli-token",
+        "aggregate_type": "organization",
+        "aggregate_id": "default",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-web-cli-token",
+        "aggregate_type": "web_user",
+        "aggregate_id": "web-cli-owner",
+        "event_type": "web_user.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "principal-rhythm",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-rhythm",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "agent-rhythm",
+        "aggregate_type": "agent",
+        "aggregate_id": "rhythm",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-task-cli-context-rhythm-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-rhythm",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-task-cli-context-rhythm",
+        "aggregate_type": "task",
+        "aggregate_id": "task-cli-context-rhythm",
+        "event_type": "task.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "principal-oneaxe-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-oneaxe-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "agent-oneaxe-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "oneaxe-pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-task-cli-context-oneaxe-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-oneaxe-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-task-cli-context-oneaxe-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-cli-context-oneaxe-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-96d24cdd-1b7c-4d8c-8e7d-f505ca7514a2",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-2c4d03e0-f00e-4b83-8860-48acb09868c3",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-20892d0d-75fc-466a-96e3-e9da437be3f6",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-88b3b7cc-ab74-4de6-b59f-e9eddbb5b07e",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-cli-owner"
+      },
+      {
+        "event_id": "event-24038c7f-6699-4d32-b0d4-949f2ba56e70",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-2c4d03e0-f00e-4b83-8860-48acb09868c3",
+        "event_type": "external_session.revoked",
+        "actor_principal_id": "human-cli-owner"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedLifetimeRotationRevocationAndGeneration_requester_revoked_before_result",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_requester_revoked_before_result.sqlite",
+    "sha256": "6ce5bf9ceeb885d4a2273c0b7f69e975dafef20dcba897d6e27a49c6502e74e2",
+    "bindings": [
+      {
+        "binding_id": "external-40fc742c-4715-40c5-9ca1-1263cc24645f",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-9217bc75-ae4c-455c-89e1-200f0daa1aa7",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 2,
+        "state": "revoked",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-9217bc75-ae4c-455c-89e1-200f0daa1aa7",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-d639464ad7216d2ea071426e52e90b11"
+      },
+      {
+        "message_id": "managed-result-d639464ad7216d2ea071426e52e90b11",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-40fc742c-4715-40c5-9ca1-1263cc24645f",
+        "sender_generation": 1,
+        "kind": "result",
+        "reply_to_message_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": "needs_review: requester binding changed or expired"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "task_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "role": "consultation",
+        "binding_id": "external-40fc742c-4715-40c5-9ca1-1263cc24645f",
+        "binding_generation": 1,
+        "state": "needs_review",
+        "result_message_id": "managed-result-d639464ad7216d2ea071426e52e90b11",
+        "completed_run_id": "managed-run-pay"
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-c42c0a41-4e6e-4c6a-8e36-15d60916aa20",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-9217bc75-ae4c-455c-89e1-200f0daa1aa7",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-486f9431-63ce-4030-ae7f-fa5cd684d0f2",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-40fc742c-4715-40c5-9ca1-1263cc24645f",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-82eb3116-aabd-4ea9-9b06-baca45d1e599",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-63b64fa1-5c5f-4bad-af91-709badbe488e",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-eaf5b3e5-688a-44bb-97f7-51bc9a9eb253",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-840af0f7-ffcc-4b54-9573-9b374f8c4823",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-4af801fe-dbf1-419c-83d4-0c5e7ed5e3fc",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-86c62afa-626e-4ac5-bf61-0f46f8799e84",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-9217bc75-ae4c-455c-89e1-200f0daa1aa7",
+        "event_type": "external_session.revoked",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-2ccfaa13-9060-4582-b9fa-bdb4ab5b6549",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-075c22c4-d388-4f29-8988-683c36aa5db8",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-064359b0-6cc7-40af-b9a7-0fe788ec84e7",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-82baac6a-8985-4d37-a17c-f58e400cbd40",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "external_message.continuation_needs_review",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-d639464ad7216d2ea071426e52e90b11",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedLifetimeRotationRevocationAndGeneration_requester_rotated_before_result",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_requester_rotated_before_result.sqlite",
+    "sha256": "308b8cdfda1b5e948ce304fcfe071d4e320cdf2720a01992c5d19f643b52459b",
+    "bindings": [
+      {
+        "binding_id": "external-2ffe5ce1-96f2-45a4-9b10-542521d669b0",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-fc719861-de1b-4d47-b2ad-9b75a1b50a87",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 2,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-fc719861-de1b-4d47-b2ad-9b75a1b50a87",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-a4a2e4f4aa561fc0170694877d7504d8"
+      },
+      {
+        "message_id": "managed-result-a4a2e4f4aa561fc0170694877d7504d8",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-2ffe5ce1-96f2-45a4-9b10-542521d669b0",
+        "sender_generation": 1,
+        "kind": "result",
+        "reply_to_message_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": "needs_review: requester binding changed or expired"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "task_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "role": "consultation",
+        "binding_id": "external-2ffe5ce1-96f2-45a4-9b10-542521d669b0",
+        "binding_generation": 1,
+        "state": "needs_review",
+        "result_message_id": "managed-result-a4a2e4f4aa561fc0170694877d7504d8",
+        "completed_run_id": "managed-run-pay"
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-12a9dbfd-5256-467d-9b9e-675ea698703f",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-fc719861-de1b-4d47-b2ad-9b75a1b50a87",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-e793f3be-0fb0-4f53-8abd-6514cd20f2fa",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-2ffe5ce1-96f2-45a4-9b10-542521d669b0",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-072f5009-5a18-4386-8dcc-42cc88765f1e",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-69c278b7-519b-4113-8a5d-f0fba6e144f4",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-bed1c913-6ca0-4007-9a62-f32e15031adc",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-46178c3d-baa5-4a77-be0b-f59db33270e1",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-04d61d81-40ea-4e6a-90a1-1c0480918873",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-07944616-5fdc-43a7-949f-42b935636099",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-fc719861-de1b-4d47-b2ad-9b75a1b50a87",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-e9dcc5ad-98cf-4f8d-bbb0-63d1793f50f0",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-d15b0a7a-da1f-4703-878b-344795e95f6d",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-93ccea35-9ebb-4a4f-b8c5-48c8bb2e2c66",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-e4e12278-0c02-4ec8-b95b-cd05377ac878",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "external_message.continuation_needs_review",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-a4a2e4f4aa561fc0170694877d7504d8",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedLifetimeRotationRevocationAndGeneration_target_revoked_before_result",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_target_revoked_before_result.sqlite",
+    "sha256": "16f75a28a19b3d0696b576dd4b35c484f6d91f869daad26a84b42f648ebb85ce",
+    "bindings": [
+      {
+        "binding_id": "external-0115cbe8-b04b-41b3-b393-23ce59bd50d3",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 2,
+        "state": "revoked",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-be7d52b2-e418-4297-825c-833906736d4d",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-be7d52b2-e418-4297-825c-833906736d4d",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-40ecec06887c62ce2be495e3ed20884c"
+      },
+      {
+        "message_id": "managed-result-40ecec06887c62ce2be495e3ed20884c",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-0115cbe8-b04b-41b3-b393-23ce59bd50d3",
+        "sender_generation": 1,
+        "kind": "result",
+        "reply_to_message_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": "needs_review: answering Agent binding changed"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "task_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "role": "consultation",
+        "binding_id": "external-0115cbe8-b04b-41b3-b393-23ce59bd50d3",
+        "binding_generation": 1,
+        "state": "needs_review",
+        "result_message_id": "managed-result-40ecec06887c62ce2be495e3ed20884c",
+        "completed_run_id": "managed-run-pay"
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-3b72bc0f-32c3-47cd-85c3-545477d94b15",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-be7d52b2-e418-4297-825c-833906736d4d",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-f91a2a61-92fe-424d-9237-ad9eada4e5ed",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-0115cbe8-b04b-41b3-b393-23ce59bd50d3",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-5488e3dd-b396-4a8c-a290-9a3596075446",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-249022c9-c43f-4bb9-8f8b-cdcc83f6fa17",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-4a367bae-3bb8-4148-9a71-1f6e101ddd8d",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-fd314bef-b0a5-495e-bfb7-bd215a661ef8",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-edde56d9-b572-4517-87bf-c3cbdbf6381e",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-00235d7a-2582-4ee4-9889-bb44f806e053",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-0115cbe8-b04b-41b3-b393-23ce59bd50d3",
+        "event_type": "external_session.revoked",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-544a2a15-8543-4374-a737-4f52bdaf076f",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-033516c8-9f5c-4bd3-8878-3a11bc4ead76",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-29f5de21-2d7b-4852-91e7-8e83c07eca41",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-3a22b84c-60ff-4261-b175-344711b56b8f",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "external_message.continuation_needs_review",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-40ecec06887c62ce2be495e3ed20884c",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedLifetimeRotationRevocationAndGeneration_target_rotated_before_run",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_target_rotated_before_run.sqlite",
+    "sha256": "19ee96b94ecb77259e3c495ae9a7da682203d77d35278a3d1c0db8f8ede05fc0",
+    "bindings": [
+      {
+        "binding_id": "external-d4523098-3524-44f9-aecc-c9b914fc89f0",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 3,
+        "state": "revoked",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-6381ecae-0ea7-4aa7-808d-4fa956ec12bc",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-2654f38311b3342db06940517054c982",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [],
+    "messages": [
+      {
+        "message_id": "external-message-6f22eacb-eb09-4d43-b22b-6d80dae2e7d1",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-6381ecae-0ea7-4aa7-808d-4fa956ec12bc",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "pending",
+        "processing_state": "accepted",
+        "processing_note": "Accepted for a read-only managed query; task=managed-task-2654f38311b3342db06940517054c982"
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-6f22eacb-eb09-4d43-b22b-6d80dae2e7d1",
+        "task_id": "managed-task-2654f38311b3342db06940517054c982",
+        "role": "consultation",
+        "binding_id": "external-d4523098-3524-44f9-aecc-c9b914fc89f0",
+        "binding_generation": 1,
+        "state": "queued",
+        "result_message_id": null,
+        "completed_run_id": null
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-338fd658-93a4-4b05-8379-e610b7ad6d7e",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-6381ecae-0ea7-4aa7-808d-4fa956ec12bc",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-e993e7ce-be0d-4975-921c-8cc1481e4407",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-d4523098-3524-44f9-aecc-c9b914fc89f0",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-38c78549-35ad-4e52-9300-8a5bb16f98df",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-9ba4ad4a-d063-4ded-b88f-198e215fe3fd",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-6f22eacb-eb09-4d43-b22b-6d80dae2e7d1",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-29c89805-16b5-4e52-93cf-2efb3f5b1a5d",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-2654f38311b3342db06940517054c982",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-29e07efe-36c1-461f-b5c6-aabfb7662b5a",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-6f22eacb-eb09-4d43-b22b-6d80dae2e7d1",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-602683dd-09b4-4aed-beff-be7d13c49a7b",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-2654f38311b3342db06940517054c982",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-8153541f-35bb-477e-b725-a655d8359a91",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-d4523098-3524-44f9-aecc-c9b914fc89f0",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-3311a0b0-9fac-4a0f-8af6-87df1693ed39",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-d4523098-3524-44f9-aecc-c9b914fc89f0",
+        "event_type": "external_session.revoked",
+        "actor_principal_id": "human-owner"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  {
+    "case": "TestManagedUntilRevokedPersistsAcrossThirtyDaysHTTP",
+    "private_database": "/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedUntilRevokedPersistsAcrossThirtyDaysHTTP.sqlite",
+    "sha256": "50952b815b8ddb2a1e5bcd682c2d0bdd09cf67f72c12d4e420b273098246eb16",
+    "bindings": [
+      {
+        "binding_id": "external-48c1693e-c749-4479-bf03-5b5a0f7c79ff",
+        "agent_id": "other",
+        "host_id": "desktop-local",
+        "thread_id": "thread-other",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "2026-09-29T12:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "external",
+        "managed_context_task_id": null,
+        "managed_backend_id": ""
+      },
+      {
+        "binding_id": "external-76cc3306-eca6-40f1-a1ff-a41df38bd767",
+        "agent_id": "pay",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-pay",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"quote\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-pay",
+        "managed_backend_id": "local"
+      },
+      {
+        "binding_id": "external-8b9660fa-3368-450f-9bcb-531e646f9966",
+        "agent_id": "quote",
+        "host_id": "managed-worker",
+        "thread_id": "existing-real-thread-quote",
+        "generation": 1,
+        "state": "active",
+        "token_expires_at": "1970-01-01T00:00:00Z",
+        "allowed_peer_agent_ids_json": "[\"pay\"]",
+        "mode": "managed",
+        "managed_context_task_id": "task-managed-context-quote",
+        "managed_backend_id": "local"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "target_agent_id": "pay",
+        "status": "succeeded",
+        "version": 3
+      },
+      {
+        "task_id": "managed-task-ae80adf94839bea8da1114932c07aa63",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-pay",
+        "target_agent_id": "pay",
+        "status": "queued",
+        "version": 1
+      },
+      {
+        "task_id": "task-managed-context-quote",
+        "target_agent_id": "quote",
+        "status": "queued",
+        "version": 1
+      }
+    ],
+    "runs": [
+      {
+        "run_id": "managed-run-pay",
+        "task_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "agent_id": "pay",
+        "status": "succeeded",
+        "backend_id": "local",
+        "model": "default"
+      }
+    ],
+    "messages": [
+      {
+        "message_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "sender_agent_id": "quote",
+        "target_agent_id": "pay",
+        "sender_binding_id": "external-8b9660fa-3368-450f-9bcb-531e646f9966",
+        "sender_generation": 1,
+        "kind": "consultation",
+        "reply_to_message_id": null,
+        "delivery_state": "acknowledged",
+        "processing_state": "completed",
+        "processing_note": "Managed query settled; result=managed-result-9949f04ed55528aa264e18d8ff91759a"
+      },
+      {
+        "message_id": "managed-result-9949f04ed55528aa264e18d8ff91759a",
+        "sender_agent_id": "pay",
+        "target_agent_id": "quote",
+        "sender_binding_id": "external-76cc3306-eca6-40f1-a1ff-a41df38bd767",
+        "sender_generation": 1,
+        "kind": "result",
+        "reply_to_message_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "delivery_state": "pending",
+        "processing_state": "completed",
+        "processing_note": ""
+      }
+    ],
+    "managed_tasks": [
+      {
+        "message_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "task_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "role": "consultation",
+        "binding_id": "external-76cc3306-eca6-40f1-a1ff-a41df38bd767",
+        "binding_generation": 1,
+        "state": "completed",
+        "result_message_id": "managed-result-9949f04ed55528aa264e18d8ff91759a",
+        "completed_run_id": "managed-run-pay"
+      },
+      {
+        "message_id": "managed-result-9949f04ed55528aa264e18d8ff91759a",
+        "task_id": "managed-task-ae80adf94839bea8da1114932c07aa63",
+        "role": "result_consumption",
+        "binding_id": "external-8b9660fa-3368-450f-9bcb-531e646f9966",
+        "binding_generation": 1,
+        "state": "queued",
+        "result_message_id": null,
+        "completed_run_id": null
+      }
+    ],
+    "journal": [
+      {
+        "event_id": "event-principal-owner",
+        "aggregate_type": "principal",
+        "aggregate_id": "human-owner",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-principal-agent",
+        "aggregate_type": "principal",
+        "aggregate_id": "agent-quote-principal",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-org",
+        "aggregate_type": "organization",
+        "aggregate_id": "org-main",
+        "event_type": "organization.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-agent",
+        "aggregate_type": "agent",
+        "aggregate_id": "quote",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-pay",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-pay",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-pay",
+        "aggregate_type": "agent",
+        "aggregate_id": "pay",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "principal-event-other",
+        "aggregate_type": "principal",
+        "aggregate_id": "principal-other",
+        "event_type": "principal.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "agent-event-other",
+        "aggregate_type": "agent",
+        "aggregate_id": "other",
+        "event_type": "agent.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-quote",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-quote",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-quote",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-25c729d1-d4b8-46b2-a798-6dc61e0d4106",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-8b9660fa-3368-450f-9bcb-531e646f9966",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay-session",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "native-pay",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-task-managed-context-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "task-managed-context-pay",
+        "event_type": "task.created",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-619331f5-704a-420b-8174-69ad82db2b32",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-76cc3306-eca6-40f1-a1ff-a41df38bd767",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-585c90da-3024-4b9d-a043-c4c39a75d654",
+        "aggregate_type": "external_roles",
+        "aggregate_id": "org-main",
+        "event_type": "external_roles.applied",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-121f0fdc-6b79-4716-9544-62ec05133739",
+        "aggregate_type": "external_session",
+        "aggregate_id": "external-48c1693e-c749-4479-bf03-5b5a0f7c79ff",
+        "event_type": "external_session.bound",
+        "actor_principal_id": "human-owner"
+      },
+      {
+        "event_id": "event-329795d3-8bf0-46d6-9510-0f7d6d968a6e",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-70979eb8-a5e8-447f-aeb8-f37495e511e8",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "task.created",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-9173eeb9-bf89-4f70-8bf3-ad25e4f571db",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-0b0cdd30-040f-4830-bfdf-32d81d2cb299",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-register-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.registered",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-worker-online-pay",
+        "aggregate_type": "worker_instance",
+        "aggregate_id": "managed-worker-pay",
+        "event_type": "worker.heartbeat",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-running-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "task.running",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-started-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.started",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-c495bc72-dc8b-4462-9cf1-e31b0b1c6d41",
+        "aggregate_type": "external_message",
+        "aggregate_id": "external-message-31432ba5-73b7-40ac-8dfa-1a5ee5acc198",
+        "event_type": "external_message.managed_processed",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-d5b1839f-62d8-4016-b9b8-a7f52b520a45",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "external_message.sent",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "event-9fdd6173-7e31-4481-8e09-ebf15ee032e9",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-ae80adf94839bea8da1114932c07aa63",
+        "event_type": "task.created",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-d5562ea3-9e75-497d-8d0f-fb3b14c1a70a",
+        "aggregate_type": "external_message",
+        "aggregate_id": "managed-result-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "external_message.managed_accepted",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "event-3fa3f654-6c9d-46fc-b2bc-93c01d93eb28",
+        "aggregate_type": "session_binding",
+        "aggregate_id": "managed-session-ae80adf94839bea8da1114932c07aa63",
+        "event_type": "session_binding.selected",
+        "actor_principal_id": "agent-quote-principal"
+      },
+      {
+        "event_id": "managed-finished-pay",
+        "aggregate_type": "run_attempt",
+        "aggregate_id": "managed-run-pay",
+        "event_type": "run_attempt.finished",
+        "actor_principal_id": "principal-pay"
+      },
+      {
+        "event_id": "managed-settled-pay",
+        "aggregate_type": "task",
+        "aggregate_id": "managed-task-9949f04ed55528aa264e18d8ff91759a",
+        "event_type": "task.settled",
+        "actor_principal_id": "principal-pay"
+      }
+    ],
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  }
+]

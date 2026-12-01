@@ -1,0 +1,272 @@
+{
+  "at": "2026-12-01T13:42:36.603552+00:00",
+  "installed_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "default_credentials_file": false,
+  "workers": {
+    "identity-service": {
+      "old_generation": 22,
+      "generation": 23,
+      "worker_instance_id": "worker-d1275ae1-b10f-4cf2-a3fd-9ea8962845a8",
+      "lease_valid": true,
+      "fence_changed": true,
+      "readiness": true,
+      "codex": "healthy",
+      "worker_thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "oneaxe-voice": {
+      "old_generation": 22,
+      "generation": 23,
+      "worker_instance_id": "worker-f7388ee1-a825-40b4-93df-865afd0d5fad",
+      "lease_valid": true,
+      "fence_changed": true,
+      "readiness": true,
+      "codex": "healthy",
+      "worker_thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "rhythm": {
+      "old_generation": 20,
+      "generation": 21,
+      "worker_instance_id": "worker-2bb8dbb4-e898-4231-914f-330f48dd5430",
+      "lease_valid": true,
+      "fence_changed": true,
+      "readiness": true,
+      "codex": "healthy",
+      "worker_thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx": {
+      "old_generation": 22,
+      "generation": 23,
+      "worker_instance_id": "worker-bcddb110-76a6-44f0-a0dd-8ecdef97cda7",
+      "lease_valid": true,
+      "fence_changed": true,
+      "readiness": true,
+      "codex": "healthy",
+      "worker_thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "pay-service": {
+      "old_generation": 22,
+      "generation": 23,
+      "worker_instance_id": "worker-14294f16-9445-4e85-8bdd-b48a1306bfb1",
+      "lease_valid": true,
+      "fence_changed": true,
+      "readiness": true,
+      "codex": "healthy",
+      "worker_thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    }
+  },
+  "bindings": {
+    "pay-service": {
+      "generation": 4,
+      "expiry_policy": "until_revoked",
+      "expires": null,
+      "peers": [
+        "rhythm"
+      ],
+      "same_thread": true,
+      "credential_mode": "0600"
+    },
+    "rhythm": {
+      "generation": 4,
+      "expiry_policy": "until_revoked",
+      "expires": null,
+      "peers": [
+        "pay-service"
+      ],
+      "same_thread": true,
+      "credential_mode": "0600"
+    }
+  },
+  "applied_stops": [
+    {
+      "agent_id": "identity-service",
+      "worker_command_id": "worker-command-1796132161478313276",
+      "kind": "stop",
+      "state": "applied",
+      "generation": 22,
+      "attempts": 1,
+      "applied_at": "2026-12-01T13:36:01.492315792Z"
+    },
+    {
+      "agent_id": "oneaxe-voice",
+      "worker_command_id": "worker-command-1796132161483888176",
+      "kind": "stop",
+      "state": "applied",
+      "generation": 22,
+      "attempts": 1,
+      "applied_at": "2026-12-01T13:36:01.487838766Z"
+    },
+    {
+      "agent_id": "openagentx",
+      "worker_command_id": "worker-command-1796132161502930734",
+      "kind": "stop",
+      "state": "applied",
+      "generation": 22,
+      "attempts": 1,
+      "applied_at": "2026-12-01T13:36:01.543195685Z"
+    },
+    {
+      "agent_id": "pay-service",
+      "worker_command_id": "worker-command-1796132161508170622",
+      "kind": "stop",
+      "state": "applied",
+      "generation": 22,
+      "attempts": 1,
+      "applied_at": "2026-12-01T13:36:01.52597591Z"
+    },
+    {
+      "agent_id": "rhythm",
+      "worker_command_id": "worker-command-1796132161498380133",
+      "kind": "stop",
+      "state": "applied",
+      "generation": 20,
+      "attempts": 1,
+      "applied_at": "2026-12-01T13:36:01.517756901Z"
+    }
+  ],
+  "ledger": {
+    "tasks": {
+      "rows": 158,
+      "sha256_all_rows_before": "a3e899d594619a24114ec8a4106e60493c944787c7bc8b29d72a0f0d13243809",
+      "sha256_all_rows_after": "a3e899d594619a24114ec8a4106e60493c944787c7bc8b29d72a0f0d13243809"
+    },
+    "run_attempts": {
+      "rows": 158,
+      "sha256_all_rows_before": "0c3515ee84b2fe6b05d6aeb925ab26ed4715d34bcdc8b8d0425007a3854cb204",
+      "sha256_all_rows_after": "0c3515ee84b2fe6b05d6aeb925ab26ed4715d34bcdc8b8d0425007a3854cb204"
+    }
+  },
+  "schema_version": 6,
+  "v7_agent_sessions_table": false,
+  "valid_legacy_cli_tokens": 0,
+  "daemon_actual_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "panes": [
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%83",
+      "index": "0",
+      "pid": "296503",
+      "dead": "0",
+      "agent": "openagentx",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": true
+    },
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%158",
+      "index": "1",
+      "pid": "3545744",
+      "dead": "0",
+      "agent": "openagentx",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": false
+    },
+    {
+      "session": "OAX",
+      "window": "@8",
+      "pane": "%162",
+      "index": "2",
+      "pid": "3845722",
+      "dead": "0",
+      "agent": "openagentx",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": false
+    },
+    {
+      "session": "OAX",
+      "window": "@11",
+      "pane": "%155",
+      "index": "0",
+      "pid": "1201781",
+      "dead": "0",
+      "agent": "oneaxe-voice",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": false
+    },
+    {
+      "session": "OAX",
+      "window": "@11",
+      "pane": "%168",
+      "index": "1",
+      "pid": "885323",
+      "dead": "0",
+      "agent": "oneaxe-voice",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": false
+    },
+    {
+      "session": "OAX",
+      "window": "@28",
+      "pane": "%164",
+      "index": "0",
+      "pid": "546541",
+      "dead": "0",
+      "agent": "rhythm",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": true
+    },
+    {
+      "session": "OAX",
+      "window": "@27",
+      "pane": "%154",
+      "index": "0",
+      "pid": "1194320",
+      "dead": "0",
+      "agent": "pay-service",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": true
+    },
+    {
+      "session": "OAX",
+      "window": "@30",
+      "pane": "%103",
+      "index": "0",
+      "pid": "315245",
+      "dead": "0",
+      "agent": "identity-service",
+      "same_exact_pane_and_root_pid": true,
+      "old_native_view": false,
+      "codex_explicit_worker_thread": true
+    }
+  ],
+  "same_uid_cloudflared": [
+    {
+      "uid": 1000,
+      "uses_control_uds": false,
+      "names_oax_host": false,
+      "access_tcp_client": true,
+      "config_flag": false
+    },
+    {
+      "uid": 1000,
+      "uses_control_uds": false,
+      "names_oax_host": false,
+      "access_tcp_client": false,
+      "config_flag": false,
+      "live_config_version": 1,
+      "rules": 2,
+      "oax_hostname_rules": 0,
+      "unix_upstreams": 0
+    }
+  ],
+  "served_web": {
+    "index.html": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+    "assets/app.js": "f6a6c52f73931f44d45b3f80c8ca0b828064dabd10572a05493a15a815b51906",
+    "assets/app.css": "0160b18a815f3d2ea8dd32c4b9063514202072e9003ffc27d1411a4f435bef8a",
+    "sw.js": "d8c8313657d08152836de7f29e735da5c2704a8a7a12b781a13170ac3190f381"
+  },
+  "oaxctl_sha256": "11ef368e30184a2954db89ffcf5f205c1dec4c21a7f6087087306f89aeb67998"
+}

@@ -1,0 +1,56 @@
+{
+  "recorded_at": "2026-12-01T13:16:33.764237+00:00",
+  "base_commit": "981cfc693a07cbcb498f119a3d495286ddb7c371",
+  "schema_boundary": "main v7 integration, production v6 untouched; no migration introduced by managed expiry changes",
+  "evidence_level": "真实 CLI entrypoint / UDS HTTP / SQLite 集成；native thread 与 Runtime 结果为明确夹具，不宣称模型执行 E2E",
+  "results": [
+    "新 managed until_revoked，JSON 期限 null，v6 NOT NULL 列存 Unix epoch",
+    "SQLite重开和31天推进后鉴权/咨询Task/Run/结果续办通过",
+    "旧managed真实期限未改写，鉴权/投递/公开Run准入/双方结果续办过期拒绝",
+    "旧secret、stale CAS、撤销、旧generation准入及续办保护通过",
+    "专属凭据原子落盘0600；普通CLI store不接受无限期凭据，普通Bearer仍过期"
+  ],
+  "commands": [
+    {
+      "argv": "OAX_MANAGED_LIFETIME_EVIDENCE_DIR=/home/sky/tmp/oax-step1-managed-20261201/run01 go test ./internal/credentialstore ./internal/cli/external ./internal/persistence/sqlite ./internal/controlplane -count=1 -v",
+      "exit_code": 0,
+      "log": "full-regression.log"
+    },
+    {
+      "argv": "OAX_MANAGED_LIFETIME_EVIDENCE_DIR=/home/sky/tmp/oax-step1-managed-20261201/run02 go test ./internal/persistence/sqlite -run 'TestManagedUntilRevoked|TestManagedLifetime|TestLegacyManagedDeadline' -count=1 -v",
+      "exit_code": 0,
+      "log": "public-admission-recheck.log"
+    }
+  ],
+  "initial_nonproduct_failures": [
+    {
+      "phase": "并行第一轮编译",
+      "detail": "internal/auth/web/auth.go:230:44 undefined: domain.IdentityStatusActive；由对应并行实现修复后全量回归通过"
+    },
+    {
+      "phase": "只读证据投影",
+      "detail": "初次投影误用了 run_attempt_id 列；读取真实 schema 后修正为 run_id；测试数据库未修改"
+    }
+  ],
+  "source_sha256": {
+    "internal/domain/external_session.go": "fbeae8b56dfdc9e3187d21e45a8f735806f5fe618310de6b85df9ba8facc0916",
+    "internal/controlplane/external_session_service.go": "7e618e96438f59cac2d2564207f4f80678b09e2f8e9bc0f7f5f0eaa79f776b61",
+    "internal/persistence/sqlite/external_session_repository.go": "efca0aa27b156542d43f1cfff706e56825fd5bde4b5ad7cc7876eba149000faf",
+    "internal/persistence/sqlite/external_credential_expiry.go": "db88194a87b555a7d62148057b0ec72109b1e3ca781c9f21ea0e9cb4786dcc46",
+    "internal/persistence/sqlite/managed_collaboration_repository.go": "867c71bd997be85a00b715adec208cab825a99952fd24d1c9717afd8daf90483",
+    "internal/credentialstore/store.go": "d98b425e13ae22417280b0308969d33b84746895b127100e7305452a69c5c516",
+    "internal/credentialstore/store_test.go": "b3972cabbe0bbf07c0038312b8f36d8035da974062629443f94679842f9574de",
+    "internal/cli/external/command.go": "a1ba4ef0f6ca80690d06131207a1c78ae049190f0dcdc08c83e1816c6709084b",
+    "internal/persistence/sqlite/managed_credential_lifetime_test.go": "32acebe06f2c49c37b57704c6ee6bd7cfc56b0ed58c7011c67bb88feb43d8283",
+    "internal/persistence/sqlite/managed_credential_cli_test.go": "965f2cbb3e95734a0383fadc4fc11abc755eb2b5b8788a027ade6bbfccdec8f5"
+  },
+  "private_snapshot_count": 10,
+  "untouched": [
+    "正式服务、正式绑定和secret、主分支提交和推送、schema迁移"
+  ],
+  "v6_backport": [
+    "按 expiry hunks 回移 external_session_repository.go 与 managed_collaboration_repository.go，不能覆盖 main 的 sessionGate/agent_sessions 保护；v6没有这些v7查询",
+    "其他模型/service/store和专属CLI块无schema依赖；新两个集成测试可用于v6候选验收",
+    "旧版按epoch截止拒绝的行为由已审旧代码证明，本轮尚未运行旧v6二进制读取新凭据"
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "contract": "same_uid_local_owner_without_credentials",
+  "started_at": "2026-12-01T13:32:55.006972+00:00",
+  "binary": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/openagentx",
+  "binary_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "harness_sha256": "4a47b7c9ff8a9a06aac04c6db62f9d0754d2e603cac63c9c3923b61e65cdef69",
+  "uid": 1000,
+  "private_directory": "/tmp/oax-step1-local-auth-cxebj5tz",
+  "commands": {
+    "init": [
+      "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/openagentx",
+      "init",
+      "--db",
+      "/tmp/oax-step1-local-auth-cxebj5tz/db.sqlite"
+    ],
+    "serve": [
+      "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/openagentx",
+      "serve",
+      "--db",
+      "/tmp/oax-step1-local-auth-cxebj5tz/db.sqlite",
+      "--socket",
+      "/tmp/oax-step1-local-auth-cxebj5tz/daemon.sock",
+      "--http-addr",
+      "127.0.0.1:47209",
+      "--web-dir",
+      "/tmp/oax-step1-local-auth-cxebj5tz/web"
+    ],
+    "status": [
+      "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/openagentx",
+      "status",
+      "--socket",
+      "/tmp/oax-step1-local-auth-cxebj5tz/daemon.sock"
+    ]
+  },
+  "scope": "isolated real init/serve/status, UDS and loopback GET; no Worker or model",
+  "cases": [
+    {
+      "name": "same_uid_cli_status",
+      "status": "PASS",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "reports_empty_fleet": true
+    },
+    {
+      "name": "same_uid_owner_session",
+      "status": "PASS",
+      "http_status": 200,
+      "expected_http_status": 200,
+      "verified_peer_owner": true
+    },
+    {
+      "name": "same_uid_uds_protected_read",
+      "status": "PASS",
+      "http_status": 200,
+      "expected_http_status": 200,
+      "valid_empty_agent_page": true
+    },
+    {
+      "name": "loopback_web_requires_auth",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401
+    },
+    {
+      "name": "loopback_forged_headers_rejected",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401,
+      "header_names": [
+        "X-Forwarded-For",
+        "X-Local-UID",
+        "X-OpenAgentX-Auth-Kind",
+        "X-OpenAgentX-UID",
+        "X-Real-IP",
+        "X-Remote-User"
+      ]
+    },
+    {
+      "name": "uds_explicit_bad_bearer_rejected",
+      "status": "PASS",
+      "http_status": 401,
+      "expected_http_status": 401
+    },
+    {
+      "name": "web_cannot_access_cli_session",
+      "status": "PASS",
+      "http_status": 404,
+      "expected_http_status": 404
+    },
+    {
+      "name": "no_cli_token_issued",
+      "status": "PASS",
+      "issued": 0
+    },
+    {
+      "name": "isolated_daemon_cleanup",
+      "status": "PASS",
+      "forced_kill": false,
+      "alive_before_cleanup": true
+    },
+    {
+      "name": "no_credentials_file_or_lock_created",
+      "status": "PASS",
+      "matching_files": 0
+    }
+  ],
+  "init": {
+    "exit_code": 0,
+    "password_prompts_answered": 2
+  },
+  "daemon_pid": 962023,
+  "daemon_exit_code": 0,
+  "finished_at": "2026-12-01T13:32:55.659183+00:00",
+  "passed": true
+}

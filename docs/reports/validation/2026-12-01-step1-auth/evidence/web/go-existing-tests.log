@@ -1,0 +1,8 @@
+?   	openagentx/internal/auth/localpeer	[no test files]
+ok  	openagentx/internal/auth	0.489s
+ok  	openagentx/internal/auth/cli	4.661s
+ok  	openagentx/internal/auth/web	(cached)
+ok  	openagentx/internal/api/auth	1.150s
+ok  	openagentx/internal/api/panel	24.411s
+ok  	openagentx/internal/api/console	4.680s
+ok  	openagentx/internal/persistence/sqlite	32.559s

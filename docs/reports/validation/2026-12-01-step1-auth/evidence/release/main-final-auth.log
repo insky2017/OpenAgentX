@@ -1,0 +1,4 @@
+ok  	openagentx/internal/client/console	0.029s
+ok  	openagentx/internal/auth/cli	9.044s
+ok  	openagentx/internal/api/auth	1.534s
+ok  	openagentx/cmd/openagentx	0.654s

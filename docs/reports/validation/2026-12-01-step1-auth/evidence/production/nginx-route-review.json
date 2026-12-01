@@ -1,0 +1,76 @@
+{
+  "nginx_configs": [
+    {
+      "container": "oneaxe-authentik-admin-gateway-1",
+      "command": [
+        "docker",
+        "exec",
+        "<container>",
+        "nginx",
+        "-T"
+      ],
+      "exit_code": 0,
+      "config_sha256": "f06a35620861089322cd5f2b5d32ea935c1baaa63200d5d45673e87fac493f7c",
+      "agentx_hostname_references": 0,
+      "control_socket_references": 0,
+      "unix_upstream_count": 0,
+      "relevant_upstreams": []
+    },
+    {
+      "container": "oneaxe-rhythm-gateway-1",
+      "command": [
+        "docker",
+        "exec",
+        "<container>",
+        "nginx",
+        "-T"
+      ],
+      "exit_code": 0,
+      "config_sha256": "52f62ee35aee553974fce658d58cadcc8a2c0c6631e31cc5accab4908810c786",
+      "agentx_hostname_references": 0,
+      "control_socket_references": 0,
+      "unix_upstream_count": 1,
+      "relevant_upstreams": [
+        {
+          "scheme": "http",
+          "host": "unix",
+          "port": null,
+          "is_unix": true
+        }
+      ]
+    },
+    {
+      "container": "oneaxe-authentik-gateway-1",
+      "command": [
+        "docker",
+        "exec",
+        "<container>",
+        "nginx",
+        "-T"
+      ],
+      "exit_code": 0,
+      "config_sha256": "79c38464989558a773b354b6e811cecc2d2a457ec631b6191d43074539ff25c4",
+      "agentx_hostname_references": 0,
+      "control_socket_references": 0,
+      "unix_upstream_count": 0,
+      "relevant_upstreams": []
+    },
+    {
+      "container": "oneaxe-studio-gateway-1",
+      "command": [
+        "docker",
+        "exec",
+        "<container>",
+        "nginx",
+        "-T"
+      ],
+      "exit_code": 0,
+      "config_sha256": "9ef23e01c4674e9eb3f9c2ce72269b244e2d10a1c38810090158ee7a440c5e73",
+      "agentx_hostname_references": 0,
+      "control_socket_references": 0,
+      "unix_upstream_count": 0,
+      "relevant_upstreams": []
+    }
+  ],
+  "raw_config_saved": false
+}

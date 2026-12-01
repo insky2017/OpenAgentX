@@ -1,0 +1,128 @@
+{
+  "cases": {
+    "foreground_open_adopts_valid_legacy_session": true,
+    "renewal_does_not_rotate_csrf": true,
+    "secure_cookie_flags_and_336h": true,
+    "foreground_commands_above_threshold_do_not_renew": true,
+    "reload_retains_cookie_identity_and_expiry": true,
+    "wrong_csrf_rejected_and_read_only_observation": true,
+    "forced_throttled_renewal_has_no_set_cookie": true,
+    "sse_and_reconnect_do_not_renew": true,
+    "revocation_closes_sse_and_returns_to_login": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/app.css"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/v1/login"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/events/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/app.css"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/events/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/v1/session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/observe/v1/overview"
+    }
+  ],
+  "scope": "Real Chromium, real HTTPS, real SQLite and PWA; legacy finite fixture; no production activity."
+}

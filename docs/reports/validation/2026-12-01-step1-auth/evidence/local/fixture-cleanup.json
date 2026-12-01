@@ -1,0 +1,17 @@
+[
+  {
+    "fixture": "daily",
+    "pid": 851779,
+    "absent": true
+  },
+  {
+    "fixture": "daily-real",
+    "pid": 893676,
+    "absent": true
+  },
+  {
+    "fixture": "daily-final",
+    "pid": 909353,
+    "absent": true
+  }
+]

@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "binary_sha256": "686228b9cc7f1f531f98b9bb3a4a9c60033399d8f9ec8922010057ccc94008f1",
+  "boundary": "real Codex, native PTY, daemon and Worker; one isolated query Run; no installed service manager",
+  "native_0_exit": 0,
+  "native_1_exit": 0,
+  "threads": [
+    "01a231c7-8405-75b3-a16a-02fb2b810530",
+    "01a231c7-8405-75b3-a16a-02fb2b810530"
+  ],
+  "tasks": [
+    [
+      "task-898fa2ac-b985-4d6d-8dc3-8f2e23eb5ea1",
+      "succeeded",
+      "human-owner-5c295b13-f2b9-4cfe-914a-a828445c517e"
+    ]
+  ],
+  "runs": [
+    [
+      "run-c62f1937-988b-4010-9ec9-0d12fefc3b26",
+      "succeeded"
+    ]
+  ],
+  "cli_token_count": 0,
+  "credential_artifact_count": 0,
+  "owner_principal": "human-owner-5c295b13-f2b9-4cfe-914a-a828445c517e",
+  "owned_exit_codes": [
+    0,
+    0
+  ]
+}

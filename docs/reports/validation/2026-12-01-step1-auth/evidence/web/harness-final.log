@@ -1,0 +1,15 @@
+=== RUN   TestWebSessionBrowserHarness
+    web_session_browser_test.go:65: isolated HTTPS harness ready
+2026/12/01 21:21:50 http: TLS handshake error from 127.0.0.1:47318: remote error: tls: unknown certificate
+2026/12/01 21:21:50 http: TLS handshake error from 127.0.0.1:47338: remote error: tls: unknown certificate
+2026/12/01 21:21:50 http: TLS handshake error from 127.0.0.1:47342: remote error: tls: unknown certificate
+2026/12/01 21:21:50 http: TLS handshake error from 127.0.0.1:47348: remote error: tls: unknown certificate
+2026/12/01 21:21:50 http: TLS handshake error from 127.0.0.1:47362: remote error: tls: unknown certificate
+2026/12/01 21:21:52 http: TLS handshake error from 127.0.0.1:47370: remote error: tls: unknown certificate
+2026/12/01 21:21:52 http: TLS handshake error from 127.0.0.1:47388: remote error: tls: unknown certificate
+2026/12/01 21:21:52 http: TLS handshake error from 127.0.0.1:47404: remote error: tls: unknown certificate
+2026/12/01 21:21:52 http: TLS handshake error from 127.0.0.1:47410: remote error: tls: unknown certificate
+2026/12/01 21:21:52 http: TLS handshake error from 127.0.0.1:47412: remote error: tls: unknown certificate
+--- PASS: TestWebSessionBrowserHarness (158.93s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	158.960s

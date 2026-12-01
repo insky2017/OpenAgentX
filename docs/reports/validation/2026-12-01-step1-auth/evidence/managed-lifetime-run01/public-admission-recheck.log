@@ -1,0 +1,65 @@
+=== RUN   TestManagedLifetimeCLIEnablePersistAndAuthenticate
+    managed_credential_cli_test.go:137: CLI collaborate enable --agent oneaxe-pay --peers rhythm --context-task task-cli-context-oneaxe-pay --backend local --expected-generation 0: generation=1 policy=until_revoked expires=null file_mode=0600
+    managed_credential_cli_test.go:137: CLI collaborate enable --agent rhythm --peers oneaxe-pay --context-task task-cli-context-rhythm --backend local --expected-generation 0: generation=1 policy=until_revoked expires=null file_mode=0600
+    managed_credential_cli_test.go:155: CLI collaborate status --agent oneaxe-pay: day31 authenticated as bound Agent
+    managed_credential_cli_test.go:155: CLI collaborate status --agent rhythm: day31 authenticated as bound Agent
+    managed_credential_cli_test.go:170: CLI revoked participant denied; ordinary owner bearer expired; stale enable CAS preserved original binding
+    managed_credential_cli_test.go:171: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeCLIEnablePersistAndAuthenticate.sqlite sha256=9db4bb9b35beb1d734e581e5de1c6c42c3407aeb5c0301ce87b7ed9f6e62f497
+--- PASS: TestManagedLifetimeCLIEnablePersistAndAuthenticate (0.65s)
+=== RUN   TestManagedUntilRevokedPersistsAcrossThirtyDaysHTTP
+    managed_credential_lifetime_test.go:142: reopened persisted SQLite; logical time=2026-09-30T12:00:00Z
+    managed_credential_lifetime_test.go:146: HTTP GET status -> 200
+    managed_credential_lifetime_test.go:146: HTTP GET status -> 200
+    managed_credential_lifetime_test.go:150: HTTP GET status -> 401
+    managed_credential_lifetime_test.go:155: HTTP POST messages -> 200
+    managed_credential_lifetime_test.go:159: HTTP POST messages -> 200
+    managed_credential_lifetime_test.go:176: day31 durable consultation=managed-task-9949f04ed55528aa264e18d8ff91759a run=managed-run-pay continuation=managed-task-ae80adf94839bea8da1114932c07aa63; tasks=4 messages=2
+    managed_credential_lifetime_test.go:177: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedUntilRevokedPersistsAcrossThirtyDaysHTTP.sqlite sha256=50952b815b8ddb2a1e5bcd682c2d0bdd09cf67f72c12d4e420b273098246eb16
+--- PASS: TestManagedUntilRevokedPersistsAcrossThirtyDaysHTTP (0.16s)
+=== RUN   TestManagedLifetimeRotationRevocationAndGeneration
+=== RUN   TestManagedLifetimeRotationRevocationAndGeneration/target_rotated_before_run
+    managed_credential_lifetime_test.go:191: reopened persisted SQLite; logical time=2026-09-30T12:00:00Z
+    managed_credential_lifetime_test.go:230: rotation preserves ID/thread, rejects old secret and stale CAS, queued old generation rejected; current generation revocation immediately denies token
+    managed_credential_lifetime_test.go:258: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_target_rotated_before_run.sqlite sha256=19ee96b94ecb77259e3c495ae9a7da682203d77d35278a3d1c0db8f8ede05fc0
+=== RUN   TestManagedLifetimeRotationRevocationAndGeneration/requester_rotated_before_result
+    managed_credential_lifetime_test.go:191: reopened persisted SQLite; logical time=2026-09-30T12:00:00Z
+    managed_credential_lifetime_test.go:256: completed result preserved; changed/revoked binding blocks automatic continuation and records needs_review
+    managed_credential_lifetime_test.go:258: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_requester_rotated_before_result.sqlite sha256=308b8cdfda1b5e948ce304fcfe071d4e320cdf2720a01992c5d19f643b52459b
+=== RUN   TestManagedLifetimeRotationRevocationAndGeneration/target_revoked_before_result
+    managed_credential_lifetime_test.go:191: reopened persisted SQLite; logical time=2026-09-30T12:00:00Z
+    managed_credential_lifetime_test.go:256: completed result preserved; changed/revoked binding blocks automatic continuation and records needs_review
+    managed_credential_lifetime_test.go:258: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_target_revoked_before_result.sqlite sha256=16f75a28a19b3d0696b576dd4b35c484f6d91f869daad26a84b42f648ebb85ce
+=== RUN   TestManagedLifetimeRotationRevocationAndGeneration/requester_revoked_before_result
+    managed_credential_lifetime_test.go:191: reopened persisted SQLite; logical time=2026-09-30T12:00:00Z
+    managed_credential_lifetime_test.go:256: completed result preserved; changed/revoked binding blocks automatic continuation and records needs_review
+    managed_credential_lifetime_test.go:258: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestManagedLifetimeRotationRevocationAndGeneration_requester_revoked_before_result.sqlite sha256=6ce5bf9ceeb885d4a2273c0b7f69e975dafef20dcba897d6e27a49c6502e74e2
+--- PASS: TestManagedLifetimeRotationRevocationAndGeneration (0.58s)
+    --- PASS: TestManagedLifetimeRotationRevocationAndGeneration/target_rotated_before_run (0.15s)
+    --- PASS: TestManagedLifetimeRotationRevocationAndGeneration/requester_rotated_before_result (0.14s)
+    --- PASS: TestManagedLifetimeRotationRevocationAndGeneration/target_revoked_before_result (0.15s)
+    --- PASS: TestManagedLifetimeRotationRevocationAndGeneration/requester_revoked_before_result (0.14s)
+=== RUN   TestLegacyManagedDeadlineIsNotResurrected
+=== RUN   TestLegacyManagedDeadlineIsNotResurrected/authentication_and_delivery
+    managed_credential_lifetime_test.go:285: reopened persisted SQLite; logical time=2026-09-29T11:59:00Z
+    managed_credential_lifetime_test.go:299: HTTP GET status -> 401
+    managed_credential_lifetime_test.go:325: legacy absolute deadline=2026-09-29T12:00:00Z preserved and enforced in authentication_and_delivery
+    managed_credential_lifetime_test.go:326: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_authentication_and_delivery.sqlite sha256=3a89aae87c34b07d61239f59d696bec115e6dc0f46e434edf9ed6ace3212378d
+=== RUN   TestLegacyManagedDeadlineIsNotResurrected/admission
+    managed_credential_lifetime_test.go:285: reopened persisted SQLite; logical time=2026-09-29T11:59:00Z
+    managed_credential_lifetime_test.go:325: legacy absolute deadline=2026-09-29T12:00:00Z preserved and enforced in admission
+    managed_credential_lifetime_test.go:326: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_admission.sqlite sha256=e8a8bc385682692194b87f847e671188674dd21befee654be5bb2e8ca3bf6c58
+=== RUN   TestLegacyManagedDeadlineIsNotResurrected/answering_binding_continuation
+    managed_credential_lifetime_test.go:285: reopened persisted SQLite; logical time=2026-09-29T11:59:00Z
+    managed_credential_lifetime_test.go:325: legacy absolute deadline=2026-09-29T12:00:00Z preserved and enforced in answering_binding_continuation
+    managed_credential_lifetime_test.go:326: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_answering_binding_continuation.sqlite sha256=a5ea5833da43d6169df2985ad7a6bc81dc8469fa8dd8342b40c3388549c14219
+=== RUN   TestLegacyManagedDeadlineIsNotResurrected/requester_binding_continuation
+    managed_credential_lifetime_test.go:285: reopened persisted SQLite; logical time=2026-09-29T11:59:00Z
+    managed_credential_lifetime_test.go:325: legacy absolute deadline=2026-09-29T12:00:00Z preserved and enforced in requester_binding_continuation
+    managed_credential_lifetime_test.go:326: private SQLite evidence=/home/sky/tmp/oax-step1-managed-20261201/run02/TestLegacyManagedDeadlineIsNotResurrected_requester_binding_continuation.sqlite sha256=25bf208bf2e9911c9e46d1e2419063b2adc25380e66d7189af397522b88a44f4
+--- PASS: TestLegacyManagedDeadlineIsNotResurrected (0.58s)
+    --- PASS: TestLegacyManagedDeadlineIsNotResurrected/authentication_and_delivery (0.12s)
+    --- PASS: TestLegacyManagedDeadlineIsNotResurrected/admission (0.14s)
+    --- PASS: TestLegacyManagedDeadlineIsNotResurrected/answering_binding_continuation (0.16s)
+    --- PASS: TestLegacyManagedDeadlineIsNotResurrected/requester_binding_continuation (0.16s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	2.013s

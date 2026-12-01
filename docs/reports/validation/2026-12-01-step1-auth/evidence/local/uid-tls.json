@@ -1,0 +1,111 @@
+{
+  "at": "2026-12-01T13:33:17.672703+00:00",
+  "candidate_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "scope": "real isolated candidate daemon UDS auth across OS UIDs and verified HTTPS reverse proxy to candidate Web TCP; no production service",
+  "cases": [
+    {
+      "case": "container_candidate_sha_matches",
+      "passed": true
+    },
+    {
+      "case": "uid1000_same_candidate_owner",
+      "passed": true,
+      "result": {
+        "auth_kind": "local_peer",
+        "fixture_marker_matches": false,
+        "http_status": 200,
+        "tls_verified": false,
+        "uid": 1000
+      }
+    },
+    {
+      "case": "uid1001_socket0600_eacces",
+      "passed": true,
+      "result": {
+        "request_error": "Get \"http://isolated/api/console/v1/agents\": dial unix /tmp/daemon.sock: connect: permission denied",
+        "uid": 1001
+      }
+    },
+    {
+      "case": "uid1001_reachable_socket_product401",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": false,
+        "http_status": 401,
+        "tls_verified": false,
+        "uid": 1001
+      }
+    },
+    {
+      "case": "uid1001_reachable_session_product401",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": false,
+        "http_status": 401,
+        "tls_verified": false,
+        "uid": 1001
+      }
+    },
+    {
+      "case": "verified_tls_reaches_same_candidate",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": true,
+        "http_status": 200,
+        "tls_verified": true,
+        "tls_version": 772,
+        "uid": 1000
+      }
+    },
+    {
+      "case": "verified_https_without_auth401",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": false,
+        "http_status": 401,
+        "tls_verified": true,
+        "tls_version": 772,
+        "uid": 1000
+      }
+    },
+    {
+      "case": "verified_https_forged_identity401",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": false,
+        "http_status": 401,
+        "tls_verified": true,
+        "tls_version": 772,
+        "uid": 1000
+      }
+    },
+    {
+      "case": "verified_https_cli_session404",
+      "passed": true,
+      "result": {
+        "auth_kind": null,
+        "fixture_marker_matches": false,
+        "http_status": 404,
+        "tls_verified": true,
+        "tls_version": 772,
+        "uid": 1000
+      }
+    },
+    {
+      "case": "candidate_graceful_exit",
+      "passed": true
+    },
+    {
+      "case": "container_removed",
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "raw_sha256": "4183aa288a2310a4ebf255f45de1f136962ffabee895cb5ddf2bd18e3a175836",
+  "source": "system UID 1000/1001 in isolated Linux container with a verified TLS 1.3 reverse proxy"
+}

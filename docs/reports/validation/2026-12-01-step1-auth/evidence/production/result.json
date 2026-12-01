@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "at": "2026-12-01T13:38:03.952027+00:00",
+  "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "worker_count": 5,
+  "exact_panes_preserved": true,
+  "schema": 6,
+  "business_replays": 0,
+  "default_owner_credential_file": false
+}

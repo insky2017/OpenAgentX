@@ -1,0 +1,22 @@
+?   	openagentx/internal/auth/localpeer	[no test files]
+?   	openagentx/internal/api/external	[no test files]
+ok  	openagentx/cmd/openagentx	0.787s
+ok  	openagentx/internal/auth	0.672s
+ok  	openagentx/internal/auth/cli	8.527s
+ok  	openagentx/internal/auth/web	1.667s
+ok  	openagentx/internal/api	0.005s
+ok  	openagentx/internal/api/admin	1.697s
+ok  	openagentx/internal/api/auth	2.070s
+ok  	openagentx/internal/api/console	5.889s
+ok  	openagentx/internal/api/panel	25.522s
+ok  	openagentx/internal/api/workerapi	0.009s
+ok  	openagentx/internal/client/console	0.049s
+ok  	openagentx/internal/cli/fleet	17.501s
+ok  	openagentx/internal/cli/overview	1.306s
+ok  	openagentx/internal/cli/external	0.017s
+ok  	openagentx/internal/nativebridge	0.367s
+ok  	openagentx/internal/controlplane	11.017s
+ok  	openagentx/internal/credentialstore	0.477s
+ok  	openagentx/internal/domain	0.007s
+ok  	openagentx/internal/persistence/sqlite	37.106s
+ok  	openagentx/internal/transport/unixhttp	0.031s

@@ -1,0 +1,73 @@
+{
+  "default_credentials_file": false,
+  "status": {
+    "command": "openagentx status",
+    "exit": 0,
+    "stderr_present": false,
+    "stdout": "本机用户服务 openagentx.service  active\n控制面 socket  \"/home/sky/.openagentx/run/openagentx.sock\"  已连接\nCLI 身份  本机 owner（同 UID）\nWorker  登记 Agent 7 个  在线 5  启动中 0  降级 0  排空中 0  离线 2\n  orchestrator  离线  如需运行，可显式恢复\n    openagentx agent resume 'orchestrator' --no-open --socket '/home/sky/.openagentx/run/openagentx.sock'\n  quote-service  离线  如需运行，可显式恢复\n    openagentx agent resume 'quote-service' --no-open --socket '/home/sky/.openagentx/run/openagentx.sock'"
+  },
+  "agent_status": {
+    "command": "openagentx agent status",
+    "exit": 0,
+    "stderr_present": false,
+    "agent_headers": [
+      "Identity Service (identity-service) · 可开始工作",
+      "OneAxe Voice (oneaxe-voice) · 可开始工作",
+      "OpenAgentX (openagentx) · 可开始工作",
+      "Orchestrator (orchestrator) · 后台未运行",
+      "Pay Service (pay-service) · 可开始工作",
+      "Quote Service (quote-service) · 后台未运行",
+      "Rhythm 应用 (rhythm) · 可开始工作"
+    ]
+  },
+  "fleet_status": {
+    "command": "openagentx fleet status",
+    "exit": 0,
+    "stderr_present": false,
+    "agents": [
+      {
+        "agent_id": "identity-service",
+        "worker_status": "online",
+        "generation": 23,
+        "readiness_reason": "可开始工作"
+      },
+      {
+        "agent_id": "oneaxe-voice",
+        "worker_status": "online",
+        "generation": 23,
+        "readiness_reason": "可开始工作"
+      },
+      {
+        "agent_id": "openagentx",
+        "worker_status": "online",
+        "generation": 23,
+        "readiness_reason": "可开始工作"
+      },
+      {
+        "agent_id": "orchestrator",
+        "worker_status": "offline",
+        "generation": 34,
+        "readiness_reason": "后台未运行"
+      },
+      {
+        "agent_id": "pay-service",
+        "worker_status": "online",
+        "generation": 23,
+        "readiness_reason": "可开始工作"
+      },
+      {
+        "agent_id": "quote-service",
+        "worker_status": "offline",
+        "generation": 55,
+        "readiness_reason": "后台未运行"
+      },
+      {
+        "agent_id": "rhythm",
+        "worker_status": "online",
+        "generation": 21,
+        "readiness_reason": "可开始工作"
+      }
+    ]
+  },
+  "projection": "Agent 仅保留状态标题，Fleet 仅保留身份、代次和就绪状态；业务回复正文和任务内容留在本机。"
+}

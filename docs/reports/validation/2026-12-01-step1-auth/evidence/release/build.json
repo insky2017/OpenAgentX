@@ -1,0 +1,30 @@
+{
+  "product_commit": "ac150f7f29af8ede37e2ea7b5a7e138d26c037c6",
+  "main_build_sha256": "c7f534d0e7f0b933fbf8e6b6f7aeb753e3ce8e313dde344f5e2c7286e1794610",
+  "v6_previous_source_manifest_sha256": "af939dd9633846aa5bfe52adbe4ff9cfa9693c30b939d7b3595c4716f85d07bf",
+  "v6_previous_input_count": 325,
+  "rebuilt_previous_v6_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+  "v6_input_count": 338,
+  "v6_source_sha256_manifest": "f1c10e2537d2f43e739ef391b96e2968b9d3917bca5d8679c14ee36ef139be78",
+  "v6_binary_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "independent_rebuild_from_git_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "oaxctl_sha256": "11ef368e30184a2954db89ffcf5f205c1dec4c21a7f6087087306f89aeb67998",
+  "web_files_sha256": {
+    "assets/app.css": "0160b18a815f3d2ea8dd32c4b9063514202072e9003ffc27d1411a4f435bef8a",
+    "assets/app.js": "f6a6c52f73931f44d45b3f80c8ca0b828064dabd10572a05493a15a815b51906",
+    "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "index.html": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+    "manifest.webmanifest": "4a2b8f3a8773ac45410f90cd05c9412e711c8406edfdcd1c3697802f975e995c",
+    "sw.js": "d8c8313657d08152836de7f29e735da5c2704a8a7a12b781a13170ac3190f381"
+  },
+  "toolchain": "go1.22.4 linux/amd64",
+  "command": "go build -trimpath -buildvcs=false -o openagentx ./cmd/openagentx",
+  "main_go_vet_exit": 0,
+  "v6_go_vet_exit": 0,
+  "legacy_cli_backup_sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e",
+  "legacy_daemon_backup_sha256": "259ffc489f5a85a369c5ab40577fbba762846b15d18cc2e7aeaed195cb833e69",
+  "legacy_worker_backup_sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da",
+  "backed_up_config_files": 15
+}

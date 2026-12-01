@@ -1,0 +1,7 @@
+=== RUN   TestLocalPeerDailyCLIAndConsoleWorkflow
+    workflow_integration_test.go:68: Persistent isolated fixture: /tmp/oax-local-test-work/daily/oax9-1852701599
+    workflow_integration_test.go:275: command "openagentx agent resume quote-service --no-open" failed: exit status 1: Agent 未就绪: Agent configuration has no supported managed runtime backend
+--- FAIL: TestLocalPeerDailyCLIAndConsoleWorkflow (19.00s)
+FAIL
+FAIL	openagentx/internal/cli/console	19.011s
+FAIL

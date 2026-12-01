@@ -1,0 +1,6 @@
+本机用户服务 openagentx.service  active
+控制面 socket  "/tmp/oax-old-rollback-y3yf5orb/control.sock"  已连接
+CLI 登录  有效至 2026-12-31T21:50:47+08:00
+Worker  登记 Agent 1 个  在线 0  启动中 0  降级 0  排空中 0  离线 1
+  rollback-isolated  离线  如需运行，可显式恢复
+    openagentx agent resume 'rollback-isolated' --no-open

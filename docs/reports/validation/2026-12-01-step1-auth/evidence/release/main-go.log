@@ -1,0 +1,50 @@
+?   	openagentx/internal/api/external	[no test files]
+ok  	openagentx/cmd/openagentx	0.710s
+ok  	openagentx/internal/api	0.005s
+?   	openagentx/internal/auth/localpeer	[no test files]
+ok  	openagentx/internal/api/admin	1.509s
+ok  	openagentx/internal/api/auth	2.009s
+?   	openagentx/internal/runtime/conformance	[no test files]
+?   	openagentx/internal/runtime/descriptors	[no test files]
+?   	openagentx/internal/runtime/fake	[no test files]
+?   	openagentx/internal/runtime/registry	[no test files]
+ok  	openagentx/internal/api/console	6.120s
+ok  	openagentx/internal/api/panel	26.518s
+ok  	openagentx/internal/api/workerapi	0.009s
+ok  	openagentx/internal/auth	0.684s
+ok  	openagentx/internal/auth/cli	9.227s
+ok  	openagentx/internal/auth/web	1.675s
+ok  	openagentx/internal/cli/admin	2.224s
+--- FAIL: TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident (31.29s)
+    workflow_integration_test.go:412: review detail did not refresh
+FAIL
+FAIL	openagentx/internal/cli/console	62.967s
+ok  	openagentx/internal/cli/external	0.017s
+ok  	openagentx/internal/cli/fleet	18.244s
+ok  	openagentx/internal/cli/overview	1.411s
+ok  	openagentx/internal/cli/worker	1.215s
+ok  	openagentx/internal/client/console	0.054s
+ok  	openagentx/internal/client/worker	0.022s
+ok  	openagentx/internal/consolemodel	0.402s
+ok  	openagentx/internal/controlplane	12.068s
+ok  	openagentx/internal/credentialstore	0.490s
+ok  	openagentx/internal/domain	0.009s
+ok  	openagentx/internal/fleet	25.177s
+ok  	openagentx/internal/localprofile	0.010s
+ok  	openagentx/internal/nativebridge	0.382s
+ok  	openagentx/internal/network/secretstore	0.576s
+ok  	openagentx/internal/persistence/sqlite	40.860s
+ok  	openagentx/internal/persistence/sqlite/migrations	18.174s
+ok  	openagentx/internal/runtime	0.007s
+ok  	openagentx/internal/runtime/acp	0.037s
+ok  	openagentx/internal/runtime/agy	9.903s
+ok  	openagentx/internal/runtime/codebuddy	2.135s
+ok  	openagentx/internal/runtime/codex	5.527s
+ok  	openagentx/internal/runtime/network	0.480s
+ok  	openagentx/internal/runtime/spec	0.009s
+ok  	openagentx/internal/safeoutput	0.120s
+ok  	openagentx/internal/testkit	0.186s
+ok  	openagentx/internal/transport/remotehttps	0.286s
+ok  	openagentx/internal/transport/unixhttp	0.032s
+ok  	openagentx/internal/worker	2.659s
+FAIL

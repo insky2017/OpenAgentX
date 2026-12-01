@@ -1,0 +1,7 @@
+{
+  "raw_sha256": {
+    "native-0.pty.txt": "e0f954323b12874607da0990d887763da5441ead9c4523325d2cccb35ff4a323",
+    "native-1.pty.txt": "385e364339541db244beec648a627462d810e0d6a3009e94c43a331b753259ca"
+  },
+  "projection": "终端文本删除控制序列并统一换行。"
+}

@@ -1,0 +1,31 @@
+{
+  "source": "system cloudflared journal accepted remote ingress",
+  "journal_exit": 0,
+  "scanned_entries": 221,
+  "parsed_config_count": 1,
+  "parse_errors": [],
+  "latest_received_config": {
+    "timestamp_usec": "1796051327655477",
+    "pid": "4129176",
+    "ingress_count": 13,
+    "target": [
+      {
+        "index": 3,
+        "hostname": "agentx.oneaxe.cn",
+        "scheme": "http",
+        "host": "localhost",
+        "port": 18100,
+        "path_match": null,
+        "originRequest_keys": []
+      }
+    ],
+    "uds_reference_count": 0,
+    "uds_references": [],
+    "version": "19"
+  },
+  "latest_tunnel_registration": {
+    "timestamp_usec": "1796075286622946",
+    "pid": "4129176"
+  },
+  "read_at": "2026-12-01T13:08:21.933314+00:00"
+}

@@ -1,0 +1,8 @@
+ok  	openagentx/internal/client/console	0.028s
+ok  	openagentx/internal/auth/cli	6.816s
+ok  	openagentx/internal/transport/unixhttp	0.029s
+ok  	openagentx/internal/cli/fleet	15.429s
+ok  	openagentx/internal/cli/external	0.013s
+ok  	openagentx/internal/cli/overview	1.081s
+ok  	openagentx/internal/nativebridge	(cached)
+ok  	openagentx/cmd/openagentx	0.543s

@@ -1,0 +1,7 @@
+=== RUN   TestLocalPeerDailyCLIAndConsoleWorkflow
+    workflow_integration_test.go:68: Persistent isolated fixture: /tmp/oax-local-test-work/daily-real/oax9-3641152764
+    workflow_integration_test.go:342: unexpected token/task/audit counts: 0 0 4
+--- FAIL: TestLocalPeerDailyCLIAndConsoleWorkflow (25.60s)
+FAIL
+FAIL	openagentx/internal/cli/console	25.608s
+FAIL

@@ -1,0 +1,11 @@
+Local auth native acceptance (codex-local-e2e) · 可开始工作
+  当前：无
+  最近：已确认：本轮角色为隔离的本地认证验证 Agent，标记 `OAX_LOCAL_PEER_NATIVE`。工作目录为 `/tmp/oax-local-native-real-01/workspace`。 仅检查指定工作区，不读取凭据或无关文件…
+  打开：openagentx agent open codex-local-e2e
+  恢复：openagentx agent resume codex-local-e2e
+
+OpenAgentX · codex-local-e2e · 原生 Codex
+输入会进入任务队列；后台忙时自动等待。关闭此终端后，后台继续工作。
+
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/oax-local-native-real-01/codex-home"))
+   >_ OpenAI Codex

@@ -1,0 +1,15 @@
+{
+  "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "oaxctl_sha256": "11ef368e30184a2954db89ffcf5f205c1dec4c21a7f6087087306f89aeb67998",
+  "at": "2026-12-01T13:33:04.986860+00:00",
+  "checks": {
+    "real_init": true,
+    "legacy_valid_client_renews_once": true,
+    "successive_processes_skip_post_and_cookie_write": true,
+    "new_login_336h_and_secure_cookie": true,
+    "forced_above_threshold_no_set_cookie": true,
+    "bad_csrf_denied": true,
+    "explicit_logout_next_request_401": true
+  },
+  "status": "PASS"
+}

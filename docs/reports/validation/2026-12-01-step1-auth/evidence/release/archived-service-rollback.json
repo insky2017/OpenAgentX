@@ -1,0 +1,114 @@
+{
+  "result": "PASS_WITH_EXPLICIT_SCOPE",
+  "scope": "隔离异构工件回退与旧Worker控制面断连；不包括新任务执行、systemd部署、浏览器或旧oaxctl登录",
+  "source_final_v6_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "archived_artifacts": {
+    "final_v6": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/openagentx",
+      "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "old_daemon": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/deployment/original/daemon",
+      "sha256": "259ffc489f5a85a369c5ab40577fbba762846b15d18cc2e7aeaed195cb833e69"
+    },
+    "old_worker": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/deployment/original/worker",
+      "sha256": "b21551dde2d8b1f68e570392c6baff552cff8ab4b6fbba15bf7bbe85fcdc58da"
+    },
+    "old_cli": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/deployment/original/cli",
+      "sha256": "06037904576d912cdd34aad825d77ccb994e049c99d61489f371a2a0ac81551e"
+    },
+    "old_oaxctl": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/deployment/original/oaxctl",
+      "sha256": "674e38a2618da69f07c0e2ebbf03377c9d7c711a88efa64ffe0f96e17fec893b"
+    },
+    "old_web": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-01-step1-auth-release.59sq0m9a/deployment/original/web",
+      "files": {
+        "manifest.webmanifest": "4a2b8f3a8773ac45410f90cd05c9412e711c8406edfdcd1c3697802f975e995c",
+        "index.html": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+        "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+        "sw.js": "d8c8313657d08152836de7f29e735da5c2704a8a7a12b781a13170ac3190f381",
+        "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+        "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+        "assets/app.js": "eefd58729fbd087a955f39131442779d20171d8d1aa0980993f56c5082285d86",
+        "assets/app.css": "0160b18a815f3d2ea8dd32c4b9063514202072e9003ffc27d1411a4f435bef8a"
+      }
+    }
+  },
+  "old_worker_disconnect": {
+    "exited_without_harness_signal": true,
+    "exit": 1,
+    "seconds": 0.146,
+    "log": "06-old-worker-on-new.log"
+  },
+  "same_private_profile_rollback": {
+    "installation_id_preserved": true,
+    "schema_before": [
+      [
+        6
+      ]
+    ],
+    "schema_after": [
+      [
+        6
+      ]
+    ],
+    "generation_before": 1,
+    "generation_after": 2,
+    "worker_instance_before": "worker-3038620e-09cb-4c8f-bfdc-880694de82bc",
+    "worker_instance_after": "worker-7c18a065-cc30-4b78-951a-18889d50c4a5",
+    "thread_before": "01a231c7-8405-75b3-a16a-02fb2b810530",
+    "thread_after": "01a231c7-8405-75b3-a16a-02fb2b810530",
+    "old_cli_status_exit": 0,
+    "old_web": {
+      "status": 200,
+      "sha256": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+      "matches_archived_index": true
+    }
+  },
+  "no_model_turn": {
+    "tasks": 0,
+    "runs": 0,
+    "rollout_files_unchanged_from_prior_isolated_thread": true,
+    "auth_json_absent": true
+  },
+  "boundaries": [
+    "原隔离thread的state与thread/read健康检查，不声称已恢复模型turn或重新取得活动writer；state=restored_unconfirmed。",
+    "两代runtime_backend_registrations真实健康为healthy，但attach.backend_health=unavailable；未完成测试身份网络发布或任务准备，不声称can_start_now。",
+    "旧Web仅HTTP原始资源hash相等，不声称浏览器交互验收。",
+    "旧oaxctl仅归档文件hash核对；没有其登录/读取请求，测试密码未持久化且首轮进程退出后已丢弃。",
+    "旧CLI status的本机用户服务行来自宿主只读systemd查询，不作为隔离服务生命周期证据；连接与CLI登录行指向显式临时socket。",
+    "没有运行新模型，没有引入生产DB、凭据、配置或身份，没有修改仓库/线上文件。"
+  ],
+  "retained_failures": [
+    {
+      "report": "/tmp/oax-old-rollback-_olb7j02/evidence/report.json",
+      "cause": "夹具先API login再CLI login导致初始测试token被正式ReplaceCLIToken撤销，状态查询401；修正为读取本次CLI生成凭据。"
+    },
+    {
+      "report": "/tmp/oax-old-rollback-y3yf5orb/evidence/report.json",
+      "cause": "夹具比较整个installation响应，而新响应含auth_kinds旧版没有；只续验同一profile的installation_id及回退，未重复断连。"
+    }
+  ],
+  "evidence": {
+    "disconnect_log": "/tmp/oax-old-rollback-y3yf5orb/evidence/06-old-worker-on-new.log",
+    "before": "/tmp/oax-old-rollback-y3yf5orb/evidence/before-disconnect.json",
+    "rollback_report": "/tmp/oax-old-rollback-y3yf5orb/evidence/continuation/report.json",
+    "old_cli": "/tmp/oax-old-rollback-y3yf5orb/evidence/continuation/02-old-cli-status.txt"
+  },
+  "cleanup": {
+    "disconnect_round": {
+      "owned_descendant_count": 3,
+      "extra_sigterm_pids": [],
+      "alive": []
+    },
+    "rollback_round_alive": [],
+    "prior_fixture_runtime_pid_alive": false
+  },
+  "secret_scan": {
+    "current_test_cli_tokens_in_evidence": 0
+  },
+  "created_at": "2026-12-01T13:53:59.698971+00:00"
+}

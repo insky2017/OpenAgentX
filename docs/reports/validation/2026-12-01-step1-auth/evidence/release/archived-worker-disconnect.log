@@ -1,0 +1,1 @@
+Error: Worker stopped abnormally: pull Worker network work: call Worker API: Post "http://unix/api/v1/workers/worker-3038620e-09cb-4c8f-bfdc-880694de82bc/network-work/pull": dial unix /tmp/oax-old-rollback-y3yf5orb/control.sock: connect: connection refused

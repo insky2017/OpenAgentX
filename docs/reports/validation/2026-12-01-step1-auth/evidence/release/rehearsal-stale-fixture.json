@@ -1,0 +1,18 @@
+{
+  "production_data": "SQLite read-only backup; private instance and credential paths",
+  "sample_at": "2026-12-01T13:33:04.226053+00:00",
+  "binary_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "tests": {
+    "copy_resolves_existing_initial_owner": true,
+    "anonymous_web_refused": true,
+    "existing_schema_stays_v6": true,
+    "bulk_revoke_preview": true,
+    "bulk_revoke_count_mismatch_denied": true,
+    "bulk_revoke_applied": true,
+    "clean_exit_963072": true
+  },
+  "socket_isolated": true,
+  "web_sessions_rehearsed": 0,
+  "status": "FAIL",
+  "error": "openagentx collaborate exit 1"
+}
