@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"openagentx/internal/auth/localpeer"
 )
 
 type Server struct {
@@ -36,7 +38,8 @@ func NewServer(socketPath string, handler http.Handler, logger *slog.Logger) (*S
 	return &Server{
 		socketPath: absPath, logger: logger,
 		httpServer: &http.Server{
-			Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+			ConnContext: localpeer.ConnContext,
+			Handler:     handler, ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout: 40 * time.Second, WriteTimeout: 40 * time.Second,
 		},
 	}, nil

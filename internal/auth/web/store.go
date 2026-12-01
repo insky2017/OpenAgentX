@@ -11,7 +11,7 @@ import (
 type SessionStore interface {
 	CreateWebSession(context.Context, *domain.WebSessionRecord) error
 	GetWebSession(context.Context, string) (*domain.WebSessionRecord, error)
-	TouchWebSession(context.Context, string, time.Time, time.Time) error
+	RenewWebSession(context.Context, string, string, time.Time, time.Duration, time.Duration) (*domain.WebSessionRecord, bool, error)
 	RotateWebSessionCSRF(context.Context, string, string, time.Time) error
 	RevokeWebSession(context.Context, string, time.Time) error
 }
@@ -48,19 +48,6 @@ func (s *memorySessionStore) GetWebSession(_ context.Context, digest string) (*d
 	return cloneSessionRecord(record), nil
 }
 
-func (s *memorySessionStore) TouchWebSession(_ context.Context, digest string, lastActivity, idleExpires time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	record, exists := s.sessions[digest]
-	if !exists || record.RevokedAt != nil {
-		return domain.ErrNotFound
-	}
-	record.LastActivityAt = lastActivity
-	record.IdleExpiresAt = idleExpires
-	s.sessions[digest] = record
-	return nil
-}
-
 func (s *memorySessionStore) RotateWebSessionCSRF(_ context.Context, digest, csrfDigest string, updatedAt time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -68,8 +55,10 @@ func (s *memorySessionStore) RotateWebSessionCSRF(_ context.Context, digest, csr
 	if !exists || record.RevokedAt != nil {
 		return domain.ErrNotFound
 	}
+	if !updatedAt.Before(record.IdleExpiresAt) || !updatedAt.Before(record.AbsoluteExpiresAt) {
+		return domain.ErrUnauthorized
+	}
 	record.CSRFDigest = csrfDigest
-	record.LastActivityAt = updatedAt
 	s.sessions[digest] = record
 	return nil
 }
@@ -93,4 +82,32 @@ func cloneSessionRecord(record domain.WebSessionRecord) *domain.WebSessionRecord
 		record.RevokedAt = &value
 	}
 	return &record
+}
+
+func (s *memorySessionStore) RenewWebSession(_ context.Context, digest, csrf string, now time.Time, ttl, threshold time.Duration) (*domain.WebSessionRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, ok := s.sessions[digest]
+	if !ok || record.RevokedAt != nil || record.CSRFDigest != csrf || !now.Before(record.IdleExpiresAt) || !now.Before(record.AbsoluteExpiresAt) {
+		return nil, false, domain.ErrUnauthorized
+	}
+	expiry := record.IdleExpiresAt
+	if record.AbsoluteExpiresAt.Before(expiry) {
+		expiry = record.AbsoluteExpiresAt
+	}
+	changed := expiry.Sub(now) < threshold
+	if changed {
+		next := now.Add(ttl)
+		if next.After(record.IdleExpiresAt) {
+			record.IdleExpiresAt = next
+		}
+		if next.After(record.AbsoluteExpiresAt) {
+			record.AbsoluteExpiresAt = next
+		}
+		if now.After(record.LastActivityAt) {
+			record.LastActivityAt = now
+		}
+		s.sessions[digest] = record
+	}
+	return cloneSessionRecord(record), changed, nil
 }

@@ -170,6 +170,13 @@ type testConsole struct {
 func (c *testConsole) ProbeInstallation(context.Context) (openapi.CLIInstallationResponse, error) {
 	return c.probe, nil
 }
+func (c *testConsole) UseLocalPeer(context.Context) (openapi.CLISessionResponse, error) {
+	c.usedInstall = c.probe.InstallationID
+	s := c.session
+	s.AuthKind, s.Principal.TokenID, s.AbsoluteExpiresAt = openapi.AuthKindLocalPeer, "", time.Time{}
+	s.Principal.UserID, s.Principal.PrincipalID = "web-owner", "human-owner"
+	return s, c.sessionErr
+}
 func (c *testConsole) UseCredential(_ context.Context, install, token string) error {
 	c.usedInstall, c.usedToken = install, token
 	return nil
@@ -379,9 +386,8 @@ func TestFleetUsesResolvedProfilePathsWithoutExplicitFlags(t *testing.T) {
 	f := newFleetFixture(t)
 	writeManifest(t, f, "quote")
 	console := ownerConsole(now)
-	console.session.Principal.Roles = []string{"viewer"}
-	console.session.Principal.Scopes = []string{"console.read"}
 	deps, _, _, stderr := fixtureDeps(f, now, console)
+	deps.NewCredentialStore = func(string) (credentialStore, error) { t.Fatal("default local path read credentials"); return nil, nil }
 	profile := filepath.Dir(f.manifest)
 	t.Setenv("OPENAGENTX_HOME", profile)
 	for _, name := range []string{"OPENAGENTX_FLEET_MANIFEST", "OPENAGENTX_DATABASE_PATH", "OPENAGENTX_SOCKET_PATH", "OPENAGENTX_WORKER_CONFIG_DIR", "OPENAGENTX_CREDENTIALS_PATH"} {
@@ -400,7 +406,7 @@ func TestFleetUsesResolvedProfilePathsWithoutExplicitFlags(t *testing.T) {
 	if code := Execute([]string{"workspace"}, deps); code != 0 {
 		t.Fatalf("code=%d stderr=%s", code, stderr.String())
 	}
-	if console.usedInstall != "install-1" {
+	if console.usedInstall != "install-1" || console.usedToken != "" {
 		t.Fatal("default profile did not authenticate through the configured socket")
 	}
 }

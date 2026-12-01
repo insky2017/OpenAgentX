@@ -20,6 +20,8 @@ OAXCTL_USER=owner oaxctl login
 
 要记住服务和用户名，可在 `${XDG_CONFIG_HOME:-$HOME/.config}/oaxctl/config.json` 保存 `{"url":"https://agentx.oneaxe.cn","username":"owner"}`。`OAXCTL_URL`、`OAXCTL_USER` 优先于文件配置。自动化可经受控环境传入 `OAXCTL_PASSWORD`，自定义 User-Agent 用 `OAXCTL_UA`。会话保存在 `${XDG_STATE_HOME:-$HOME/.local/state}/oaxctl/`，目录权限为 0700，文件为 0600。
 
+首次登录或续期后，会话有效 14 天。用户主动操作且剩余不足 12 天时自动续期。仅打开后台页面或等待任务完成不会延长期限，登出立即撤销会话。
+
 ## 常用命令
 
 ```sh

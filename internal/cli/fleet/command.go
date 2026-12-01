@@ -83,6 +83,7 @@ type preparedAgent struct {
 }
 
 type fleetPaths struct {
+	localPeer   bool
 	manifest    string
 	database    string
 	socket      string
@@ -98,7 +99,7 @@ func DefaultDependencies() Dependencies {
 	return Dependencies{
 		Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
 		OpenNative: func(ctx context.Context, r NativeOpenRequest) error {
-			return nativebridge.Open(ctx, nativebridge.Options{AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
+			return nativebridge.Open(ctx, nativebridge.Options{LocalPeer: r.LocalPeer, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
 		},
 		IsInteractive: func() bool { return term.IsTerminal(int(os.Stdin.Fd())) },
 		Tmux:          fleetmodel.ExecRunner{CurrentTarget: os.Getenv("TMUX_PANE")}, Now: time.Now, UserHomeDir: os.UserHomeDir,
@@ -381,9 +382,9 @@ func newWorkspace(paths fleetPaths, respawnDead bool, deps Dependencies) (fleetm
 		Runner: deps.Tmux, RespawnDead: respawnDead,
 		PaneLabel:       func(string) string { return fleetmodel.ConsoleTerminalLabel },
 		Warn:            func(err error) { fmt.Fprintf(deps.Err, "终端标签告警: %v\n", err) },
-		OverviewCommand: []string{binary, "overview", "--socket", paths.socket, "--credentials", paths.credentials, "--worker-dir", paths.workerDir},
+		OverviewCommand: paths.authArgs([]string{binary, "overview", "--socket", paths.socket, "--worker-dir", paths.workerDir}),
 		ConsoleCommand: func(agentID string) []string {
-			return []string{binary, "console", "attach", "--socket", paths.socket, "--credentials", paths.credentials, "--agent", agentID}
+			return paths.authArgs([]string{binary, "console", "attach", "--socket", paths.socket, "--agent", agentID})
 		},
 	}, nil
 }
@@ -409,6 +410,9 @@ func resolveFleetPaths(manifest, database, socket, workerDir, credentials localp
 			return fleetPaths{}, err
 		}
 		*item.target = path.Path
+		if item.resource == localprofile.CredentialsPath {
+			result.localPeer = !path.ExplicitCredentials()
+		}
 		resolved[string(item.resource)] = path.Path
 	}
 	if err := localprofile.EnsureDistinct(resolved); err != nil {
@@ -421,6 +425,16 @@ func authenticateFleetClient(ctx context.Context, paths fleetPaths, role domain.
 	client, err := deps.NewConsole(paths.socket)
 	if err != nil {
 		return nil, openapi.CLISessionResponse{}, err
+	}
+	if paths.localPeer {
+		session, err := consoleclient.LocalSession(ctx, client)
+		if err != nil {
+			return nil, openapi.CLISessionResponse{}, err
+		}
+		if !roleAllowed(session.Principal.Roles, role) || !contains(session.Principal.Scopes, string(scope)) {
+			return nil, openapi.CLISessionResponse{}, &sessionPermissionError{role: role, scope: scope}
+		}
+		return client, session, nil
 	}
 	probe, err := client.ProbeInstallation(ctx)
 	if err != nil {
@@ -444,6 +458,20 @@ func authenticateFleetClient(ctx context.Context, paths fleetPaths, role domain.
 		return nil, openapi.CLISessionResponse{}, err
 	}
 	return client, session, nil
+}
+
+func (p fleetPaths) authArgs(args []string) []string {
+	if p.localPeer {
+		return args
+	}
+	for i, arg := range args {
+		if arg == "--socket" && i+1 < len(args) {
+			result := append([]string(nil), args[:i+2]...)
+			result = append(result, "--credentials", p.credentials)
+			return append(result, args[i+2:]...)
+		}
+	}
+	return append(args, "--credentials", p.credentials)
 }
 
 // verifyFleetSession checks the stored identity and required permissions without

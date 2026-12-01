@@ -112,7 +112,7 @@ func Execute(args []string, deps Dependencies) int {
 	}
 	ctx, cancel := signal.NotifyContext(base, os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	service := &reader{socket: socket.Path, credentials: credentials.Path, store: store, now: time.Now}
+	service := &reader{localPeer: !credentials.ExplicitCredentials(), socket: socket.Path, credentials: credentials.Path, store: store, now: time.Now}
 	model := newModel(ctx, service, &navigator{runner: deps.Tmux, socket: socket.Path, credentials: credentials.Path, sourcePane: os.Getenv("TMUX_PANE"), workerDir: workers.Path})
 	_, err = deps.RunProgram(ctx, model, deps.In, deps.Out)
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, tea.ErrInterrupted) {

@@ -24,6 +24,7 @@ func (e userVisibleError) Error() string       { return e.message }
 func (e userVisibleError) UserMessage() string { return e.message }
 
 type sessionStatus struct {
+	AuthKind      string
 	Authenticated bool
 	Username      string
 	ExpiresAt     time.Time
@@ -48,6 +49,7 @@ type preparedAttach struct {
 }
 
 type consoleApplication struct {
+	localPeer bool
 	ctx       context.Context
 	deps      Dependencies
 	socket    string
@@ -71,7 +73,7 @@ func newConsoleApplication(ctx context.Context, socket string, store CredentialS
 }
 
 func (a *consoleApplication) session() (sessionStatus, error) {
-	client, credential, session, err := a.authenticatedClient()
+	client, _, session, err := a.authenticatedClient()
 	_ = client
 	if errors.Is(err, credentialstore.ErrNotFound) || errors.Is(err, errLoginRequired) {
 		return sessionStatus{SocketPath: a.socket}, nil
@@ -79,14 +81,18 @@ func (a *consoleApplication) session() (sessionStatus, error) {
 	if err != nil {
 		return sessionStatus{SocketPath: a.socket}, err
 	}
-	return sessionStatus{Authenticated: true, Username: session.Principal.Username,
-		ExpiresAt: credential.AbsoluteExpires, SocketPath: a.socket}, nil
+	return sessionStatus{AuthKind: session.AuthKind, Authenticated: true, Username: session.Principal.Username,
+		ExpiresAt: session.AbsoluteExpiresAt, SocketPath: a.socket}, nil
 }
 
 func (a *consoleApplication) authenticatedClient() (Client, credentialstore.Credential, openapi.CLISessionResponse, error) {
 	client, err := a.deps.NewClient(a.socket)
 	if err != nil {
 		return nil, credentialstore.Credential{}, openapi.CLISessionResponse{}, err
+	}
+	if a.localPeer {
+		session, err := consoleclient.LocalSession(a.ctx, client)
+		return client, credentialstore.Credential{}, session, err
 	}
 	probe, err := client.ProbeInstallation(a.ctx)
 	if err != nil {
@@ -119,6 +125,7 @@ func (a *consoleApplication) authenticatedClient() (Client, credentialstore.Cred
 }
 
 func (a *consoleApplication) login(username, password string) (sessionStatus, error) {
+	a.localPeer = false
 	if username == "" || password == "" {
 		return sessionStatus{}, fmt.Errorf("username and password are required")
 	}
@@ -195,7 +202,7 @@ func (a *consoleApplication) prepareAttach(mode, requestedAgent string) (attachP
 	if err != nil {
 		return attachPreparation{}, userVisibleError{message: err.Error()}
 	}
-	client, credential, session, err := a.authenticatedClient()
+	client, _, session, err := a.authenticatedClient()
 	if err != nil {
 		return attachPreparation{}, err
 	}
@@ -227,8 +234,8 @@ func (a *consoleApplication) prepareAttach(mode, requestedAgent string) (attachP
 			return attachPreparation{}, fmt.Errorf("authenticated Console Agent list is empty")
 		}
 	}
-	status := sessionStatus{Authenticated: true, Username: session.Principal.Username,
-		ExpiresAt: credential.AbsoluteExpires, SocketPath: a.socket}
+	status := sessionStatus{AuthKind: session.AuthKind, Authenticated: true, Username: session.Principal.Username,
+		ExpiresAt: session.AbsoluteExpiresAt, SocketPath: a.socket}
 	a.mu.Lock()
 	a.nextPrepare++
 	id := a.nextPrepare

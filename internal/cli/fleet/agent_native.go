@@ -15,6 +15,7 @@ import (
 // NativeOpenRequest carries only local references. A bridge must route writes
 // through the authoritative Task/Run admission path and arbitrate one writer.
 type NativeOpenRequest struct {
+	LocalPeer                                  bool
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
@@ -53,5 +54,5 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 			}
 		}
 	}
-	return deps.OpenNative(ctx, NativeOpenRequest{AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
+	return deps.OpenNative(ctx, NativeOpenRequest{LocalPeer: o.paths.localPeer, AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
 }

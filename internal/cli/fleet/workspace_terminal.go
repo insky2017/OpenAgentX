@@ -51,8 +51,8 @@ func configureNativeTerminals(workspace *fleetmodel.Workspace, prepared []prepar
 		if !native[agentID] {
 			return console(agentID)
 		}
-		return []string{binary, "agent", "open", agentID, "--native", "--socket", paths.socket,
-			"--credentials", paths.credentials, "--file", paths.manifest, "--worker-dir", paths.workerDir, "--db", paths.database}
+		return paths.authArgs([]string{binary, "agent", "open", agentID, "--native", "--socket", paths.socket,
+			"--file", paths.manifest, "--worker-dir", paths.workerDir, "--db", paths.database})
 	}
 }
 

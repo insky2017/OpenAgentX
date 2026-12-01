@@ -12,22 +12,40 @@ import (
 var ErrManagedCollaborationPaused = errors.New("managed collaboration paused for review")
 
 type ExternalSessionBinding struct {
-	Mode                 string    `json:"mode,omitempty"`
-	ManagedContextTaskID string    `json:"managed_context_task_id,omitempty"`
-	ManagedBackendID     string    `json:"managed_backend_id,omitempty"`
-	ID                   string    `json:"binding_id"`
-	AgentID              string    `json:"agent_id"`
-	PrincipalID          string    `json:"principal_id"`
-	OrganizationID       string    `json:"organization_id"`
-	HostID               string    `json:"host_id"`
-	ThreadID             string    `json:"thread_id"`
-	Generation           int64     `json:"generation"`
-	State                string    `json:"state"`
-	AllowedPeerAgentIDs  []string  `json:"allowed_peer_agent_ids"`
-	TokenDigest          string    `json:"-"`
-	TokenExpiresAt       time.Time `json:"token_expires_at"`
-	CreatedAt            time.Time `json:"created_at"`
-	UpdatedAt            time.Time `json:"updated_at"`
+	Mode                 string     `json:"mode,omitempty"`
+	ManagedContextTaskID string     `json:"managed_context_task_id,omitempty"`
+	ManagedBackendID     string     `json:"managed_backend_id,omitempty"`
+	ID                   string     `json:"binding_id"`
+	AgentID              string     `json:"agent_id"`
+	PrincipalID          string     `json:"principal_id"`
+	OrganizationID       string     `json:"organization_id"`
+	HostID               string     `json:"host_id"`
+	ThreadID             string     `json:"thread_id"`
+	Generation           int64      `json:"generation"`
+	State                string     `json:"state"`
+	AllowedPeerAgentIDs  []string   `json:"allowed_peer_agent_ids"`
+	TokenDigest          string     `json:"-"`
+	ExpiryPolicy         string     `json:"expiry_policy"`
+	TokenExpiresAt       *time.Time `json:"token_expires_at"`
+	CreatedAt            time.Time  `json:"created_at"`
+	UpdatedAt            time.Time  `json:"updated_at"`
+}
+
+const (
+	ExternalCredentialAbsolute     = "absolute"
+	ExternalCredentialUntilRevoked = "until_revoked"
+)
+
+// CredentialActiveAt is shared by authentication, task admission and result
+// continuation. A missing deadline alone never grants an unlimited lifetime.
+func (b ExternalSessionBinding) CredentialActiveAt(now time.Time) bool {
+	if b.State != "active" {
+		return false
+	}
+	if b.ExpiryPolicy == ExternalCredentialUntilRevoked {
+		return b.Mode == "managed" && b.TokenExpiresAt == nil
+	}
+	return (b.ExpiryPolicy == "" || b.ExpiryPolicy == ExternalCredentialAbsolute) && b.TokenExpiresAt != nil && now.Before(*b.TokenExpiresAt)
 }
 
 type BindExternalSessionInput struct {

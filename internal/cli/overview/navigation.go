@@ -206,7 +206,7 @@ func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) 
 		if value := flagValue(flags, "--worker-dir"); value != "" && !samePath(value, n.workerDir) {
 			continue
 		}
-		if value := flagValue(flags, "--socket"); console && value != "" && flagValue(flags, "--credentials") != "" && p.tty != "0" && p.pgrp == p.foreground {
+		if value := flagValue(flags, "--socket"); console && value != "" && p.tty != "0" && p.pgrp == p.foreground {
 			return []process{p}, nil
 		}
 		// /proc/exe and environ may be unreadable for an existing CLI. Native

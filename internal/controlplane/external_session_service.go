@@ -68,7 +68,12 @@ func (s *ExternalSessionService) Bind(ctx context.Context, owner string, input d
 	peers := append([]string(nil), input.AllowedPeerAgentIDs...)
 	sort.Strings(peers)
 	now := s.now().UTC()
-	b := domain.ExternalSessionBinding{ID: "external-" + uuid.NewString(), AgentID: input.AgentID, HostID: input.HostID, ThreadID: input.ThreadID, Mode: input.Mode, ManagedContextTaskID: input.ManagedContextTaskID, ManagedBackendID: input.ManagedBackendID, Generation: input.ExpectedGeneration + 1, State: "active", AllowedPeerAgentIDs: peers, TokenDigest: externalTokenDigest(secret), TokenExpiresAt: now.Add(30 * 24 * time.Hour), CreatedAt: now, UpdatedAt: now}
+	expires := now.Add(30 * 24 * time.Hour)
+	b := domain.ExternalSessionBinding{ID: "external-" + uuid.NewString(), AgentID: input.AgentID, HostID: input.HostID, ThreadID: input.ThreadID, Mode: input.Mode, ManagedContextTaskID: input.ManagedContextTaskID, ManagedBackendID: input.ManagedBackendID, Generation: input.ExpectedGeneration + 1, State: "active", AllowedPeerAgentIDs: peers, TokenDigest: externalTokenDigest(secret), ExpiryPolicy: domain.ExternalCredentialAbsolute, TokenExpiresAt: &expires, CreatedAt: now, UpdatedAt: now}
+	if input.Mode == "managed" {
+		b.ExpiryPolicy = domain.ExternalCredentialUntilRevoked
+		b.TokenExpiresAt = nil
+	}
 	bound, err := s.state.BindExternalSession(ctx, owner, b, input.ExpectedGeneration)
 	if err != nil {
 		return nil, "", err

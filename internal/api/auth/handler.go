@@ -18,6 +18,7 @@ func NewHandler(manager *web.Manager) *Handler {
 	h.mux.HandleFunc("POST "+openapi.AuthLoginPath, h.login)
 	h.mux.HandleFunc("POST "+openapi.AuthLogoutPath, h.logout)
 	h.mux.HandleFunc("GET "+openapi.AuthSessionPath, h.session)
+	h.mux.HandleFunc("POST "+openapi.AuthSessionPath, h.renew)
 	return h
 }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -81,4 +82,28 @@ func sessionResponse(s *web.Session) openapi.WebSessionResponse {
 		roles = append(roles, string(role))
 	}
 	return openapi.WebSessionResponse{Principal: openapi.WebPrincipal{UserID: s.User.ID, Username: s.User.Username, Roles: roles}, CSRFToken: s.CSRFToken, IdleExpiresAt: s.IdleExpiresAt, AbsoluteExpiresAt: s.AbsoluteExpiresAt}
+}
+
+func (h *Handler) renew(w http.ResponseWriter, r *http.Request) {
+	s, err := h.manager.Authenticate(r)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	csrf := r.Header.Get("X-CSRF-Token")
+	if web.ValidateCSRF(s, csrf) != nil {
+		http.Error(w, "invalid csrf token", http.StatusForbidden)
+		return
+	}
+	changed, err := h.manager.Renew(r.Context(), s, csrf)
+	if err != nil {
+		http.Error(w, "session renewal rejected", http.StatusUnauthorized)
+		return
+	}
+	// A throttled request is read-only, including its response Cookie.
+	if changed {
+		web.SetSessionCookie(w, s)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(sessionResponse(s))
 }

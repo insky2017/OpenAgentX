@@ -28,7 +28,7 @@ func scanExternalBinding(row rowScanner) (*domain.ExternalSessionBinding, error)
 	if err = json.Unmarshal([]byte(peers), &b.AllowedPeerAgentIDs); err != nil {
 		return nil, err
 	}
-	if b.TokenExpiresAt, err = parseTime(expiry); err != nil {
+	if err = decodeExternalCredentialExpiry(&b, expiry); err != nil {
 		return nil, err
 	}
 	if b.CreatedAt, err = parseTime(created); err != nil {
@@ -69,7 +69,7 @@ func authenticateExternalTx(ctx context.Context, tx *sql.Tx, digest string, now 
 	if err != nil {
 		return nil, err
 	}
-	if b.State != "active" || !now.Before(b.TokenExpiresAt) {
+	if !b.CredentialActiveAt(now) {
 		return nil, domain.ErrUnauthorized
 	}
 	if _, _, err = externalActiveAgent(ctx, tx, b.AgentID); err != nil {
@@ -104,7 +104,7 @@ func (r *Repository) BindExternalSession(ctx context.Context, owner string, b do
 	if err := input.Validate(); err != nil {
 		return nil, err
 	}
-	if b.TokenDigest == "" || !b.TokenExpiresAt.After(r.now()) || b.State != "active" || b.Generation != expected+1 {
+	if b.TokenDigest == "" || !b.CredentialActiveAt(r.now()) || b.Generation != expected+1 {
 		return nil, domain.ErrInvalidInput("invalid external credential")
 	}
 	tx, err := r.begin(ctx)
@@ -180,8 +180,12 @@ func (r *Repository) BindExternalSession(ctx context.Context, owner string, b do
 			return nil, domain.ErrConflict("managed migration must resume the original external thread")
 		}
 	}
+	expiry, err := encodeExternalCredentialExpiry(b)
+	if err != nil {
+		return nil, err
+	}
 	peers, _ := json.Marshal(b.AllowedPeerAgentIDs)
-	_, err = tx.ExecContext(ctx, `INSERT INTO external_session_bindings(binding_id,agent_id,host_id,thread_id,generation,state,token_digest,token_expires_at,allowed_peer_agent_ids_json,created_at,updated_at,mode,managed_context_task_id,managed_backend_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(agent_id) DO UPDATE SET host_id=excluded.host_id,thread_id=excluded.thread_id,generation=excluded.generation,state=excluded.state,token_digest=excluded.token_digest,token_expires_at=excluded.token_expires_at,allowed_peer_agent_ids_json=excluded.allowed_peer_agent_ids_json,updated_at=excluded.updated_at,mode=excluded.mode,managed_context_task_id=excluded.managed_context_task_id,managed_backend_id=excluded.managed_backend_id`, b.ID, b.AgentID, b.HostID, b.ThreadID, b.Generation, b.State, b.TokenDigest, formatTime(b.TokenExpiresAt), string(peers), formatTime(b.CreatedAt), formatTime(b.UpdatedAt), b.Mode, externalString(b.ManagedContextTaskID), b.ManagedBackendID)
+	_, err = tx.ExecContext(ctx, `INSERT INTO external_session_bindings(binding_id,agent_id,host_id,thread_id,generation,state,token_digest,token_expires_at,allowed_peer_agent_ids_json,created_at,updated_at,mode,managed_context_task_id,managed_backend_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(agent_id) DO UPDATE SET host_id=excluded.host_id,thread_id=excluded.thread_id,generation=excluded.generation,state=excluded.state,token_digest=excluded.token_digest,token_expires_at=excluded.token_expires_at,allowed_peer_agent_ids_json=excluded.allowed_peer_agent_ids_json,updated_at=excluded.updated_at,mode=excluded.mode,managed_context_task_id=excluded.managed_context_task_id,managed_backend_id=excluded.managed_backend_id`, b.ID, b.AgentID, b.HostID, b.ThreadID, b.Generation, b.State, b.TokenDigest, expiry, string(peers), formatTime(b.CreatedAt), formatTime(b.UpdatedAt), b.Mode, externalString(b.ManagedContextTaskID), b.ManagedBackendID)
 	if err != nil {
 		if isUniqueConstraint(err, "") || strings.Contains(err.Error(), "conflicts with managed execution") {
 			return nil, domain.ErrConflict("external binding conflicts with an existing binding or managed execution")

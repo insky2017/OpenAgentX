@@ -155,8 +155,9 @@ func Execute(args []string, out, errOut io.Writer) int {
 }
 
 type client struct {
-	http  *http.Client
-	token string
+	http         *http.Client
+	token        string
+	installation string
 }
 
 func (c *client) call(ctx context.Context, method, path, key string, in, out any) error {
@@ -172,7 +173,13 @@ func (c *client) call(ctx context.Context, method, path, key string, in, out any
 	if err != nil {
 		return err
 	}
-	r.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		r.Header.Set("Authorization", "Bearer "+c.token)
+	} else if c.installation != "" {
+		r.Header.Set("X-OpenAgentX-Installation", c.installation)
+	} else {
+		return fmt.Errorf("missing explicit Agent or owner identity")
+	}
 	r.Header.Set("Content-Type", "application/json")
 	if key != "" {
 		r.Header.Set("Idempotency-Key", key)
@@ -232,20 +239,28 @@ func run(ctx context.Context, command string, o options, out io.Writer) error {
 	}}
 	defer transport.CloseIdleConnections()
 	c := &client{http: &http.Client{Transport: transport, Timeout: 15 * time.Second}}
-	store, err := credentialstore.New(o.sessionFile, credentialstore.Options{})
+	store, err := credentialstore.New(o.sessionFile, credentialstore.Options{AllowManagedSession: true})
 	if err != nil {
 		return err
 	}
 	if command == "bind" || command == "revoke" || command == "roles-apply" || o.owner {
-		ownerStore, err := credentialstore.New(ownerPath.Path, credentialstore.Options{})
-		if err != nil {
-			return err
+		if !ownerPath.ExplicitCredentials() {
+			session, err := consoleclient.LocalSession(ctx, probe)
+			if err != nil {
+				return err
+			}
+			c.installation = session.InstallationID
+		} else {
+			ownerStore, err := credentialstore.New(ownerPath.Path, credentialstore.Options{})
+			if err != nil {
+				return err
+			}
+			credential, err := ownerStore.Load(socket.Path, installation.InstallationID, "")
+			if err != nil {
+				return fmt.Errorf("owner登录不可用，请运行 openagentx console login: %w", err)
+			}
+			c.token = credential.Token
 		}
-		credential, err := ownerStore.Load(socket.Path, installation.InstallationID, "")
-		if err != nil {
-			return fmt.Errorf("owner登录不可用，请运行 openagentx console login: %w", err)
-		}
-		c.token = credential.Token
 	} else {
 		credential, err := store.Load(socket.Path, installation.InstallationID, o.agent)
 		if err != nil {
@@ -275,10 +290,15 @@ func run(ctx context.Context, command string, o options, out io.Writer) error {
 			if err := c.call(ctx, "POST", "bindings", "", in, &result); err != nil {
 				return credentialstore.Credential{}, err
 			}
-			if result.Binding == nil || result.Binding.AgentID != o.agent || result.Token == "" {
+			if result.Binding == nil || result.Binding.AgentID != o.agent || result.Token == "" ||
+				(result.Binding.ExpiryPolicy == domain.ExternalCredentialUntilRevoked && result.Binding.Mode != "managed") {
 				return credentialstore.Credential{}, fmt.Errorf("invalid bind response")
 			}
-			return credentialstore.Credential{SocketPath: socket.Path, InstallationID: installation.InstallationID, Username: o.agent, TokenID: result.Binding.ID, Token: result.Token, AbsoluteExpires: result.Binding.TokenExpiresAt}, nil
+			credential := credentialstore.Credential{SocketPath: socket.Path, InstallationID: installation.InstallationID, Username: o.agent, TokenID: result.Binding.ID, Token: result.Token, ExpiryPolicy: result.Binding.ExpiryPolicy}
+			if result.Binding.TokenExpiresAt != nil {
+				credential.AbsoluteExpires = *result.Binding.TokenExpiresAt
+			}
+			return credential, nil
 		})
 		if err != nil {
 			return fmt.Errorf("绑定或凭据保存未完成；先用 status --owner 查询当前代次后再恢复: %w", err)

@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+	_ "github.com/mattn/go-sqlite3"
 	openapi "openagentx/internal/api"
 	consoleapi "openagentx/internal/api/console"
 	consoleclient "openagentx/internal/client/console"
@@ -35,6 +37,16 @@ type workflowDialogStep struct {
 }
 
 func TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident(t *testing.T) {
+	runIsolatedWorkflow(t, false)
+}
+
+// Real daemon, Worker, CLI and tmux/PTY; the fixture user-manager starts actual
+// isolated processes. No fake Runtime turn is executed by this auth-only case.
+func TestLocalPeerDailyCLIAndConsoleWorkflow(t *testing.T) {
+	runIsolatedWorkflow(t, true)
+}
+
+func runIsolatedWorkflow(t *testing.T, localOnly bool) {
 	for _, binary := range []string{"go", "script", "tmux", "sh", "sleep"} {
 		if _, err := exec.LookPath(binary); err != nil {
 			t.Skipf("%s is required for the isolated workflow", binary)
@@ -113,14 +125,14 @@ case "$*" in
     echo "$home/.openagentx/workers/quote-service.env (ignore_errors=yes)"
     ;;
   "--user start $unit")
-    if [ -f "$state/worker.pid" ] && kill -0 "$(sed -n '1p' "$state/worker.pid")" 2>/dev/null; then
+    if [ -f "$state/worker.pid" ] && kill -0 "$(sed -n '1p' "$state/worker.pid")" 2>/dev/null && ps -o stat= -p "$(sed -n '1p' "$state/worker.pid")" | grep -qv '^Z'; then
       exit 0
     fi
     nohup "$home/.local/bin/openagentx" worker run --config "$home/.openagentx/workers/quote-service.yaml" </dev/null >"$state/worker.log" 2>&1 &
     echo $! > "$state/worker.pid"
     ;;
   "--user is-active $unit")
-    if [ -f "$state/worker.pid" ] && kill -0 "$(sed -n '1p' "$state/worker.pid")" 2>/dev/null; then
+    if [ -f "$state/worker.pid" ] && kill -0 "$(sed -n '1p' "$state/worker.pid")" 2>/dev/null && ps -o stat= -p "$(sed -n '1p' "$state/worker.pid")" | grep -qv '^Z'; then
       echo active
       exit 0
     fi
@@ -138,6 +150,39 @@ esac
 		string(os.PathListSeparator) + os.Getenv("PATH")
 	environment := isolatedWorkflowEnvironment(home, path, stateDir, tmuxSocket)
 	identityPath, workerSource := writeWorkflowConfiguration(t, root, home)
+	if localOnly {
+		codexBinary, err := exec.LookPath("codex")
+		if err != nil {
+			t.Skip("real Codex required for local lifecycle acceptance")
+		}
+		codexHome := filepath.Join(root, "codex-home")
+		if err = os.Mkdir(codexHome, 0700); err != nil {
+			t.Fatal(err)
+		}
+		environment = append(environment, "CODEX_HOME="+codexHome)
+		config := fmt.Sprintf(`version: 1
+agent_id: quote-service
+transport: unix
+unix_socket: %s
+capabilities: [testing]
+heartbeat_interval: 100ms
+mailbox_wait: 1s
+control_wait: 1s
+shutdown_timeout: 2s
+enable_worker_control: true
+runtime_backends:
+  - backend_id: local
+    adapter_id: codex-app-server
+    options:
+      binary: %s
+      working_dir: %s
+      state_dir: %s
+      models: [gpt-6-astra]
+`, filepath.Join(home, ".openagentx/run/openagentx.sock"), codexBinary, filepath.Join(root, "workspace"), filepath.Join(root, "codex-state"))
+		if err = os.WriteFile(workerSource, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	runWorkflowPTY(t, environment, "openagentx init", []workflowDialogStep{
 		{prompt: "Owner password:", input: workflowTestPassword},
@@ -167,21 +212,27 @@ esac
 	waitForWorkflowPath(t, socketPath, daemonDone, daemonLog)
 	waitForWorkflowHTTP(t, httpBaseURL, daemonDone, daemonLog)
 
-	loginTranscript := runWorkflowPTY(t, environment, "openagentx console login", []workflowDialogStep{
-		{prompt: "Console username:", input: "owner"},
-		{prompt: "Console password:", input: workflowTestPassword},
-	})
-	if strings.Contains(loginTranscript, workflowTestPassword) {
-		t.Fatal("PTY login transcript exposed the password")
+	if !localOnly {
+		loginTranscript := runWorkflowPTY(t, environment, "openagentx console login", []workflowDialogStep{
+			{prompt: "Console username:", input: "owner"},
+			{prompt: "Console password:", input: workflowTestPassword},
+		})
+		if strings.Contains(loginTranscript, workflowTestPassword) {
+			t.Fatal("PTY login transcript exposed the password")
+		}
+
 	}
 
 	initCommand := "openagentx fleet init --agent quote-service --worker-config quote-service=" + shellQuote(workerSource)
+	if localOnly {
+		initCommand += " --console"
+	}
 	runWorkflowCommand(t, environment, initCommand)
 	runWorkflowCommand(t, environment, initCommand)
-	runWorkflowCommand(t, environment, "openagentx fleet workspace")
-	runWorkflowCommand(t, environment, "openagentx fleet workspace")
-	runWorkflowCommand(t, environment, "openagentx fleet up")
-	runWorkflowCommand(t, environment, "openagentx fleet up")
+	runWorkflowCommand(t, environment, "openagentx fleet workspace --console")
+	runWorkflowCommand(t, environment, "openagentx fleet workspace --console")
+	runWorkflowCommand(t, environment, "openagentx fleet up --console")
+	runWorkflowCommand(t, environment, "openagentx fleet up --console")
 	statusOutput := runWorkflowCommand(t, environment, "openagentx fleet status")
 	if !strings.Contains(statusOutput, `"quote-service": "active"`) {
 		t.Fatalf("Fleet status did not report the real isolated Worker active: %s", statusOutput)
@@ -194,7 +245,18 @@ esac
 	}
 	t.Cleanup(func() { stopWorkflowPID(workerPID) })
 
-	client := authenticatedWorkflowClient(t, socketPath, filepath.Join(home, ".openagentx", "credentials.json"))
+	var client *consoleclient.Client
+	if localOnly {
+		client, err = consoleclient.NewUnixClient(socketPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = client.UseLocalPeer(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		client = authenticatedWorkflowClient(t, socketPath, filepath.Join(home, ".openagentx", "credentials.json"))
+	}
 	initialAttach := waitForWorkflowWorker(t, client, "quote-service")
 	if initialAttach.WorkerInstanceID == "" || initialAttach.Generation <= 0 {
 		t.Fatalf("invalid initial Worker identity: %+v", initialAttach)
@@ -235,6 +297,61 @@ esac
 		!waitForRenderedTerminalText(terminal, "> /help", 15*time.Second) {
 		stopAttach()
 		t.Fatalf("Console Attach did not become ready: %s", ansi.Strip(terminal.String()))
+	}
+
+	if localOnly {
+		runWorkflowCommand(t, environment, "openagentx status")
+		runWorkflowCommand(t, environment, "openagentx agent status quote-service --json")
+		runWorkflowCommand(t, environment, "openagentx agent open quote-service --no-open")
+		runWorkflowCommand(t, environment, "openagentx agent pause quote-service")
+		offline, err := client.Attach(context.Background(), "quote-service", consoleapi.ModeNormal)
+		if err != nil || offline.WorkerStatus != domain.WorkerStatusOffline {
+			t.Fatalf("pause did not stop real Worker: status=%s err=%v", offline.WorkerStatus, err)
+		}
+		runWorkflowCommand(t, environment, "openagentx agent resume quote-service --no-open")
+		resumed := waitForWorkflowWorker(t, client, "quote-service")
+		nextPID := readWorkflowPID(t, filepath.Join(stateDir, "worker.pid"))
+		t.Cleanup(func() { stopWorkflowPID(nextPID) })
+		if resumed.Generation <= initialAttach.Generation || nextPID == workerPID {
+			t.Fatal("resume did not create a fresh real Worker generation/process")
+		}
+		runWorkflowCommand(t, environment, "openagentx fleet down")
+		runWorkflowCommand(t, environment, "openagentx fleet up --console")
+		finalPID := readWorkflowPID(t, filepath.Join(stateDir, "worker.pid"))
+		t.Cleanup(func() { stopWorkflowPID(finalPID) })
+		final := waitForWorkflowWorker(t, client, "quote-service")
+		if final.Generation <= resumed.Generation || finalPID == nextPID {
+			t.Fatal("Fleet restart did not create fresh Worker")
+		}
+		overview := tmux("capture-pane", "-p", "-t", "=OAX:=overview.0")
+		if !strings.Contains(overview, "quote-service") {
+			t.Fatalf("overview did not render real Agent: %s", overview)
+		}
+		db, err := sql.Open("sqlite3", "file:"+filepath.Join(home, ".openagentx/data/openagentx.db")+"?mode=ro")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		var tokens, tasks, wrongActors int
+		for query, target := range map[string]*int{"SELECT COUNT(*) FROM cli_tokens": &tokens, "SELECT COUNT(*) FROM tasks": &tasks, "SELECT COUNT(*) FROM event_journal e WHERE e.event_type='worker_command.created' AND e.actor_principal_id NOT IN (SELECT principal_id FROM web_users WHERE username='owner')": &wrongActors} {
+			if err = db.QueryRow(query).Scan(target); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if tokens != 0 || tasks != 0 || wrongActors != 0 {
+			t.Fatalf("unexpected token/task/audit counts: %d %d %d", tokens, tasks, wrongActors)
+		}
+		for _, name := range []string{"credentials.json", "credentials.json.lock"} {
+			if _, err = os.Stat(filepath.Join(home, ".openagentx", name)); !os.IsNotExist(err) {
+				t.Fatalf("unexpected credential artifact: %s", name)
+			}
+		}
+		if evidenceDir != "" {
+			body, _ := json.MarshalIndent(map[string]any{"boundary": "real CLI/daemon/Worker/tmux; fixture user-manager; real Codex app-server; no model turn", "initial_generation": initialAttach.Generation, "resumed_generation": resumed.Generation, "final_generation": final.Generation, "pids": []int{workerPID, nextPID, finalPID}, "cli_tokens": tokens, "tasks": tasks, "wrong_command_actors": wrongActors, "overview": overview}, "", "  ")
+			os.WriteFile(filepath.Join(evidenceDir, "local-auth-lifecycle.json"), body, 0600)
+		}
+		runWorkflowCommand(t, environment, "openagentx fleet down")
+		return
 	}
 
 	writeWorkflowConsoleCommand(t, stdin, terminal, stopAttach, "/dispatch first isolated workflow task")

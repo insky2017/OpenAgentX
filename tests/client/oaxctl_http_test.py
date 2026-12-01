@@ -1,6 +1,7 @@
 """Run the actual oaxctl process against a local HTTP contract server."""
 
 import http.server
+import datetime
 import json
 import os
 import pathlib
@@ -46,7 +47,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if "openagentx_session=test-session" not in self.headers.get("Cookie", ""):
                 return self.respond({}, 401)
             type(self).csrf_number += 1
-            return self.respond({"csrf_token": f"csrf-{self.csrf_number}", "principal": {"username": "owner"}, "absolute_expires_at": "later"})
+            return self.respond({"csrf_token": f"csrf-{self.csrf_number}", "principal": {"username": "owner"}, "idle_expires_at": (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=14)).isoformat(), "absolute_expires_at": (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=14)).isoformat()})
         if self.path == "/api/observe/v1/agents":
             return self.respond([{"agent_id": "test-agent", "organization_id": "default", "display_name": "Test Agent"}])
         if self.path == "/api/observe/v1/overview":
@@ -135,6 +136,22 @@ class OaxctlHTTPTest(unittest.TestCase):
         waiting = self.run_cli("wait", "task-1", "--timeout", "0")
         self.assertEqual(waiting.returncode, 3, waiting.stderr)
         self.assertEqual(len([call for call in Handler.calls if call[0] == "POST"]), before)
+
+    def test_switching_origin_never_sends_previous_cookie(self):
+        self.assertEqual(self.run_cli("login").returncode, 0)
+        other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=other.serve_forever, daemon=True)
+        thread.start()
+        try:
+            Handler.calls = []
+            self.env["OAXCTL_URL"] = f"http://127.0.0.1:{other.server_port}"
+            self.assertEqual(self.run_cli("agents", "--json").returncode, 0)
+            self.assertTrue(Handler.calls)
+            self.assertFalse(any(key.lower() == "cookie" for key in Handler.calls[0][3]))
+        finally:
+            other.shutdown()
+            other.server_close()
+            thread.join()
 
     def test_retry_requires_version_and_no_write_is_sent(self):
         self.assertEqual(self.run_cli("say", "task-1", "text", "--key", "same-key").returncode, 2)

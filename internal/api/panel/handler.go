@@ -1128,7 +1128,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := h.now().UTC()
-	if principal.ExpiresAt.IsZero() || !now.Before(principal.ExpiresAt.UTC()) {
+	if principal.AuthKind != "local_peer" && (principal.ExpiresAt.IsZero() || !now.Before(principal.ExpiresAt.UTC())) {
 		h.auth.WriteFailure(w, errors.New("session expired"))
 		return
 	}
@@ -1172,21 +1172,33 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
+	if principal.AuthKind != "local_peer" && !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
 		h.auth.WriteFailure(w, errors.New("session expired"))
 		return
 	}
 	streamContext, cancelStream := context.WithCancel(r.Context())
-	expired, stopExpiryTimer := h.expiryTimer(principal.ExpiresAt.UTC().Sub(h.now().UTC()))
 	defer cancelStream()
-	defer stopExpiryTimer()
-	go func() {
-		select {
-		case <-expired:
-			cancelStream()
-		case <-streamContext.Done():
+	if principal.AuthKind != "local_peer" {
+		expired, stopExpiryTimer := h.expiryTimer(principal.ExpiresAt.UTC().Sub(h.now().UTC()))
+		defer stopExpiryTimer()
+		go func() {
+			select {
+			case <-expired:
+				cancelStream()
+			case <-streamContext.Done():
+			}
+		}()
+	}
+	// Recheck the current session, account and roles without renewing it. A
+	// deadline may reconnect early after renewal, but can never prolong access.
+	revalidate := func() bool {
+		current, err := h.auth.Authorize(r, panelRequirement(r, false))
+		if err != nil {
+			return false
 		}
-	}()
+		principal = current
+		return principal.AuthKind == "local_peer" || (!principal.ExpiresAt.IsZero() && h.now().UTC().Before(principal.ExpiresAt.UTC()))
+	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -1196,7 +1208,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 	defer ticker.Stop()
 	defer keepalive.Stop()
 	for {
-		if streamContext.Err() != nil || !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
+		if streamContext.Err() != nil || !revalidate() {
 			return
 		}
 		events, e := h.state.ListJournal(streamContext, after, 100)
@@ -1204,7 +1216,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, ev := range events {
-			if streamContext.Err() != nil || !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
+			if streamContext.Err() != nil || !revalidate() {
 				return
 			}
 			if !observableAggregate(ev.AggregateType) {
@@ -1276,7 +1288,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 			if encodeErr != nil {
 				return
 			}
-			if !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
+			if principal.AuthKind != "local_peer" && !h.now().UTC().Before(principal.ExpiresAt.UTC()) {
 				return
 			}
 			if _, writeErr := fmt.Fprintf(w, "id: %d\ndata: %s\n\n", ev.Sequence, b); writeErr != nil {
@@ -1290,6 +1302,9 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-ticker.C:
 		case <-keepalive.C:
+			if !revalidate() {
+				return
+			}
 			fmt.Fprint(w, ": keepalive\n\n")
 			fl.Flush()
 		}

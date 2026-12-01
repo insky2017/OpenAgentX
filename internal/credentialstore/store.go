@@ -32,6 +32,7 @@ type Credential struct {
 	TokenID         string    `json:"token_id"`
 	Token           string    `json:"token"`
 	AbsoluteExpires time.Time `json:"absolute_expires_at"`
+	ExpiryPolicy    string    `json:"expiry_policy,omitempty"`
 }
 
 type selection struct {
@@ -46,14 +47,17 @@ type document struct {
 }
 
 type Options struct {
-	CurrentUID   func() int
-	BeforeRename func() error
+	// AllowManagedSession is only for Agent-specific collaboration stores.
+	AllowManagedSession bool
+	CurrentUID          func() int
+	BeforeRename        func() error
 }
 
 type Store struct {
-	path         string
-	currentUID   func() int
-	beforeRename func() error
+	allowManagedSession bool
+	path                string
+	currentUID          func() int
+	beforeRename        func() error
 }
 
 func New(path string, options Options) (*Store, error) {
@@ -63,7 +67,7 @@ func New(path string, options Options) (*Store, error) {
 	if options.CurrentUID == nil {
 		options.CurrentUID = os.Geteuid
 	}
-	return &Store{path: filepath.Clean(path), currentUID: options.CurrentUID, beforeRename: options.BeforeRename}, nil
+	return &Store{allowManagedSession: options.AllowManagedSession, path: filepath.Clean(path), currentUID: options.CurrentUID, beforeRename: options.BeforeRename}, nil
 }
 
 func (s *Store) Save(credential Credential) error {
@@ -159,7 +163,7 @@ func (s *Store) LoadCurrentForSocket(socketPath string) (Credential, error) {
 }
 
 func (s *Store) Delete(credential Credential) (bool, error) {
-	if err := validateCredential(credential); err != nil {
+	if err := s.validateCredential(credential); err != nil {
 		return false, err
 	}
 	removed := false
@@ -201,7 +205,7 @@ func (s *Store) Delete(credential Credential) (bool, error) {
 }
 
 func (s *Store) saveUnlocked(credential Credential) error {
-	if err := validateCredential(credential); err != nil {
+	if err := s.validateCredential(credential); err != nil {
 		return err
 	}
 	doc, err := s.readUnlocked(true)
@@ -221,7 +225,7 @@ func (s *Store) saveUnlocked(credential Credential) error {
 	doc.Credentials = append(kept, credential)
 	doc.Version = 1
 	doc.Current[credential.SocketPath] = selection{InstallationID: credential.InstallationID, Username: credential.Username}
-	if err := validateDocument(doc); err != nil {
+	if err := s.validateDocument(doc); err != nil {
 		return err
 	}
 	return s.writeUnlocked(doc)
@@ -271,14 +275,14 @@ func (s *Store) readUnlocked(allowMissing bool) (document, error) {
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		return document{}, fmt.Errorf("%w: credential document has trailing data", ErrUnsafeCredential)
 	}
-	if err := validateDocument(doc); err != nil {
+	if err := s.validateDocument(doc); err != nil {
 		return document{}, err
 	}
 	return doc, nil
 }
 
 func (s *Store) writeUnlocked(doc document) error {
-	if err := validateDocument(doc); err != nil {
+	if err := s.validateDocument(doc); err != nil {
 		return err
 	}
 	directory := filepath.Dir(s.path)
@@ -429,23 +433,44 @@ func (s *Store) validateOwnedMode(info os.FileInfo, directory bool) error {
 	return nil
 }
 
-func validateCredential(credential Credential) error {
+func (s *Store) validateCredential(credential Credential) error {
 	if validateSocketPath(credential.SocketPath) != nil || !validMetadata(credential.InstallationID) ||
 		!validMetadata(credential.Username) || !validMetadata(credential.TokenID) || !validToken(credential.Token) ||
-		credential.AbsoluteExpires.IsZero() || credential.AbsoluteExpires.Before(time.Unix(0, 0)) {
+		!s.validExpiry(credential) {
 		return fmt.Errorf("%w: credential metadata is incomplete", ErrUnsafeCredential)
 	}
 	return nil
 }
 
-func validateDocument(doc document) error {
+func (s *Store) validExpiry(c Credential) bool {
+	if c.ExpiryPolicy == "until_revoked" {
+		return s.allowManagedSession && strings.HasPrefix(c.Token, "oax_ext_") && len(c.Token) == 51 && c.AbsoluteExpires.IsZero()
+	}
+	return (c.ExpiryPolicy == "" || c.ExpiryPolicy == "absolute") && !c.AbsoluteExpires.IsZero() && c.AbsoluteExpires.After(time.Unix(0, 0))
+}
+
+// Keep the established finite CLI credential format while exposing no invented
+// timestamp for an explicitly opted-in managed collaboration credential.
+func (c Credential) MarshalJSON() ([]byte, error) {
+	type plain Credential
+	var expiry *time.Time
+	if !c.AbsoluteExpires.IsZero() {
+		expiry = &c.AbsoluteExpires
+	}
+	return json.Marshal(struct {
+		plain
+		AbsoluteExpires *time.Time `json:"absolute_expires_at"`
+	}{plain: plain(c), AbsoluteExpires: expiry})
+}
+
+func (s *Store) validateDocument(doc document) error {
 	if doc.Version != 1 || len(doc.Credentials) > maxCredentialEntries || len(doc.Current) > maxCredentialEntries {
 		return fmt.Errorf("%w: invalid credential document", ErrUnsafeCredential)
 	}
 	type credentialKey struct{ socket, installation, username string }
 	credentials := make(map[credentialKey]struct{}, len(doc.Credentials))
 	for _, credential := range doc.Credentials {
-		if err := validateCredential(credential); err != nil {
+		if err := s.validateCredential(credential); err != nil {
 			return err
 		}
 		key := credentialKey{credential.SocketPath, credential.InstallationID, credential.Username}

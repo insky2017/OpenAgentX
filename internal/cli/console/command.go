@@ -147,6 +147,7 @@ func Execute(args []string, deps Dependencies) int {
 	ctx, cancel := signal.NotifyContext(baseContext, os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	application := newConsoleApplication(ctx, socket.Path, store, deps)
+	application.localPeer = !credentials.ExplicitCredentials() && invocation.command != "login" && invocation.command != "logout"
 
 	switch invocation.command {
 	case "login":

@@ -326,13 +326,9 @@ loginctl show-user "$(id -un)" -p Linger
 `Linger` 必须为 `yes`；否则由系统管理员执行 `loginctl enable-linger <user>`。Fleet 只检查并提示，
 不会自动修改 linger。
 
-## 5. 登录并启动 Fleet
+## 5. 启动 Fleet
 
-CLI Token 只能由 Console Login 创建。登录密码不会进入 argv、环境变量或 credential 文件：
-
-```bash
-openagentx console login
-```
+Linux 本机使用与 daemon 相同的用户运行 `openagentx status`，应显示“本机 owner（同 UID）”。日常命令直接通过私有 Unix socket 鉴权。需要使用权限较低的账号时，在交互终端运行 `openagentx console login --credentials /绝对路径/credentials.json`，后续命令传入同一路径。
 
 准备 Worker 配置源文件。Unix socket 和 Runtime workspace 使用绝对路径，Runtime adapter 必须能在
 user-systemd Worker 环境中执行：
@@ -587,7 +583,7 @@ openagentx fleet status
 
 `schema verify` 会初始化空数据库，或对支持的旧 schema 执行迁移。升级时在备份完成、daemon 停止后执行。
 
-更新后重复 daemon health、运行二进制摘要和 `fleet status` 验证。若 CLI credential 已过期、被撤销或
+更新后重复 daemon health、运行二进制摘要和 `fleet status` 验证。若显式选择的 CLI credential 已过期、被撤销或
 installation 不匹配，先运行 `openagentx console login`；不要把 Token 放入命令参数。
 
 从 ADR-008 之前的版本首次迁移时，旧 daemon 没有 CLI Token/session API，不能先用新版
@@ -631,7 +627,7 @@ systemctl --user status openagentx.service --no-pager
 
 先运行 `openagentx status`。它依次报告本机用户服务、所选 socket、CLI 登录和 Worker。控制面返回数据后，汇总显示在线、启动中、降级、排空中和离线的数量，并逐项列出非在线 Agent 的 ID 和下一步。启动或排空中的 Worker 可以等待后复查。对于离线 Worker，只有控制面给出恢复建议时才显示单 Agent 恢复命令。无法读取列表时会先说明原因，再显示“Worker 未知”。
 
-登录验证通过且距离到期不足 72 小时时会提示 `openagentx console login`。在交互终端显式登录会替换同一安装实例上该用户的旧令牌，因此状态查询只作提醒。登录后重新运行查询，已发出的写请求先核对结果。自定义实例使用 `--socket` 和 `--credentials`，提示中的命令沿用所选路径。
+显式 CLI Token 登录验证通过且距离到期不足 72 小时时会提示 `openagentx console login`。在交互终端显式登录会替换同一安装实例上该用户的旧令牌，因此状态查询只作提醒。登录后重新运行查询，已发出的写请求先核对结果。自定义实例使用 `--socket` 和 `--credentials`，提示中的命令沿用所选路径。
 
 退出码 0 表示读回成功，1 表示诊断未完成，2 表示参数错误。部分 Worker 离线时，只要状态已成功读回，退出码仍为 0。
 
@@ -658,7 +654,7 @@ loginctl show-user "$(id -un)" -p Linger
 - AGY Worker 的 `options.binary` 必须是已安装 tracked wrapper 的绝对路径。看到
   `executable file not found in $PATH` 时，先精确停止失败实例、核对 wrapper provenance 和摘要，再修复
   配置；不要扩展 unit `PATH` 去依赖未纳入 release 的 shell 工具目录。
-- credential 失效时重新执行 `openagentx console login`；不得把密码或 Token 写入 env、manifest、日志或
+- 显式 CLI credential 失效时使用原路径重新执行 `openagentx console login`；不得把密码或 Token 写入 env、manifest、日志或
   argv。
 
 ## 附录 A：本机迁移验证记录

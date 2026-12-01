@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"openagentx/internal/auth/localpeer"
 	webAuth "openagentx/internal/auth/web"
 	"openagentx/internal/domain"
 )
@@ -46,9 +47,11 @@ type Service struct {
 	ttl        time.Duration
 	now        func() time.Time
 	random     io.Reader
+	localOwner *Principal
 }
 
 type Principal struct {
+	AuthKind       string
 	TokenID        string
 	WebUserID      string
 	PrincipalID    string
@@ -57,6 +60,53 @@ type Principal struct {
 	Scopes         []domain.CLIScope
 	InstallationID string
 	ExpiresAt      time.Time
+}
+
+type localOwnerRepository interface {
+	InitialLocalOwner(context.Context) (*domain.WebUserRecord, error)
+}
+
+// EnableLocalOwner pins the initialized owner and installation for this daemon.
+// Failure leaves local authentication disabled; bearer authentication is intact.
+func (s *Service) EnableLocalOwner(ctx context.Context) error {
+	if !localpeer.Supported() {
+		return ErrUnauthenticated
+	}
+	repository, ok := s.repository.(localOwnerRepository)
+	if !ok {
+		return ErrUnauthenticated
+	}
+	user, err := repository.InitialLocalOwner(ctx)
+	if err != nil {
+		return err
+	}
+	installation, err := s.InstallationID(ctx)
+	if err != nil {
+		return err
+	}
+	s.localOwner = &Principal{AuthKind: "local_peer", WebUserID: user.ID,
+		PrincipalID: user.PrincipalID, Username: user.Username,
+		Roles: append([]domain.WebRole(nil), user.Roles...), Scopes: scopesForRoles(user.Roles), InstallationID: installation}
+	return nil
+}
+
+func (s *Service) SupportsLocalOwner() bool { return s.localOwner != nil }
+
+func (s *Service) authenticateLocalOwner(ctx context.Context) (Principal, error) {
+	if s.localOwner == nil || !localpeer.Authenticated(ctx) {
+		return Principal{}, ErrUnauthenticated
+	}
+	user, err := s.repository.(localOwnerRepository).InitialLocalOwner(ctx)
+	if err != nil || user.ID != s.localOwner.WebUserID || user.PrincipalID != s.localOwner.PrincipalID {
+		return Principal{}, ErrUnauthenticated
+	}
+	installation, err := s.InstallationID(ctx)
+	if err != nil || installation != s.localOwner.InstallationID {
+		return Principal{}, ErrUnauthenticated
+	}
+	principal := *s.localOwner
+	principal.Username, principal.Roles, principal.Scopes = user.Username, append([]domain.WebRole(nil), user.Roles...), scopesForRoles(user.Roles)
+	return principal, nil
 }
 
 type IssuedToken struct {
@@ -170,7 +220,21 @@ func (s *Service) AuthenticateRequest(r *http.Request) (Principal, error) {
 	if r == nil {
 		return Principal{}, ErrUnauthenticated
 	}
-	parts := strings.Fields(r.Header.Get("Authorization"))
+	// Any explicit identity selects its own authentication path. Never promote
+	// bad, ambiguous, expired or lower-privilege credentials to the local owner.
+	headers := r.Header.Values("Authorization")
+	if len(r.Header.Values("Cookie")) != 0 || len(r.Header.Values("Proxy-Authorization")) != 0 || len(headers) > 1 {
+		return Principal{}, ErrUnauthenticated
+	}
+	if len(headers) == 0 {
+		principal, err := s.authenticateLocalOwner(r.Context())
+		expected := r.Header.Values("X-OpenAgentX-Installation")
+		if len(expected) > 1 || (len(expected) == 1 && expected[0] != principal.InstallationID) {
+			return Principal{}, ErrUnauthenticated
+		}
+		return principal, err
+	}
+	parts := strings.Fields(headers[0])
 	if len(parts) != 2 || parts[0] != "Bearer" {
 		return Principal{}, ErrUnauthenticated
 	}
@@ -206,6 +270,9 @@ func (s *Service) Revoke(ctx context.Context, token string) error {
 
 func (s *Service) RevokeRequest(r *http.Request) error {
 	if r == nil {
+		return ErrUnauthenticated
+	}
+	if len(r.Header.Values("Authorization")) != 1 || len(r.Header.Values("Cookie")) != 0 || len(r.Header.Values("Proxy-Authorization")) != 0 {
 		return ErrUnauthenticated
 	}
 	parts := strings.Fields(r.Header.Get("Authorization"))
@@ -253,7 +320,7 @@ func validOpaqueToken(token string) bool {
 }
 
 func principalFrom(user *domain.WebUserRecord, record *domain.CLITokenRecord) Principal {
-	return Principal{TokenID: record.ID, WebUserID: user.ID, PrincipalID: user.PrincipalID, Username: user.Username,
+	return Principal{AuthKind: "bearer", TokenID: record.ID, WebUserID: user.ID, PrincipalID: user.PrincipalID, Username: user.Username,
 		Roles: append([]domain.WebRole(nil), user.Roles...), Scopes: append([]domain.CLIScope(nil), record.Scopes...),
 		InstallationID: record.InstallationID, ExpiresAt: record.AbsoluteExpiresAt}
 }

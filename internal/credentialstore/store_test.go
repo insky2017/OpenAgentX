@@ -369,3 +369,47 @@ func mustMode(t *testing.T, path string) os.FileMode {
 	}
 	return info.Mode().Perm()
 }
+
+func TestManagedLifetimeRequiresDedicatedStoreAndExplicitPolicy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent", "credentials.json")
+	dedicated, _ := New(path, Options{AllowManagedSession: true})
+	ordinary, _ := New(path, Options{})
+	credential := testCredential("/run/oax.sock", "installation", "pay", "managed-only")
+	credential.Token = "oax_ext_" + credential.Token
+	credential.AbsoluteExpires = time.Time{}
+	credential.ExpiryPolicy = "until_revoked"
+	if err := ordinary.Save(credential); !errors.Is(err, ErrUnsafeCredential) {
+		t.Fatal("ordinary CLI accepted unlimited token", err)
+	}
+	if err := dedicated.Save(credential); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"absolute_expires_at": null`) {
+		t.Fatal("unlimited token has fake timestamp")
+	}
+	got, err := dedicated.Load(credential.SocketPath, credential.InstallationID, credential.Username)
+	if err != nil || got.ExpiryPolicy != "until_revoked" || !got.AbsoluteExpires.IsZero() {
+		t.Fatal("unlimited policy lost", err)
+	}
+	if _, err = ordinary.Load(credential.SocketPath, credential.InstallationID, credential.Username); !errors.Is(err, ErrUnsafeCredential) {
+		t.Fatal("ordinary CLI loaded unlimited credential", err)
+	}
+	for _, scenario := range []string{"missing_policy", "ordinary_token", "finite_and_unlimited"} {
+		bad := credential
+		switch scenario {
+		case "missing_policy":
+			bad.ExpiryPolicy = ""
+		case "ordinary_token":
+			bad.Token = strings.TrimPrefix(bad.Token, "oax_ext_")
+		case "finite_and_unlimited":
+			bad.AbsoluteExpires = time.Now().Add(time.Hour)
+		}
+		if err := dedicated.Save(bad); !errors.Is(err, ErrUnsafeCredential) {
+			t.Fatalf("ambiguous credential accepted: %s %v", scenario, err)
+		}
+	}
+}

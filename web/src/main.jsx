@@ -11,6 +11,7 @@ import {
 import { createdTaskID, dispatchTarget, taskProgress, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
 import './styles.css'
+import { useSessionActivity } from './session-activity.js'
 
 class APIError extends Error {
   constructor(status, message) {
@@ -26,9 +27,12 @@ const api = async (path, options = {}) => {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   })
   if (!response.ok) {
+    window.dispatchEvent(new Event('oax-api-failure'))
     throw new APIError(response.status, (await response.text()) || response.statusText)
   }
-  return response.status === 204 ? null : response.json()
+  const result = response.status === 204 ? null : await response.json()
+  window.dispatchEvent(new CustomEvent('oax-api-success', {detail: {path}}))
+  return result
 }
 
 const agentID = (agent) => agent?.agent_id || agent?.id || ''
@@ -197,6 +201,7 @@ function Login({ onLogin }) {
 
 function App() {
   const [session, setSession] = useState(null)
+  useSessionActivity(session, setSession, api)
   const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [], latest_sequence: 0 })
   const [tab, setTab] = useState(() => {
     const params = new URLSearchParams(window.location.search)

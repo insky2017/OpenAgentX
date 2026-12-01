@@ -84,6 +84,12 @@ type ResolvedPath struct {
 	Source Source
 }
 
+// ExplicitCredentials preserves a deliberately selected bearer identity.
+// Default profile paths must not trigger credential reads or token fallback.
+func (p ResolvedPath) ExplicitCredentials() bool {
+	return p.Source == SourceExplicit || p.Source == SourceResourceEnv
+}
+
 type Resolver struct {
 	LookupEnv   func(string) (string, bool)
 	UserHomeDir func() (string, error)

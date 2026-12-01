@@ -137,10 +137,10 @@ agents:
     enabled: true
 ```
 
-先使用 `openagentx console login` 建立 installation-bound CLI Token 会话。Fleet 不读取 Owner 密码，也不直接修改数据库；可选 `identity_file` 只用于核对控制面中已经存在的 Agent。缺少 manifest 时，TTY 会从完整分页的正式 Agent 列表明确多选；非 TTY 必须重复提供 `--agent`。每个 Agent 必须已有 canonical Worker 配置，或用 `--worker-config agent-id=/absolute/source.yaml` 明确导入，Fleet 不生成样例 Runtime 配置：
+Linux 上与 daemon 同一 UID 的用户通过本机控制 socket 直接使用 Fleet，可运行 `openagentx status` 核对 owner 身份。显式指定 `--credentials` 时使用该文件中的 CLI Token。Fleet 不读取 Owner 密码，也不直接修改数据库；可选 `identity_file` 只用于核对控制面中已经存在的 Agent。缺少 manifest 时，TTY 会从完整分页的正式 Agent 列表明确多选；非 TTY 必须重复提供 `--agent`。每个 Agent 必须已有 canonical Worker 配置，或用 `--worker-config agent-id=/absolute/source.yaml` 明确导入，Fleet 不生成样例 Runtime 配置：
 
 ```bash
-openagentx console login
+openagentx status
 openagentx fleet init --agent quote-service \
   --worker-config quote-service=/absolute/source/quote-service.yaml
 openagentx fleet workspace

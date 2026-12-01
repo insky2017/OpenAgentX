@@ -25,6 +25,7 @@ type Client struct {
 	httpClient     *http.Client
 	baseURL        string
 	bearerToken    string
+	localPeer      bool
 	installationID string
 	reconnectDelay time.Duration
 }
@@ -101,6 +102,9 @@ func (c *Client) ProbeInstallation(ctx context.Context) (openapi.CLIInstallation
 }
 
 func (c *Client) LoginCredential(ctx context.Context, username, password string) (openapi.CLILoginResponse, error) {
+	// Selecting an explicit identity invalidates any previously selected mode,
+	// including local peer. A failed login cannot keep using the old owner.
+	c.localPeer, c.bearerToken, c.installationID = false, "", ""
 	probe, err := c.ProbeInstallation(ctx)
 	if err != nil {
 		return openapi.CLILoginResponse{}, err
@@ -114,11 +118,13 @@ func (c *Client) LoginCredential(ctx context.Context, username, password string)
 		return openapi.CLILoginResponse{}, fmt.Errorf("Console login returned an invalid installation-bound credential")
 	}
 	c.bearerToken = result.Token
+	c.localPeer = false
 	c.installationID = result.InstallationID
 	return result, nil
 }
 
 func (c *Client) UseCredential(ctx context.Context, installationID, token string) error {
+	c.localPeer, c.bearerToken, c.installationID = false, "", ""
 	probe, err := c.ProbeInstallation(ctx)
 	if err != nil {
 		return err
@@ -131,6 +137,7 @@ func (c *Client) UseCredential(ctx context.Context, installationID, token string
 	}
 	c.installationID = installationID
 	c.bearerToken = token
+	c.localPeer = false
 	return nil
 }
 
@@ -529,10 +536,13 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		request.Header.Set("Content-Type", "application/json")
 	}
 	if authenticated {
-		if c.bearerToken == "" {
+		if c.localPeer {
+			request.Header.Set("X-OpenAgentX-Installation", c.installationID)
+		} else if c.bearerToken == "" {
 			return nil, fmt.Errorf("Console is not authenticated")
+		} else {
+			request.Header.Set("Authorization", "Bearer "+c.bearerToken)
 		}
-		request.Header.Set("Authorization", "Bearer "+c.bearerToken)
 	}
 	if idempotencyKey != "" {
 		request.Header.Set("Idempotency-Key", idempotencyKey)

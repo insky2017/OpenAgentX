@@ -387,7 +387,7 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tickMsg:
 		commands := []tea.Cmd{tickCommand(m.now)}
-		if m.session.Authenticated && !msg.Now.UTC().Before(m.session.ExpiresAt.UTC()) {
+		if m.session.Authenticated && m.session.AuthKind != openapi.AuthKindLocalPeer && !msg.Now.UTC().Before(m.session.ExpiresAt.UTC()) {
 			socketPath := m.session.SocketPath
 			m.session = sessionStatus{SocketPath: socketPath}
 			m.connection = consoleclient.ConnectionDisconnected
@@ -1567,7 +1567,11 @@ func (m tuiModel) menuItems() []string {
 func (m tuiModel) menuView() string {
 	status := "CLI session: not logged in"
 	if m.session.Authenticated {
-		status = fmt.Sprintf("CLI session: %s, expires %s", m.session.Username, m.session.ExpiresAt.UTC().Format(time.RFC3339))
+		if m.session.AuthKind == openapi.AuthKindLocalPeer {
+			status = "本机 owner（同 UID）: " + m.session.Username
+		} else {
+			status = fmt.Sprintf("CLI session: %s, expires %s", m.session.Username, m.session.ExpiresAt.UTC().Format(time.RFC3339))
+		}
 	}
 	lines := []string{"OpenAgentX Console", status, ""}
 	for index, item := range m.menuItems() {

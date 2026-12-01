@@ -221,6 +221,9 @@ func runDaemon(args []string) int {
 		fmt.Fprintf(os.Stderr, "configure CLI authentication: %v\n", err)
 		return 1
 	}
+	if err := cliAuthService.EnableLocalOwner(ctx); err != nil {
+		slog.Warn("local owner authentication unavailable; verify initialization identity")
+	}
 	commands, err := controlplane.NewCommandService(repository, broker, time.Now)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create command service: %v\n", err)

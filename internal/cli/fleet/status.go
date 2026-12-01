@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	consoleclient "openagentx/internal/client/console"
 	"openagentx/internal/credentialstore"
 	"openagentx/internal/domain"
 	"openagentx/internal/localprofile"
@@ -72,6 +73,11 @@ func ExecuteStatus(args []string, deps Dependencies) int {
 	}
 	if err != nil {
 		fmt.Fprintf(deps.Out, "控制面 socket  %q  未能确认连接\n", socket.Path)
+		if !credentials.ExplicitCredentials() {
+			fmt.Fprintln(deps.Err, "本机 owner 身份尚未验证；请检查所选控制面及 daemon 版本。")
+			fmt.Fprintln(deps.Out, "Worker 未知")
+			return 1
+		}
 		fmt.Fprintln(deps.Err, sessionError(err, socket.Path, credentials.Path))
 		credentialState := "无法检查本地文件"
 		if _, statErr := os.Lstat(credentials.Path); os.IsNotExist(statErr) {
@@ -84,26 +90,35 @@ func ExecuteStatus(args []string, deps Dependencies) int {
 	}
 	fmt.Fprintf(deps.Out, "控制面 socket  %q  已连接\n", socket.Path)
 
-	store, err := credentialstore.New(credentials.Path, credentialstore.Options{})
-	var cred credentialstore.Credential
-	if err == nil {
-		cred, err = store.ReadCurrentSnapshot(socket.Path, installationID)
-	}
-	if err != nil {
-		err = &credentialReadError{err: err}
+	if !credentials.ExplicitCredentials() {
+		if _, err = consoleclient.LocalSession(ctx, client); err != nil {
+			fmt.Fprintf(deps.Err, "本机 owner 验证失败：%v\n", err)
+			fmt.Fprintln(deps.Out, "Worker 未知")
+			return 1
+		}
+		fmt.Fprintln(deps.Out, "CLI 身份  本机 owner（同 UID）")
 	} else {
-		_, err = verifyFleetSession(ctx, client, cred, domain.WebRoleViewer, domain.CLIScopeConsoleRead, deps.Now)
-	}
-	if err != nil {
-		fmt.Fprintln(deps.Err, "CLI 登录 ", sessionError(err, socket.Path, credentials.Path))
-		fmt.Fprintln(deps.Out, "Worker  未知")
-		return 1
-	}
-	fmt.Fprintf(deps.Out, "CLI 登录  有效至 %s", cred.AbsoluteExpires.Local().Format(time.RFC3339))
-	if remaining := cred.AbsoluteExpires.Sub(deps.Now()); remaining > 0 && remaining < 72*time.Hour {
-		fmt.Fprintf(deps.Out, "（将在 72 小时内到期）。需要续登时运行\n%s\n", loginCommand(socket.Path, credentials.Path))
-	} else {
-		fmt.Fprintln(deps.Out)
+		store, err := credentialstore.New(credentials.Path, credentialstore.Options{})
+		var cred credentialstore.Credential
+		if err == nil {
+			cred, err = store.ReadCurrentSnapshot(socket.Path, installationID)
+		}
+		if err != nil {
+			err = &credentialReadError{err: err}
+		} else {
+			_, err = verifyFleetSession(ctx, client, cred, domain.WebRoleViewer, domain.CLIScopeConsoleRead, deps.Now)
+		}
+		if err != nil {
+			fmt.Fprintln(deps.Err, "CLI 登录 ", sessionError(err, socket.Path, credentials.Path))
+			fmt.Fprintln(deps.Out, "Worker  未知")
+			return 1
+		}
+		fmt.Fprintf(deps.Out, "CLI 登录  有效至 %s", cred.AbsoluteExpires.Local().Format(time.RFC3339))
+		if remaining := cred.AbsoluteExpires.Sub(deps.Now()); remaining > 0 && remaining < 72*time.Hour {
+			fmt.Fprintf(deps.Out, "（将在 72 小时内到期）。需要续登时运行\n%s\n", loginCommand(socket.Path, credentials.Path))
+		} else {
+			fmt.Fprintln(deps.Out)
+		}
 	}
 	agents, err := client.ListAgentOptions(ctx)
 	if err != nil {
@@ -139,7 +154,7 @@ func ExecuteStatus(args []string, deps Dependencies) int {
 				command = "openagentx agent resume " + quoteLoginPath(agent.AgentID) + " --no-open"
 			}
 		}
-		fmt.Fprintf(deps.Out, "  %s  %s  %s\n    %s\n", agent.AgentID, workerStatusLabel(agent.WorkerStatus), next, commandWithProfile(command, socket.Path, credentials.Path))
+		fmt.Fprintf(deps.Out, "  %s  %s  %s\n    %s\n", agent.AgentID, workerStatusLabel(agent.WorkerStatus), next, statusCommandWithProfile(command, socket.Path, credentials))
 	}
 	return 0
 }
@@ -159,4 +174,11 @@ func workerStatusLabel(status domain.WorkerStatus) string {
 	default:
 		return "未知"
 	}
+}
+
+func statusCommandWithProfile(command, socket string, credentials localprofile.ResolvedPath) string {
+	if credentials.ExplicitCredentials() {
+		return commandWithProfile(command, socket, credentials.Path)
+	}
+	return command + " --socket " + quoteLoginPath(socket)
 }

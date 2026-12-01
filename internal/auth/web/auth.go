@@ -16,6 +16,9 @@ import (
 	"openagentx/internal/domain"
 )
 
+const SessionLifetime = 14 * 24 * time.Hour
+const RenewalThreshold = 12 * 24 * time.Hour
+
 type Role string
 
 const (
@@ -50,10 +53,10 @@ type Manager struct {
 
 func NewManager(config Config) *Manager {
 	if config.IdleTimeout <= 0 {
-		config.IdleTimeout = 30 * time.Minute
+		config.IdleTimeout = SessionLifetime
 	}
 	if config.AbsoluteTimeout <= 0 {
-		config.AbsoluteTimeout = 24 * time.Hour
+		config.AbsoluteTimeout = SessionLifetime
 	}
 	if config.Store == nil {
 		config.Store = NewMemorySessionStore()
@@ -108,9 +111,8 @@ func (m *Manager) AddUser(user User) error {
 	return nil
 }
 func (m *Manager) Login(username, password string) (*Session, error) {
-	m.mu.RLock()
-	user, ok := m.users[username]
-	m.mu.RUnlock()
+	now := m.config.Now().UTC()
+	user, ok := m.lookupUser(context.Background(), username, false)
 	if !ok || !VerifyPassword(user.PasswordDigest, password) {
 		return nil, fmt.Errorf("invalid credentials")
 	}
@@ -122,7 +124,6 @@ func (m *Manager) Login(username, password string) (*Session, error) {
 	if _, err := rand.Read(csrf); err != nil {
 		return nil, err
 	}
-	now := m.config.Now().UTC()
 	id := base64.RawURLEncoding.EncodeToString(raw)
 	digest := sha256.Sum256([]byte(id))
 	csrfToken := base64.RawURLEncoding.EncodeToString(csrf)
@@ -153,21 +154,12 @@ func (m *Manager) Authenticate(r *http.Request) (*Session, error) {
 	if record.RevokedAt != nil || !now.Before(record.IdleExpiresAt) || !now.Before(record.AbsoluteExpiresAt) {
 		return nil, fmt.Errorf("session expired")
 	}
-	m.mu.RLock()
-	user, ok := m.usersByWebID[record.WebUserID]
-	m.mu.RUnlock()
+	user, ok := m.lookupUser(r.Context(), record.WebUserID, true)
 	if !ok {
 		return nil, fmt.Errorf("session user unavailable")
 	}
-	idleExpires := now.Add(m.config.IdleTimeout)
-	if idleExpires.After(record.AbsoluteExpiresAt) {
-		idleExpires = record.AbsoluteExpiresAt
-	}
-	if err := m.config.Store.TouchWebSession(r.Context(), key, now, idleExpires); err != nil {
-		return nil, fmt.Errorf("session expired")
-	}
-	s := &Session{IDDigest: key, User: user, CSRFDigest: record.CSRFDigest, CreatedAt: record.CreatedAt,
-		LastSeen: now, IdleExpiresAt: idleExpires, AbsoluteExpiresAt: record.AbsoluteExpiresAt}
+	s := &Session{IDDigest: key, token: cookie.Value, User: user, CSRFDigest: record.CSRFDigest, CreatedAt: record.CreatedAt,
+		LastSeen: record.LastActivityAt, IdleExpiresAt: record.IdleExpiresAt, AbsoluteExpiresAt: record.AbsoluteExpiresAt}
 	return s, nil
 }
 func (m *Manager) RefreshCSRF(ctx context.Context, session *Session) error {
@@ -225,4 +217,52 @@ func ValidateCSRF(session *Session, token string) error {
 		return fmt.Errorf("invalid csrf token")
 	}
 	return nil
+}
+
+// Production repositories resolve current account state on every request. In-memory
+// managers retain explicit users for isolated callers without a user repository.
+func (m *Manager) lookupUser(ctx context.Context, value string, byID bool) (User, bool) {
+	if source, ok := m.config.Store.(interface {
+		GetWebUserByID(context.Context, string) (*domain.WebUserRecord, error)
+		GetWebUserByUsername(context.Context, string) (*domain.WebUserRecord, error)
+	}); ok {
+		var record *domain.WebUserRecord
+		var err error
+		if byID {
+			record, err = source.GetWebUserByID(ctx, value)
+		} else {
+			record, err = source.GetWebUserByUsername(ctx, value)
+		}
+		if err != nil || record.Status != domain.IdentityActive || record.Validate() != nil {
+			return User{}, false
+		}
+		user := User{ID: record.PrincipalID, WebUserID: record.ID, Username: record.Username, PasswordDigest: record.PasswordDigest}
+		for _, role := range record.Roles {
+			user.Roles = append(user.Roles, Role(role))
+		}
+		return user, true
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if byID {
+		user, ok := m.usersByWebID[value]
+		return user, ok
+	}
+	user, ok := m.users[value]
+	return user, ok
+}
+
+// Renew is the only activity write. Its store transaction rechecks revocation,
+// expiry, account state and CSRF before applying the server-side threshold.
+func (m *Manager) Renew(ctx context.Context, session *Session, csrf string) (bool, error) {
+	if err := ValidateCSRF(session, csrf); err != nil {
+		return false, err
+	}
+	record, changed, err := m.config.Store.RenewWebSession(ctx, session.IDDigest, session.CSRFDigest, m.config.Now().UTC(), SessionLifetime, RenewalThreshold)
+	if err != nil {
+		return false, err
+	}
+	session.LastSeen, session.IdleExpiresAt, session.AbsoluteExpiresAt = record.LastActivityAt, record.IdleExpiresAt, record.AbsoluteExpiresAt
+	session.CSRFToken = csrf
+	return changed, nil
 }

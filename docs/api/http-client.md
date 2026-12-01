@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | `POST /api/auth/v1/login` | JSON `username`、`password` 登录 | `Set-Cookie: openagentx_session=...`，JSON `csrf_token`、`principal`、到期时间 |
 | `GET /api/auth/v1/session` | 检查当前会话 | 返回新的 `csrf_token`，旧值随轮换失效 |
+| `POST /api/auth/v1/session` | 用户主动操作后按需续期，须携带有效 Cookie 和 CSRF | 剩余不足 12 天才延至 14 天并重发 Cookie，返回有效截止时间 |
 | `POST /api/auth/v1/logout` | 注销当前会话 | 需 Cookie 和 `X-CSRF-Token`，成功返回 204 |
 
 Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双因子认证。客户端不得将 Cookie、CSRF、密码写入日志、任务内容或 Git。`oaxctl` 使用私有 XDG 状态目录和 0600 文件保存 Cookie 与 CSRF。

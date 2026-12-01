@@ -602,26 +602,35 @@ func addAgent(ctx context.Context, o *agentOptions, deps Dependencies) error {
 }
 
 type agentAPI struct {
-	http  *http.Client
-	token string
+	http         *http.Client
+	token        string
+	installation string
 }
 
 func newAgentAPI(paths fleetPaths, session openapi.CLISessionResponse, deps Dependencies) (*agentAPI, error) {
-	store, err := deps.NewCredentialStore(paths.credentials)
-	if err != nil {
-		return nil, &credentialReadError{err: err}
-	}
-	credential, err := store.Load(paths.socket, session.InstallationID, session.Principal.Username)
-	if err != nil {
-		return nil, &credentialReadError{err: err}
-	}
-	if credential.TokenID != session.Principal.TokenID {
-		return nil, errCredentialChanged
+	var token string
+	if session.AuthKind == openapi.AuthKindLocalPeer {
+		if err := consoleclient.ValidateLocalSession(session, session.InstallationID); err != nil {
+			return nil, err
+		}
+	} else {
+		store, err := deps.NewCredentialStore(paths.credentials)
+		if err != nil {
+			return nil, &credentialReadError{err: err}
+		}
+		credential, err := store.Load(paths.socket, session.InstallationID, session.Principal.Username)
+		if err != nil {
+			return nil, &credentialReadError{err: err}
+		}
+		if credential.TokenID != session.Principal.TokenID {
+			return nil, errCredentialChanged
+		}
+		token = credential.Token
 	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", paths.socket)
 	}}
-	return &agentAPI{http: &http.Client{Transport: transport, Timeout: 35 * time.Second}, token: credential.Token}, nil
+	return &agentAPI{http: &http.Client{Transport: transport, Timeout: 35 * time.Second}, token: token, installation: session.InstallationID}, nil
 }
 func (a *agentAPI) call(ctx context.Context, method, path string, body, dst any) error {
 	var data []byte
@@ -636,7 +645,11 @@ func (a *agentAPI) call(ctx context.Context, method, path string, body, dst any)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+a.token)
+	if a.token != "" {
+		req.Header.Set("Authorization", "Bearer "+a.token)
+	} else {
+		req.Header.Set("X-OpenAgentX-Installation", a.installation)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	if body != nil {
 		var meta struct {

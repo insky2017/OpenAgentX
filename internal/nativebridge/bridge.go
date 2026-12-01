@@ -31,6 +31,7 @@ import (
 )
 
 type Options struct {
+	LocalPeer                                  bool
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
@@ -110,20 +111,26 @@ func Open(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
-	store, err := credentialstore.New(o.Credentials, credentialstore.Options{})
-	if err != nil {
-		return err
-	}
-	probe, err := client.ProbeInstallation(ctx)
-	if err != nil {
-		return err
-	}
-	cred, err := store.Load(o.Socket, probe.InstallationID, "")
-	if err != nil {
-		return fmt.Errorf("请先运行 openagentx console login：%w", err)
-	}
-	if err = client.UseCredential(ctx, cred.InstallationID, cred.Token); err != nil {
-		return err
+	if o.LocalPeer {
+		if _, err = consoleclient.LocalSession(ctx, client); err != nil {
+			return err
+		}
+	} else {
+		store, err := credentialstore.New(o.Credentials, credentialstore.Options{})
+		if err != nil {
+			return err
+		}
+		probe, err := client.ProbeInstallation(ctx)
+		if err != nil {
+			return err
+		}
+		cred, err := store.Load(o.Socket, probe.InstallationID, "")
+		if err != nil {
+			return fmt.Errorf("请先运行 openagentx console login：%w", err)
+		}
+		if err = client.UseCredential(ctx, cred.InstallationID, cred.Token); err != nil {
+			return err
+		}
 	}
 	agents, err := client.ListAgentOptions(ctx)
 	if err != nil {

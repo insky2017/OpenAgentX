@@ -14,6 +14,7 @@ import (
 )
 
 type Principal struct {
+	AuthKind  string
 	ID        string
 	UserID    string
 	Username  string
@@ -65,6 +66,9 @@ func (a *WebAuthorizer) Authorize(request *http.Request, requirement Requirement
 	}
 	principal := Principal{ID: session.User.ID, UserID: session.User.WebUserID, Username: session.User.Username,
 		Roles: roles, ExpiresAt: session.IdleExpiresAt}
+	if session.AbsoluteExpiresAt.Before(principal.ExpiresAt) {
+		principal.ExpiresAt = session.AbsoluteExpiresAt
+	}
 	if !principal.HasRole(requirement.Role) {
 		return Principal{}, &authorizationError{status: http.StatusForbidden, message: "forbidden"}
 	}
@@ -101,7 +105,7 @@ func (a *CLIAuthorizer) Authorize(request *http.Request, requirement Requirement
 	if err := cliauth.Require(principal, requirement.Role, requirement.Scope); err != nil {
 		return Principal{}, cliauth.ErrForbidden
 	}
-	return Principal{ID: principal.PrincipalID, UserID: principal.WebUserID, Username: principal.Username,
+	return Principal{AuthKind: principal.AuthKind, ID: principal.PrincipalID, UserID: principal.WebUserID, Username: principal.Username,
 		Roles: append([]domain.WebRole(nil), principal.Roles...), ExpiresAt: principal.ExpiresAt}, nil
 }
 

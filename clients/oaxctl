@@ -2,6 +2,11 @@
 """Small HTTPS client for the OpenAgentX web control API."""
 
 import argparse
+import contextlib
+import datetime
+import fcntl
+import hashlib
+import tempfile
 import getpass
 import http.cookiejar
 import json
@@ -43,17 +48,6 @@ def private_directory(path):
         raise ClientError(f"state directory must have mode 0700: {path}")
 
 
-def private_save(path, save):
-    old_umask = os.umask(0o077)
-    try:
-        if path.exists() and (path.is_symlink() or path.stat().st_mode & 0o077):
-            raise ClientError(f"session file must have mode 0600: {path}")
-        save()
-        path.chmod(0o600)
-    finally:
-        os.umask(old_umask)
-
-
 def quote_id(value):
     return urllib.parse.quote(value, safe="")
 
@@ -88,16 +82,80 @@ class Client:
         self.cookie_file = self.state / "cookies.txt"
         self.session_file = self.state / "session.json"
         self.jar = http.cookiejar.MozillaCookieJar(str(self.cookie_file))
-        if self.cookie_file.exists():
-            if self.cookie_file.is_symlink() or self.cookie_file.stat().st_mode & 0o077:
-                raise ClientError(f"cookie file must have mode 0600: {self.cookie_file}")
-            self.jar.load(ignore_discard=True, ignore_expires=False)
+        self.lock_depth = 0
+        self.session_data = {}
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), RejectRedirect())
-        if self.session_file.exists() and (self.session_file.is_symlink() or self.session_file.stat().st_mode & 0o077):
-            raise ClientError(f"session file must have mode 0600: {self.session_file}")
-        self.csrf = read_json(self.session_file).get("csrf_token") if self.session_file.exists() else None
+        self.csrf = None
+        with self.locked():
+            pass
+
+    @contextlib.contextmanager
+    def locked(self):
+        if self.lock_depth:
+            yield
+            return
+        lock_path = self.state / "session.lock"
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            if os.fstat(fd).st_mode & 0o077:
+                raise ClientError("session lock must have mode 0600")
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            self.lock_depth = 1
+            self.jar.clear()
+            for path in (self.cookie_file, self.session_file):
+                if path.exists() and (path.is_symlink() or path.stat().st_mode & 0o077):
+                    raise ClientError(f"session file must have mode 0600: {path}")
+            if self.cookie_file.exists():
+                self.jar.load(ignore_discard=True, ignore_expires=False)
+            saved = read_json(self.session_file) if self.session_file.exists() else {}
+            if saved.get("origin", self.base) != self.base:
+                # Netscape cookies do not encode ports. Never send a stored
+                # session to another configured origin, even on the same host.
+                self.jar.clear()
+            # Origin and cookie identity prevent a stale CSRF snapshot from
+            # crossing a new login or a different configured server.
+            if saved.get("origin", self.base) == self.base and saved.get("session_digest", self.cookie_digest()) == self.cookie_digest():
+                self.session_data = saved
+                self.csrf = saved.get("csrf_token")
+            else:
+                self.session_data, self.csrf = {}, None
+            yield
+        finally:
+            self.lock_depth = 0
+            os.close(fd)
+
+    def cookie_digest(self):
+        probe = urllib.request.Request(self.base + "/api/auth/v1/session")
+        self.jar.add_cookie_header(probe)
+        return hashlib.sha256((probe.get_header("Cookie") or "").encode()).hexdigest()
+
+    def atomic_save(self, path, writer):
+        fd, name = tempfile.mkstemp(prefix=".session-", dir=self.state)
+        os.close(fd)
+        temporary = pathlib.Path(name)
+        try:
+            writer(temporary)
+            with temporary.open("rb") as handle:
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+            directory = os.open(self.state, os.O_RDONLY | os.O_DIRECTORY)
+            try: os.fsync(directory)
+            finally: os.close(directory)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def cookie_snapshot(self):
+        return sorted((cookie.domain, cookie.path, cookie.name, cookie.value, cookie.expires, cookie.secure, cookie.discard, sorted(cookie._rest.items())) for cookie in self.jar)
+
+    def save_cookies(self):
+        self.atomic_save(self.cookie_file, lambda path: self.jar.save(str(path), ignore_discard=True, ignore_expires=False))
 
     def request(self, method, path, body=None, key=None, csrf=None):
+        with self.locked():
+            return self._request(method, path, body, key, csrf)
+
+    def _request(self, method, path, body=None, key=None, csrf=None):
+        cookies_before = self.cookie_snapshot()
         payload = json.dumps(body).encode("utf-8") if body is not None else None
         req = urllib.request.Request(self.base + path, data=payload, method=method)
         req.add_header("Accept", "application/json")
@@ -122,6 +180,8 @@ class Client:
             raise ClientError("invalid JSON response; write outcome may be unknown") from None
         if not isinstance(result, (dict, list)):
             raise ClientError("unexpected JSON response; write outcome may be unknown")
+        if self.cookie_snapshot() != cookies_before:
+            self.save_cookies()
         return result
 
     def save_session(self, result):
@@ -129,21 +189,32 @@ class Client:
         if not isinstance(csrf, str) or not csrf:
             raise ClientError("session response has no csrf_token")
         self.csrf = csrf
-        private_save(self.cookie_file, lambda: self.jar.save(ignore_discard=True, ignore_expires=False))
-        private_save(self.session_file, lambda: self.session_file.write_text(json.dumps({"csrf_token": csrf}), encoding="utf-8"))
+        updated = {"origin": self.base, "session_digest": self.cookie_digest(), "csrf_token": csrf,
+                             **{key: result[key] for key in ("idle_expires_at", "absolute_expires_at") if key in result}}
+        if updated != self.session_data:
+            self.atomic_save(self.session_file, lambda path: path.write_text(json.dumps(updated), encoding="utf-8"))
+        self.session_data = updated
+
 
     def login(self):
+        with self.locked():
+            return self._login()
+
+    def _login(self):
         if not self.username:
             raise ClientError("set username in ~/.config/oaxctl/config.json or OAXCTL_USER")
         password = self.password or (getpass.getpass("OpenAgentX password: ") if sys.stdin.isatty() else None)
         if not password:
             raise ClientError("login requires a password from the terminal or OAXCTL_PASSWORD")
-        self.jar.clear()
         result = self.request("POST", "/api/auth/v1/login", {"username": self.username, "password": password})
         self.save_session(result)
         return result
 
     def session(self):
+        with self.locked():
+            return self._session()
+
+    def _session(self):
         try:
             result = self.request("GET", "/api/auth/v1/session")
         except ClientError as error:
@@ -153,11 +224,11 @@ class Client:
         self.save_session(result)
         return result
 
-    def get(self, path):
+    def get(self, path, allow_login=True):
         try:
             return self.request("GET", path)
         except ClientError as error:
-            if str(error).startswith("HTTP 401"):
+            if allow_login and str(error).startswith("HTTP 401"):
                 self.login()
                 return self.request("GET", path)
             raise
@@ -165,13 +236,37 @@ class Client:
     def write(self, path, body, key):
         if not key or body.get("meta", {}).get("idempotency_key") != key:
             raise ClientError("Idempotency-Key must match request meta")
-        self.session()
-        return self.request("POST", path, body, key=key, csrf=self.csrf)
+        with self.locked():
+            self.session()
+            return self.request("POST", path, body, key=key, csrf=self.csrf)
+
+    def activity(self):
+        # Called once after a successful user command; never from wait polling.
+        # The lock covers reload, threshold, HTTP and atomic publication, so
+        # another process cannot overwrite a newer login/CSRF/expiry snapshot.
+        with self.locked():
+            def due():
+                values = []
+                for key in ("idle_expires_at", "absolute_expires_at"):
+                    try:
+                        values.append(datetime.datetime.fromisoformat(self.session_data[key].replace("Z", "+00:00")).timestamp())
+                    except (KeyError, ValueError, TypeError):
+                        return True
+                return min(values) - time.time() < 12 * 24 * 60 * 60
+            if not due():
+                return
+            try:
+                # Fetch a fresh CSRF without logging in or extending activity.
+                self.save_session(self.request("GET", "/api/auth/v1/session"))
+                if due():
+                    self.save_session(self.request("POST", "/api/auth/v1/session", {}, csrf=self.csrf))
+            except ClientError as error:
+                print(f"oaxctl: command completed; session renewal failed ({error}); business request was not retried", file=sys.stderr)
 
 
-def task_detail(client, task_id, after=0, limit=100):
+def task_detail(client, task_id, after=0, limit=100, allow_login=True):
     query = urllib.parse.urlencode({"after_sequence": after, "limit": limit})
-    return client.get(f"/api/observe/v1/tasks/{quote_id(task_id)}?{query}")
+    return client.get(f"/api/observe/v1/tasks/{quote_id(task_id)}?{query}", allow_login=allow_login)
 
 
 def content_of(value):
@@ -191,7 +286,7 @@ def wait_task(client, task_id, timeout, interval, quiet):
     cursor = 0
     previous = None
     while True:
-        detail = task_detail(client, task_id, after=cursor, limit=499)
+        detail = task_detail(client, task_id, after=cursor, limit=499, allow_login=False)
         task = detail["task"]
         for event in detail.get("events", []):
             cursor = max(cursor, event.get("sequence", 0))
@@ -283,6 +378,7 @@ def main():
             print(f"dispatch idempotency_key={key}", file=sys.stderr, flush=True)
             result = client.write("/api/control/v1/tasks", body, key)
             emit({"idempotency_key": key, **result})
+            client.activity()
             if args.wait:
                 return wait_task(client, result["task_id"], args.timeout, args.interval, args.quiet)
         elif args.command == "say":
@@ -298,6 +394,7 @@ def main():
             print(f"say idempotency_key={key} expected_version={version}", file=sys.stderr, flush=True)
             result = client.write(f"/api/control/v1/tasks/{quote_id(args.target)}/messages", body, key)
             emit({"idempotency_key": key, "expected_version": version, **result})
+            client.activity()
             if args.wait:
                 return wait_task(client, args.target, args.timeout, args.interval, args.quiet)
         elif args.command == "show":
@@ -308,6 +405,8 @@ def main():
             if not (args.path.startswith("/api/observe/v1/") or args.path == "/api/auth/v1/session") or urllib.parse.urlsplit(args.path).netloc:
                 parser.error("get accepts only observe paths or the session path")
             emit(public_session(client.session()) if args.path == "/api/auth/v1/session" else client.get(args.path))
+        if args.command not in ("login", "wait", "dispatch", "say") and not (args.command == "get" and ("/health" in args.path or "/events/stream" in args.path)):
+            client.activity()
         return 0
     except (ClientError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"oaxctl: {error}", file=sys.stderr)

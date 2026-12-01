@@ -40,7 +40,11 @@ func (h *CLIHandler) installation(response http.ResponseWriter, request *http.Re
 		writeCLIError(response, http.StatusInternalServerError, openapi.ErrorInternal, "installation identity unavailable")
 		return
 	}
-	writeCLIJSON(response, openapi.CLIInstallationResponse{InstallationID: installationID})
+	kinds := []string{openapi.AuthKindBearer}
+	if h.service.SupportsLocalOwner() {
+		kinds = append(kinds, openapi.AuthKindLocalPeer)
+	}
+	writeCLIJSON(response, openapi.CLIInstallationResponse{InstallationID: installationID, AuthKinds: kinds})
 }
 
 func (h *CLIHandler) login(response http.ResponseWriter, request *http.Request) {
@@ -92,7 +96,7 @@ func cliSessionResponse(principal cliauth.Principal) openapi.CLISessionResponse 
 	for _, scope := range principal.Scopes {
 		scopes = append(scopes, string(scope))
 	}
-	return openapi.CLISessionResponse{Principal: openapi.CLIPrincipal{TokenID: principal.TokenID,
+	return openapi.CLISessionResponse{AuthKind: principal.AuthKind, Principal: openapi.CLIPrincipal{TokenID: principal.TokenID,
 		UserID: principal.WebUserID, PrincipalID: principal.PrincipalID, Username: principal.Username,
 		Roles: roles, Scopes: scopes}, InstallationID: principal.InstallationID, AbsoluteExpiresAt: principal.ExpiresAt}
 }

@@ -31,6 +31,7 @@ type refreshResult struct {
 }
 
 type reader struct {
+	localPeer           bool
 	socket, credentials string
 	store               *credentialstore.Store
 	client              *consoleclient.Client
@@ -46,6 +47,10 @@ func (r *reader) authorize(ctx context.Context) error {
 			return fmt.Errorf("控制面未连接")
 		}
 		r.client = c
+	}
+	if r.localPeer {
+		_, err := consoleclient.LocalSession(ctx, r.client)
+		return err
 	}
 	probe, err := r.client.ProbeInstallation(ctx)
 	if err != nil {

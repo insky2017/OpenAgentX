@@ -64,7 +64,7 @@ func (r *Repository) createManagedMessageTaskTx(ctx context.Context, tx *sql.Tx,
 	if err := sessionGate(ctx, tx, b.AgentID, ""); err != nil {
 		return err
 	}
-	if b.Mode != "managed" || b.State != "active" || !r.now().Before(b.TokenExpiresAt) {
+	if b.Mode != "managed" || !b.CredentialActiveAt(r.now()) {
 		return domain.ErrConflict("managed communication binding is not active")
 	}
 	originalThread := b.ThreadID
@@ -156,7 +156,7 @@ func validateManagedTaskAdmissionTx(ctx context.Context, tx *sql.Tx, task *domai
 	if err != nil {
 		return err
 	}
-	if b.Mode != "managed" || b.State != "active" || b.Generation != generation || !now.Before(b.TokenExpiresAt) {
+	if b.Mode != "managed" || !b.CredentialActiveAt(now) || b.Generation != generation {
 		return domain.ErrConflict("managed collaboration binding changed; review pending work")
 	}
 	m, err := scanExternalMessage(tx.QueryRowContext(ctx, `SELECT `+externalMessageColumns+` FROM external_messages WHERE message_id=?`, messageID))
@@ -272,7 +272,7 @@ func (r *Repository) completeManagedCollaborationTx(ctx context.Context, tx *sql
 	if sourceErr != nil && !errors.Is(sourceErr, domain.ErrNotFound) {
 		return sourceErr
 	}
-	if sourceErr != nil || sourceBinding.State != "active" || sourceBinding.Mode != "managed" || sourceBinding.Generation != generation || !hasExternalPeer(sourceBinding, m.TargetAgentID) {
+	if sourceErr != nil || !sourceBinding.CredentialActiveAt(r.now()) || sourceBinding.Mode != "managed" || sourceBinding.Generation != generation || !hasExternalPeer(sourceBinding, m.TargetAgentID) {
 		return r.managedContinuationReviewTx(ctx, tx, task, m.ID, "answering Agent binding changed")
 	}
 	peer, err := scanExternalBinding(tx.QueryRowContext(ctx, `SELECT `+externalBindingColumns+externalBindingJoin+` WHERE b.agent_id=?`, m.TargetAgentID))
@@ -286,7 +286,7 @@ func (r *Repository) completeManagedCollaborationTx(ctx context.Context, tx *sql
 		return nil
 	}
 	reason := ""
-	if peer.State != "active" || peer.ID != original.SenderBindingID || peer.Generation != original.SenderGeneration || !r.now().Before(peer.TokenExpiresAt) {
+	if !peer.CredentialActiveAt(r.now()) || peer.ID != original.SenderBindingID || peer.Generation != original.SenderGeneration {
 		reason = "requester binding changed or expired"
 	}
 	if reason == "" && (!hasExternalPeer(peer, m.SenderAgentID)) {
