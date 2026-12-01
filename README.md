@@ -43,6 +43,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [Buzz 研究与八项目对照](docs/reports/assessment/2026-09-26-buzz/README.md)，
 比较人机协作工作区、Relay/执行 Harness、就绪与停止反馈，以及平台复杂度。
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
+新增 [双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)，明确总指挥与领域专家分工、同步只读询问，以及“显示原生直连 + 通信结构化协议”的三代演进边界。
 
 ```text
 OpenAgentX daemon
