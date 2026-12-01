@@ -118,7 +118,10 @@ func socketInspectionCommand(socketPath string) string {
 // loginCommand keeps the ordinary command short, but preserves explicit path
 // overrides that would otherwise select a different local profile.
 func loginCommand(socketPath, credentialsPath string) string {
-	command := "openagentx console login"
+	return commandWithProfile("openagentx console login", socketPath, credentialsPath)
+}
+
+func commandWithProfile(command, socketPath, credentialsPath string) string {
 	resolver := localprofile.DefaultResolver()
 	for _, option := range []struct {
 		resource   localprofile.Resource

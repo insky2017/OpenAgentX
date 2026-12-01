@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -880,6 +881,7 @@ func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
 			{"socket-permission", "无权限访问控制面 socket", false},
 			{"credential-permission", "本地 CLI 凭据", false},
 			{"expired", "已过期", true},
+			{"expired-at-now", "已过期", true},
 			{"unsafe-file", "本地 CLI 凭据", false},
 			{"bad-document", "本地 CLI 凭据", false},
 			{"unauthenticated", "HTTP 401", true},
@@ -902,6 +904,8 @@ func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
 				credential := credentialstore.Credential{SocketPath: socket, InstallationID: "install-1", Username: "owner", TokenID: "token-1", Token: base64.RawURLEncoding.EncodeToString([]byte("private-fixture-token-material-1234567890")), AbsoluteExpires: now.Add(time.Hour)}
 				if tc.name == "expired" {
 					credential.AbsoluteExpires = now.Add(-time.Hour)
+				} else if tc.name == "expired-at-now" {
+					credential.AbsoluteExpires = now
 				}
 				if tc.name != "missing-credential" && tc.name != "missing-default-credential" {
 					store, err := credentialstore.New(credentials, credentialstore.Options{})
@@ -1000,9 +1004,9 @@ func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
 						}
 					}
 				}
-				var out, stderr bytes.Buffer
+				var out, stderr, combined bytes.Buffer
 				deps := DefaultDependencies()
-				deps.Out, deps.Err = &out, &stderr
+				deps.Out, deps.Err = io.MultiWriter(&out, &combined), io.MultiWriter(&stderr, &combined)
 				deps.Now = func() time.Time { return now }
 				deps.RunSystemctl = func(_ context.Context, args ...string) (string, error) {
 					if entry.name != "top" || strings.Join(args, " ") != "--user show openagentx.service --property=ActiveState --value" {
@@ -1019,6 +1023,18 @@ func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
 					t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), stderr.String())
 				}
 				if entry.name == "top" {
+					text := combined.String()
+					serviceAt, socketAt := strings.Index(text, "本机用户服务"), strings.Index(text, "控制面 socket")
+					loginAt, workerAt := strings.Index(text, "CLI 登录 "), strings.Index(text, "Worker  未知")
+					if serviceAt < 0 || socketAt <= serviceAt || loginAt <= socketAt || workerAt <= loginAt || strings.Index(text, tc.want) >= workerAt {
+						t.Fatalf("diagnostic order lost on shared writer: %q", text)
+					}
+					if strings.Contains(text, "CLI 凭据  ") {
+						t.Fatalf("inconsistent CLI label: %q", text)
+					}
+					if tc.name != "late-forbidden" && strings.Contains(text, "将在 72 小时内到期") {
+						t.Fatalf("expiry warning before server session verification: %q", text)
+					}
 					if !strings.Contains(out.String(), "Worker  未知") {
 						t.Fatalf("missing partial diagnostic: %q", out.String())
 					}
@@ -1027,7 +1043,7 @@ func TestStatusFailureDiagnosticsOverUnixSocket(t *testing.T) {
 						if _, err := os.Lstat(credentials + ".lock"); !errors.Is(err, os.ErrNotExist) {
 							t.Fatal("read-only status created a credential lock")
 						}
-					case "expired", "unauthenticated":
+					case "expired", "expired-at-now", "unauthenticated":
 						if _, err := os.Lstat(credentials); err != nil {
 							t.Fatalf("read-only status changed credential state: %v", err)
 						}
