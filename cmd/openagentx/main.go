@@ -61,6 +61,11 @@ func execute(args []string) int {
 		return fleetcli.ExecuteAgent(args[1:], fleetcli.DefaultDependencies())
 	case "worker":
 		return workercli.ExecuteOpenAgentX(args, workercli.RunWorkerProcess)
+	case "orchestrator-ask-service":
+		if len(args) != 1 {
+			return 2
+		}
+		return fleetcli.ExecuteAskService()
 	case "dispatch", "task":
 		return fleetcli.ExecuteTask(args[0], args[1:], fleetcli.DefaultDependencies())
 	case "ask":

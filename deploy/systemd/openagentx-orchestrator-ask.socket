@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenAgentX local read-only expert inquiries from the orchestrator
+
+[Socket]
+ListenStream=%h/.openagentx/run/orchestrator-ask.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

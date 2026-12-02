@@ -48,7 +48,15 @@ func ExecuteAsk(args []string, deps Dependencies) int {
 		fmt.Fprintln(deps.Err, "ask:", err)
 		return 2
 	}
-	if err = runAsk(o, deps, codexask.Run); err != nil {
+	switch os.Getenv("OPENAGENTX_ASK_TRANSPORT") {
+	case "":
+		err = runAsk(o, deps, codexask.Run)
+	case "orchestrator-service":
+		err = runAskViaService(o, deps)
+	default:
+		err = errors.New("未知的只读询问传输")
+	}
+	if err != nil {
 		fmt.Fprintln(deps.Err, "ask:", err)
 		return 1
 	}

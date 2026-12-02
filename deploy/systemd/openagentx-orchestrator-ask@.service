@@ -1,0 +1,11 @@
+[Unit]
+Description=OpenAgentX verified read-only expert inquiry
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/openagentx orchestrator-ask-service
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+UMask=0077
+RuntimeMaxSec=11min
