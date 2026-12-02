@@ -1,0 +1,13 @@
+{
+  "agent_id": "orchestrator",
+  "readiness": {
+    "can_start_now": true,
+    "ready": true,
+    "reason": "可开始工作"
+  },
+  "active_run": {
+    "run_id": null,
+    "status": null
+  },
+  "recent_task": "task-b0c0cff3-2058-4d21-9591-a64f04ed11e3"
+}

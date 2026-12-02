@@ -1,0 +1,45 @@
+{
+  "task_id": "task-b0c0cff3-2058-4d21-9591-a64f04ed11e3",
+  "runs": [
+    [
+      "run-f75abe78-d8a0-4dfb-9f33-0ccfcce8580c",
+      "gpt-6-astra",
+      "succeeded",
+      "2026-12-02T16:26:57.33410288Z",
+      "2026-12-02T16:28:16.583159115Z"
+    ]
+  ],
+  "supervisor_sandbox": "danger-full-access",
+  "outer_worker_apparmor": "unprivileged_userns (enforce)",
+  "systemd": [
+    "PrivateTmp=yes",
+    "PrivateUsers=no",
+    "NoNewPrivileges=yes"
+  ],
+  "ask_final": [
+    {
+      "request_id": "97978630-15f8-425b-a05c-aa4d6bfae6a8",
+      "state": "failed",
+      "reason": "runtime",
+      "source": "orchestrator",
+      "target": "pay-service",
+      "started_at": "2026-12-02T16:27:19.198533993Z",
+      "finished_at": "2026-12-02T16:27:19.321268477Z"
+    },
+    {
+      "request_id": "b41f1a63-dd1d-496a-9ae4-53df865a628e",
+      "state": "failed",
+      "reason": "runtime",
+      "source": "orchestrator",
+      "target": "rhythm",
+      "started_at": "2026-12-02T16:27:19.206433473Z",
+      "finished_at": "2026-12-02T16:27:19.324039089Z"
+    }
+  ],
+  "kernel": [
+    "audit: type=1400 audit(1796228839.287:70304): apparmor=\"DENIED\" operation=\"capable\" class=\"cap\" profile=\"unprivileged_userns\" pid=3875656 comm=\"bwrap\" capability=21  capname=\"sys_admin\"",
+    "audit: type=1400 audit(1796228839.292:70305): apparmor=\"DENIED\" operation=\"capable\" class=\"cap\" profile=\"unprivileged_userns\" pid=3875660 comm=\"bwrap\" capability=21  capname=\"sys_admin\"",
+    "audit: type=1400 audit(1796228839.313:70306): apparmor=\"DENIED\" operation=\"capable\" class=\"cap\" profile=\"unprivileged_userns\" pid=3875641 comm=\"bwrap\" capability=21  capname=\"sys_admin\"",
+    "audit: type=1400 audit(1796228839.318:70307): apparmor=\"DENIED\" operation=\"capable\" class=\"cap\" profile=\"unprivileged_userns\" pid=3875648 comm=\"bwrap\" capability=21  capname=\"sys_admin\""
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "agent_id": "orchestrator",
+  "state": "local_prepared",
+  "ready": false,
+  "runtime": "codex"
+}

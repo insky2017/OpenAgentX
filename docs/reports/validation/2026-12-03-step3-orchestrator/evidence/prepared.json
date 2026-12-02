@@ -1,0 +1,31 @@
+{
+  "entry": {
+    "agent_id": "orchestrator",
+    "identity_file": "/home/sky/.openagentx/workers/identities/orchestrator.yaml",
+    "worker_config": "/home/sky/.openagentx/workers/orchestrator.yaml",
+    "enabled": false
+  },
+  "worker": {
+    "version": 1,
+    "agent_id": "orchestrator",
+    "transport": "unix",
+    "unix_socket": "/home/sky/.openagentx/run/openagentx.sock",
+    "runtime_backends": [
+      {
+        "backend_id": "codex",
+        "adapter_id": "codex-app-server",
+        "options": {
+          "binary": "codex",
+          "working_dir": "/home/sky/work/touzi/OneAxe/steadyflow",
+          "state_dir": "/home/sky/.openagentx/workers/codex/orchestrator",
+          "timeout": "0s"
+        },
+        "network": {
+          "mode": "inherit"
+        }
+      }
+    ]
+  },
+  "state_dir_preexisting": false,
+  "oaxops_pane": "%111 /home/sky/docs codex"
+}

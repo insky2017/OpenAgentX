@@ -1,0 +1,74 @@
+{
+  "at": "2026-12-02T16:52:01.997843+00:00",
+  "units": {
+    "openagentx.service": {
+      "MainPID": "989491",
+      "ExecMainStartTimestampMonotonic": "5350596535459",
+      "ActiveState": "active",
+      "InvocationID": "2bbc380066c04e6e8a5f327c09a0556e",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@identity-service.service": {
+      "MainPID": "4083747",
+      "ExecMainStartTimestampMonotonic": "5448657143442",
+      "ActiveState": "active",
+      "InvocationID": "7fb12e4a0853496b8fef8dc22750794c",
+      "exe_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "MainPID": "993118",
+      "ExecMainStartTimestampMonotonic": "5350621151246",
+      "ActiveState": "active",
+      "InvocationID": "6c3a60909d2a4483b989a4b91e46293e",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@openagentx.service": {
+      "MainPID": "998271",
+      "ExecMainStartTimestampMonotonic": "5350666129339",
+      "ActiveState": "active",
+      "InvocationID": "56ed2056152a4586a3e122c46378e978",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@quote-service.service": {
+      "MainPID": "0",
+      "ExecMainStartTimestampMonotonic": "0",
+      "ActiveState": "inactive",
+      "InvocationID": ""
+    },
+    "openagentx-worker@pay-service.service": {
+      "MainPID": "1001020",
+      "ExecMainStartTimestampMonotonic": "5350688665391",
+      "ActiveState": "active",
+      "InvocationID": "82bc446e63cd4f508a4111633334d79b",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@rhythm.service": {
+      "MainPID": "995629",
+      "ExecMainStartTimestampMonotonic": "5350643647367",
+      "ActiveState": "active",
+      "InvocationID": "db8aab166ede4dc5aa459b31a14bced7",
+      "exe_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@orchestrator.service": {
+      "MainPID": "3990595",
+      "ExecMainStartTimestampMonotonic": "5448124269338",
+      "ActiveState": "active",
+      "InvocationID": "12f66910256d44a59421ce9f23816f6c",
+      "exe_sha256": "195196560dc5479348f9c99556ffffe1fa32293c4944fbf9ece780e504051962"
+    }
+  },
+  "threads": {
+    "identity-service": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+    "oneaxe-voice": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+    "openagentx": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+    "quote-service": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+    "pay-service": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+    "rhythm": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+    "orchestrator": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c"
+  },
+  "oaxops": {
+    "thread_id": "01a115e8-e528-75f3-9e30-612d617cfb84",
+    "tmux": "%111 2678883 /home/sky/docs codex",
+    "session_has_thread": true
+  }
+}

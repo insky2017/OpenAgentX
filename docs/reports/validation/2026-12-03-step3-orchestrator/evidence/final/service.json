@@ -1,0 +1,39 @@
+{
+  "ready": true,
+  "worker_state": "enabled",
+  "socket_state": "enabled",
+  "socket_mode": "0o600",
+  "procs": [
+    {
+      "pid": 3990595,
+      "comm": "openagentx",
+      "executable": "openagentx",
+      "ask_transport_present": true,
+      "apparmor": "unprivileged_userns (enforce)"
+    },
+    {
+      "pid": 3990748,
+      "comm": "codex",
+      "executable": "codex",
+      "ask_transport_present": true,
+      "apparmor": "unprivileged_userns (enforce)"
+    }
+  ],
+  "config_ask_transport": "orchestrator-service",
+  "role_sha256": "fa86361466912be18b6371cff67bb33ba09115addcf3cebf54ba7a5ed991cf30",
+  "host_profile_sha256": "634d3d3427c483f123cb5ed53b71ea13040187e07d9f67ca74421d42a6170f0e",
+  "kernel_userns_restriction": "1",
+  "units_sha256": {
+    "openagentx-orchestrator-ask.socket": "f4c517da530503c501b4ea3cc334acb45aca5d5d4c27f94261724c9a68cded42",
+    "openagentx-orchestrator-ask@.service": "3116e8a938c1b58b367142dc6d3fda5804ce83ebdb2153c2f8b640cf29614556"
+  },
+  "worker_systemd_properties": [
+    "Restart=on-failure",
+    "MainPID=3990595",
+    "PrivateTmp=yes",
+    "NoNewPrivileges=yes",
+    "InvocationID=12f66910256d44a59421ce9f23816f6c"
+  ],
+  "user_linger": "yes",
+  "boot_rehearsal": false
+}

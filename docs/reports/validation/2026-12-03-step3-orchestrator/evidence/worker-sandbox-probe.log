@@ -1,0 +1,4 @@
+=== RUN   TestStep3ServiceSandbox
+    step3probe_test.go:39: original_worker_preflight_denied=true
+--- PASS: TestStep3ServiceSandbox (0.06s)
+PASS

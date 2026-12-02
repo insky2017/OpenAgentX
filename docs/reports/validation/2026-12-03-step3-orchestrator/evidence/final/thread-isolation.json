@@ -1,0 +1,19 @@
+{
+  "oaxops_thread": "01a115e8-e528-75f3-9e30-612d617cfb84",
+  "orchestrator_tasks": [
+    {
+      "task_id": "task-38713b35-17a7-4ada-99ab-7d13f1f13600",
+      "run_id": "run-0b5465aa-d4ca-4039-95d4-02d0213a7502",
+      "thread_id": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "state": "idle",
+      "updated_at": "2026-12-02T16:50:27.713610859Z"
+    },
+    {
+      "task_id": "task-b0c0cff3-2058-4d21-9591-a64f04ed11e3",
+      "run_id": "run-f75abe78-d8a0-4dfb-9f33-0ccfcce8580c",
+      "thread_id": "01a23794-a668-7661-b578-0e4839298473",
+      "state": "restored_unconfirmed",
+      "updated_at": "2026-12-02T16:42:17.711035666Z"
+    }
+  ]
+}

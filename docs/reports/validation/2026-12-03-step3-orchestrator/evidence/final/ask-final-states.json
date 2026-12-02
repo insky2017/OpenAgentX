@@ -1,0 +1,46 @@
+{
+  "records": [
+    {
+      "request_id": "55bfc13d-bf14-45fc-995a-db4532b44217",
+      "source": "orchestrator",
+      "target": "rhythm",
+      "state": "succeeded",
+      "started_at": "2026-12-02T16:42:47.041871823Z",
+      "finished_at": "2026-12-02T16:43:12.51564253Z",
+      "duration_ms": 25473
+    },
+    {
+      "request_id": "79bcaaf8-c58b-4c03-a566-d13912979854",
+      "source": "orchestrator",
+      "target": "pay-service",
+      "state": "failed",
+      "reason": "canceled",
+      "started_at": "2026-12-02T16:42:47.064239639Z",
+      "finished_at": "2026-12-02T16:45:47.024987095Z",
+      "duration_ms": 179960
+    },
+    {
+      "request_id": "eafbc30a-a645-4fd0-bf48-b577cc0153c8",
+      "source": "orchestrator",
+      "target": "pay-service",
+      "state": "failed",
+      "reason": "runtime",
+      "started_at": "2026-12-02T16:46:13.142646373Z",
+      "finished_at": "2026-12-02T16:50:01.881211189Z",
+      "duration_ms": 228738
+    },
+    {
+      "request_id": "c6e84f48-29eb-42ed-96b8-767f0d1e5e59",
+      "source": "orchestrator",
+      "target": "identity-service",
+      "state": "succeeded",
+      "started_at": "2026-12-02T16:49:07.315746132Z",
+      "finished_at": "2026-12-02T16:49:26.776647652Z",
+      "duration_ms": 19460
+    }
+  ],
+  "socket": [
+    "NConnections=0",
+    "NAccepted=4"
+  ]
+}
