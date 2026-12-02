@@ -12,7 +12,7 @@
 
 ## 当前实施约定（2026-10-03）
 
-- **2026-12-02 Step 2 探测与 status 修正**　当前只读沙箱启动失败，`openagentx ask` 待验。以 v6 基线仅更新正式 CLI 的离线 Worker 恢复提示，CLI 为 `231ea0fd…`，daemon 和五个在运行 Worker 为 Step 1 工件 `ba9f0b6f…`。[实测与交付](docs/reports/validation/2026-12-02-step2-ask/DELIVERY.md)
+- **2026-12-02 Step 2 已上线**　正式 v6 CLI `3c0501a6…` 提供 `openagentx ask`。Ubuntu 专用 bwrap 策略已加载，离线 Quote 的双并发源码问答、隔离忙碌 Worker 与 OS 写拒均已核验。daemon 和五个在运行 Worker 继续运行 Step 1 工件 `ba9f0b6f…`。六个 thread、现场八个受管 pane 及业务账本逐项一致。[本批交付](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md) · [前次探测与 status 修正](docs/reports/validation/2026-12-02-step2-ask/DELIVERY.md)
 
 - **2026-12-01 Step 1 已上线**　同 UID 私有 UDS 免登录。远程会话 336h、剩余不足 288h 时前台续期。正式库 schema v6，CLI、daemon 与五个在运行 Worker 均为 `ba9f0b6f…`，原 thread/pane 已核对。Pay 与 Rhythm 的 managed 绑定已换发至 generation 4。[上线、验收与可复现构建](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md)
 

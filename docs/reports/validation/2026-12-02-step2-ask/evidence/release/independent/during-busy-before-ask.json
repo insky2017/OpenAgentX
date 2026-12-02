@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-02T15:35:09.898153+00:00",
+  "panes": [
+    {
+      "session": "OAX",
+      "window": "@0",
+      "name": "terminal-e2e-70860b",
+      "pane": "%0",
+      "index": "0",
+      "pid": "3368276",
+      "dead": "0",
+      "title": "workspace"
+    }
+  ],
+  "options": {
+    "@0": "@oax_state running\n@oax_window-status-current-format_suffix \"#{?#{==:#{@oax_state},running},#('/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/v6-openagentx' tmux-spinner),}\"\n@oax_window-status-format_suffix \"#{?#{==:#{@oax_state},running},#('/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/v6-openagentx' tmux-spinner),}\"\n@openagentx_agent_id terminal-e2e-70860b\n@openagentx_managed 1\nallow-rename off\nautomatic-rename off\npane-base-index 0\npane-border-format \"OAX · terminal-e2e-70860b · Codex 原生终端\"\npane-border-status top\nremain-on-exit on\nwindow-status-current-format \"#I:#W#{?window_flags,#{window_flags}, }#{?#{==:#{@oax_state},running},#('/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/v6-openagentx' tmux-spinner),}\"\nwindow-status-format \"#I:#W#{?window_flags,#{window_flags}, }#{?#{==:#{@oax_state},running},#('/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/v6-openagentx' tmux-spinner),}\""
+  },
+  "engine": {
+    "endpoint": "unix:///tmp/oax-codex-1011801698/server.sock",
+    "thread_id": "01a23765-29c2-7101-8cea-45d0ff0adfff",
+    "turn_id": "01a23765-2be6-7cd2-ae37-5e3f3a52d258",
+    "task_id": "task-c5127095-a517-40c3-ba07-33d1f1d109cc",
+    "run_id": "run-7d54d155-06a8-47fe-a669-c63ef5e3f615",
+    "state": "running",
+    "pid": 3362323,
+    "updated_at": "2026-12-02T15:35:08.457119469Z"
+  },
+  "processes": [
+    {
+      "label": "daemon",
+      "pid": 3360570,
+      "starttime": "544359454"
+    },
+    {
+      "label": "worker",
+      "pid": 3362205,
+      "starttime": "544360500"
+    }
+  ],
+  "active_window": "@0"
+}

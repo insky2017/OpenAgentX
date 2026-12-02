@@ -1,0 +1,75 @@
+{
+  "cli_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "source_path": "stock_quote_service/kline_utils.py",
+  "source_sha256": "d84d16c08538c0a3eae7224cf92ba1d6a5c6ab508616cd3d7ea516b08d72fcbe",
+  "same_offline_target": "quote-service",
+  "requests": [
+    {
+      "input": "@file",
+      "started_at": "2026-12-02T15:45:40.629601+00:00",
+      "finished_at": "2026-12-02T15:46:03.197213+00:00",
+      "exit": 0,
+      "stdout_bytes": 198,
+      "stderr_bytes": 0,
+      "expected_from_source": {
+        "period": "2h",
+        "group_by": "trade_day",
+        "stride": 2
+      },
+      "request_id": "2a029a20-bdf1-4f51-9cc4-45450a88af60",
+      "target": "quote-service",
+      "returned": {
+        "period": "2h",
+        "group_by": "trade_day",
+        "stride": 2,
+        "file": "stock_quote_service/kline_utils.py"
+      },
+      "states": [
+        "accepted",
+        "running",
+        "succeeded"
+      ],
+      "source_agent": "oneaxe-voice",
+      "runtime": "codex",
+      "duration_ms": 22487,
+      "pass": true,
+      "model_interval": [
+        "2026-12-02T15:45:40.698826233Z",
+        "2026-12-02T15:46:03.18624245Z"
+      ]
+    },
+    {
+      "input": "stdin",
+      "started_at": "2026-12-02T15:45:40.630435+00:00",
+      "finished_at": "2026-12-02T15:46:00.117283+00:00",
+      "exit": 0,
+      "stdout_bytes": 109,
+      "stderr_bytes": 0,
+      "expected_from_source": {
+        "fallback": 0.0
+      },
+      "request_id": "d6c993b6-5da6-403d-be31-ade992936e0f",
+      "target": "quote-service",
+      "returned": {
+        "fallback": 0.0
+      },
+      "states": [
+        "accepted",
+        "running",
+        "succeeded"
+      ],
+      "source_agent": "oneaxe-voice",
+      "runtime": "codex",
+      "duration_ms": 19408,
+      "pass": true,
+      "model_interval": [
+        "2026-12-02T15:45:40.698550687Z",
+        "2026-12-02T15:46:00.106881063Z"
+      ]
+    }
+  ],
+  "distinct_audits": true,
+  "overlapping_intervals": true,
+  "pass": true,
+  "acceptance_note": "Initial comparison required exactly three answer keys. The model additionally cited the correct source file. Verified all fields and the citation against that file on the same captured output."
+}

@@ -1,0 +1,13 @@
+{
+  "method": "skills/list",
+  "new_model_turns": 0,
+  "name": "oax-ask",
+  "entries": [
+    {
+      "scope": "oneaxe-voice",
+      "enabled": true,
+      "path_matches_source": true
+    }
+  ],
+  "skill_sha256": "cedb8c9a3960da0f8b7946ab2f3d5ef77ac60ec5c63ee8a62632de4bb491463b"
+}

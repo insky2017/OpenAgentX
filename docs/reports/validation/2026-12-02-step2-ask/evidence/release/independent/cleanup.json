@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-02T15:39:20.141281+00:00",
+  "processes": [
+    {
+      "label": "worker",
+      "pid": 3362205,
+      "stopped": true
+    },
+    {
+      "label": "daemon",
+      "pid": 3360570,
+      "stopped": true
+    }
+  ],
+  "owned_tmux_server": "oax-terminal-6b2e86b89ea1",
+  "evidence_preserved": true,
+  "production_touched": false
+}

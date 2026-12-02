@@ -1,0 +1,36 @@
+=== RUN   TestIndependentProtocolChild
+--- PASS: TestIndependentProtocolChild (0.00s)
+=== RUN   TestIndependentAbnormalOutputProcess
+=== RUN   TestIndependentAbnormalOutputProcess/empty
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/malformed_json
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/missing_terminal
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/failed_turn
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/answer_mismatch
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/empty_answer
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/trailing_event
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/stderr_only_no_stdout
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/unexpected_event
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+=== RUN   TestIndependentAbnormalOutputProcess/sandbox_failure
+    acceptance_protocol_test.go:14: protocol subprocess exit=1 stdout_bytes=0
+--- PASS: TestIndependentAbnormalOutputProcess (0.06s)
+    --- PASS: TestIndependentAbnormalOutputProcess/empty (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/malformed_json (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/missing_terminal (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/failed_turn (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/answer_mismatch (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/empty_answer (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/trailing_event (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/stderr_only_no_stdout (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/unexpected_event (0.01s)
+    --- PASS: TestIndependentAbnormalOutputProcess/sandbox_failure (0.01s)
+PASS
+ok  	openagentx/internal/runtime/codexask	0.067s

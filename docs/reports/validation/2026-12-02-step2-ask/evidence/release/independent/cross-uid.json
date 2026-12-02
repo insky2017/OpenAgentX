@@ -1,0 +1,94 @@
+{
+  "scope": "real candidate CLI and daemon in isolated Docker, UID 1000 owner and UID 1001 caller; no model",
+  "binary_sha256": "d429e7f64d69b78b9f689c48c01effbedf5831d04db4296111d8f0097b74c301",
+  "cases": [
+    {
+      "case": "different_uid_private_socket",
+      "argv": [
+        "docker",
+        "exec",
+        "--user",
+        "1001:1001",
+        "-e",
+        "HOME=/tmp/owner",
+        "-e",
+        "OPENAGENTX_HOME=/tmp/owner",
+        "-e",
+        "OPENAGENTX_SOCKET_PATH=/tmp/oax.sock",
+        "oax-ask-uid-3dd95d3745",
+        "/candidate",
+        "ask",
+        "no-agent",
+        "hello",
+        "--socket",
+        "/tmp/oax.sock"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "ask: Get \"http://unix/api/auth/v1/cli/installation\": dial unix /tmp/oax.sock: connect: permission denied\n"
+    },
+    {
+      "case": "different_uid_reachable_socket_peer_rejected",
+      "argv": [
+        "docker",
+        "exec",
+        "--user",
+        "1001:1001",
+        "-e",
+        "HOME=/tmp/owner",
+        "-e",
+        "OPENAGENTX_HOME=/tmp/owner",
+        "-e",
+        "OPENAGENTX_SOCKET_PATH=/tmp/oax.sock",
+        "oax-ask-uid-3dd95d3745",
+        "/candidate",
+        "ask",
+        "no-agent",
+        "hello",
+        "--socket",
+        "/tmp/oax.sock"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "ask: Console API status 401 (CLI_UNAUTHENTICATED): CLI authentication required\n"
+    }
+  ],
+  "init": {
+    "exit_code": 0,
+    "password_prompts_answered": 2
+  },
+  "same_uid_status": {
+    "argv": [
+      "docker",
+      "exec",
+      "--user",
+      "1000:1000",
+      "-e",
+      "HOME=/tmp/owner",
+      "-e",
+      "OPENAGENTX_HOME=/tmp/owner",
+      "-e",
+      "OPENAGENTX_SOCKET_PATH=/tmp/oax.sock",
+      "oax-ask-uid-3dd95d3745",
+      "/candidate",
+      "status",
+      "--socket",
+      "/tmp/oax.sock"
+    ],
+    "exit": 0,
+    "stdout": "本机用户服务 openagentx.service  未知（无法读取服务状态）\n控制面 socket  \"/tmp/oax.sock\"  已连接\nCLI 身份  本机 owner（同 UID）\nWorker  登记 Agent 0 个  在线 0  启动中 0  降级 0  排空中 0  离线 0\n",
+    "stderr": ""
+  },
+  "status": "PASS",
+  "cleanup": {
+    "argv": [
+      "docker",
+      "rm",
+      "-f",
+      "oax-ask-uid-3dd95d3745"
+    ],
+    "exit": 0,
+    "stdout": "oax-ask-uid-3dd95d3745\n",
+    "stderr": ""
+  }
+}

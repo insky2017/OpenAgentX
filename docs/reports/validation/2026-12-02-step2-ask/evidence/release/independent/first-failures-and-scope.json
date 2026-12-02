@@ -1,0 +1,15 @@
+{
+  "status": "FAILED_THEN_FIXED",
+  "initial_candidate_sha256": "d429e7f64d69b78b9f689c48c01effbedf5831d04db4296111d8f0097b74c301",
+  "final_candidate_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "failure": "Codex startup warnings were encoded as error items before turn.started; strict parser correctly withheld output.",
+  "fix": "Remove deprecated multi_agent feature config; [agents].enabled=false and suppress_unstable_features_warning=true. Parser failure handling unchanged.",
+  "first_cli_evidence_sha256": "b9bf7727acb36dd8683b695e480cf6445cb315421c4092a84c815d28b7dcb64c",
+  "real_event_stream_sha256": "2fd86dea770879e60cbd3762ec89507d9d1fd010498c7abecd3d391a9a34fcd1",
+  "other_harness_failures": [
+    "Initial v6 binary staging omitted ask entrypoint; Docker first daemon startup failed; captured separately.",
+    "First busy observer expected busy; actual state running. Same original Task continued without cancellation or replay.",
+    "Go overlay synthetic filename unsupported by vet; protocol tests passed with vet disabled."
+  ],
+  "thread_boundary": "On each observed Task dispatch the fixture Worker selected a new task thread before ask began. The current running thread and its actual writer FLOCK stayed unchanged across ask and completion. No claim that initialization or successive Tasks share a thread."
+}

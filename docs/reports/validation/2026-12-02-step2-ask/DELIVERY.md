@@ -1,6 +1,8 @@
 # Step 2 沙箱探测与本机 status 修正
 
-## 同步询问暂缓上线
+后续已完成沙箱修复和同步询问上线。本文保留首次失败及当时的安装记录。[正式 v6 CLI、独立验收与部署](RELEASE.md)
+
+## 首次探测
 
 Codex 0.172.0 在隔离夹具中完成了一次真实模型调用。ROLE 标识正确，进程退出 0，最后答复有 553 字节。模型没有读到仓库里预先放置的值。无模型探针随后确认，`bwrap` 在启动 `cat` 前就因 `Failed RTM_NEWADDR: Operation not permitted` 退出。同一秒，内核记录 AppArmor 的 `unprivileged_userns` profile 拒绝 `bwrap` 的 `net_admin`。最初使用旧版参数的无模型探针另以 2 退出，改用本机要求的 named profile 后复现了启动故障。[真实调用](evidence/exec-contract.json) · [只读探针](evidence/bubblewrap.json) · [用户服务探针](evidence/service-sandbox-read.json) · [内核记录](evidence/apparmor.json)
 

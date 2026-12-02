@@ -1,0 +1,11 @@
+{
+  "scope": "protocol-parser subprocess fixtures, not actual CLI/runtime E2E",
+  "count": 10,
+  "exit_code": 1,
+  "stdout_bytes": 0,
+  "log": "protocol-test-vet-disabled.log",
+  "source_sha256": "56e24ca823be679f7115bd7aa1e1877ed55a94735dfd274c497911b47e3b1c76",
+  "overlay_test_sha256": "5de8a638f443106bb3d018bbe0e0ac9efba6505fa34c8381707c7b179467235b",
+  "status": "PASS",
+  "first_failure": "Go vet could not open synthetic overlay filename; unchanged tests passed with -vet=off"
+}

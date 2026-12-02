@@ -1,0 +1,29 @@
+{
+  "sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "cases": [
+    {
+      "case": "unknown-target",
+      "exit": 1,
+      "stdout_bytes": 0,
+      "stderr": "ask: target is not in authenticated Agent list"
+    },
+    {
+      "case": "explicit-credentials",
+      "exit": 2,
+      "stdout_bytes": 0,
+      "stderr": "ask: ask requires local_peer owner; explicit or environment credentials cannot fall back to owner"
+    },
+    {
+      "case": "empty-stdin",
+      "exit": 1,
+      "stdout_bytes": 0,
+      "stderr": "ask: question must contain non-empty UTF-8 text within 64 KiB without NUL"
+    },
+    {
+      "case": "invalid-duration",
+      "exit": 2,
+      "stdout_bytes": 0,
+      "stderr": "ask: --timeout 必须是正时长"
+    }
+  ]
+}

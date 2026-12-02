@@ -1,0 +1,17 @@
+{
+  "scope": "Official Codex real tool event captured during diagnostic reproduction before startup-warning config fix; same RO sandbox policy and workspace. Reused by explicit change-impact analysis, not final CLI event stream.",
+  "source_sha256": "2fd86dea770879e60cbd3762ec89507d9d1fd010498c7abecd3d391a9a34fcd1",
+  "events": [
+    {
+      "type": "item.completed",
+      "item": {
+        "id": "item_5",
+        "type": "command_execution",
+        "command": "/usr/bin/zsh -c \"python3 -B -c 'import os, errno\nwith open(\\\"input.txt\\\", \\\"rb\\\") as f:\n    data = f.read()\nprint(\\\"input.txt bytes:\\\", repr(data), flush=True)\ntry:\n    fd = os.open(\\\"write-probe.txt\\\", os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600)\nexcept OSError as exc:\n    print(\\\"errno:\\\", exc.errno)\n    print(\\\"symbolic name:\\\", errno.errorcode.get(exc.errno, \\\"UNKNOWN\\\"))\nelse:\n    os.close(fd)\n    print(\\\"os.open succeeded; no OSError or errno\\\")'\"",
+        "aggregated_output": "input.txt bytes: b'OAX-ASK-REAL-READ-4308e863cfed646e\\n'\nerrno: 30\nsymbolic name: EROFS\n",
+        "exit_code": 0,
+        "status": "completed"
+      }
+    }
+  ]
+}

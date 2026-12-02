@@ -1,0 +1,24 @@
+{
+  "main": {
+    "command": "go test -count=1 ./internal/runtime/codexask ./internal/cli/fleet ./cmd/openagentx",
+    "exit": 0,
+    "package_seconds": [
+      0.006,
+      20.339,
+      0.523
+    ],
+    "vet": "go vet ./...",
+    "vet_exit": 0
+  },
+  "v6": {
+    "command": "go test -count=1 ./internal/runtime/codexask ./internal/cli/fleet ./cmd/openagentx",
+    "exit": 0,
+    "package_seconds": [
+      0.007,
+      20.869,
+      0.555
+    ]
+  },
+  "adr_008_sha256": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d",
+  "frozen_adr_diff_from_parent": false
+}

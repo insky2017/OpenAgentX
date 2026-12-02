@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-12-02T15:40:21.325426+00:00",
+  "processes": [
+    {
+      "pid": 3360570,
+      "state_after_cleanup": "absent"
+    },
+    {
+      "pid": 3362205,
+      "state_after_cleanup": "absent"
+    },
+    {
+      "pid": 3362323,
+      "state_after_cleanup": "absent"
+    },
+    {
+      "pid": 3368276,
+      "state_after_cleanup": "absent"
+    }
+  ],
+  "scope": "only fixture-owned daemon Worker app-server and pane PIDs; no production services touched"
+}

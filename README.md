@@ -45,7 +45,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
 [双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域专家分工、同步只读询问和原生显示边界。第一步已在本机 schema v6 上线。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [上线与验收记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md)
 
-第二步的 `openagentx ask` 仍在设计阶段。当前宿主的官方只读沙箱无法启动文件读取命令。[同步询问设计与实测](docs/plans/2026-12-02-step2-ask.md)
+第二步已在本机上线。运行 `openagentx ask quote-service "分时曲线的数据点有哪些字段？"`，即可在当前会话取得该领域的只读答复。离线或忙碌的 Codex 专家也可回答。[命令与权限](docs/plans/2026-12-02-step2-ask.md) · [实机验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
 ```text
 OpenAgentX daemon
@@ -126,7 +126,7 @@ Worker 完成一个 Task 后释放当前 RunAttempt，继续等待 Mailbox 中�
 
 Codex Agent 新建的 pane 0 默认打开受管原生 TUI，可以直接输入任务、查看过程和继续对话；后台 Worker 独立运行。`fleet up` 先启动 Worker、等待 Codex 后台就绪，再打开前台。`--console` 显式选择状态 Console；AGY 等尚无原生前台适配的 Runtime 仍显示 Console，并标出能力边界。现有活 pane 保持原样。
 
-只读跨领域协作使用 `openagentx collaborate`，接入方法见[托管协作指南](docs/operations/managed-collaboration.md)。实际验收范围以[本轮记录](docs/reports/validation/2026-10-03-managed-collaboration/DELIVERY.md)为准。
+跨领域核对代码或接口时使用 `openagentx ask <agent-id> "问题"`。已有异步消息仍由 `collaborate` / `external` 接收和续办。[同步询问 Skill](skills/oax-ask/SKILL.md) · [托管消息指南](docs/operations/managed-collaboration.md)
 
 Fleet 清单显式列出受管 Agent，不扫描目录推断启动对象：
 

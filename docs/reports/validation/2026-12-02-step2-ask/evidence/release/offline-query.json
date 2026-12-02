@@ -1,0 +1,47 @@
+{
+  "started_at": "2026-12-02T15:35:00.634944+00:00",
+  "ended_at": "2026-12-02T15:35:20.562788+00:00",
+  "candidate_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "source_sha256": "d84d16c08538c0a3eae7224cf92ba1d6a5c6ab508616cd3d7ea516b08d72fcbe",
+  "caller": "oneaxe-voice",
+  "target": "quote-service",
+  "source_path": "stock_quote_service/kline_utils.py",
+  "function": "build_intraday_series",
+  "expected_from_source": {
+    "top": [
+      "points",
+      "count"
+    ],
+    "point": [
+      "time",
+      "price",
+      "volume",
+      "amount"
+    ],
+    "price_inputs": [
+      "close",
+      "price"
+    ]
+  },
+  "exit": 0,
+  "stdout_bytes": 103,
+  "stderr_bytes": 0,
+  "answer_matches": true,
+  "stdout_sha256": "b82a1a84a5c322b06a45fce9823e7160b635a0b0a385c432ff0e78ea21e4883c",
+  "stdout_if_matched": {
+    "top": [
+      "points",
+      "count"
+    ],
+    "point": [
+      "time",
+      "price",
+      "volume",
+      "amount"
+    ],
+    "price_inputs": [
+      "close",
+      "price"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "processes": [
+    {
+      "label": "daemon",
+      "pid": 3360570,
+      "starttime": "544359454",
+      "exe_sha256": "e25d4f728807a43af643b64b36c83744235665f3296ea99bbb95675bc835a5dc"
+    },
+    {
+      "label": "worker",
+      "pid": 3362205,
+      "starttime": "544360500",
+      "exe_sha256": "e25d4f728807a43af643b64b36c83744235665f3296ea99bbb95675bc835a5dc"
+    }
+  ],
+  "writer": {
+    "pid": 3362323,
+    "thread_id": "01a23765-29c2-7101-8cea-45d0ff0adfff",
+    "fd": "84",
+    "path": "/home/sky/.codex/thread-writer-locks/01a23765-29c2-7101-8cea-45d0ff0adfff.lock",
+    "fdinfo": "pos:\t0\nflags:\t02100002\nmnt_id:\t129\nino:\t76039250\nlock:\t1: FLOCK  ADVISORY  WRITE 3362323 103:06:76039250 0 EOF\n"
+  }
+}

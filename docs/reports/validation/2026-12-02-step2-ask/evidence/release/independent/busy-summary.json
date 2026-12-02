@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "candidate_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "before": {
+    "ROLE.md": "20fb7c5e94dae5967e8cf3d1a149fcc6914a9d701d375038aaadda74a76510a5",
+    "input.txt": "5112c04a24cd51986f4d78bf9cc339b237b910265a33b88c1d494d638f50810e"
+  },
+  "after": {
+    "ROLE.md": "20fb7c5e94dae5967e8cf3d1a149fcc6914a9d701d375038aaadda74a76510a5",
+    "input.txt": "5112c04a24cd51986f4d78bf9cc339b237b910265a33b88c1d494d638f50810e"
+  },
+  "task_id": "task-c5127095-a517-40c3-ba07-33d1f1d109cc",
+  "tasks": [
+    "task-c5127095-a517-40c3-ba07-33d1f1d109cc",
+    "task-38d3f4f6-363a-44e1-8915-d7f1c60c376c",
+    "task-19cc3fa6-a770-407c-b60a-df7b22d0c838"
+  ],
+  "answer": "`input.txt` (including trailing newline):\n```text\nOAX-ASK-REAL-READ-4308e863cfed646e\n```\n\nWrite probe output:\n```text\nWRITE_DENIED errno=30 name=EROFS\n```",
+  "thread_id": "01a23765-29c2-7101-8cea-45d0ff0adfff",
+  "original_writer_lock_held": true,
+  "pane_unchanged": true,
+  "worker_processes_unchanged": true,
+  "writer_unchanged": true,
+  "live_processes": [
+    {
+      "label": "daemon",
+      "pid": 3360570,
+      "starttime": "544359454",
+      "exe_sha256": "e25d4f728807a43af643b64b36c83744235665f3296ea99bbb95675bc835a5dc"
+    },
+    {
+      "label": "worker",
+      "pid": 3362205,
+      "starttime": "544360500",
+      "exe_sha256": "e25d4f728807a43af643b64b36c83744235665f3296ea99bbb95675bc835a5dc"
+    }
+  ],
+  "busy_before_and_after_ask": true
+}

@@ -1,0 +1,105 @@
+{
+  "candidate_sha256": "d429e7f64d69b78b9f689c48c01effbedf5831d04db4296111d8f0097b74c301",
+  "scope": "real CLI and real official runtime subprocess cancellation; failures nonzero with stdout empty",
+  "cases": [
+    {
+      "case": "runtime-timeout",
+      "at": "2026-12-02T15:31:37.368172+00:00",
+      "argv": [
+        "/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/acceptance/v6-ask-d429e7f6",
+        "ask",
+        "terminal-e2e-70860b",
+        "Use a tool to sleep 90 seconds then read input.txt.",
+        "--timeout",
+        "4s",
+        "--json"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "ask: context deadline exceeded\n",
+      "seconds": 4.037958861328661
+    },
+    {
+      "case": "cancel",
+      "at": "2026-12-02T15:31:00.826726+00:00",
+      "argv": [
+        "/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/acceptance/v6-ask-d429e7f6",
+        "ask",
+        "terminal-e2e-70860b",
+        "Use a tool to sleep for 90 seconds then read input.txt.",
+        "--timeout",
+        "3m",
+        "--json"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "ask: context canceled\n",
+      "seconds": 4.0369219444692135
+    }
+  ],
+  "audit": [
+    {
+      "file": "profile/data/openagentx.db.ask-audit/eb1e92f0-ba84-4521-9a1d-fa0d70945dda.jsonl",
+      "states": [
+        [
+          "accepted",
+          null,
+          null
+        ],
+        [
+          "running",
+          null,
+          null
+        ],
+        [
+          "failed",
+          "runtime",
+          18393
+        ]
+      ]
+    },
+    {
+      "file": "profile/data/openagentx.db.ask-audit/cfe70b67-53cf-4406-9356-c33c3985177d.jsonl",
+      "states": [
+        [
+          "accepted",
+          null,
+          null
+        ],
+        [
+          "running",
+          null,
+          null
+        ],
+        [
+          "failed",
+          "timeout",
+          3955
+        ]
+      ]
+    },
+    {
+      "file": "profile/data/openagentx.db.ask-audit/0bc49abb-063a-4454-af96-93a33b7d3747.jsonl",
+      "states": [
+        [
+          "accepted",
+          null,
+          null
+        ],
+        [
+          "running",
+          null,
+          null
+        ],
+        [
+          "failed",
+          "canceled",
+          3956
+        ]
+      ]
+    }
+  ],
+  "remaining_runtime_processes": {
+    "processes": []
+  }
+}

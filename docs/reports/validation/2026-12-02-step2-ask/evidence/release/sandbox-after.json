@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-02T23:09:48.061411+08:00",
+  "finished": "2026-12-02T23:09:48.232703+08:00",
+  "codex": "codex-cli 0.173.0",
+  "codex_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
+  "model_calls": 0,
+  "auth_supplied": false,
+  "child_network": false,
+  "probe": "known random file and owner-writable scratch marker",
+  "exit": 0,
+  "stdout_bytes": 178,
+  "exact_read": true,
+  "write_attempted": true,
+  "write_errno": 30,
+  "child_profile": "bwrap//&unpriv_bwrap (enforce)",
+  "child_effective_caps_zero": true,
+  "marker_before_sha256": "59ca23650dce19d37b2728611bac96906f95e5ea0a9ab6b6f69a1b7d96ff7b2d",
+  "marker_after_sha256": "59ca23650dce19d37b2728611bac96906f95e5ea0a9ab6b6f69a1b7d96ff7b2d",
+  "diagnostic": [],
+  "pass": true
+}

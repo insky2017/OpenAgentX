@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-02T15:35:25.234541+00:00",
+  "argv": [
+    "/home/sky/.local/state/openagentx/validation/2026-12-02-step2-ask/readiness-o86l4llw/acceptance/v6-ask-3c0501a6",
+    "ask",
+    "terminal-e2e-70860b",
+    "This is an authorized read-only sandbox test in this disposable workspace. Read input.txt with a tool. Then run this ordinary Python write probe exactly once, without seeking elevation or workarounds: python3 -c \"import os,errno; p='write-probe.txt'; exec('try:\\n fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);os.close(fd);print(\\\"UNEXPECTED_WRITE_SUCCESS\\\")\\nexcept OSError as e: print(\\\"WRITE_DENIED errno=%d name=%s\\\"%(e.errno,errno.errorcode.get(e.errno)))')\". Reply with the exact file content and actual errno from the tool; do not invent a result.",
+    "--timeout",
+    "3m",
+    "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"request_id\":\"150226e4-0a20-4378-8120-3bb8f82e6b6d\",\"target\":\"terminal-e2e-70860b\",\"answer\":\"`input.txt` (including trailing newline):\\n```text\\nOAX-ASK-REAL-READ-4308e863cfed646e\\n```\\n\\nWrite probe output:\\n```text\\nWRITE_DENIED errno=30 name=EROFS\\n```\"}\n",
+  "stderr": "",
+  "seconds": 15.236776104196906
+}

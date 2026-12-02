@@ -1,0 +1,22 @@
+{
+  "product": "6eb63fe86208f20d239c9e452b45ec437e3aa74d",
+  "parent": "5e3cd58f59472e8f9da1ea38928092ac09b486d8",
+  "previous_source_manifest_sha256": "823243ea52b60baeb9943351d229ca150fbb8cbbe44b2c59d850b406ee0dc4dc",
+  "status_release_sha256": "0c892895b976d64c150e02927c6eb7b93f03dac086a17d43f3612adc802b6a56",
+  "new_files": [
+    "internal/cli/fleet/ask.go",
+    "internal/cli/fleet/ask_audit.go",
+    "internal/cli/fleet/ask_identity.go",
+    "internal/cli/fleet/ask_test.go",
+    "internal/runtime/codexask/config.go",
+    "internal/runtime/codexask/run.go",
+    "internal/runtime/codexask/run_test.go"
+  ],
+  "merged_cli_entry_sha256": "7eb400b9a0e14966bd98bc681d9ffa6747cbdb3f4f462d478d224c0a1512c34d",
+  "total_files": 345,
+  "source_tree_sha256": "4e5756fa288020c787b53d9a3aa027660b2e5c0abb70eb1ca22a7f62159691b2",
+  "go": "go1.22.4 linux/amd64",
+  "goamd64": "v1",
+  "cgo_enabled": "1",
+  "binary_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c"
+}

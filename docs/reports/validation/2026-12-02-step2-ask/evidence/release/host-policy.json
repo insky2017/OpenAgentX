@@ -1,0 +1,18 @@
+{
+  "source": "https://gitlab.com/apparmor/apparmor/-/raw/v4.1.0/profiles/apparmor/profiles/extras/bwrap-userns-restrict",
+  "sha256": "634d3d3427c483f123cb5ed53b71ea13040187e07d9f67ca74421d42a6170f0e",
+  "bytes": 3028,
+  "parser_exit": 0,
+  "diagnostic": "",
+  "installed_path": "/etc/apparmor.d/bwrap",
+  "installed_sha256": "634d3d3427c483f123cb5ed53b71ea13040187e07d9f67ca74421d42a6170f0e",
+  "owner_uid": 0,
+  "owner_gid": 0,
+  "mode": "0o644",
+  "userns_restriction": 1,
+  "loaded_profiles": [
+    "bwrap (enforce)",
+    "unpriv_bwrap (enforce)"
+  ],
+  "offline_parse_loaded_kernel_policy": false
+}
