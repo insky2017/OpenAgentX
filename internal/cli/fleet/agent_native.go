@@ -12,10 +12,9 @@ import (
 	"path/filepath"
 )
 
-// NativeOpenRequest carries only local references. A bridge must route writes
-// through the authoritative Task/Run admission path and arbitrate one writer.
+// NativeOpenRequest identifies the local Worker and its interactive view.
 type NativeOpenRequest struct {
-	LocalPeer                                  bool
+	LocalPeer, LegacyBridge                    bool
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
@@ -26,7 +25,7 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 		return fmt.Errorf("--native requires an interactive TTY")
 	}
 	if deps.OpenNative == nil {
-		return fmt.Errorf("受管原生终端桥接尚未就绪；未启动裸 CLI。可运行 openagentx agent open %s --console 查看受管状态", o.id)
+		return fmt.Errorf("受管原生终端尚未就绪。可运行 openagentx agent open %s --console 查看受管状态", o.id)
 	}
 	if os.Getenv("TMUX") != "" {
 		pane := os.Getenv("TMUX_PANE")
@@ -54,5 +53,5 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 			}
 		}
 	}
-	return deps.OpenNative(ctx, NativeOpenRequest{LocalPeer: o.paths.localPeer, AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
+	return deps.OpenNative(ctx, NativeOpenRequest{LocalPeer: o.paths.localPeer, LegacyBridge: o.legacyBridge, AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
 }

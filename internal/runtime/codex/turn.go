@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -24,25 +22,27 @@ type pendingApproval struct {
 	ExpiresAt time.Time
 }
 type turnHandle struct {
-	adapter      *Adapter
-	client       *RPCClient
-	ctx          context.Context
-	cancel       context.CancelFunc
-	threadID     string
-	turnID       string
-	sink         openruntime.EventSink
-	events       <-chan RPCMessage
-	unsubscribe  func()
-	done         chan struct{}
-	mu           sync.Mutex
-	pending      map[string]pendingApproval
-	result       openruntime.TurnResult
-	err          error
-	initialError error
-	cancelSignal chan struct{}
-	cancelOnce   sync.Once
-	processes    *processTracker
-	commands     map[string]providerItem
+	frozen                  frozenSettings
+	clientMessageID, prompt string
+	adapter                 *Adapter
+	client                  *RPCClient
+	ctx                     context.Context
+	cancel                  context.CancelFunc
+	threadID                string
+	turnID                  string
+	sink                    openruntime.EventSink
+	events                  <-chan RPCMessage
+	unsubscribe             func()
+	done                    chan struct{}
+	mu                      sync.Mutex
+	pending                 map[string]pendingApproval
+	result                  openruntime.TurnResult
+	err                     error
+	initialError            error
+	cancelSignal            chan struct{}
+	cancelOnce              sync.Once
+	processes               *processTracker
+	commands                map[string]providerItem
 }
 
 func (h *turnHandle) collect() {
@@ -53,6 +53,9 @@ func (h *turnHandle) collect() {
 	deadlineReason := ""
 	finalByID := map[string]string{}
 	toolSeen := false
+	verifiedInput := false
+	started := false
+	var dispatchSettingsErr error
 	pendingOtherTools := map[string]string{}
 	var finalOrder []string
 	emitted := 0
@@ -84,6 +87,7 @@ func (h *turnHandle) collect() {
 			if result.Status == openruntime.TurnResultUncertain {
 				h.adapter.state.State = "uncertain"
 				h.adapter.unresolved = true
+				h.adapter.captureRecoveryChildren(h.processes)
 			}
 			_ = h.adapter.writeStateLocked()
 		}
@@ -116,12 +120,8 @@ func (h *turnHandle) collect() {
 			stopDeadline = stopTimer.C
 		case <-stopDeadline:
 			streamErr = errors.Join(streamErr, errors.New("Codex cancellation terminal event missing"))
-			// Only our owned process may be stopped. A remote host is never killed.
-			h.adapter.mu.Lock()
-			if h.adapter.config.Endpoint == "" {
-				h.adapter.stopLocked()
-			}
-			h.adapter.mu.Unlock()
+			// The app-server also hosts native clients. A missing acknowledgement
+			// cannot authorize stopping the entire host or its process tree.
 			return
 		case message, ok := <-h.events:
 			if !ok {
@@ -145,6 +145,18 @@ func (h *turnHandle) collect() {
 			if p.ThreadID != h.threadID {
 				continue
 			}
+			if message.Method == "thread/settings/updated" && !started {
+				var settings struct {
+					Settings nativeSettings `json:"threadSettings"`
+				}
+				if err := json.Unmarshal(message.Params, &settings); err == nil {
+					dispatchSettingsErr = h.frozen.compatible(settings.Settings)
+					if !h.frozen.matchesModel(settings.Settings) {
+						dispatchSettingsErr = errors.New("Codex model changed during queued dispatch")
+					}
+				}
+				continue
+			}
 			id := p.TurnID
 			if id == "" {
 				id = p.Turn.ID
@@ -153,12 +165,22 @@ func (h *turnHandle) collect() {
 				continue
 			}
 			if len(message.ID) > 0 {
+				if id != h.turnID {
+					continue
+				}
 				if err := h.serverRequest(message); err != nil {
 					streamErr = errors.Join(streamErr, err)
 				}
 				continue
 			}
 			switch message.Method {
+			case "turn/started":
+				if p.Turn.ID == h.turnID {
+					started = true
+					if dispatchSettingsErr != nil {
+						streamErr = errors.Join(streamErr, dispatchSettingsErr)
+					}
+				}
 			case "item/started":
 				if p.Item.Type == "fileChange" || p.Item.Type == "mcpToolCall" || p.Item.Type == "dynamicToolCall" {
 					pendingOtherTools[p.Item.ID] = p.Item.Type
@@ -178,6 +200,13 @@ func (h *turnHandle) collect() {
 				if p.TurnID != h.turnID || p.Item.ID == "" {
 					streamErr = errors.Join(streamErr, errors.New("Codex completed item omitted exact turn or item identity"))
 					continue
+				}
+				if p.Item.Type == "userMessage" && p.Item.ClientID == h.clientMessageID {
+					if len(p.Item.Content) == 1 && p.Item.Content[0].Type == "text" && p.Item.Content[0].Text == h.prompt {
+						verifiedInput = true
+					} else {
+						streamErr = errors.Join(streamErr, errors.New("Codex executed input differs from the accepted queue submission"))
+					}
 				}
 				delete(pendingOtherTools, p.Item.ID)
 				if p.Item.Type == "commandExecution" {
@@ -220,6 +249,9 @@ func (h *turnHandle) collect() {
 				result.Result = strings.Join(parts, "\n\n")
 				switch p.Turn.Status {
 				case "completed":
+					if !verifiedInput {
+						streamErr = errors.Join(streamErr, errors.New("Codex completed without the submitted Run input in its turn"))
+					}
 					if len(p.Turn.Error) > 0 && string(p.Turn.Error) != "null" {
 						streamErr = errors.Join(streamErr, errors.New("Codex successful terminal contained an error"))
 					}
@@ -235,18 +267,6 @@ func (h *turnHandle) collect() {
 					stopErr := h.terminateToolProcesses()
 					if stopErr == nil {
 						result.Status = openruntime.TurnResultCanceled
-					} else if h.processes != nil {
-						refs, err := h.processes.stop()
-						report, _ := json.MarshalIndent(map[string]any{"thread_id": h.threadID, "turn_id": h.turnID, "checked_at": time.Now().UTC(), "processes": refs, "stopped": err == nil}, "", "  ")
-						_ = os.WriteFile(filepath.Join(h.adapter.config.StateDir, "cancel-processes-"+h.turnID+".json"), report, 0600)
-						h.adapter.mu.Lock()
-						h.adapter.stopLocked()
-						h.adapter.mu.Unlock()
-						if err != nil {
-							streamErr = errors.Join(streamErr, err)
-						} else {
-							result.Status = openruntime.TurnResultCanceled
-						}
 					} else if toolSeen {
 						streamErr = errors.Join(streamErr, errors.New("external Codex interrupted a turn but tool termination is unverified"))
 					} else {

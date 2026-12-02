@@ -76,7 +76,7 @@ openagentx agent open research --native
 
 首次 resume 会按现有管理入口注册身份，可能需要本地 owner 密码；可用 `--password-file` 指向私密文件。成功登记后保留输入指纹，后续 resume 不重复注册。只有 Worker、网络和 readiness 全部通过后，才持久启用该 Agent 的 Fleet 条目，供后续批量启动；失败保留禁用状态。当前 CLI 不应在仍执行自己的 turn 时调用 resume 来接管自己。
 
-`--native` 使用受管桥接，输入进入正式 Task/Run 调度；桥接未就绪会报错，不回退到裸 `codex resume` 或 tmux 按键输入。`--console` 仍可打开既有状态 Console。
+`--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`，旧版桥接入口为 `--bridge-legacy`。
 
 新 Codex Agent 的代理优先保留既有私密 `<worker-dir>/<id>.env`；也可显式导入 `--environment-file`。无既有文件或显式来源时，从用户 `~/.config/mihomo/config.yaml` 的 `mixed-port` 读取本机代理端口并持久保存；不猜测固定端口。`NO_PROXY/no_proxy` 包含回环地址，保存 `CODEX_HOME` 和已提供的最小 OpenAI provider 环境，不修改全局 Codex 配置。
 
@@ -84,18 +84,16 @@ openagentx agent open research --native
 
 ## 在受管终端切换模型
 
-在当前 Agent 的 Codex 终端输入 `/model`，选择模型和推理强度即可。选择保存在 OAX 当前 Agent 的执行配置中；重新打开终端、重启后台后仍保留。其他 Agent 和全局 Codex 配置不变。
+在官方 Codex 终端使用 `/model`。后台 Worker 订阅当前 thread 的 `thread/settings/updated`，将收到的模型和推理强度保存到该 Agent 的执行偏好。工作台的 Run 记录可核对某次派单实际采用的设置。
 
-新设置用于之后开始规划的 Run，包括队列中尚未执行的任务；已经开始的 Run 保留原模型。模型菜单显示的是下一轮的偏好，正在执行任务实际使用的模型以工作台 Run 记录为准。`requested_execution_json`、`resolved_execution_json` 与实际 Runtime 记录应一致，来源标为 `agent_model_settings:<版本>`。
+## 故障后恢复接单
 
-支持 Codex 0.160.1 的默认交互模式，兼容其模型菜单附带的 `collaborationMode.settings` 模型字段。模型和推理强度按后台启动时的真实 Codex 目录校验，不支持的组合直接报错；目录变化后可重启相应 Worker 刷新。此入口仅保存模型与推理强度，修改工作目录、角色、审批策略或全局配置仍使用对应 OAX 管理入口。
-
-出现旧版“受管终端暂不支持 config/batchWrite”时，说明原生入口或后台还在运行旧工件；单独替换磁盘上的 CLI 不会升级已运行的进程。本次实施与正式安装状态见[修复交付](../reports/validation/2026-10-07-native-model-settings/DELIVERY.md)。
+`openagentx agent recover <id>` 显示上次不确定的 Task、Run、thread，以及旧进程或 writer 是否仍在。核实旧执行已经停止后，使用 `openagentx agent recover <id> --confirm`。确认会留下回执，旧任务保留原状态。后台重建后，用 `openagentx agent open <id> --native` 回到原 thread。
 
 ## 日常观察与边界
 
 - `openagentx agent status <id>` 查看是否可开始、当前任务及最近结果。`openagentx agent open <id> --native` 打开原生 Codex；`--console` 打开 OAX 状态终端。两种界面都不承担后台监听职责。
-- 原生输入会创建正式 Task/Run；来自网页或 API 的后续任务排队执行。同一个 thread 不会同时启动两轮。未登记活动会话时保留默认新任务新会话、明确 `--thread-id` 加入则续原会话的行为。使用 [`agent new-session`](agent-new-session.md) 完成正式交接后，后续任务采用已发布的新活动会话，旧历史保留。
+- 原生输入直接进入 Codex thread；网页、`openagentx dispatch` 和 API 派发的任务有持久 Task/Run。前台忙时，后台输入在 Mailbox 等待空闲。
 - 默认代理在创建时保存进 Agent 的私密环境文件。修改代理来源后，已经运行的进程不会自动更新；需要显式调整该 Agent 配置并恢复服务。Codex 当前支持 inherit/direct，命名网络 profile 暂不开放。
 - 当前 Codex 0.160.0 单独的 `turn/interrupt` 可能留下工具进程。本实现会核验实际停止，必要时终止该 Agent 的专属引擎，再在下一任务重建。同一引擎中旧任务留下的后台服务也可能停止，打开的原生终端需重开；其它 Agent、共享或外部引擎不会被这样终止。不要把需永久驻留的业务服务托管在该工具引擎中。
 - 工具副作用无法核实时保留 `uncertain`。文件 mutation 的 Run 成功而 Task 标记“效果待确认”不代表写文件失败；请结合工作目录中的实际产物验收。取消不会撤销已经写出的文件。

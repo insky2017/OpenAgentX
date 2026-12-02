@@ -12,6 +12,7 @@ type Config struct {
 	// executing, false means finished or waiting for a human decision.
 	ObserveWork func(bool)
 
+	UnixSocket        string
 	AgentID           string
 	WorkerInstanceID  string
 	Transport         domain.WorkerTransport

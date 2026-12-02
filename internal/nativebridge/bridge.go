@@ -1,6 +1,5 @@
-// Package nativebridge exposes the Codex TUI while routing every work input
-// through OpenAgentX's durable control API. The app-server socket stays private
-// to the Worker; closing this foreground view never cancels background work.
+// Package nativebridge opens the official foreground client. Only the explicit
+// legacy mode proxies requests through the OpenAgentX task protocol.
 package nativebridge
 
 import (
@@ -15,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -26,28 +26,31 @@ import (
 	consoleclient "openagentx/internal/client/console"
 	"openagentx/internal/credentialstore"
 	"openagentx/internal/domain"
+	"openagentx/internal/fleet"
 	"openagentx/internal/runtime/codex"
 	"openagentx/internal/worker"
 )
 
 type Options struct {
-	LocalPeer                                  bool
+	LocalPeer, LegacyBridge                    bool
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
 }
 type engineState struct {
-	Endpoint string `json:"endpoint"`
-	ThreadID string `json:"thread_id"`
-	TurnID   string `json:"turn_id"`
-	TaskID   string `json:"task_id"`
-	RunID    string `json:"run_id"`
-	State    string `json:"state"`
+	JoinedThreadID string `json:"joined_thread_id,omitempty"`
+	PID            int    `json:"pid"`
+	Endpoint       string `json:"endpoint"`
+	ThreadID       string `json:"thread_id"`
+	TurnID         string `json:"turn_id"`
+	TaskID         string `json:"task_id"`
+	RunID          string `json:"run_id"`
+	State          string `json:"state"`
 }
 
 func readState(path string) (engineState, error) {
 	var s engineState
-	raw, err := os.ReadFile(path)
+	raw, err := fleet.ReadSecureFile(path, fleet.SecureFileOptions{MaximumBytes: 1 << 20, RequirePrivate: true})
 	if err != nil {
 		return s, err
 	}
@@ -76,6 +79,12 @@ func Open(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	if cfg.AgentID != o.AgentID {
+		return errors.New("Worker 配置与选定 Agent 不一致")
+	}
+	if !o.LegacyBridge && (cfg.Transport != domain.WorkerTransportUnix || filepath.Clean(cfg.UnixSocket) != filepath.Clean(o.Socket)) {
+		return errors.New("原生直连需要此 Worker 登记的本机控制面 socket")
+	}
 	var backend *worker.RuntimeBackendConfig
 	for i := range cfg.RuntimeBackendConfig {
 		if cfg.RuntimeBackendConfig[i].AdapterID == "codex-app-server" {
@@ -98,11 +107,15 @@ func Open(ctx context.Context, o Options) error {
 	if err != nil || state.Endpoint == "" {
 		return fmt.Errorf("Codex 后台尚未就绪；先运行 openagentx agent resume %s --no-open", o.AgentID)
 	}
-	lock, err := os.OpenFile(filepath.Join(stateDir, "terminal.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lock, err := os.OpenFile(filepath.Join(stateDir, "terminal.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
+	fi, err := lock.Stat()
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0600 || fi.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return errors.New("无效的原生终端锁")
+	}
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("此 Agent 已打开受管原生终端；请返回已有终端或先退出它")
 	}
@@ -111,8 +124,9 @@ func Open(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	var identity api.CLISessionResponse
 	if o.LocalPeer {
-		if _, err = consoleclient.LocalSession(ctx, client); err != nil {
+		if identity, err = consoleclient.LocalSession(ctx, client); err != nil {
 			return err
 		}
 	} else {
@@ -131,6 +145,14 @@ func Open(ctx context.Context, o Options) error {
 		if err = client.UseCredential(ctx, cred.InstallationID, cred.Token); err != nil {
 			return err
 		}
+		if !o.LegacyBridge {
+			if identity, err = client.Session(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	if !o.LegacyBridge && (!slices.Contains(identity.Principal.Roles, "owner") || !slices.Contains(identity.Principal.Scopes, string(domain.CLIScopeConsoleControl))) {
+		return errors.New("原生直连需要本机 owner 和 console.control 权限")
 	}
 	agents, err := client.ListAgentOptions(ctx)
 	if err != nil {
@@ -146,15 +168,10 @@ func Open(ctx context.Context, o Options) error {
 	if organization == "" {
 		return errors.New("Agent 尚未在控制台登记")
 	}
-	rpc, err := codex.DialRPC(ctx, state.Endpoint)
-	if err != nil {
-		return fmt.Errorf("Codex 后台连接失败；运行 agent resume 后重试：%w", err)
-	}
-	defer rpc.Close()
-	if err = rpc.Initialize(ctx, "openagentx-native-open"); err != nil {
-		return err
-	}
 	threadID := state.ThreadID
+	if !o.LegacyBridge && state.JoinedThreadID != "" {
+		threadID = state.JoinedThreadID
+	}
 	current, err := readAgentSession(ctx, client, o.AgentID, backend.BackendID)
 	if err != nil {
 		return err
@@ -166,6 +183,17 @@ func Open(ctx context.Context, o Options) error {
 		if current.ThreadID != "" {
 			threadID = current.ThreadID
 		}
+	}
+	if !o.LegacyBridge {
+		return openDirect(ctx, o, *backend, stateDir, state, threadID)
+	}
+	rpc, err := codex.DialRPC(ctx, state.Endpoint)
+	if err != nil {
+		return fmt.Errorf("Codex 后台连接失败；运行 agent resume 后重试：%w", err)
+	}
+	defer rpc.Close()
+	if err = rpc.Initialize(ctx, "openagentx-native-open"); err != nil {
+		return err
 	}
 	if threadID == "" {
 		fmt.Fprintln(o.Out, "正在初始化 Codex 角色与工作目录，完成后打开原生终端……")

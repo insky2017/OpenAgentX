@@ -19,11 +19,12 @@ import (
 // RPCMessage is a Codex app-server WebSocket frame. IDs are opaque JSON values:
 // server approval requests commonly use numeric IDs, client requests use strings.
 type RPCMessage struct {
-	ID     json.RawMessage `json:"id,omitempty"`
-	Method string          `json:"method,omitempty"`
-	Params json.RawMessage `json:"params,omitempty"`
-	Result json.RawMessage `json:"result,omitempty"`
-	Error  *RPCError       `json:"error,omitempty"`
+	workerSettings bool
+	ID             json.RawMessage `json:"id,omitempty"`
+	Method         string          `json:"method,omitempty"`
+	Params         json.RawMessage `json:"params,omitempty"`
+	Result         json.RawMessage `json:"result,omitempty"`
+	Error          *RPCError       `json:"error,omitempty"`
 }
 
 type RPCError struct {
@@ -35,15 +36,19 @@ type RPCError struct {
 func (e *RPCError) Error() string { return fmt.Sprintf("Codex RPC error %d: %s", e.Code, e.Message) }
 
 type RPCClient struct {
-	conn    *websocket.Conn
-	writeMu sync.Mutex
-	mu      sync.Mutex
-	next    uint64
-	pending map[string]chan RPCMessage
-	subs    map[uint64]chan RPCMessage
-	done    chan struct{}
-	err     error
-	once    sync.Once
+	settings            map[string]nativeSettings
+	settingsChanged     chan struct{}
+	workerSettingThread string
+	workerSetting       frozenSettings
+	conn                *websocket.Conn
+	writeMu             sync.Mutex
+	mu                  sync.Mutex
+	next                uint64
+	pending             map[string]chan RPCMessage
+	subs                map[uint64]rpcSubscription
+	done                chan struct{}
+	err                 error
+	once                sync.Once
 }
 
 // DialRPC supports private Unix WebSockets and explicitly configured loopback
@@ -82,7 +87,7 @@ func DialRPC(ctx context.Context, endpoint string) (*RPCClient, error) {
 	// managed thread can exceed 32 MiB before any new work is dispatched. Keep
 	// a finite bound on this private/local transport without truncating history.
 	conn.SetReadLimit(128 << 20)
-	c := &RPCClient{conn: conn, pending: map[string]chan RPCMessage{}, subs: map[uint64]chan RPCMessage{}, done: make(chan struct{})}
+	c := &RPCClient{conn: conn, pending: map[string]chan RPCMessage{}, subs: map[uint64]rpcSubscription{}, done: make(chan struct{})}
 	go c.readLoop()
 	return c, nil
 }
@@ -172,7 +177,16 @@ func (c *RPCClient) write(ctx context.Context, message RPCMessage) error {
 
 // Subscribe receives both notifications and server requests. Overflow fails the
 // connection instead of silently dropping a terminal event or approval request.
+type rpcSubscription struct {
+	events chan RPCMessage
+	match  func(RPCMessage) bool
+}
+
 func (c *RPCClient) Subscribe() (<-chan RPCMessage, func()) {
+	return c.subscribe(nil)
+}
+
+func (c *RPCClient) subscribe(match func(RPCMessage) bool) (<-chan RPCMessage, func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.next++
@@ -181,14 +195,14 @@ func (c *RPCClient) Subscribe() (<-chan RPCMessage, func()) {
 	if c.err != nil {
 		close(ch)
 	} else {
-		c.subs[id] = ch
+		c.subs[id] = rpcSubscription{ch, match}
 	}
 	return ch, func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if sub, ok := c.subs[id]; ok {
 			delete(c.subs, id)
-			close(sub)
+			close(sub.events)
 		}
 	}
 }
@@ -207,7 +221,7 @@ func (c *RPCClient) fail(err error) {
 		c.mu.Lock()
 		c.err = err
 		for id, ch := range c.subs {
-			close(ch)
+			close(ch.events)
 			delete(c.subs, id)
 		}
 		close(c.done)
@@ -233,10 +247,14 @@ func (c *RPCClient) readLoop() {
 			c.mu.Unlock()
 			continue
 		}
+		c.observeSettingsLocked(&m)
 		overflow := false
-		for _, ch := range c.subs {
+		for _, sub := range c.subs {
+			if sub.match != nil && !sub.match(m) {
+				continue
+			}
 			select {
-			case ch <- m:
+			case sub.events <- m:
 			default:
 				overflow = true
 			}

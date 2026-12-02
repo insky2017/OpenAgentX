@@ -21,11 +21,12 @@ type RuntimeBackend struct {
 }
 
 type BackendPool struct {
-	mu           sync.RWMutex
-	backends     map[string]RuntimeBackend
-	available    map[string]bool
-	blocked      map[string]bool
-	materializer *runtimenetwork.Materializer
+	admissionChanged chan struct{}
+	mu               sync.RWMutex
+	backends         map[string]RuntimeBackend
+	available        map[string]bool
+	blocked          map[string]bool
+	materializer     *runtimenetwork.Materializer
 }
 
 func (p *BackendPool) SetNetworkMaterializer(materializer *runtimenetwork.Materializer) {
@@ -286,7 +287,8 @@ func NewBackendPool(backends []RuntimeBackend) (*BackendPool, error) {
 		return nil, domain.ErrInvalidInput("Worker requires at least one Runtime Backend")
 	}
 	pool := &BackendPool{
-		backends: make(map[string]RuntimeBackend, len(backends)), available: make(map[string]bool, len(backends)),
+		admissionChanged: make(chan struct{}, 1),
+		backends:         make(map[string]RuntimeBackend, len(backends)), available: make(map[string]bool, len(backends)),
 		blocked: make(map[string]bool, len(backends)),
 	}
 	for _, backend := range backends {
@@ -301,6 +303,14 @@ func NewBackendPool(backends []RuntimeBackend) (*BackendPool, error) {
 		}
 		if backend.Network.IsZero() {
 			backend.Network.Mode = domain.NetworkInherit
+		}
+		if gate, ok := backend.Adapter.(claimAdmission); ok {
+			gate.SetAdmissionListener(func() {
+				select {
+				case pool.admissionChanged <- struct{}{}:
+				default:
+				}
+			})
 		}
 		pool.backends[backend.ID] = backend
 		pool.available[backend.ID] = true
@@ -423,10 +433,42 @@ func (p *BackendPool) Observe(ctx context.Context) ([]openruntime.BackendRegistr
 func (p *BackendPool) HasAvailableBackend() bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	for _, backend := range p.backends {
+		if gate, ok := backend.Adapter.(claimAdmission); ok && !gate.ClaimReady() {
+			return false
+		}
+	}
 	for _, available := range p.available {
 		if available {
 			return true
 		}
 	}
 	return false
+}
+
+// One Worker owns the agent mailbox. A busy native thread temporarily gates
+// normal work across this Worker while control delivery remains available.
+type claimAdmission interface {
+	ClaimReady() bool
+	CheckClaimReady(context.Context) bool
+	SetAdmissionListener(func())
+}
+
+func (p *BackendPool) checkClaimReady(ctx context.Context) bool {
+	// Membership is immutable after construction, but network bindings on the
+	// map values can change concurrently. Avoid holding the lock during RPC.
+	p.mu.RLock()
+	var gates []claimAdmission
+	for _, backend := range p.backends {
+		if gate, ok := backend.Adapter.(claimAdmission); ok {
+			gates = append(gates, gate)
+		}
+	}
+	p.mu.RUnlock()
+	for _, gate := range gates {
+		if !gate.CheckClaimReady(ctx) {
+			return false
+		}
+	}
+	return true
 }

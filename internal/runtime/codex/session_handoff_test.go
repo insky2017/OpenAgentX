@@ -46,7 +46,7 @@ func TestSessionHandoffDoesNotReimportJoinedThreadOrReceipt(t *testing.T) {
 						t.Fatalf("wrong session route: %s %v", method, f.params[i])
 					}
 				}
-				if method == "turn/start" {
+				if method == "thread/queue/add" {
 					raw, _ := json.Marshal(f.params[i])
 					if strings.Contains(string(raw), "DO_NOT_IMPORT_OLD_RECEIPT") || !strings.Contains(string(raw), "CURRENT_HANDOFF") {
 						t.Fatalf("wrong handoff: %s", raw)

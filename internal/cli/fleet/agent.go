@@ -43,7 +43,7 @@ type agentOptions struct {
 	timeout, wait                                                                                                                               time.Duration
 	console, noOpen, watch, configureOnly, jsonOutput                                                                                           bool
 	runtime, threadID, endpoint, handoffFile                                                                                                    string
-	prepareOnly, native                                                                                                                         bool
+	prepareOnly, native, legacyBridge                                                                                                           bool
 	paths                                                                                                                                       fleetPaths
 }
 
@@ -54,6 +54,9 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		return 0
 	}
 	command := args[0]
+	if command == "recover" {
+		return executeAgentRecover(args[1:], deps)
+	}
 	if command == "new-session" {
 		return executeAgentNewSession(args[1:], deps)
 	}
@@ -255,10 +258,11 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 }
 
 func agentUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
+	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native|--bridge-legacy] [--no-open] [--watch] [--json] [--web-url URL]")
 	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
 	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
 	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
+	fmt.Fprintln(w, "       openagentx agent recover AGENT [--confirm] [--json] (默认只读预览上次不确定执行与当前宿主)")
 	fmt.Fprintln(w, "       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)")
 	fmt.Fprintln(w, "       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials")
 }
@@ -293,7 +297,8 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 	f.StringVar(&o.endpoint, "endpoint", "", "Managed Codex app-server endpoint")
 	f.StringVar(&o.handoffFile, "handoff-file", "", "Existing Markdown handoff to snapshot privately")
 	f.BoolVar(&o.prepareOnly, "prepare", command == "join", "Prepare locally only; do not start or dispatch (join default)")
-	f.BoolVar(&o.native, "native", false, "Open managed native terminal through the OAX arbitration bridge")
+	f.BoolVar(&o.native, "native", false, "直连 Worker 的 Codex 原生终端")
+	f.BoolVar(&o.legacyBridge, "bridge-legacy", false, "使用旧版受管终端桥")
 	f.StringVar(&o.id, "id", o.id, "Stable Agent ID (default derived from name)")
 	f.StringVar(&o.name, "name", "", "Display name")
 	f.StringVar(&o.workspace, "workspace", "", "Working directory")
@@ -344,6 +349,9 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 		if o.runtime == "codex" {
 			o.binary = "codex"
 		}
+	}
+	if o.legacyBridge {
+		o.native = true
 	}
 	if o.native && (command != "open" || o.console || o.noOpen) {
 		return o, fmt.Errorf("--native is only valid for open and cannot combine --console/--no-open")

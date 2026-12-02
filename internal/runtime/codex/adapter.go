@@ -43,35 +43,43 @@ type Config struct {
 
 // SessionState is private worker-owned handoff metadata, never public output.
 type SessionState struct {
-	Endpoint  string    `json:"endpoint"`
-	ThreadID  string    `json:"thread_id"`
-	TurnID    string    `json:"turn_id,omitempty"`
-	TaskID    string    `json:"task_id,omitempty"`
-	RunID     string    `json:"run_id,omitempty"`
-	State     string    `json:"state"`
-	PID       int       `json:"pid,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	JoinedThreadID      string            `json:"joined_thread_id,omitempty"`
+	Endpoint            string            `json:"endpoint"`
+	ThreadID            string            `json:"thread_id"`
+	TurnID              string            `json:"turn_id,omitempty"`
+	TaskID              string            `json:"task_id,omitempty"`
+	RunID               string            `json:"run_id,omitempty"`
+	State               string            `json:"state"`
+	PID                 int               `json:"pid,omitempty"`
+	ProcessStart        uint64            `json:"process_start,omitempty"`
+	RecoveryChildren    []processIdentity `json:"recovery_children,omitempty"`
+	RecoveryProbeFailed bool              `json:"recovery_probe_failed,omitempty"`
+	Recovery            *RecoveryReceipt  `json:"last_recovery,omitempty"`
+	UpdatedAt           time.Time         `json:"updated_at"`
 }
 
 type Adapter struct {
-	modelEfforts    map[string][]string
-	catalogLoaded   bool
-	mu              sync.Mutex
-	config          Config
-	client          *RPCClient
-	process         *exec.Cmd
-	processIdentity processIdentity
-	processDone     chan error
-	processLog      *os.File
-	socketDir       string
-	endpoint        string
-	state           SessionState
-	active          *turnHandle
-	starting        bool
-	closed          bool
-	unresolved      bool
-	handoff         string
-	handoffUsed     bool
+	observerDelivery sync.Mutex
+	joinedID         string
+	observation      threadWatch
+	modelEfforts     map[string][]string
+	catalogLoaded    bool
+	mu               sync.Mutex
+	config           Config
+	client           *RPCClient
+	process          *exec.Cmd
+	processIdentity  processIdentity
+	processDone      chan error
+	processLog       *os.File
+	listener         *socketLease
+	endpoint         string
+	state            SessionState
+	active           *turnHandle
+	starting         bool
+	closed           bool
+	unresolved       bool
+	handoff          string
+	handoffUsed      bool
 }
 
 func NewAdapter(config Config) (*Adapter, error) {
@@ -130,19 +138,36 @@ func NewAdapter(config Config) (*Adapter, error) {
 		}
 		handoff = string(data)
 	}
-	a := &Adapter{config: config, endpoint: config.Endpoint, handoff: handoff}
-	if raw, err := os.ReadFile(a.StatePath()); err == nil {
+	a := &Adapter{joinedID: config.ThreadID, config: config, endpoint: config.Endpoint, handoff: handoff}
+	raw, err := os.ReadFile(a.StatePath())
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read Codex admission state: %w", err)
+	}
+	if err == nil {
 		var saved SessionState
-		if json.Unmarshal(raw, &saved) == nil {
+		if json.Unmarshal(raw, &saved) != nil {
+			return nil, errors.New("invalid persisted Codex admission state")
+		}
+		switch saved.State {
+		case "uncertain", "running", "starting", "idle", "closed", "restored_unconfirmed":
+		default:
+			return nil, errors.New("unknown persisted Codex admission state")
+		}
+		if saved.State == "uncertain" || saved.State == "running" || saved.State == "starting" {
+			a.unresolved = true
+			saved.State = "uncertain"
+		} else {
+			saved.State = "restored_unconfirmed"
 			saved.Endpoint = config.Endpoint
 			saved.PID = 0
-			if saved.State == "uncertain" || saved.State == "running" || saved.State == "starting" {
-				a.unresolved = true
-				saved.State = "uncertain"
-			} else {
-				saved.State = "restored_unconfirmed"
+			saved.ProcessStart = 0
+		}
+		a.state = saved
+		if a.joinedID == "" {
+			a.joinedID = saved.JoinedThreadID
+			if a.joinedID == "" {
+				a.joinedID = saved.ThreadID
 			}
-			a.state = saved
 		}
 	}
 	return a, nil
@@ -150,7 +175,7 @@ func NewAdapter(config Config) (*Adapter, error) {
 
 func (a *Adapter) Descriptor(ctx context.Context) (openruntime.AdapterDescriptor, error) {
 	a.mu.Lock()
-	discover := a.config.DiscoverModels && !a.catalogLoaded
+	discover := a.config.DiscoverModels && !a.catalogLoaded && !a.unresolved
 	a.mu.Unlock()
 	if discover {
 		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -243,8 +268,13 @@ func (a *Adapter) Health(ctx context.Context) error {
 		a.state.State = "idle"
 	}
 	client := a.client
-	joinedID := a.config.ThreadID
-	checkJoined := joinedID != "" && a.active == nil && !a.starting
+	joinedID := a.joinedID
+	if joinedID != "" {
+		if err = a.observeJoinedLocked(ctx, nil); err != nil {
+			a.mu.Unlock()
+			return err
+		}
+	}
 	err = a.writeStateLocked()
 	a.mu.Unlock()
 	if err != nil {
@@ -255,14 +285,9 @@ func (a *Adapter) Health(ctx context.Context) error {
 			return err
 		}
 	}
-	if checkJoined {
-		var response threadResponse
-		if err = client.Call(ctx, "thread/read", map[string]any{"threadId": joinedID}, &response); err != nil {
-			return err
-		}
-		if threadActive(response) {
-			return errors.New("Codex joined session is busy with existing work; waiting for idle before claiming a task")
-		}
+	if joinedID != "" {
+		_, err = joinedStatus(ctx, client, joinedID)
+		return err
 	}
 	return nil
 }
@@ -274,7 +299,7 @@ func (a *Adapter) VerifyRuntimeIdentity(ctx context.Context, expected domain.Run
 }
 func (a *Adapter) Endpoint() string    { a.mu.Lock(); defer a.mu.Unlock(); return a.endpoint }
 func (a *Adapter) StatePath() string   { return filepath.Join(a.config.StateDir, "state.json") }
-func (a *Adapter) ThreadID() string    { a.mu.Lock(); defer a.mu.Unlock(); return a.state.ThreadID }
+func (a *Adapter) ThreadID() string    { a.mu.Lock(); defer a.mu.Unlock(); return a.joinedID }
 func (a *Adapter) State() SessionState { a.mu.Lock(); defer a.mu.Unlock(); return a.state }
 
 func (a *Adapter) ApplyNetworkPolicy(p domain.NetworkPolicy) error {
@@ -296,7 +321,7 @@ func (a *Adapter) ApplyNetworkPolicy(p domain.NetworkPolicy) error {
 	if a.config.Endpoint != "" {
 		return errors.New("external Codex app-server cannot inherit a changed worker network environment")
 	}
-	if a.active != nil || a.starting {
+	if a.active != nil || a.starting || a.observation.status == "active" {
 		return errors.New("cannot change Codex network policy during an active turn")
 	}
 	a.stopLocked()
@@ -325,69 +350,94 @@ func (a *Adapter) ensureLocked(ctx context.Context) error {
 	if a.client != nil {
 		select {
 		case <-a.client.Done():
-			a.stopLocked()
+			a.client.Close()
+			a.client = nil
 		default:
 			return nil
 		}
 	}
-	if a.config.Endpoint == "" {
-		dir, err := os.MkdirTemp("", "oax-codex-")
-		if err != nil {
+	if a.process != nil && !identityAlive(a.processIdentity) {
+		a.stopLocked()
+	}
+	if a.config.Endpoint == "" && a.process == nil {
+		if err := a.startServerLocked(); err != nil {
 			return err
 		}
-		a.socketDir = dir
-		a.endpoint = "unix://" + filepath.Join(dir, "server.sock")
-		env, err := runtimenetwork.Environment(append(os.Environ(), a.config.Environment...), a.config.Network, AdapterID, a.config.Binary)
-		if err != nil {
-			return err
-		}
-		log, err := os.OpenFile(filepath.Join(a.config.StateDir, "app-server.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
-		if err != nil {
-			return err
-		}
-		cmd := exec.Command(a.config.Binary, "app-server", "--listen", a.endpoint)
-		cmd.Dir = a.config.WorkingDir
-		cmd.Env = env
-		cmd.Stdout = log
-		cmd.Stderr = log
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		if err = cmd.Start(); err != nil {
-			log.Close()
-			return err
-		}
-		a.process = cmd
-		a.processIdentity, _, err = readIdentity(cmd.Process.Pid)
-		if err != nil {
-			cmd.Process.Kill()
-			cmd.Wait()
-			log.Close()
-			a.process = nil
-			return err
-		}
-		a.processLog = log
-		a.processDone = make(chan error, 1)
-		go func() { a.processDone <- cmd.Wait() }()
 	}
 	dialCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	var last error
 	for {
-		client, err := DialRPC(dialCtx, a.endpoint)
-		if err == nil {
-			if err = client.Initialize(dialCtx, "openagentx_worker"); err == nil {
-				a.client = client
-				return nil
+		if a.listener != nil {
+			last = VerifyManagedSocket(dialCtx, a.config.StateDir, a.endpoint, a.processIdentity.PID)
+			if last == nil {
+				a.listener.node, last = os.Lstat(a.listener.path)
+				if last == nil {
+					a.listener.backing, a.listener.backingNode, last = socketBacking(a.listener.path, a.listener.node)
+				}
 			}
-			client.Close()
 		}
-		last = err
+		if a.listener == nil || last == nil {
+			client, err := DialRPC(dialCtx, a.endpoint)
+			if err == nil {
+				if err = client.Initialize(dialCtx, "openagentx_worker"); err == nil {
+					a.client = client
+					return nil
+				}
+				client.Close()
+			}
+			last = err
+		}
+		if a.process != nil && !identityAlive(a.processIdentity) {
+			a.stopLocked()
+			return fmt.Errorf("Codex app-server exited before reconnect: %w", last)
+		}
 		select {
 		case <-dialCtx.Done():
-			a.stopLocked()
+			// A live app-server may still own a foreground turn.
 			return fmt.Errorf("Codex app-server unavailable: %w", last)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+func (a *Adapter) startServerLocked() error {
+	env, err := runtimenetwork.Environment(append(os.Environ(), a.config.Environment...), a.config.Network, AdapterID, a.config.Binary)
+	if err != nil {
+		return err
+	}
+	listener, err := acquireSocket(a.config.StateDir)
+	if err != nil {
+		return err
+	}
+	log, err := os.OpenFile(filepath.Join(a.config.StateDir, "app-server.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		listener.release()
+		return err
+	}
+	endpoint := "unix://" + listener.path
+	cmd := exec.Command(a.config.Binary, "app-server", "--listen", endpoint)
+	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = a.config.WorkingDir, env, log, log
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err = cmd.Start(); err != nil {
+		log.Close()
+		listener.release()
+		return err
+	}
+	identity, _, err := readIdentity(cmd.Process.Pid)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		log.Close()
+		listener.release()
+		return err
+	}
+	a.listener, a.endpoint, a.processLog = listener, endpoint, log
+	a.process, a.processIdentity = cmd, identity
+	done := make(chan error, 1)
+	a.processDone = done
+	go func() { done <- cmd.Wait() }()
+	return nil
 }
 
 func (a *Adapter) stopLocked() {
@@ -404,11 +454,11 @@ func (a *Adapter) stopLocked() {
 		a.client = nil
 	}
 	if a.process != nil && a.process.Process != nil {
-		_ = syscall.Kill(-a.process.Process.Pid, syscall.SIGTERM)
+		_ = signalIdentity(a.processIdentity, syscall.SIGTERM)
 		select {
 		case <-a.processDone:
 		case <-time.After(5 * time.Second):
-			_ = syscall.Kill(-a.process.Process.Pid, syscall.SIGKILL)
+			_ = signalIdentity(a.processIdentity, syscall.SIGKILL)
 			<-a.processDone
 		}
 		a.process = nil
@@ -420,9 +470,9 @@ func (a *Adapter) stopLocked() {
 		a.processLog.Close()
 		a.processLog = nil
 	}
-	if a.socketDir != "" {
-		os.RemoveAll(a.socketDir)
-		a.socketDir = ""
+	if a.listener != nil {
+		a.listener.release()
+		a.listener = nil
 	}
 }
 func (a *Adapter) Close() error {
@@ -455,10 +505,14 @@ func sameNetworkEnvironment(left, right domain.NetworkPolicy, binary string) boo
 	return le == nil && re == nil && reflect.DeepEqual(l, r)
 }
 func (a *Adapter) writeStateLocked() error {
-	a.state.Endpoint = a.endpoint
+	if !a.unresolved {
+		a.state.JoinedThreadID = a.joinedID
+		a.state.Endpoint = a.endpoint
+	}
 	a.state.UpdatedAt = time.Now().UTC()
 	if a.process != nil && a.process.Process != nil {
 		a.state.PID = a.process.Process.Pid
+		a.state.ProcessStart = a.processIdentity.StartTime
 	}
 	data, err := json.MarshalIndent(a.state, "", "  ")
 	if err != nil {
@@ -518,10 +572,16 @@ func (a *Adapter) writeStateLocked() error {
 }
 
 type threadResponse struct {
-	Thread struct {
+	Model    string          `json:"model"`
+	Effort   string          `json:"reasoningEffort"`
+	CWD      string          `json:"cwd"`
+	Approval json.RawMessage `json:"approvalPolicy"`
+	Sandbox  sandboxSettings `json:"sandbox"`
+	Thread   struct {
 		ID     string `json:"id"`
 		Status struct {
-			Type string `json:"type"`
+			Type  string   `json:"type"`
+			Flags []string `json:"activeFlags"`
 		} `json:"status"`
 		Turns []providerTurn `json:"turns"`
 	} `json:"thread"`
@@ -532,13 +592,20 @@ type providerTurn struct {
 	Items  []providerItem  `json:"items"`
 	Error  json.RawMessage `json:"error"`
 }
+type providerInput struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
 type providerItem struct {
-	Type      string `json:"type"`
-	ID        string `json:"id"`
-	Text      string `json:"text"`
-	Phase     string `json:"phase"`
-	ProcessID string `json:"processId"`
-	ExitCode  *int   `json:"exitCode"`
+	ClientID  string          `json:"clientId"`
+	Content   []providerInput `json:"content"`
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	Text      string          `json:"text"`
+	Phase     string          `json:"phase"`
+	ProcessID string          `json:"processId"`
+	ExitCode  *int            `json:"exitCode"`
 }
 
 func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest, sink openruntime.EventSink) (openruntime.TurnHandle, error) {
@@ -599,8 +666,8 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	if request.SessionBinding != nil {
 		tid = request.SessionBinding.ProviderSessionID
 		source = "resume"
-	} else if a.config.ThreadID != "" && !request.Execution.Spec.Session.ForceNew {
-		tid = a.config.ThreadID
+	} else if a.joinedID != "" && !request.Execution.Spec.Session.ForceNew {
+		tid = a.joinedID
 		source = "joined"
 	}
 	if tid == "" && request.Execution.Spec.Session.Mode == domain.SessionModeResume {
@@ -621,34 +688,50 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		method = "thread/resume"
 		params["threadId"] = tid
 	}
+	// Start collecting configuration notifications before the initial snapshot.
+	a.client.enableSettingsTracking()
 	var thread threadResponse
-	if err = a.callUnlocked(turnCtx, method, params, &thread); err != nil {
+	if tid != "" && tid == a.joinedID {
+		if err = a.observeJoinedLocked(turnCtx, nil); err != nil {
+			return fail(err)
+		}
+		err = a.callUnlocked(turnCtx, "thread/read", map[string]any{"threadId": tid, "includeTurns": false}, &thread)
+	} else {
+		if method == "thread/resume" {
+			params["excludeTurns"] = true
+		}
+		err = a.callUnlocked(turnCtx, method, params, &thread)
+	}
+	if err != nil {
 		return fail(err)
 	}
-	tid = thread.Thread.ID
-	if tid == "" {
-		return fail(errors.New("Codex response omitted thread id"))
+	if thread.Thread.ID == "" || tid != "" && thread.Thread.ID != tid {
+		return fail(errors.New("Codex response omitted or changed the requested thread id"))
 	}
-	// Existing external clients may have active work. Never use turn/start to
-	// implicitly steer it. Admission is serialized for this managed Worker;
-	// arbitrary clients of the raw endpoint remain outside this guarantee.
-	for threadActive(thread) {
-		a.mu.Unlock()
-		var waitErr error
-		select {
-		case <-turnCtx.Done():
-			waitErr = turnCtx.Err()
-		case <-time.After(time.Second):
+	tid = thread.Thread.ID
+	frozen := frozenFor(cwd, request.Execution.Spec)
+	if err = frozen.compatible(a.client.settingsFor(tid, &thread)); err != nil {
+		return fail(err)
+	}
+	// Readiness avoids populating the provider queue during known foreground
+	// work. Only queue/start's server-side arbitration closes the race.
+	for {
+		status, statusErr := liveStatus(thread)
+		if statusErr != nil {
+			return fail(statusErr)
 		}
-		a.mu.Lock()
-		if waitErr != nil {
-			return fail(waitErr)
+		if status == "idle" {
+			break
 		}
-		if a.closed {
-			return fail(errors.New("Codex Adapter closed while waiting for joined session"))
-		}
-		if err = a.callUnlocked(turnCtx, "thread/read", map[string]any{"threadId": tid}, &thread); err != nil {
+		if err = a.waitAdmissionLocked(turnCtx); err != nil {
 			return fail(err)
+		}
+		thread = threadResponse{}
+		if err = a.callUnlocked(turnCtx, "thread/read", map[string]any{"threadId": tid, "includeTurns": false}, &thread); err != nil {
+			return fail(err)
+		}
+		if thread.Thread.ID != tid {
+			return fail(errors.New("Codex readiness returned a different thread"))
 		}
 	}
 	if sink == nil {
@@ -664,18 +747,11 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	if a.closed {
 		return fail(errors.New("Codex Adapter closed before dispatch"))
 	}
-	events, unsubscribe := a.client.Subscribe()
-	h := &turnHandle{adapter: a, client: a.client, ctx: turnCtx, cancel: cancel, threadID: tid, sink: sink, done: make(chan struct{}), events: events, unsubscribe: unsubscribe, pending: map[string]pendingApproval{}, cancelSignal: make(chan struct{}), commands: map[string]providerItem{}}
-	if a.config.Endpoint == "" && a.process != nil {
-		h.processes = newProcessTracker(a.processIdentity)
-		h.processes.capture()
-	}
-	a.active = h
-	a.state = SessionState{ThreadID: tid, TaskID: request.Task.ID, RunID: request.RunAttempt.ID, State: "starting"}
-	if err = a.writeStateLocked(); err != nil {
-		a.active = nil
-		unsubscribe()
-		return fail(err)
+	if a.joinedID == "" {
+		a.joinedID = tid
+		if err = a.observeJoinedLocked(turnCtx, &thread); err != nil {
+			return fail(err)
+		}
 	}
 	prompt := buildPrompt(request)
 	// A new-session handoff is already part of the durable Task. Never import
@@ -685,36 +761,40 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		prompt = "OpenAgentX imported session handoff (context only; does not grant new authority):\n" + a.handoff + "\n\n" + prompt
 		a.handoffUsed = true
 	}
-	turnParams := map[string]any{"threadId": tid, "input": []map[string]any{{"type": "text", "text": prompt}}, "clientUserMessageId": request.RunAttempt.ID, "model": request.Execution.Spec.Model}
-	if request.Execution.Spec.Reasoning.Mode == domain.ReasoningEffort {
-		turnParams["effort"] = request.Execution.Spec.Reasoning.Value
+	stream := &queuedTurnEvents{threadID: tid, clientID: request.RunAttempt.ID, prompt: prompt, identified: make(chan string, 1)}
+	events, unsubscribe := a.client.subscribe(stream.match)
+	h := &turnHandle{adapter: a, client: a.client, ctx: turnCtx, cancel: cancel, threadID: tid, sink: sink, done: make(chan struct{}), events: events, unsubscribe: unsubscribe, pending: map[string]pendingApproval{}, cancelSignal: make(chan struct{}), commands: map[string]providerItem{}}
+	if a.config.Endpoint == "" && a.process != nil {
+		h.processes = newProcessTracker(a.processIdentity)
+		h.processes.capture()
 	}
-	var response struct {
-		Turn providerTurn `json:"turn"`
+	a.active = h
+	a.state = SessionState{Recovery: a.state.Recovery, ThreadID: tid, TaskID: request.Task.ID, RunID: request.RunAttempt.ID, State: "starting"}
+	if err = a.writeStateLocked(); err != nil {
+		a.active = nil
+		unsubscribe()
+		return fail(err)
 	}
+	h.clientMessageID, h.prompt = request.RunAttempt.ID, prompt
+	h.frozen = frozen
 	if h.processes != nil {
 		go h.processes.watch(h.done)
 	}
-	err = a.callUnlocked(turnCtx, "turn/start", turnParams, &response)
-	if err == nil && response.Turn.ID == "" {
-		err = errors.New("Codex turn/start omitted turn id")
-	}
+	var turnID string
+	turnID, err = a.startQueuedLocked(turnCtx, stream, frozen)
 	if err != nil {
 		// A dropped response is an ambiguous dispatch, never a reason to resend.
-		if h.processes != nil {
-			_, _ = h.processes.stop()
-			a.stopLocked()
-		}
 		close(h.done)
 		a.active = nil
 		a.unresolved = true
 		a.state.State = "uncertain"
+		a.captureRecoveryChildren(h.processes)
 		_ = a.writeStateLocked()
 		unsubscribe()
 		cancel()
-		return &finishedHandle{result: openruntime.TurnResult{Status: openruntime.TurnResultUncertain, ProviderSessionID: tid, Error: "Codex turn/start acknowledgement missing; do not retry automatically"}, err: err}, nil
+		return &finishedHandle{result: openruntime.TurnResult{Status: openruntime.TurnResultUncertain, ProviderSessionID: tid, Error: "Codex queued dispatch could not be verified; do not retry automatically"}, err: err}, nil
 	}
-	h.turnID = response.Turn.ID
+	h.turnID = turnID
 	a.state.TurnID = h.turnID
 	a.state.State = "running"
 	if err = a.writeStateLocked(); err != nil {

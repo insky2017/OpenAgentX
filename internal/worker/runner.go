@@ -88,6 +88,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer cancelRun()
 	group, groupContext := errgroup.WithContext(runContext)
 	stopCommands := make(chan controlledStop, 1)
+	if recovery := r.recoveryServer(session, manager); recovery != nil {
+		group.Go(func() error { return recovery.Start(groupContext) })
+	}
 	group.Go(func() error { return r.heartbeatLoop(groupContext, session, networkAcks) })
 	group.Go(func() error { return r.healthLoop(groupContext) })
 	group.Go(func() error { return r.networkWorkLoop(groupContext, session) })
@@ -287,22 +290,22 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 			Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken,
 			WorkCapacity: workCapacity, WaitSeconds: int(r.config.MailboxWait / time.Second),
 		}
-		claimContext := ctx
-		cancelClaim := func() {}
+		claimContext, cancelClaim := context.WithCancel(ctx)
 		claimFinished := make(chan struct{})
+		var capacityAvailable <-chan struct{}
 		if workCapacity == 0 {
-			var cancel context.CancelFunc
-			claimContext, cancel = context.WithCancel(ctx)
-			cancelClaim = cancel
-			go func() {
-				select {
-				case <-manager.CapacityAvailable():
-					cancel()
-				case <-claimFinished:
-				case <-ctx.Done():
-				}
-			}()
+			capacityAvailable = manager.CapacityAvailable()
 		}
+		go func() {
+			select {
+			case <-r.backends.admissionChanged:
+				cancelClaim()
+			case <-capacityAvailable:
+				cancelClaim()
+			case <-claimFinished:
+			case <-ctx.Done():
+			}
+		}()
 		item, err := r.client.ClaimMailbox(claimContext, request)
 		close(claimFinished)
 		cancelClaim()
@@ -310,7 +313,7 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 			if ctx.Err() != nil {
 				return nil
 			}
-			if workCapacity == 0 && errors.Is(err, context.Canceled) {
+			if errors.Is(err, context.Canceled) {
 				continue
 			}
 			return fmt.Errorf("claim Agent Mailbox: %w", err)
@@ -318,7 +321,7 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 		if item == nil {
 			continue
 		}
-		if item.Lane == domain.MailboxLaneWork && manager.WorkCapacity() == 0 {
+		if item.Lane == domain.MailboxLaneWork && (manager.WorkCapacity() == 0 || !r.backends.checkClaimReady(ctx)) {
 			wait := 50 * time.Millisecond
 			if item.LeaseUntil != nil {
 				wait = time.Until(*item.LeaseUntil)

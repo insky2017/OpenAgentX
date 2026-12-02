@@ -99,7 +99,7 @@ func DefaultDependencies() Dependencies {
 	return Dependencies{
 		Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
 		OpenNative: func(ctx context.Context, r NativeOpenRequest) error {
-			return nativebridge.Open(ctx, nativebridge.Options{LocalPeer: r.LocalPeer, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
+			return nativebridge.Open(ctx, nativebridge.Options{LocalPeer: r.LocalPeer, LegacyBridge: r.LegacyBridge, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
 		},
 		IsInteractive: func() bool { return term.IsTerminal(int(os.Stdin.Fd())) },
 		Tmux:          fleetmodel.ExecRunner{CurrentTarget: os.Getenv("TMUX_PANE")}, Now: time.Now, UserHomeDir: os.UserHomeDir,

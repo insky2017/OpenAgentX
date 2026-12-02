@@ -19,12 +19,14 @@ import (
 )
 
 type fakeServer struct {
+	cwd          string
 	t            *testing.T
 	server       *httptest.Server
 	mu           sync.Mutex
 	methods      []string
 	params       []map[string]any
 	onTurn       func(*websocket.Conn, RPCMessage)
+	queueGuard   func(*websocket.Conn, RPCMessage) bool
 	activeReads  int
 	closeOnStart bool
 }
@@ -37,6 +39,8 @@ func newFake(t *testing.T) *fakeServer {
 			return
 		}
 		defer c.Close()
+		var queuedInput any
+		var queuedClientID string
 		for {
 			var m RPCMessage
 			if err = c.ReadJSON(&m); err != nil {
@@ -61,8 +65,24 @@ func newFake(t *testing.T) *fakeServer {
 					f.activeReads--
 				}
 				f.mu.Unlock()
-				result = map[string]any{"thread": map[string]any{"id": "native-thread", "status": map[string]any{"type": state}}}
+				result = map[string]any{"model": "test-model", "cwd": f.cwd, "sandbox": map[string]any{"type": "readOnly", "networkAccess": false}, "approvalPolicy": "never", "thread": map[string]any{"id": "native-thread", "status": map[string]any{"type": state}}}
+			case "thread/settings/update":
+				writeEvent(c, "thread/settings/updated", map[string]any{"threadId": "native-thread", "threadSettings": map[string]any{"cwd": f.cwd, "model": p["model"], "effort": p["effort"], "sandboxPolicy": map[string]any{"type": "readOnly", "networkAccess": false}, "approvalPolicy": "never"}})
 			case "turn/start":
+				t.Error("Worker used implicit-steer turn/start")
+			case "thread/queue/add":
+				queuedInput = p["input"]
+				queuedClientID, _ = p["clientUserMessageId"].(string)
+				result = map[string]any{"queuedSubmission": map[string]any{"id": "queue-1", "clientUserMessageId": queuedClientID, "input": queuedInput}}
+			case "thread/queue/start":
+				if f.queueGuard != nil && f.queueGuard(c, m) {
+					continue
+				}
+				if p["queuedSubmissionId"] != "queue-1" {
+					t.Error("wrong queued submission")
+				}
+				writeEvent(c, "turn/started", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "native-turn"}})
+				writeEvent(c, "item/completed", map[string]any{"threadId": "native-thread", "turnId": "native-turn", "item": map[string]any{"id": "input-1", "type": "userMessage", "clientId": queuedClientID, "content": queuedInput}})
 				if f.closeOnStart {
 					return
 				}
@@ -95,6 +115,7 @@ func (f *fakeServer) adapter(t *testing.T, config func(*Config)) *Adapter {
 	if config != nil {
 		config(&cfg)
 	}
+	f.cwd = cfg.WorkingDir
 	a, err := NewAdapter(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +139,7 @@ func TestEarlyBindingBeforeTurnAndAuthoritativeReply(t *testing.T) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			for _, method := range f.methods {
-				if method == "turn/start" {
+				if method == "thread/queue/start" {
 					t.Error("execution started before durable binding")
 				}
 			}
@@ -162,7 +183,7 @@ func TestBindingFailureNeverDispatches(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, m := range f.methods {
-		if m == "turn/start" {
+		if m == "thread/queue/start" {
 			t.Fatal("model dispatched after binding rejection")
 		}
 	}
@@ -190,7 +211,7 @@ func TestLostStartAckDoesNotRetry(t *testing.T) {
 	defer f.mu.Unlock()
 	n := 0
 	for _, m := range f.methods {
-		if m == "turn/start" {
+		if m == "thread/queue/start" {
 			n++
 		}
 	}
@@ -303,7 +324,7 @@ func TestExternalActiveThreadWaitsInsteadOfSteering(t *testing.T) {
 		if m == "thread/read" {
 			read = i
 		}
-		if m == "turn/start" {
+		if m == "thread/queue/start" {
 			start = i
 		}
 	}
@@ -316,8 +337,8 @@ func TestJoinedBusyDoesNotBlockHealthOrCancelOldWork(t *testing.T) {
 	f := newFake(t)
 	f.activeReads = 100
 	a := f.adapter(t, func(c *Config) { c.ThreadID = "native-thread" })
-	if err := a.Health(context.Background()); err == nil || !strings.Contains(err.Error(), "busy") {
-		t.Fatalf("busy health=%v", err)
+	if err := a.Health(context.Background()); err != nil || a.ClaimReady() {
+		t.Fatalf("busy healthy host admitted work: err=%v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -353,7 +374,7 @@ func TestJoinedBusyDoesNotBlockHealthOrCancelOldWork(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, m := range f.methods {
-		if m == "turn/start" || m == "turn/interrupt" {
+		if m == "thread/queue/start" || m == "turn/interrupt" {
 			t.Fatalf("waiting admission modified old native work: %s", m)
 		}
 	}
@@ -381,7 +402,7 @@ func TestHandoffNeverOverwrittenAndFrozenRoleInjected(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, m := range f.methods {
-		if m == "turn/start" {
+		if m == "thread/queue/add" {
 			raw, _ := json.Marshal(f.params[i])
 			if !strings.Contains(string(raw), "PREVIOUS_CONTEXT") || !strings.Contains(string(raw), "FROZEN_ROLE") {
 				t.Fatalf("prompt=%s", raw)
@@ -499,7 +520,7 @@ func TestExpiredFrozenDeadlinePreventsDispatch(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, m := range f.methods {
-		if m == "turn/start" {
+		if m == "thread/queue/start" {
 			t.Fatal("dispatch after deadline")
 		}
 	}

@@ -163,7 +163,7 @@ func (c *ProcessConfig) RunnerConfig(workerInstanceID string) Config {
 		enableControl = *c.EnableWorkerControl
 	}
 	return Config{
-		AgentID: c.AgentID, WorkerInstanceID: workerInstanceID, Transport: c.Transport,
+		AgentID: c.AgentID, WorkerInstanceID: workerInstanceID, Transport: c.Transport, UnixSocket: c.UnixSocket,
 		Capabilities:      append([]string(nil), c.Capabilities...),
 		HeartbeatInterval: c.HeartbeatInterval, MailboxWait: c.MailboxWait,
 		ControlWait: c.ControlWait, ShutdownTimeout: c.ShutdownTimeout,

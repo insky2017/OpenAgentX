@@ -82,8 +82,19 @@ func RunWorkerProcess(ctx context.Context, configPath string) error {
 	}
 	defer client.Close()
 	backends := make([]residentworker.RuntimeBackend, 0, len(processConfig.RuntimeBackendConfig))
-	configDir := filepath.Dir(configPath)
+	configDir, err := filepath.Abs(filepath.Dir(configPath))
+	if err != nil {
+		return err
+	}
 	for _, backendConfig := range processConfig.RuntimeBackendConfig {
+		if backendConfig.AdapterID == codex.AdapterID {
+			if backendConfig.Options == nil {
+				backendConfig.Options = make(map[string]any)
+			}
+			if _, specified := backendConfig.Options["state_dir"]; !specified {
+				backendConfig.Options["state_dir"] = filepath.Join(configDir, "codex", processConfig.AgentID)
+			}
+		}
 		if backendConfig.Network.ConfigFile != "" && !filepath.IsAbs(backendConfig.Network.ConfigFile) {
 			backendConfig.Network.ConfigFile = filepath.Join(configDir, backendConfig.Network.ConfigFile)
 		}
@@ -119,7 +130,7 @@ func RunWorkerProcess(ctx context.Context, configPath string) error {
 	binary, _ := os.Executable()
 	status := fleet.StartWorkStatus(fleet.ExecRunner{}, processConfig.AgentID, binary)
 	defer status.Close()
-	config.ObserveWork = status.Observe
+	config.ObserveWork = observeNativeViews(ctx, processConfig, backends, status.Observe)
 	runner, err := residentworker.NewRunner(config, client, pool, client)
 	if err != nil {
 		return err
