@@ -1,0 +1,5 @@
+=== RUN   TestStep3ServiceSandbox
+    step3probe_test.go:44: marker_read=true private_canary_hidden=true write_errno=30
+
+--- PASS: TestStep3ServiceSandbox (0.16s)
+PASS

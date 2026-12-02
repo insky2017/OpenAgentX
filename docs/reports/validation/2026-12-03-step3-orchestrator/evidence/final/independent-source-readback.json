@@ -1,0 +1,18 @@
+[
+  {
+    "repo": "oneaxe-identity",
+    "commit": "a183dba5a83d8657a4f248b45030650adcfa9a80",
+    "path": "deploy/authentik/configure.py",
+    "line": 168,
+    "matched": "sub_mode=\"user_uuid\"",
+    "file_sha256": "cc972b05d2aece1784161f6f0c3e20e1bb7a8756d22027986e1f7504b4a3b3cb"
+  },
+  {
+    "repo": "rhythm",
+    "commit": "dfa020cbfd9f917f3712854a013328b2faf5e826",
+    "path": "backend/app/service334.py",
+    "line": 252,
+    "matched": "SELECT payload_hash FROM service334_events WHERE event_id=?",
+    "file_sha256": "7f8d13e8f9474237ed8698fb4d45f5afdb0aabeb2ed38a4677be888c0eb999a4"
+  }
+]

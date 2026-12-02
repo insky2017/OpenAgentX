@@ -1,0 +1,142 @@
+{
+  "binary_sha256": "195196560dc5479348f9c99556ffffe1fa32293c4944fbf9ece780e504051962",
+  "root": "/tmp/oax-step3-cli-aqp_xowp",
+  "commands": [
+    {
+      "argv": [
+        "dispatch",
+        "examiner",
+        "隔离队列核查",
+        "--key",
+        "unique-step3-contract"
+      ],
+      "exit": 0,
+      "stdout": "{\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"task_version\":1,\"task_status\":\"queued\",\"sequence\":1}",
+      "stderr": "dispatch --key unique-step3-contract"
+    },
+    {
+      "argv": [
+        "dispatch",
+        "examiner",
+        "隔离队列核查",
+        "--key",
+        "unique-step3-contract"
+      ],
+      "exit": 0,
+      "stdout": "{\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"task_version\":1,\"task_status\":\"queued\",\"sequence\":1}",
+      "stderr": "dispatch --key unique-step3-contract"
+    },
+    {
+      "argv": [
+        "dispatch",
+        "examiner",
+        "不同输入",
+        "--key",
+        "unique-step3-contract"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "dispatch --key unique-step3-contract\ndispatch: Console API status 400: idempotency key conflict with different payload"
+    },
+    {
+      "argv": [
+        "task",
+        "show",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a"
+      ],
+      "exit": 0,
+      "stdout": "{\"task\":{\"completion_basis\":\"\",\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"version\":1,\"agent_id\":\"examiner\",\"status\":\"queued\",\"intent\":\"query\",\"content\":\"隔离队列核查\",\"outcome_state\":\"pending\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\",\"updated_at\":\"2026-12-02T16:52:57.798284126Z\"},\"work_delivery\":{\"mailbox_item_id\":\"mailbox-33afde6f-0aa4-45ec-8471-1b4bf549a6e8\",\"kind\":\"task\",\"lane\":\"work\",\"state\":\"pending\",\"attempts\":0,\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"latest_message\":{\"message_id\":\"message-8597e414-c798-43a3-8bf1-6eb87a854531\",\"version\":1,\"sequence\":1,\"kind\":\"instruction\",\"content\":\"隔离队列核查\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"snapshot_sequence\":9}",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "task",
+        "wait",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a",
+        "--timeout",
+        "300ms"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "wait: context deadline exceeded"
+    },
+    {
+      "argv": [
+        "task",
+        "cancel",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a",
+        "--expected-version",
+        "7"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "cancel: 取消版本冲突，当前版本 1，期望 7"
+    },
+    {
+      "argv": [
+        "task",
+        "show",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a"
+      ],
+      "exit": 0,
+      "stdout": "{\"task\":{\"completion_basis\":\"\",\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"version\":1,\"agent_id\":\"examiner\",\"status\":\"queued\",\"intent\":\"query\",\"content\":\"隔离队列核查\",\"outcome_state\":\"pending\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\",\"updated_at\":\"2026-12-02T16:52:57.798284126Z\"},\"work_delivery\":{\"mailbox_item_id\":\"mailbox-33afde6f-0aa4-45ec-8471-1b4bf549a6e8\",\"kind\":\"task\",\"lane\":\"work\",\"state\":\"pending\",\"attempts\":0,\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"latest_message\":{\"message_id\":\"message-8597e414-c798-43a3-8bf1-6eb87a854531\",\"version\":1,\"sequence\":1,\"kind\":\"instruction\",\"content\":\"隔离队列核查\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"snapshot_sequence\":9}",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "task",
+        "cancel",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a",
+        "--expected-version",
+        "1"
+      ],
+      "exit": 0,
+      "stdout": "{\"task\":{\"completion_basis\":\"\",\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"version\":2,\"agent_id\":\"examiner\",\"status\":\"canceled\",\"intent\":\"query\",\"content\":\"隔离队列核查\",\"outcome_state\":\"not_recorded\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\",\"updated_at\":\"2026-12-02T16:52:58.202342365Z\"},\"work_delivery\":{\"mailbox_item_id\":\"mailbox-33afde6f-0aa4-45ec-8471-1b4bf549a6e8\",\"kind\":\"task\",\"lane\":\"work\",\"state\":\"superseded\",\"attempts\":0,\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"latest_message\":{\"message_id\":\"message-8597e414-c798-43a3-8bf1-6eb87a854531\",\"version\":1,\"sequence\":1,\"kind\":\"instruction\",\"content\":\"隔离队列核查\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"snapshot_sequence\":12}",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "task",
+        "wait",
+        "examiner",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a"
+      ],
+      "exit": 1,
+      "stdout": "{\"task\":{\"completion_basis\":\"\",\"task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"version\":2,\"agent_id\":\"examiner\",\"status\":\"canceled\",\"intent\":\"query\",\"content\":\"隔离队列核查\",\"outcome_state\":\"not_recorded\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\",\"updated_at\":\"2026-12-02T16:52:58.202342365Z\"},\"work_delivery\":{\"mailbox_item_id\":\"mailbox-33afde6f-0aa4-45ec-8471-1b4bf549a6e8\",\"kind\":\"task\",\"lane\":\"work\",\"state\":\"superseded\",\"attempts\":0,\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"latest_message\":{\"message_id\":\"message-8597e414-c798-43a3-8bf1-6eb87a854531\",\"version\":1,\"sequence\":1,\"kind\":\"instruction\",\"content\":\"隔离队列核查\",\"created_at\":\"2026-12-02T16:52:57.798284126Z\"},\"snapshot_sequence\":12}",
+      "stderr": "wait: 任务终态 canceled"
+    },
+    {
+      "argv": [
+        "dispatch",
+        "expert",
+        "隔离后续行动",
+        "--intent",
+        "mutation",
+        "--parent",
+        "task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a",
+        "--key",
+        "unique-step3-child"
+      ],
+      "exit": 0,
+      "stdout": "{\"task_id\":\"task-4308888f-c492-4941-9394-2343e4fdd1cc\",\"task_version\":1,\"task_status\":\"queued\",\"sequence\":2}",
+      "stderr": "dispatch --key unique-step3-child"
+    },
+    {
+      "argv": [
+        "task",
+        "show",
+        "expert",
+        "task-4308888f-c492-4941-9394-2343e4fdd1cc"
+      ],
+      "exit": 0,
+      "stdout": "{\"task\":{\"parent_task_id\":\"task-a9b06b15-fe14-4a3e-ab07-f1e2a37fc20a\",\"completion_basis\":\"\",\"task_id\":\"task-4308888f-c492-4941-9394-2343e4fdd1cc\",\"version\":1,\"agent_id\":\"expert\",\"status\":\"queued\",\"intent\":\"mutation\",\"content\":\"隔离后续行动\",\"outcome_state\":\"pending\",\"created_at\":\"2026-12-02T16:52:58.23162055Z\",\"updated_at\":\"2026-12-02T16:52:58.23162055Z\"},\"work_delivery\":{\"mailbox_item_id\":\"mailbox-e8f05e69-612d-4b63-8550-163ad431c157\",\"kind\":\"task\",\"lane\":\"work\",\"state\":\"pending\",\"attempts\":0,\"created_at\":\"2026-12-02T16:52:58.23162055Z\"},\"latest_message\":{\"message_id\":\"message-ba6679fb-4986-4a80-aa90-b511f7300ced\",\"version\":1,\"sequence\":1,\"kind\":\"instruction\",\"content\":\"隔离后续行动\",\"created_at\":\"2026-12-02T16:52:58.23162055Z\"},\"snapshot_sequence\":13}",
+      "stderr": ""
+    }
+  ],
+  "run_count": 0
+}

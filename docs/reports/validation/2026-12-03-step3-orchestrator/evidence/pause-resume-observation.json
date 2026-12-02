@@ -1,0 +1,9 @@
+{
+  "previous_generation": 35,
+  "graceful_pause": "offline",
+  "first_resume": "等待 Worker 上线超时",
+  "observed_main_pid_after_pause": 0,
+  "other_runs_started": 0,
+  "recovery": "systemctl --user enable --now openagentx-worker@orchestrator.service; openagentx agent resume orchestrator --no-open --wait 3m",
+  "ready_generation": 36
+}

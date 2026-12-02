@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-02T16:14:08.845148+00:00",
+  "agent": "orchestrator",
+  "task": "task-17beccd5-0c86-4a26-b699-85294132a0e7",
+  "version": 2,
+  "status": "canceled",
+  "mailbox": {
+    "mailbox_item_id": "mailbox-c03f6f71-7a75-4aac-943c-5bda58701d85",
+    "state": "superseded",
+    "attempts": 0
+  },
+  "complete_agent_listing": true,
+  "agent_tasks": [
+    {
+      "task_id": "task-17beccd5-0c86-4a26-b699-85294132a0e7",
+      "version": 2,
+      "status": "canceled"
+    }
+  ],
+  "auth_kind": "local_peer",
+  "runs": 0,
+  "journal": [
+    [
+      197266,
+      "task.created"
+    ],
+    [
+      3044508,
+      "task.cancel_requested"
+    ],
+    [
+      3044510,
+      "task.canceled"
+    ]
+  ]
+}

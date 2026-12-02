@@ -1,0 +1,4 @@
+ok  	openagentx/internal/runtime/network	(cached)
+ok  	openagentx/internal/runtime/codexask	0.008s
+ok  	openagentx/internal/cli/fleet	21.016s
+ok  	openagentx/cmd/openagentx	0.522s

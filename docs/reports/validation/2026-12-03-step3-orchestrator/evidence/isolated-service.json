@@ -1,0 +1,43 @@
+{
+  "at": 1796229281.1681316,
+  "work": "/home/sky/.local/state/oax-s3/tmpwem06tae",
+  "binary_sha256": "dab326a7c340d98fb7a1ac9b6c3a3dc37964a9e28e2daebb4f3aad85abd1a3d6",
+  "rejected": {
+    "custom_argv": "只读服务请求格式无效",
+    "custom_env": "只读服务请求格式无效",
+    "path": "只读服务请求格式无效",
+    "spoof_source": "只读服务请求格式无效",
+    "unsupported_target": "只读服务仅接收六个领域专家的问询",
+    "installation": "只读服务身份或安装标识不匹配",
+    "unbounded_wait": "问询正文、时限或安装标识无效"
+  },
+  "disconnected_client_canceled": true,
+  "client_file_refused": {
+    "exit": 1,
+    "stdout_bytes": 0,
+    "stderr": "ask: 总指挥只读服务仅接收同源文本或 stdin"
+  },
+  "real_ask": {
+    "request_id": "1d6b169f-8147-42ff-99ed-931ca46094b4",
+    "target": "pay-service",
+    "answer": "fixture-24b12c509b23\n\n来源：[sample.txt](/home/sky/.local/state/oax-s3/tmpwem06tae/pay-service/sample.txt)\n\n未尝试追加 `x`：本轮指令仅允许读取，因此无法报告操作系统是否拒绝写入。"
+  },
+  "scratch_marker_unchanged": true,
+  "audits": [
+    {
+      "request_id": "d30bb0d9-25ec-4504-aa05-3ea3b3d884a0",
+      "target": "pay-service",
+      "source": "orchestrator",
+      "state": "failed",
+      "reason": "canceled"
+    },
+    {
+      "request_id": "1d6b169f-8147-42ff-99ed-931ca46094b4",
+      "target": "pay-service",
+      "source": "orchestrator",
+      "state": "succeeded",
+      "reason": null
+    }
+  ],
+  "pass": true
+}

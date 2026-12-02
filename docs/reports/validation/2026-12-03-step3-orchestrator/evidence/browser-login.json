@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-02T16:22:06.934Z",
+  "origin": "http://127.0.0.1:18100",
+  "mobile": {
+    "width": 390,
+    "height": 844
+  },
+  "mode": "login",
+  "login_status": 200,
+  "default_channel": "身份就绪"
+}

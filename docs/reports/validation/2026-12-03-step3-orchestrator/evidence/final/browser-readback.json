@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-02T16:51:34.448Z",
+  "origin": "http://127.0.0.1:18100",
+  "mobile": {
+    "width": 390,
+    "height": 844
+  },
+  "mode": "readback",
+  "login_status": 200,
+  "default_channel": "总指挥就绪",
+  "task_id": "task-38713b35-17a7-4ada-99ab-7d13f1f13600",
+  "detail_http": 200,
+  "status": "succeeded",
+  "visible_source_request_id": "c6e84f48-29eb-42ed-96b8-767f0d1e5e59"
+}

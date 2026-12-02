@@ -1,0 +1,21 @@
+{
+  "step2_baseline": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+  "step3_source_commits": [
+    "0617ed6",
+    "4c8b175",
+    "c65060a",
+    "6ae221f"
+  ],
+  "go_input_sha256": {
+    "cmd/openagentx/main.go": "5e902409f2eb8b2161f101dcfff20212a00a62ea2b5ddd2051a224d73cf0fe6c",
+    "internal/cli/fleet/task_command.go": "4c8ba665a0acfa3d1c73c3ff18f542318b611f40cb6313ea11573831b99d03e5",
+    "internal/cli/fleet/agent_join.go": "8f5125f5757712bc7ada7c95fabd92bd6254228cada3ee3982d864d2691ecda9",
+    "internal/cli/fleet/ask.go": "741e068b8787109011d97e0b2bba25d68b8438375012cd51820fcf2d28457f25",
+    "internal/cli/fleet/ask_service.go": "08a020a3ea082a863f7513b816f16392eb59768b7cac06550b99bc1451e990f3",
+    "internal/runtime/network/environment.go": "0b93c33103611b78c13c3b98f413fafe93604636cbadf95a1d908ad846c5a52c"
+  },
+  "binary_sha256": "195196560dc5479348f9c99556ffffe1fa32293c4944fbf9ece780e504051962",
+  "build": "GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=1 GOWORK=off go build -trimpath -buildvcs=false -o openagentx ./cmd/openagentx",
+  "go": "go version go1.22.4 linux/amd64",
+  "codex": "codex-cli 0.173.0"
+}

@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-02T16:26:55.944Z",
+  "origin": "http://127.0.0.1:18100",
+  "mobile": {
+    "width": 390,
+    "height": 844
+  },
+  "mode": "dispatch",
+  "login_status": 200,
+  "default_channel": "总指挥就绪",
+  "dispatch_status": 200,
+  "task_id": "task-b0c0cff3-2058-4d21-9591-a64f04ed11e3"
+}

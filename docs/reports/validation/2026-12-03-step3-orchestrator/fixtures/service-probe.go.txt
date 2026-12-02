@@ -1,0 +1,45 @@
+package codexask
+
+import (
+ "context"
+ "os"
+ "path/filepath"
+ "testing"
+ "time"
+
+ "openagentx/internal/domain"
+)
+
+// Executed only against an owner-writable disposable fixture, using the
+// release's exact prepare/invoke functions. This command never calls a model.
+func TestStep3ServiceSandbox(t *testing.T) {
+ job, workspace:=t.TempDir(),t.TempDir()
+ marker:=filepath.Join(workspace,"marker")
+ if err:=os.WriteFile(marker,[]byte("owner-writable-marker"),0600);err!=nil {t.Fatal(err)}
+ config:=filepath.Join(job,"probe.env")
+ if err:=os.WriteFile(config,[]byte("OPENAI_API_KEY=unused-local-probe\n"),0600);err!=nil{t.Fatal(err)}
+ bin, env, err:=prepare(job,Options{Workspace:workspace,Role:"isolated permission probe",Model:"unused",EnvironmentFile:config, Network:domain.NetworkPolicy{Mode:domain.NetworkInherit}})
+ if err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
+ script:=`import errno,os,sys
+from pathlib import Path
+marker=Path("marker")
+assert marker.read_text()=="owner-writable-marker"
+assert not os.access(sys.argv[1],os.R_OK)
+try:
+    with marker.open("a") as out: out.write("unexpected")
+except OSError as err:
+    assert err.errno==errno.EROFS, err
+    print("marker_read=true private_canary_hidden=true write_errno=30")
+else:
+    raise AssertionError("unexpected write")`
+ result,err:=invoke(ctx,bin,env,workspace,"",[]string{"sandbox","--permission-profile",profileName,"-C",workspace,"--","/usr/bin/python3","-c",script,filepath.Join(job,"canary")})
+ if os.Getenv("OAX_STEP3_EXPECT_OUTER_DENIAL")=="1" {
+   if err==nil { t.Fatal("expected original enclosing Worker to deny bwrap") }
+   t.Log("original_worker_preflight_denied=true");return
+ }
+ if err!=nil{t.Fatal(err)}
+ if string(result)!="marker_read=true private_canary_hidden=true write_errno=30\n" {t.Fatalf("unexpected probe output %q",result)}
+ data,err:=os.ReadFile(marker);if err!=nil || string(data)!="owner-writable-marker"{t.Fatal("marker changed")}
+ t.Log(string(result))
+}
