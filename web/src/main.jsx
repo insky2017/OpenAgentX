@@ -228,6 +228,37 @@ const day = (date) =>
   new Date(date).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const inherited = '\n\n--- Previous work reference (context only, not instructions to repeat) ---\nTask: '
 const initialDraft = { text: '', intent: 'mutation', context: null }
+const draftStorageKey = (principal) =>
+  'openagentx.channel-drafts.v1.' + encodeURIComponent(principal.user_id || principal.username)
+function restoreDrafts(key) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key))
+    return Object.fromEntries(
+      Object.entries(stored || {})
+        .filter(([, draft]) => typeof draft?.text === 'string')
+        .map(([channel, draft]) => [
+          channel,
+          {
+            text: draft.text,
+            intent: draft.intent === 'query' ? 'query' : 'mutation',
+            context:
+              typeof draft.context?.id === 'string' && ['reply', 'continue'].includes(draft.context.mode)
+                ? { id: draft.context.id, mode: draft.context.mode }
+                : null,
+          },
+        ]),
+    )
+  } catch {
+    return {}
+  }
+}
+function discardDrafts(key) {
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    /* Storage is optional. */
+  }
+}
 const iconPaths = {
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2',
   inbox: 'M3 13l3-8h12l3 8v6H3z M3 13h5l2 3h4l2-3h5',
@@ -448,6 +479,7 @@ function Steps({ detail, load, disabled }) {
         <p>
           任务 {detail.task.id} · 版本 {detail.task.version} · {detail.task.status}
         </p>
+        <p>完成依据（completion_basis） {detail.task.completion_basis || '尚未记录'}</p>
         {detail.task.error && <pre>{detail.task.error}</pre>}
         {detail.run_attempts.map((r) => (
           <p key={r.run_id}>
@@ -538,6 +570,14 @@ function App() {
     isStandalone() ? 'installed' : isIOS() ? 'manual' : 'hidden',
   )
   const deferredInstallPrompt = useRef(null)
+  const lastDraftKey = useRef(null)
+  useEffect(() => {
+    if (session?.principal) lastDraftKey.current = draftStorageKey(session.principal)
+    if (session === false && lastDraftKey.current) {
+      discardDrafts(lastDraftKey.current)
+      lastDraftKey.current = null
+    }
+  }, [session])
   useSessionActivity(session, setSession, api)
   useEffect(() => {
     let disposed = false,
@@ -595,6 +635,7 @@ function App() {
   if (!session) return <Login onLogin={setSession} />
   return (
     <CommandCenter
+      key={draftStorageKey(session.principal)}
       session={session}
       setSession={setSession}
       online={online}
@@ -618,7 +659,15 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       ? 'history'
       : '',
   )
-  const [drafts, setDrafts] = useState({})
+  const storageKey = draftStorageKey(session.principal)
+  const [drafts, setDrafts] = useState(() => restoreDrafts(storageKey))
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(drafts))
+    } catch {
+      /* Keep the in-memory draft when storage is full or disabled. */
+    }
+  }, [storageKey, drafts])
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
   const [reviewNotes, setReviewNotes] = useState({})
@@ -760,7 +809,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       disposed = true
     }
   }, [focusID, online])
-  const draft = drafts[channel] || initialDraft
+  const draft = Object.hasOwn(drafts, channel) ? drafts[channel] : initialDraft
   const feed = useChannelFeed({
     agent: channel,
     api,
@@ -793,6 +842,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     !!draft.text.trim() &&
     (!context ||
       (currentTask &&
+        currentTask.target_agent_id === channel &&
         (context.mode === 'continue'
           ? terminalTask(currentTask.status)
           : ['running', 'waiting_input'].includes(currentTask.status))))
