@@ -1,0 +1,51 @@
+{
+  "mode": "extra",
+  "browser": "143.0.7499.109",
+  "time": "2026-12-02T15:38:10.200Z",
+  "checks": {
+    "orchestrator_selected": true,
+    "new_v6_session_336h": true
+  },
+  "posts": [
+    {
+      "path": "/api/auth/v1/login",
+      "method": "POST",
+      "csrf_present": false,
+      "idempotency_matches": false
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    }
+  ],
+  "streams": [
+    840
+  ],
+  "events": [],
+  "snapshots": [
+    {
+      "title": "身份对话\n可开始工作",
+      "channels": "身份\n就绪\n语音\n离线\n平台\n离线\n总指挥\n就绪\n支付\n就绪\n行情\n就绪\n节奏\n离线",
+      "entries": [
+        "你\n23:36\n\n用一句中文回答：排查发布问题时，为什么要核对实际运行版本？不要调用工具。\n\n原文与复制",
+        "身份\n23:36\n执行已返回，效果待核对\n\n核对实际运行版本能确认部署是否生效，避免依据与运行工件不一致的源码或文档误判问题。\n\n原文与复制\n\n你已接受结果\n\n执行步骤与输出（9步）\n继续追问",
+        "你\n追问\n23:36\n\n请用一句中文补充：如何核对实际运行版本？不调用工具。\n\n原文与复制",
+        "身份\n23:36\n已完成\n\n应核对实际运行进程加载的二进制 SHA-256、对应源码提交及配置和数据库 schema 版本，并与已验收工件和部署记录逐项比对。\n\n原文与复制\n\n你已提出修改\n\n执行步骤与输出（9步）\n继续追问"
+      ],
+      "viewport": [
+        390,
+        844
+      ],
+      "touch": 1,
+      "scrollWidth": 390,
+      "composer": 68,
+      "conversation": 622
+    }
+  ],
+  "failures": [
+    "AssertionError [ERR_ASSERTION]: invalid csrf token\n"
+  ]
+}

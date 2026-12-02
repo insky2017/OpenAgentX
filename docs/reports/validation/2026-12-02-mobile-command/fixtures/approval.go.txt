@@ -1,0 +1,67 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	wc "openagentx/internal/client/worker"
+	"openagentx/internal/domain"
+	rt "openagentx/internal/runtime"
+	"openagentx/internal/runtime/fake"
+	netrt "openagentx/internal/runtime/network"
+	"openagentx/internal/worker"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func main() {
+	cfg, err := worker.LoadProcessConfig(os.Args[1])
+	check(err)
+	client, err := wc.NewUnixHTTPWorkerClient(cfg.UnixSocket)
+	check(err)
+	defer client.Close()
+	d := rt.AdapterDescriptor{AdapterID: "fake", BackendType: "fake", Version: "1", LaunchProtocol: "inproc",
+		Models: []string{"approval-model"}, ReasoningModes: []domain.ReasoningMode{domain.ReasoningBackendDefault},
+		SessionModes: []domain.SessionMode{domain.SessionModeNew}, Steer: rt.SteerQueued, Approval: rt.ApprovalNative,
+		Cancel: rt.CancelNative, Streams: true, BackendOptionsJSON: json.RawMessage(`{"type":"object"}`), MaxConcurrency: 1,
+		RuntimeIdentity: domain.RuntimeIdentity{AdapterID: "fake", AdapterVersion: "1"}, NetworkModes: []string{"inherit"}}
+	a, err := fake.NewAdapter(d)
+	check(err)
+	pool, err := worker.NewBackendPool([]worker.RuntimeBackend{{ID: "primary", Adapter: a}})
+	check(err)
+	mat, err := netrt.NewMaterializer(cfg.NetworkMaterializationDir)
+	check(err)
+	pool.SetNetworkMaterializer(mat)
+	runner, err := worker.NewRunner(cfg.RunnerConfig("worker-web-approval"), client, pool, client)
+	check(err)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	go func() {
+		for {
+			h, err := a.NextHandle(ctx)
+			if err != nil {
+				return
+			}
+			id := "approval-" + h.Request().RunAttempt.ID
+			raw, _ := json.Marshal(map[string]any{"approval_request_id": id, "scope_digest": "isolated-browser-check", "expires_at": time.Now().Add(10 * time.Minute)})
+			err = h.Emit(ctx, rt.RuntimeEvent{Type: "approval.requested", Payload: raw, OccurredAt: time.Now()})
+			check(err)
+			decision, err := h.NextApproval(ctx)
+			if err != nil {
+				return
+			}
+			fmt.Println("received", decision.Decision)
+			h.Complete(rt.TurnResult{Status: rt.TurnResultSucceeded, Result: "审批决定已收到。", FinalReply: true, SideEffectsKnown: true})
+		}
+	}()
+	if err := runner.Run(ctx); ctx.Err() == nil {
+		check(err)
+	}
+}
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}

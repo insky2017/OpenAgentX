@@ -1,0 +1,19 @@
+{
+  "agy_old_model": {
+    "task_id": "task-1357bb95-c090-4e7f-a80b-4b931ad8add6",
+    "status": "uncertain",
+    "diagnostic_excerpt": "invalid model selection (--model \"gemini-3.7-flash-low\" --effort \"\"): model gemini-3.7-flash-low is not recognized as a "
+  },
+  "desktop_terminal_probe": {
+    "error": "First browser helper returned before asynchronous terminal polling settled; retained real receipt and resumed reading that same task.",
+    "evidence": "desktop-fixture-early-read.json"
+  },
+  "extra_csrf": {
+    "error": "A test-only GET /api/auth/v1/session rotated CSRF before the UI write. The POST was rejected before creating a task. Repeat reads lifetime from the login response.",
+    "evidence": "extra-fixture-csrf.json"
+  },
+  "agy_region": {
+    "error": "Second AGY result uncertain due to provider location denial. Used a separate authorized Codex worker for the full query continuation journey.",
+    "evidence": "agy-journey.json"
+  }
+}

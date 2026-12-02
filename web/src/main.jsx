@@ -2,13 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import {
-  isCurrentObservation,
-  mergeHistoryTaskDetail,
-  mergeLiveTaskDetail,
-  sseResumeAfter,
-} from './task-observation-state.js'
-import { createdTaskID, dispatchTarget, taskProgress, latestTaskRun } from './task-dispatch-state.js'
+import { sseResumeAfter } from './task-observation-state.js'
+import { useChannelFeed } from './use-channel-feed.js'
+import { createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
 import './styles.css'
 import { useSessionActivity } from './session-activity.js'
@@ -28,10 +24,12 @@ const api = async (path, options = {}) => {
   })
   if (!response.ok) {
     window.dispatchEvent(new Event('oax-api-failure'))
+    if (response.status === 401 && !path.startsWith('/api/auth/'))
+      window.dispatchEvent(new Event('oax-session-ended'))
     throw new APIError(response.status, (await response.text()) || response.statusText)
   }
   const result = response.status === 204 ? null : await response.json()
-  window.dispatchEvent(new CustomEvent('oax-api-success', {detail: {path}}))
+  window.dispatchEvent(new CustomEvent('oax-api-success', { detail: { path } }))
   return result
 }
 
@@ -39,15 +37,11 @@ const agentID = (agent) => agent?.agent_id || agent?.id || ''
 const taskID = (task) => task?.task_id || task?.id || ''
 const newCommandKey = (prefix) => `${prefix}-${crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`}`
 const terminalTask = (status) => ['canceled', 'succeeded', 'failed', 'uncertain'].includes(status)
-const formatAge = (value) => {
-  const milliseconds = Date.now() - Date.parse(value)
-  if (!Number.isFinite(milliseconds)) return '未知'
-  if (milliseconds < 60_000) return `${Math.max(0, Math.round(milliseconds / 1000))} 秒前`
-  return `${Math.max(1, Math.round(milliseconds / 60_000))} 分钟前`
-}
-
-const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const isStandalone = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+const isIOS = () =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 const safeUrl = (url) => {
   if (!url) return ''
@@ -73,7 +67,11 @@ class MarkdownBoundary extends React.Component {
 
   render() {
     if (this.state.failed) {
-      return <pre className="markdown-fallback" role="status">{this.props.source}</pre>
+      return (
+        <pre className="markdown-fallback" role="status">
+          {this.props.source}
+        </pre>
+      )
     }
     return this.props.children
   }
@@ -96,12 +94,9 @@ function MarkdownContent({ value, compact = false }) {
 
   return (
     <div className={`${raw ? 'markdown-source' : 'markdown-body'} ${compact ? 'compact' : ''}`}>
-      <div className="markdown-tools">
-        <button className="text-button" type="button" onClick={() => setRaw((current) => !current)}>{raw ? '返回渲染' : '查看原文'}</button>
-        <button className="text-button" type="button" onClick={copySource}>复制原文</button>
-        <span className={`copy-status ${copyState === '复制失败' ? 'failed' : ''}`} role="status">{copyState}</span>
-      </div>
-      {raw ? <pre>{source}</pre> : (
+      {raw ? (
+        <pre>{source}</pre>
+      ) : (
         <MarkdownBoundary key={source} source={source}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
@@ -110,50 +105,26 @@ function MarkdownContent({ value, compact = false }) {
               a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
               img: () => <span className="blocked-media">图片已隐藏</span>,
               pre: ({ children }) => <pre className="markdown-pre">{children}</pre>,
-              code: ({ inline, children, ...props }) => inline
-                ? <code {...props}>{children}</code>
-                : <code {...props}>{children}</code>,
+              code: ({ inline, children, ...props }) =>
+                inline ? <code {...props}>{children}</code> : <code {...props}>{children}</code>,
             }}
           >
             {source}
           </ReactMarkdown>
         </MarkdownBoundary>
       )}
-    </div>
-  )
-}
-
-const eventLabel = (type) => ({
-  'task.created': '任务创建',
-  'task.running': '任务开始运行',
-  'task.waiting_input': '等待输入',
-  'task.waiting_approval': '等待审批',
-  'task.succeeded': '任务成功',
-  'task.failed': '任务失败',
-  'task.canceled': '任务已取消',
-  'run_attempt.started': 'Runtime 启动',
-  'run_attempt.finished': 'Runtime 结束',
-  'run_attempt.uncertain': '结果待核对',
-  'message.created': '收到消息',
-  'approval.created': '审批请求',
-  'approval.decided': '审批决定',
-  'worker.heartbeat': 'Worker 心跳',
-}[type] || type)
-
-function RunTimeline({ detail, onLoadMore, loadingMore }) {
-  const events = [...(detail.events || [])].sort((left, right) => left.sequence - right.sequence)
-  const runs = detail.run_attempts || []
-  return (
-    <div className="run-view">
-      <div className="run-summary">
-        {runs.map((run) => <article className="run-card" key={run.run_id}><div><span className={`status-dot ${run.status?.startsWith('succeed') ? 'ready' : run.status?.startsWith('fail') || run.status === 'uncertain' ? 'error-dot' : 'busy'}`} /><strong>{run.adapter_id} / {run.backend_id}</strong></div><p>{run.model} · 阶段 {run.status}</p><small>Worker {run.worker_instance_id} · generation {run.worker_generation ?? '未知'} · spec v{run.execution_spec_version}</small><small>网络 {run.network_mode || '未知'}{run.network_profile_version ? ` · profile v${run.network_profile_version}` : ''}{run.network_policy_version ? ` · policy v${run.network_policy_version}` : ''}{run.network_binding_revision ? ` · binding r${run.network_binding_revision}` : ''}</small>{run.turn_result?.error && <p className="run-error">{run.turn_result.error}</p>}<time>{new Date(run.started_at).toLocaleString()}</time></article>)}
-        {!runs.length && <div className="empty-state">尚无可观察的 RunAttempt</div>}
-      </div>
-      {detail.has_older_events && <button className="load-more history-more" type="button" onClick={onLoadMore} disabled={loadingMore}>{loadingMore ? '加载中...' : '加载更早事件'}</button>}
-      <ol className="timeline" aria-label="运行时间线">
-        {events.map((event) => <li key={`${event.sequence}-${event.event_id}`}><span className="timeline-marker" /><div><strong>{eventLabel(event.event_type)}</strong><p>{event.event_type} · {event.aggregate_type}</p>{event.output?.text && <pre className="timeline-output">{event.output.text}</pre>}{event.output?.diagnostic && <pre className="timeline-output diagnostic-output">{event.output.diagnostic}</pre>}<time>{new Date(event.created_at).toLocaleString()} · #{event.sequence}</time></div></li>)}
-        {!events.length && <li className="empty-state">暂无运行事件</li>}
-      </ol>
+      <details className="markdown-tools">
+        <summary>原文与复制</summary>
+        <button className="text-button" type="button" onClick={() => setRaw((current) => !current)}>
+          {raw ? '返回渲染' : '查看原文'}
+        </button>
+        <button className="text-button" type="button" onClick={copySource}>
+          复制原文
+        </button>
+        <span className={`copy-status ${copyState === '复制失败' ? 'failed' : ''}`} role="status">
+          {copyState}
+        </span>
+      </details>
     </div>
   )
 }
@@ -175,7 +146,11 @@ function Login({ onLogin }) {
       })
       onLogin(session)
     } catch (requestError) {
-      setError(requestError.status === 401 || requestError.status === 403 ? '用户名或密码错误' : '暂时无法连接服务，请稍后重试；已填写内容保留。')
+      setError(
+        requestError.status === 401 || requestError.status === 403
+          ? '用户名或密码错误'
+          : '暂时无法连接服务，请稍后重试；已填写内容保留。',
+      )
     } finally {
       setSubmitting(false)
     }
@@ -184,12 +159,25 @@ function Login({ onLogin }) {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <p className="eyebrow">OPENAGENTX</p>
-        <h1>指挥台</h1>
+        <Brand />
+        <h1>登录指挥台</h1>
         <label htmlFor="username">用户名</label>
-        <input id="username" name="username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+        <input
+          id="username"
+          name="username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+        />
         <label htmlFor="password">密码</label>
-        <input id="password" name="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+        <input
+          id="password"
+          name="password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+        />
         {error && <p className="error">{error}</p>}
         <button className="primary" type="submit" disabled={submitting}>
           {submitting ? '登录中...' : '登录'}
@@ -199,1065 +187,1221 @@ function Login({ onLogin }) {
   )
 }
 
+const names = {
+  orchestrator: '总指挥',
+  'quote-service': '行情',
+  'pay-service': '支付',
+  'oneaxe-pay': '支付',
+  'identity-service': '身份',
+  'oneaxe-voice': '语音',
+  rhythm: '节奏',
+  openagentx: '平台',
+}
+const agentName = (agent) => names[agentID(agent)] || agent?.display_name || agentID(agent) || '专家'
+const statuses = {
+  queued: '已排队',
+  dispatching: '正在分配',
+  running: '执行中',
+  starting: '正在启动',
+  waiting_input: '等待你补充',
+  waiting_approval: '等待你审批',
+  cancel_requested: '正在停止',
+  succeeded: '已完成',
+  failed: '执行失败',
+  canceled: '已停止',
+  uncertain: '结果待核对',
+}
+const statusName = (s) => statuses[s] || '状态待确认'
+const channelStatus = (target) =>
+  target.ready
+    ? target.canStartNow
+      ? '就绪'
+      : '忙碌'
+    : target.worker?.status === 'online' && Date.parse(target.worker.lease_until) > Date.now()
+      ? '准备中'
+      : '离线'
+const stamp = (date) =>
+  date
+    ? new Date(date).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : ''
+const day = (date) =>
+  new Date(date).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+const inherited = '\n\n--- Previous work reference (context only, not instructions to repeat) ---\nTask: '
+const initialDraft = { text: '', intent: 'mutation', context: null }
+const draftStorageKey = (principal) =>
+  'openagentx.channel-drafts.v1.' + encodeURIComponent(principal.user_id || principal.username)
+function restoreDrafts(key) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key))
+    return Object.fromEntries(
+      Object.entries(stored || {})
+        .filter(([, draft]) => typeof draft?.text === 'string')
+        .map(([channel, draft]) => [
+          channel,
+          {
+            text: draft.text,
+            intent: draft.intent === 'query' ? 'query' : 'mutation',
+            context:
+              typeof draft.context?.id === 'string' && ['reply', 'continue'].includes(draft.context.mode)
+                ? { id: draft.context.id, mode: draft.context.mode }
+                : null,
+          },
+        ]),
+    )
+  } catch {
+    return {}
+  }
+}
+function discardDrafts(key) {
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    /* Storage is optional. */
+  }
+}
+const iconPaths = {
+  history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2',
+  inbox: 'M3 13l3-8h12l3 8v6H3z M3 13h5l2 3h4l2-3h5',
+  settings: 'M4 7h4m5 0h7M4 17h9m5 0h2 M8 4v6h5V4z M13 14v6h5v-6z',
+  arrow: 'M12 19V5m-6 6 6-6 6 6',
+  stop: 'M6 6h12v12H6z',
+  close: 'm6 6 12 12M6 18 18 6',
+  chat: 'M4 4h16v13H9l-5 4z M8 9h8m-8 4h5',
+  exit: 'M10 4H5v16h5m0-8h10m-4-4 4 4-4 4',
+}
+function Icon({ name }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={iconPaths[name]} />
+    </svg>
+  )
+}
+function Brand() {
+  return (
+    <span className="brand">
+      <img src="/icon-192.png" alt="" width="28" height="28" />
+      OpenAgentX
+    </span>
+  )
+}
+function Drawer({ title, onClose, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      aria-label={title}
+      ref={ref}
+      className="drawer"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left)
+          onClose()
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <button className="icon-button" aria-label="关闭抽屉" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <div className="drawer-body">{children}</div>
+    </dialog>
+  )
+}
+function History({ agents, api, online, open }) {
+  const [filters, setFilters] = useState({ query: '', agent_id: '', status: '', period: '' })
+  const [anchor, setAnchor] = useState(Date.now())
+  const [list, setList] = useState({ tasks: [] })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const generation = useRef(0)
+  const set = (key, value) => {
+    generation.current++
+    setFilters((prev) => ({ ...prev, [key]: value }))
+    setList({ tasks: [] })
+    setAnchor(Date.now())
+  }
+  const load = async (cursor = '') => {
+    const seq = ++generation.current
+    const params = new URLSearchParams({ limit: '30' })
+    for (const key of ['query', 'status', 'agent_id'])
+      if (filters[key].trim()) params.set(key, filters[key].trim())
+    if (filters.period)
+      params.set('updated_after', new Date(anchor - Number(filters.period) * 3600_000).toISOString())
+    if (cursor) params.set('cursor', cursor)
+    setBusy(true)
+    setError('')
+    try {
+      const next = await api(`/api/observe/v1/tasks?${params}`)
+      if (seq === generation.current)
+        setList((current) => ({
+          ...next,
+          tasks: cursor
+            ? [...new Map([...current.tasks, ...(next.tasks || [])].map((t) => [t.id, t])).values()]
+            : next.tasks || [],
+        }))
+    } catch {
+      if (seq === generation.current) setError('历史加载失败，请重试。')
+    } finally {
+      if (seq === generation.current) setBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (!online) return
+    const timer = setTimeout(() => load(), filters.query ? 250 : 0)
+    return () => {
+      clearTimeout(timer)
+      generation.current++
+    }
+  }, [filters, online, anchor])
+  return (
+    <>
+      <div className="filters">
+        <input
+          type="search"
+          aria-label="搜索任务"
+          placeholder="搜索任务内容"
+          value={filters.query}
+          onChange={(e) => set('query', e.target.value)}
+        />
+        <select
+          aria-label="专家筛选"
+          value={filters.agent_id}
+          onChange={(e) => set('agent_id', e.target.value)}
+        >
+          <option value="">全部专家</option>
+          {agents.map((a) => (
+            <option key={agentID(a)} value={agentID(a)}>
+              {agentName(a)}
+            </option>
+          ))}
+        </select>
+        <select aria-label="状态筛选" value={filters.status} onChange={(e) => set('status', e.target.value)}>
+          <option value="">全部状态</option>
+          {Object.entries(statuses)
+            .filter(([k]) => k !== 'starting')
+            .map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="更新时间筛选"
+          value={filters.period}
+          onChange={(e) => set('period', e.target.value)}
+        >
+          <option value="">全部时间</option>
+          <option value="1">最近一小时</option>
+          <option value="24">最近一天</option>
+          <option value="168">最近一周</option>
+        </select>
+      </div>
+      <div className="history-list">
+        {list.tasks.map((t) => (
+          <button key={t.id} onClick={() => open(t)}>
+            <small>
+              {agentName(agents.find((a) => agentID(a) === t.target_agent_id))} · {statusName(t.status)}
+            </small>
+            <strong>{t.summary}</strong>
+            <time>
+              {day(t.updated_at)} {stamp(t.updated_at)}
+            </time>
+          </button>
+        ))}
+        {busy && <p role="status">正在加载…</p>}
+        {error && <button onClick={() => load()}>{error}</button>}
+        {!error && !busy && !list.tasks.length && <p>没有符合条件的任务。</p>}
+        {list.has_more && (
+          <button disabled={busy || !online} onClick={() => load(list.next_cursor)}>
+            加载更多任务
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
+const eventNames = {
+  'task.created': '收到指令',
+  'task.running': '开始执行',
+  'task.settled': '执行已结束',
+  'task.waiting_input': '等待补充',
+  'task.waiting_approval': '请求审批',
+  'task.succeeded': '任务完成',
+  'task.canceled': '已停止',
+  'task.failed': '执行失败',
+  'run_attempt.started': '开始本轮工作',
+  'run_attempt.finished': '结束本轮工作',
+  'run_attempt.uncertain': '结果待核对',
+  'runtime.agy.init': '启动执行环境',
+  'runtime.agy.step_update': '执行步骤',
+  'runtime.agy.result': '生成回复',
+  'message.created': '收到补充',
+  'approval.decided': '审批已处理',
+  'runtime.approval.requested': '请求执行许可',
+}
+function Steps({ detail, load, disabled }) {
+  const events = detail.events || []
+  return (
+    <details className="steps">
+      <summary>执行步骤与输出（{events.length}步）</summary>
+      {detail.has_older_events && (
+        <button disabled={disabled} onClick={() => load('events', detail.task.id)}>
+          加载更早步骤
+        </button>
+      )}
+      <ol>
+        {events.map((e) => (
+          <li key={e.sequence}>
+            <time>{stamp(e.created_at)}</time>
+            <span>
+              {eventNames[e.event_type] || '状态更新'}
+              {e.output?.text && <pre>{e.output.text}</pre>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <details className="diagnostics">
+        <summary>诊断详情</summary>
+        <p>
+          任务 {detail.task.id} · 版本 {detail.task.version} · {detail.task.status}
+        </p>
+        <p>完成依据（completion_basis） {detail.task.completion_basis || '尚未记录'}</p>
+        {detail.task.error && <pre>{detail.task.error}</pre>}
+        {detail.run_attempts.map((r) => (
+          <p key={r.run_id}>
+            运行 {r.run_id} · {r.status} · {r.adapter_id} / {r.model}
+            <br />
+            Worker {r.worker_instance_id} · generation {r.worker_generation} · binding{' '}
+            {r.network_binding_revision ?? '—'}
+          </p>
+        ))}
+        {events.map((e) => (
+          <p key={e.sequence}>
+            #{e.sequence} {e.event_type}
+            {e.output?.diagnostic && <code>{e.output.diagnostic}</code>}
+          </p>
+        ))}
+      </details>
+    </details>
+  )
+}
+function Approve({ request, canWrite, decide }) {
+  return (
+    <section className="approval">
+      <strong>批准本次执行？</strong>
+      <p>
+        {request.description ||
+          (request.mode === 'native' ? '专家需要执行许可后才能继续。' : '此任务需要启动许可。')}
+      </p>
+      <details>
+        <summary>查看审批范围</summary>
+        <code>{request.scope_digest}</code>
+      </details>
+      <div className="actions">
+        <button disabled={!canWrite} onClick={() => decide(request, 'approve')}>
+          批准
+        </button>
+        <button disabled={!canWrite} onClick={() => decide(request, 'reject')}>
+          拒绝
+        </button>
+      </div>
+    </section>
+  )
+}
+function chatRows(details) {
+  const rows = []
+  for (const detail of details) {
+    const task = detail.task
+    const latest = latestTaskRun(detail.run_attempts)
+    const add = (key, at, side, text, last = false, tag = '') =>
+      rows.push({ key, at, side, text, last, tag, detail })
+    const split = task.content.indexOf(inherited)
+    add(
+      task.id,
+      task.created_at,
+      'you',
+      split >= 0 ? task.content.slice(0, split) : task.content,
+      false,
+      split >= 0 ? '追问' : '',
+    )
+    for (const m of detail.messages || []) {
+      if (m.kind === 'instruction' || (m.sequence === 1 && m.content === task.content)) continue
+      add(
+        m.id,
+        m.created_at,
+        m.kind === 'supplement' ? 'you' : 'expert',
+        m.content,
+        false,
+        m.kind === 'supplement' ? '补充' : '',
+      )
+    }
+    for (const r of detail.run_attempts || []) {
+      const last = r.run_id === latest.run_id
+      const body = r.turn_result?.body || (last ? task.result : '')
+      if (last || body) add(r.run_id, r.finished_at || r.started_at, 'expert', body, last)
+    }
+    if (!latest) add(task.id + '-status', task.updated_at, 'expert', task.result, true)
+  }
+  return rows.sort(
+    (a, b) =>
+      Date.parse(a.at) - Date.parse(b.at) ||
+      String(a.at).localeCompare(String(b.at)) ||
+      Number(a.side === 'expert') - Number(b.side === 'expert'),
+  )
+}
 function App() {
   const [session, setSession] = useState(null)
-  useSessionActivity(session, setSession, api)
-  const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [], latest_sequence: 0 })
-  const [tab, setTab] = useState(() => {
-    const params = new URLSearchParams(window.location.search)
-    return params.get('view') === 'tasks' || params.has('task') ? 'tasks' : 'command'
-  })
-  const [browserOnline, setBrowserOnline] = useState(navigator.onLine)
-  const [streamState, setStreamState] = useState('connecting')
-  const [draft, setDraft] = useState('')
-  const [dispatchIntent, setDispatchIntent] = useState('mutation')
-  const [selectedAgent, setSelectedAgent] = useState(() => new URLSearchParams(window.location.search).get('agent') || '')
-  const [replyTask, setReplyTask] = useState(null)
-  const [continueTask, setContinueTask] = useState(null)
-  const [reviewNote, setReviewNote] = useState('')
-  const pendingCommandRef = useRef(new Map())
-  const writeInFlightRef = useRef(false)
-  const [error, setError] = useState('')
-  const [writing, setWriting] = useState(false)
-  const [selectedTaskID, setSelectedTaskID] = useState(() => new URLSearchParams(window.location.search).get('task') || '')
-  const [taskDetail, setTaskDetail] = useState(null)
-  const [taskDetailState, setTaskDetailState] = useState('idle')
-  const [taskQuery, setTaskQuery] = useState('')
-  const [taskStatusFilter, setTaskStatusFilter] = useState('')
-  const [taskAgentFilter, setTaskAgentFilter] = useState('')
-  const [taskTimeFilter, setTaskTimeFilter] = useState('')
-  const [taskTimeAnchor, setTaskTimeAnchor] = useState(Date.now())
-  const [taskPage, setTaskPage] = useState({ tasks: [], next_cursor: '', has_more: false })
-  const [taskListState, setTaskListState] = useState('idle')
-  const [taskListError, setTaskListError] = useState('')
-  const [loadingMoreTasks, setLoadingMoreTasks] = useState(false)
-  const [taskRefreshTick, setTaskRefreshTick] = useState(0)
-  const [taskView, setTaskView] = useState('content')
-  const [showRunLog, setShowRunLog] = useState(() => new URLSearchParams(window.location.search).has('task'))
-  const [newOutput, setNewOutput] = useState(false)
-  const [loadingMoreEvents, setLoadingMoreEvents] = useState(false)
-  const lastSequenceRef = useRef(null)
-  const selectedTaskRef = useRef('')
-  const taskDetailRef = useRef(null)
-  const detailSelectionRef = useRef(0)
-  const detailInitialRequestRef = useRef(0)
-  const detailHistoryRequestRef = useRef(0)
-  const detailLiveRequestRef = useRef(0)
-  const detailCatchUpRunningRef = useRef(false)
-  const detailCatchUpPendingRef = useRef(false)
-  const taskListRequestRef = useRef(0)
-  const taskListRefreshRef = useRef(() => {})
-  const detailCatchUpRef = useRef(() => {})
-  const replayRetryRef = useRef(() => {})
-  const detailScrollRef = useRef(null)
-  const readingLatestRef = useRef(true)
-  const taskViewRef = useRef('content')
-  const returnFocusRef = useRef(null)
-  const [now, setNow] = useState(Date.now())
+  const [online, setOnline] = useState(navigator.onLine)
+  const [installState, setInstallState] = useState(
+    isStandalone() ? 'installed' : isIOS() ? 'manual' : 'hidden',
+  )
   const deferredInstallPrompt = useRef(null)
-  const [installState, setInstallState] = useState('hidden')
-  const [networkState, setNetworkState] = useState({ profiles: [], versions: [], tests: [], mode_tests: [], bindings: [], active_runs: [] })
-  const [runtimeOptions, setRuntimeOptions] = useState([])
-  const [networkLoading, setNetworkLoading] = useState(false)
-
-  const refreshNetwork = useCallback(async (showLoading = true) => {
-    if (!session || !browserOnline) return
-    if (showLoading) setNetworkLoading(true)
-    try {
-      const [network, options] = await Promise.all([
-        api('/api/observe/v1/network-profiles'),
-        api('/api/observe/v1/execution-options'),
-      ])
-      setNetworkState(network || { profiles: [], versions: [], tests: [], mode_tests: [], bindings: [], active_runs: [] })
-      setRuntimeOptions(options?.backends || [])
-    } catch (requestError) {
-      if (requestError.status === 401) setSession(false)
-      else setError(requestError.message)
-      throw requestError
-    } finally {
-      if (showLoading) setNetworkLoading(false)
-    }
-  }, [session, browserOnline])
-
+  const lastDraftKey = useRef(null)
   useEffect(() => {
-    let sessionTimer
-    let cancelled = false
-    const loadSession = () => api('/api/auth/v1/session').then((value) => { if (!cancelled) setSession(value) }).catch((err) => {
-      if (cancelled) return
-      if (err.status === 401 || err.status === 403) setSession(false)
-      else sessionTimer = setTimeout(loadSession, 2000)
-    })
-    loadSession()
-    const handleOnline = () => setBrowserOnline(true)
-    const handleOffline = () => setBrowserOnline(false)
-    const handleBeforeInstallPrompt = (event) => {
-      event.preventDefault()
-      deferredInstallPrompt.current = event
+    if (session?.principal) lastDraftKey.current = draftStorageKey(session.principal)
+    if (session === false && lastDraftKey.current) {
+      discardDrafts(lastDraftKey.current)
+      lastDraftKey.current = null
+    }
+  }, [session])
+  useSessionActivity(session, setSession, api)
+  useEffect(() => {
+    let disposed = false,
+      timer
+    const read = async () => {
+      try {
+        const value = await api('/api/auth/v1/session')
+        if (!disposed) setSession(value)
+      } catch (err) {
+        if (disposed) return
+        if ([401, 403].includes(err.status)) setSession(false)
+        else timer = setTimeout(read, 2000)
+      }
+    }
+    read()
+    const connection = () => setOnline(navigator.onLine)
+    const ended = () => setSession(false)
+    const install = (e) => {
+      e.preventDefault()
+      deferredInstallPrompt.current = e
       setInstallState('available')
     }
-    const handleAppInstalled = () => {
+    const installed = () => {
       deferredInstallPrompt.current = null
       setInstallState('installed')
     }
-    addEventListener('online', handleOnline)
-    addEventListener('offline', handleOffline)
-    addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    addEventListener('appinstalled', handleAppInstalled)
-    if (isStandalone()) setInstallState('installed')
-    else if (isIOS()) setInstallState('manual')
+    addEventListener('online', connection)
+    addEventListener('offline', connection)
+    addEventListener('oax-session-ended', ended)
+    addEventListener('beforeinstallprompt', install)
+    addEventListener('appinstalled', installed)
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
-    return () => {
-      cancelled = true
-      clearTimeout(sessionTimer)
-      removeEventListener('online', handleOnline)
-      removeEventListener('offline', handleOffline)
-      removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-      removeEventListener('appinstalled', handleAppInstalled)
-    }
-  }, [])
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 5_000)
-    return () => clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (!session || !browserOnline) {
-      if (!session) lastSequenceRef.current = null
-      setStreamState(browserOnline ? 'connecting' : 'offline')
-      return undefined
-    }
-
-    let disposed = false
-    let source
-    let refreshTimer
-    let reconnectTimer
-    const refresh = async () => {
-      try {
-        const overview = await api('/api/observe/v1/overview')
-        if (!disposed) {
-          setData(overview)
-        }
-        return overview
-      } catch (requestError) {
-        if (!disposed && requestError.status === 401) setSession(false)
-        else if (!disposed) setError(requestError.message)
-        throw requestError
-      }
-    }
-
-    setStreamState('connecting')
-    const connect = () => refresh()
-      .then((overview) => {
-        if (disposed) return
-        const after = sseResumeAfter(lastSequenceRef.current, overview.live_after_sequence)
-        // The initial snapshot confirms this prefix. Preserve it even if the
-        // first stream receives no events before a disconnect.
-        lastSequenceRef.current = after
-        source = new EventSource(`/api/observe/v1/events/stream?mode=normal&after_sequence=${after}`)
-        source.onmessage = (event) => {
-          const sequence = Number(event.lastEventId) || 0
-          if (sequence && sequence <= lastSequenceRef.current) return
-          if (sequence) lastSequenceRef.current = sequence
-          clearTimeout(refreshTimer)
-          refreshTimer = setTimeout(async () => {
-            await refresh().catch(() => {})
-            taskListRefreshRef.current()
-            detailCatchUpRef.current()
-          }, 150)
-        }
-        source.onopen = () => {
-          refresh().catch(() => {})
-          setStreamState('online')
-          // These views may have loaded before the overview bootstrap cursor
-          // or missed their deferred refresh while the stream disconnected.
-          taskListRefreshRef.current()
-          detailCatchUpRef.current()
-        }
-        source.onerror = () => { setStreamState('connecting'); refresh().catch(() => {}) }
-      })
-      .catch((err) => {
-        if (!disposed && err.status !== 401) {
-          setError(err.message)
-          reconnectTimer = setTimeout(connect, 2000)
-        }
-      })
-    connect()
-
-    return () => {
-      disposed = true
-      clearTimeout(reconnectTimer)
-      clearTimeout(refreshTimer)
-      source?.close()
-    }
-  }, [session, browserOnline])
-
-  useEffect(() => {
-    if (!session || !browserOnline || tab !== 'runtime') return
-    let disposed = false
-    refreshNetwork().catch(() => {})
-    return () => { disposed = true }
-  }, [session, browserOnline, tab, refreshNetwork])
-
-  useEffect(() => {
-    if (!session || !browserOnline || tab !== 'runtime') return
-    const hasPendingNetworkWork = (networkState.profiles || []).some((profile) => profile.state === 'testing')
-      || [...(networkState.tests || []), ...(networkState.mode_tests || [])].some((test) => ['pending', 'claimed'].includes(test.state))
-      || (networkState.bindings || []).some((binding) => binding.desired_status === 'pending')
-    if (!hasPendingNetworkWork) return
-    let disposed = false
-    let timer
-    const poll = async () => {
-      await refreshNetwork(false).catch(() => {})
-      if (!disposed) timer = setTimeout(poll, 2_000)
-    }
-    timer = setTimeout(poll, 2_000)
     return () => {
       disposed = true
       clearTimeout(timer)
+      removeEventListener('online', connection)
+      removeEventListener('offline', connection)
+      removeEventListener('oax-session-ended', ended)
+      removeEventListener('beforeinstallprompt', install)
+      removeEventListener('appinstalled', installed)
     }
-  }, [session, browserOnline, tab, networkState, refreshNetwork])
-
-  const agents = data.agents || []
-  const overviewTasks = data.tasks || []
-  const workers = data.workers || []
-  const approvals = data.approvals || []
-  const roles = session?.principal?.roles || []
-  const writable = roles.includes('owner') || roles.includes('operator')
-  const canWrite = browserOnline && writable && !writing
-
-  const activeWorkers = useMemo(() => {
-    const byAgent = new Map()
-    workers
-      .filter((worker) => ['bootstrapping', 'online', 'degraded', 'draining'].includes(worker.status) && Date.parse(worker.lease_until) > now)
-      .sort((left, right) => right.generation - left.generation)
-      .forEach((worker) => {
-        if (!byAgent.has(worker.agent_id)) byAgent.set(worker.agent_id, worker)
-      })
-    return byAgent
-  }, [workers, now])
-
-  const target = dispatchTarget(agents, workers, replyTask?.target_agent_id || selectedAgent, now)
-  const targetAgent = target.id
-  const organizationID = target.agent?.organization_id || ''
-  const canSubmit = canWrite && streamState === 'online' && target.ready
-  useEffect(() => {
-    if (!selectedAgent && !replyTask && target.ready) setSelectedAgent(target.id)
-  }, [selectedAgent, replyTask, target.id, target.ready])
-  const attentionTasks = overviewTasks.filter((task) => ['waiting_input', 'waiting_approval'].includes(task.status))
-  const onlineAgents = agents.filter((agent) => activeWorkers.get(agentID(agent))?.status === 'online').length
-  const tasks = taskPage.tasks || []
-  const selectedTask = taskDetail?.task || tasks.find((task) => taskID(task) === selectedTaskID)
-  const latestRun = latestTaskRun(taskDetail?.run_attempts)
-  const resultBody = taskDetail?.task?.result || latestRun?.turn_result?.body || ''
-  const followUpMessages = useMemo(() => {
-    return (taskDetail?.messages || []).filter((message) => {
-      if (message.kind === 'instruction') return false
-      if (message.sequence === 1 && message.content === taskDetail?.task?.content) return false
-      return true
-    })
-  }, [taskDetail])
-  const selectTask = (task, trigger) => {
-    const id = typeof task === 'string' ? task : taskID(task)
-    if (id === selectedTaskRef.current) return
-    detailSelectionRef.current += 1
-    selectedTaskRef.current = id
-    taskDetailRef.current = null
-    if (trigger) returnFocusRef.current = trigger
-    setSelectedTaskID(id)
-    setTaskDetail(null)
-    setReplyTask(null)
-    setContinueTask(null)
-    setReviewNote('')
-    setTaskView('content')
-    setShowRunLog(true)
-    setNewOutput(false)
-  }
-
-  const closeTaskDetail = () => {
-    detailSelectionRef.current += 1
-    const selection = detailSelectionRef.current
-    selectedTaskRef.current = ''
-    detailCatchUpPendingRef.current = false
-    setSelectedTaskID('')
-    setTaskDetail(null)
-    setShowRunLog(false)
-    setTaskDetailState('idle')
-    requestAnimationFrame(() => {
-      if (!isCurrentObservation(
-        { taskID: '', selection },
-        { taskID: selectedTaskRef.current, selection: detailSelectionRef.current },
-      )) return
-      const target = returnFocusRef.current?.isConnected ? returnFocusRef.current : document.querySelector('.task-list')
-      target?.focus?.()
-    })
-  }
-
-  const refreshOverview = async () => {
-    const overview = await api('/api/observe/v1/overview')
-    setData(overview)
-  }
-
-  const taskListURL = (cursor = '') => {
-    const params = new URLSearchParams({ limit: '50' })
-    if (taskAgentFilter) params.set('agent_id', taskAgentFilter)
-    if (taskStatusFilter) params.set('status', taskStatusFilter)
-    if (taskQuery.trim()) params.set('query', taskQuery.trim())
-    if (taskTimeFilter) {
-      const milliseconds = { '1h': 3_600_000, '24h': 86_400_000, '7d': 604_800_000 }[taskTimeFilter]
-      params.set('updated_after', new Date(taskTimeAnchor - milliseconds).toISOString())
-    }
-    if (cursor) params.set('cursor', cursor)
-    return `/api/observe/v1/tasks?${params}`
-  }
-
-  const loadTaskPage = async (cursor = '', append = false) => {
-    const requestID = ++taskListRequestRef.current
-    if (append) setLoadingMoreTasks(true)
-    else {
-      setTaskListState('loading')
-      setTaskListError('')
-    }
-    try {
-      const page = await api(taskListURL(cursor))
-      if (requestID !== taskListRequestRef.current) return
-      setTaskPage((current) => ({
-        ...page,
-        tasks: append ? Array.from(new Map([...(current.tasks || []), ...(page.tasks || [])].map((task) => [task.id, task])).values()) : (page.tasks || []),
-      }))
-      setTaskListState('ready')
-    } catch (requestError) {
-      if (requestID !== taskListRequestRef.current) return
-      if (requestError.status === 401) setSession(false)
-      else {
-        setTaskListState(requestError.status === 403 ? 'forbidden' : 'error')
-        setTaskListError(requestError.message)
-      }
-    } finally {
-      if (requestID === taskListRequestRef.current) setLoadingMoreTasks(false)
-    }
-  }
-
-  const loadTaskDetail = async (id) => {
-    if (!id) {
-      setTaskDetail(null)
-      setTaskDetailState('idle')
-      return
-    }
-    const selection = detailSelectionRef.current
-    const requestID = ++detailInitialRequestRef.current
-    setTaskDetailState('loading')
-    try {
-      const detail = await api(`/api/observe/v1/tasks/${encodeURIComponent(id)}?limit=100`)
-      if (requestID !== detailInitialRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-      taskDetailRef.current = detail
-      setTaskDetail(detail)
-      setTaskDetailState('ready')
-      setNewOutput(false)
-      if (lastSequenceRef.current > Number(detail.snapshot_sequence || 0)) {
-        requestAnimationFrame(() => {
-          if (isCurrentObservation(
-            { taskID: id, selection, request: requestID },
-            { taskID: selectedTaskRef.current, selection: detailSelectionRef.current, request: detailInitialRequestRef.current },
-          )) detailCatchUpRef.current()
-        })
-      }
-      return detail
-    } catch (requestError) {
-	  if (requestID !== detailInitialRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-      if (requestError.status === 401) setSession(false)
-      else setTaskDetailState(requestError.status === 404 ? 'missing' : requestError.status === 403 ? 'forbidden' : 'error')
-    }
-  }
-
-  const catchUpTaskDetail = async () => {
-    const id = selectedTaskRef.current
-    const current = taskDetailRef.current
-    if (!id || !current) return
-    if (detailCatchUpRunningRef.current) {
-      detailCatchUpPendingRef.current = true
-      return
-    }
-    const selection = detailSelectionRef.current
-    const requestID = ++detailLiveRequestRef.current
-    detailCatchUpRunningRef.current = true
-    let cursor = Number(current.live_after_sequence) || 0
-    try {
-      for (;;) {
-        const incoming = await api(`/api/observe/v1/tasks/${encodeURIComponent(id)}?after_sequence=${cursor}&limit=499`)
-        if (requestID !== detailLiveRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-        const nextCursor = Number(incoming.live_after_sequence) || 0
-        if (nextCursor < cursor || (incoming.has_more_live_events && nextCursor === cursor)) throw new Error('事件回放游标未前进')
-        const latest = taskDetailRef.current
-        if (!latest || latest.task?.id !== id) return
-        const previousEventCount = latest.events?.length || 0
-        const merged = mergeLiveTaskDetail(latest, incoming)
-        cursor = nextCursor
-        taskDetailRef.current = merged
-        setTaskDetail(merged)
-        if ((merged.events?.length || 0) > previousEventCount) {
-          if (taskViewRef.current === 'run' && readingLatestRef.current) {
-            requestAnimationFrame(() => {
-              if (!isCurrentObservation(
-                { taskID: id, selection, request: requestID, view: 'run' },
-                { taskID: selectedTaskRef.current, selection: detailSelectionRef.current, request: detailLiveRequestRef.current, view: taskViewRef.current },
-              )) return
-              detailScrollRef.current?.scrollTo({ top: detailScrollRef.current.scrollHeight })
-            })
-          } else setNewOutput(true)
-        }
-        if (!incoming.has_more_live_events) break
-      }
-      setTaskDetailState('ready')
-    } catch (requestError) {
-      if (requestID !== detailLiveRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-      if (requestError.status === 401) setSession(false)
-      else if (requestError.status === 403) setTaskDetailState('forbidden')
-      else if (requestError.status === 404) setTaskDetailState('missing')
-      else if (requestError.status === 409) await loadTaskDetail(id)
-      else {
-        replayRetryRef.current = () => detailCatchUpRef.current()
-        setTaskDetailState('replay_error')
-      }
-    } finally {
-      detailCatchUpRunningRef.current = false
-      if (detailCatchUpPendingRef.current) {
-        detailCatchUpPendingRef.current = false
-        requestAnimationFrame(() => detailCatchUpRef.current())
-      }
-    }
-  }
-
-  taskListRefreshRef.current = () => setTaskRefreshTick((value) => value + 1)
-  detailCatchUpRef.current = catchUpTaskDetail
-  taskViewRef.current = taskView
-
-  useEffect(() => {
-    selectedTaskRef.current = selectedTaskID
-    taskDetailRef.current = taskDetail
-  }, [selectedTaskID, taskDetail])
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (selectedTaskID) params.set('task', selectedTaskID)
-    else params.delete('task')
-    if (tab === 'tasks') params.set('view', 'tasks')
-    else params.delete('view')
-    if (selectedAgent) params.set('agent', selectedAgent)
-    else params.delete('agent')
-    const query = params.toString()
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
-  }, [selectedTaskID, tab, selectedAgent])
-
-  useEffect(() => {
-    if (selectedTaskID) loadTaskDetail(selectedTaskID)
-    else setTaskDetail(null)
-  }, [selectedTaskID])
-
-  useEffect(() => {
-    if (!session || !browserOnline || tab !== 'tasks') return undefined
-    const timer = setTimeout(() => loadTaskPage(), taskQuery ? 250 : 0)
-    return () => clearTimeout(timer)
-  }, [session, browserOnline, tab, taskAgentFilter, taskStatusFilter, taskTimeFilter, taskTimeAnchor, taskQuery, taskRefreshTick])
-
-  useEffect(() => {
-    if (taskView !== 'run') return
-    const taskID = selectedTaskRef.current
-    const selection = detailSelectionRef.current
-    requestAnimationFrame(() => {
-      if (!isCurrentObservation(
-        { taskID, selection, view: 'run' },
-        { taskID: selectedTaskRef.current, selection: detailSelectionRef.current, view: taskViewRef.current },
-      )) return
-      const scroll = detailScrollRef.current
-      if (scroll) scroll.scrollTop = scroll.scrollHeight
-      readingLatestRef.current = true
-      setNewOutput(false)
-    })
-  }, [taskView, selectedTaskID])
-
-  useEffect(() => {
-    if (!selectedTaskID || !taskDetail?.task || !['ready', 'filtered'].includes(taskDetailState)) return
-    const task = taskDetail.task
-    const threshold = taskTimeFilter ? taskTimeAnchor - ({ '1h': 3_600_000, '24h': 86_400_000, '7d': 604_800_000 }[taskTimeFilter]) : 0
-    const text = taskQuery.trim().toLowerCase()
-    const matches = (!taskAgentFilter || task.target_agent_id === taskAgentFilter) &&
-      (!taskStatusFilter || task.status === taskStatusFilter) &&
-      (!threshold || Date.parse(task.updated_at) >= threshold) &&
-      (!text || `${task.id} ${task.target_agent_id} ${task.content}`.toLowerCase().includes(text))
-    setTaskDetailState(matches ? 'ready' : 'filtered')
-  }, [selectedTaskID, taskDetail?.task?.version, taskAgentFilter, taskStatusFilter, taskTimeFilter, taskTimeAnchor, taskQuery])
-
-  const loadMoreEvents = async () => {
-    const id = selectedTaskRef.current
-    const before = Number(taskDetailRef.current?.history_before_sequence) || 0
-    if (!id || !before || loadingMoreEvents) return
-    const selection = detailSelectionRef.current
-    const requestID = ++detailHistoryRequestRef.current
-    const scroll = detailScrollRef.current
-    const previousHeight = scroll?.scrollHeight || 0
-    const previousTop = scroll?.scrollTop || 0
-    setLoadingMoreEvents(true)
-    try {
-      const incoming = await api(`/api/observe/v1/tasks/${encodeURIComponent(id)}?before_sequence=${before}&limit=100`)
-      if (requestID !== detailHistoryRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-      const current = taskDetailRef.current
-      if (!current || current.task?.id !== id) return
-      const merged = mergeHistoryTaskDetail(current, incoming)
-      taskDetailRef.current = merged
-      setTaskDetail(merged)
-      setTaskDetailState('ready')
-      requestAnimationFrame(() => {
-        if (!isCurrentObservation(
-          { taskID: id, selection, request: requestID, view: 'run' },
-          { taskID: selectedTaskRef.current, selection: detailSelectionRef.current, request: detailHistoryRequestRef.current, view: taskViewRef.current },
-        )) return
-        const currentScroll = detailScrollRef.current
-        if (currentScroll) currentScroll.scrollTop = previousTop + currentScroll.scrollHeight - previousHeight
-      })
-    } catch (requestError) {
-      if (requestID !== detailHistoryRequestRef.current || selection !== detailSelectionRef.current || selectedTaskRef.current !== id) return
-      if (requestError.status === 401) setSession(false)
-      else if (requestError.status === 403) setTaskDetailState('forbidden')
-      else if (requestError.status === 404) setTaskDetailState('missing')
-      else {
-        replayRetryRef.current = () => loadMoreEvents()
-        setTaskDetailState('replay_error')
-      }
-    } finally {
-      if (requestID === detailHistoryRequestRef.current) setLoadingMoreEvents(false)
-    }
-  }
-
-  const jumpToLatest = () => {
-    const id = selectedTaskRef.current
-    const selection = detailSelectionRef.current
-    setNewOutput(false)
-    setTaskView('run')
-    requestAnimationFrame(() => {
-      if (!isCurrentObservation(
-        { taskID: id, selection, view: 'run' },
-        { taskID: selectedTaskRef.current, selection: detailSelectionRef.current, view: taskViewRef.current },
-      )) return
-      readingLatestRef.current = true
-      detailScrollRef.current?.scrollTo({ top: detailScrollRef.current.scrollHeight, behavior: 'smooth' })
-    })
-  }
-
+  }, [])
   const installPWA = async () => {
     const prompt = deferredInstallPrompt.current
     if (!prompt) return
     try {
       await prompt.prompt()
       await prompt.userChoice
-    } catch {
-      // The browser owns the install dialog; a dismissed or unavailable
-      // prompt must not be presented as an installed app.
     } finally {
       deferredInstallPrompt.current = null
-      setInstallState('hidden')
+      setInstallState((current) => (current === 'installed' ? current : 'hidden'))
     }
   }
-
-  const write = async (path, body, idempotencyKey) => {
-    if (!canWrite || writeInFlightRef.current) return false
-    writeInFlightRef.current = true
-    const signature = JSON.stringify([path, { ...body, meta: { ...body.meta, idempotency_key: undefined } }])
-    const stableKey = pendingCommandRef.current.get(signature) || idempotencyKey
-    pendingCommandRef.current.set(signature, stableKey)
-    body = { ...body, meta: { ...body.meta, idempotency_key: stableKey } }
-    setWriting(true)
-    setError('')
-    try {
-      const receipt = await api(path, {
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': session.csrf_token,
-          'Idempotency-Key': stableKey,
-        },
-        body: JSON.stringify(body),
-      })
-      pendingCommandRef.current.delete(signature)
-      taskListRefreshRef.current()
-      // The command is already accepted. An observation failure must not turn
-      // this into a failed send or invite a duplicate submission.
-      refreshOverview().catch(() => setError('操作已被服务端接受，但状态刷新失败；请查看任务列表，不要重复发送。'))
-      if (selectedTaskRef.current) catchUpTaskDetail()
-      return { receipt }
-    } catch (requestError) {
-      if (requestError.status >= 400 && requestError.status < 500) pendingCommandRef.current.delete(signature)
-      if (requestError.status === 401) setSession(false)
-      setError(requestError.message)
-      return false
-    } finally {
-      writeInFlightRef.current = false
-      setWriting(false)
-    }
-  }
-
-  const networkCommand = async (path, body) => {
-    if (!canWrite) throw new APIError(403, 'network writes are unavailable')
-    setWriting(true)
-    setError('')
-    try {
-      return await api(path, {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': session.csrf_token, 'Idempotency-Key': body.meta.idempotency_key },
-        body: JSON.stringify(body),
-      })
-    } finally {
-      setWriting(false)
-    }
-  }
-
-  const sendInstruction = async () => {
-    const content = draft.trim()
-    if (!content || !targetAgent || !canSubmit) return
-    if (replyTask) {
-      const key = newCommandKey('message')
-      const sent = await write(
-        `/api/control/v1/tasks/${taskID(replyTask)}/messages`,
-        { meta: { idempotency_key: key, expected_version: replyTask.version }, content },
-        key,
-      )
-      if (sent) {
-        setDraft('')
-        setReplyTask(null)
-      }
-      return
-    }
-    const key = newCommandKey('task')
-    const sent = await write(
-      '/api/control/v1/tasks',
-      {
-        meta: { idempotency_key: key },
-        target_agent_id: targetAgent,
-        organization_id: organizationID,
-        dispatch_mode: 'direct',
-        intent: dispatchIntent,
-        ...(continueTask ? { parent_task_id: taskID(continueTask), continue_context: true } : {}),
-        content,
-      },
-      key,
-    )
-    if (sent) {
-      setDraft('')
-      setContinueTask(null)
-      const id = createdTaskID(sent.receipt)
-      if (!id) {
-        setError('指令已被服务端接受，但返回的任务信息异常；请查看任务列表确认，不要重复发送。')
-        return
-      }
-      setTaskAgentFilter(targetAgent)
-      setTaskStatusFilter('')
-      setTaskTimeFilter('')
-      setTaskQuery('')
-      selectTask(id)
-    }
-  }
-
-  const reviewResult = async (decision) => {
-    if (!latestRun || !taskDetail) return
-    const key = newCommandKey('review')
-    await write(`/api/control/v1/tasks/${taskDetail.task.id}/review`, {
-      meta: { idempotency_key: key, expected_version: taskDetail.task.version },
-      run_id: latestRun.run_id, run_version: latestRun.version, decision, note: reviewNote,
-    }, key)
-  }
-
-  const cancelTask = async (task) => {
-    const key = newCommandKey('cancel')
-    await write(
-      `/api/control/v1/tasks/${taskID(task)}/cancel`,
-      { meta: { idempotency_key: key, expected_version: task.version } },
-      key,
-    )
-  }
-
-  const decideApproval = async (approval, decision) => {
-    const key = newCommandKey('approval')
-    await write(
-      `/api/control/v1/approvals/${approval.approval_request_id}/decisions`,
-      {
-        meta: { idempotency_key: key, expected_version: Math.max(1, approval.expected_run_version || 0) },
-        decision,
-      },
-      key,
-    )
-  }
-
-  const logout = async () => {
-    if (!browserOnline) return
-    try {
-      await api('/api/auth/v1/logout', { method: 'POST', headers: { 'X-CSRF-Token': session.csrf_token } })
-      setSession(false)
-    } catch (requestError) {
-      setError(requestError.message)
-    }
-  }
-
-  if (session === null) return <div className="loading">连接中...</div>
-  if (session === false) return <Login onLogin={setSession} />
-
-  const connectionLabel = !browserOnline ? '离线' : streamState === 'online' ? '在线' : '连接中'
-
+  if (session === null) return <main className="loading">正在连接指挥台…</main>
+  if (!session) return <Login onLogin={setSession} />
   return (
-    <div className="shell">
-      <header className="top">
-        <div>
-          <span className="eyebrow">OPENAGENTX</span>
-          <h1>指挥台</h1>
-        </div>
-        <div className="connection">
-          <i className={connectionLabel === '在线' ? '' : 'offline-dot'} />
-          {connectionLabel}
-          {installState === 'available' && <button className="install-button" type="button" onClick={installPWA}>⇩ 安装</button>}
-          {installState === 'manual' && <span className="install-hint" role="status">可从浏览器菜单添加到主屏幕</span>}
-          <button className="avatar" aria-label="退出" title="退出" disabled={!browserOnline} onClick={logout}>退</button>
-        </div>
-      </header>
-
-      {!browserOnline && <div className="offline-banner">当前离线，写操作已暂停</div>}
-      {!writable && <div className="readonly-banner">当前账号为只读权限</div>}
-      {error && <div className="error-banner">{error}<button onClick={() => setError('')} aria-label="关闭">x</button></div>}
-
-      <main>
-        {tab === 'command' && (
-          <>
-            <section className="hero">
-              <div>
-                <p className="eyebrow">组织态势</p>
-                <h2>{onlineAgents} 个 Agent 在线</h2>
-                <p className="muted">{approvals.length} 个审批待处理 · {activeWorkers.size} 个有效 Worker</p>
-              </div>
-              <button className="primary" onClick={() => setTab('tasks')}>查看任务 <span>→</span></button>
-            </section>
-
-            <section className="section">
-              <div className="section-head">
-                <h3>Agent 状态</h3>
-                <button className="text-button" onClick={() => setTab('org')}>组织视图</button>
-              </div>
-              <div className="agent-grid">
-                {agents.map((agent) => {
-                  const id = agentID(agent)
-                  const state = dispatchTarget(agents, workers, id, now)
-                  const worker = state.worker
-                  return (
-                    <article className="agent" key={id}>
-                      <div className="agent-head">
-                        <span className={`status-dot ${state.ready ? state.canStartNow ? 'ready' : 'busy' : 'warn'}`} />
-                        <strong>{agent.display_name || id}</strong>
-                        <span className="state">{state.reason}</span>
-                      </div>
-                      <p>{id} · {worker ? `心跳 ${formatAge(worker.last_heartbeat_at)}` : '暂无有效 Worker'}</p>
-                      {state.nextAction && <p className="agent-next-action">下一步：<code>{state.nextAction}</code></p>}
-                      <button className="link" onClick={() => { setSelectedAgent(id); setReplyTask(null); setContinueTask(null); setTab('tasks') }}>
-                        进入工作台 <span>↗</span>
-                      </button>
-                    </article>
-                  )
-                })}
-              </div>
-            </section>
-
-            <section className="section">
-              <div className="section-head">
-                <h3>需要你处理</h3>
-                <span className="count">{attentionTasks.length + approvals.length}</span>
-              </div>
-              {approvals.slice(0, 3).map((approval) => (
-                <div className="attention" key={approval.approval_request_id}>
-                  <div>
-                    <b>任务 {approval.task_id}</b>
-                    <small>{approval.mode}</small>
-                    <MarkdownContent value={approval.description || approval.scope_digest} compact />
-                  </div>
-                  <div className="attention-actions">
-                    <button className="outline" disabled={!canWrite} onClick={() => decideApproval(approval, 'reject')}>拒绝</button>
-                    <button className="approve" disabled={!canWrite} onClick={() => decideApproval(approval, 'approve')}>批准</button>
-                  </div>
-                </div>
-              ))}
-              {attentionTasks.slice(0, Math.max(0, 3 - approvals.length)).map((task) => (
-                <div className="attention" key={taskID(task)}>
-                  <div>
-                    <b>{task.target_agent_id}</b>
-                    <p>{task.content}</p>
-                  </div>
-                  <button
-                    className="outline"
-                    disabled={!canWrite || task.status !== 'waiting_input'}
-                    onClick={() => { setSelectedAgent(task.target_agent_id); setContinueTask(null); setReplyTask(task); setTab('tasks') }}
-                  >
-                    {task.status === 'waiting_approval' ? '待审批' : '回复'}
-                  </button>
-                </div>
-              ))}
-            </section>
-          </>
-        )}
-
-        {tab === 'tasks' && (
-          <section className="workbench" aria-label="任务工作台">
-            <div className={`task-pane ${selectedTaskID ? 'has-selection' : ''}`}>
-              <div className="page-head workbench-head">
-                <button className="back" onClick={() => setTab('command')} aria-label="返回">←</button>
-                <div>
-                  <p className="eyebrow">观察窗口</p>
-                  <h2>任务</h2>
-                </div>
-                <span className="connection-note">{taskListState === 'loading' ? '加载中' : `${tasks.length}${taskPage.has_more ? '+' : ''} 项`}</span>
-              </div>
-              <div className="task-filters">
-                <label className="search-field">
-                  <span className="sr-only">搜索任务</span>
-                  <input value={taskQuery} onChange={(event) => setTaskQuery(event.target.value)} placeholder="搜索任务、Agent 或内容" />
-                </label>
-                <select aria-label="按 Agent 筛选" value={taskAgentFilter} onChange={(event) => setTaskAgentFilter(event.target.value)}>
-                  <option value="">全部 Agent</option>
-                  {agents.map((agent) => <option value={agentID(agent)} key={agentID(agent)}>{agent.display_name || agentID(agent)}</option>)}
-                </select>
-                <select aria-label="按状态筛选" value={taskStatusFilter} onChange={(event) => setTaskStatusFilter(event.target.value)}>
-                  <option value="">全部状态</option>
-                  {['queued', 'dispatching', 'running', 'waiting_input', 'waiting_approval', 'cancel_requested', 'succeeded', 'failed', 'canceled', 'uncertain'].map((status) => <option value={status} key={status}>{status}</option>)}
-                </select>
-                <select aria-label="按更新时间筛选" value={taskTimeFilter} onChange={(event) => { setTaskTimeFilter(event.target.value); setTaskTimeAnchor(Date.now()) }}>
-                  <option value="">全部时间</option>
-                  <option value="1h">最近 1 小时</option>
-                  <option value="24h">最近 24 小时</option>
-                  <option value="7d">最近 7 天</option>
-                </select>
-              </div>
-              <div className="task-list" role="list" aria-label="任务列表" tabIndex={-1} aria-busy={taskListState === 'loading'}>
-                {tasks.map((task) => {
-                  const id = taskID(task)
-                  return (
-                    <button className={`task-row ${id === selectedTaskID ? 'selected' : ''}`} key={id} role="listitem" aria-selected={id === selectedTaskID} onClick={(event) => selectTask(task, event.currentTarget)}>
-                      <span className="task-row-main">
-                        <strong>{task.summary || id}</strong>
-                        <small>{id} · {task.target_agent_id}</small>
-                      </span>
-                      <span className={`pill status-${task.status}`}>{task.status}</span>
-                      <time dateTime={task.updated_at}>{formatAge(task.updated_at)}</time>
-                    </button>
-                  )
-                })}
-                {taskListState === 'loading' && !tasks.length && <div className="empty-state" role="status">正在加载任务...</div>}
-                {taskListState === 'forbidden' && <div className="empty-state error-state" role="alert">当前账号无权浏览任务</div>}
-                {taskListState === 'error' && <div className="empty-state error-state" role="alert"><p>任务列表加载失败</p>{taskListError && <small>{taskListError}</small>}<button className="outline" type="button" onClick={() => loadTaskPage()}>重试</button></div>}
-                {taskListState === 'ready' && !tasks.length && <div className="empty-state">{taskAgentFilter || taskStatusFilter || taskTimeFilter || taskQuery.trim() ? '没有符合筛选条件的任务' : '暂无任务'}</div>}
-                {taskListState === 'loading' && tasks.length > 0 && <div className="inline-loading" role="status">正在更新任务列表...</div>}
-              </div>
-              {taskPage.has_more && <button className="load-more" type="button" disabled={loadingMoreTasks} onClick={() => loadTaskPage(taskPage.next_cursor, true)}>{loadingMoreTasks ? '加载中...' : '加载更多任务'}</button>}
-            </div>
-            <div className={`workbench-main ${selectedTaskID ? 'has-selection' : ''}`}>
-              <div className="composer">
-                <div className="composer-target">
-                  <label htmlFor="dispatch-agent">执行 Agent</label>
-                  <select id="dispatch-agent" value={replyTask?.target_agent_id || selectedAgent} disabled={writing || !!replyTask || !!continueTask} onChange={(event) => setSelectedAgent(event.target.value)}>
-                    <option value="">请选择执行 Agent</option>
-                    {selectedAgent && !agents.some((agent) => agentID(agent) === selectedAgent) && <option value={selectedAgent}>所选 Agent 不存在</option>}
-                    {agents.map((agent) => {
-                      const id = agentID(agent)
-                      const state = dispatchTarget(agents, workers, id, now)
-                      return <option key={id} value={id}>{agent.display_name || id} ({id}) · {state.reason}</option>
-                    })}
-                  </select>
-                </div>
-                <p className={`composer-readiness ${target.ready ? '' : 'unavailable'}`} role="status">
-                  {streamState !== 'online' ? '连接未恢复，暂不能发送' : target.reason}
-                </p>
-                <div className="composer-target">
-                  <label htmlFor="dispatch-intent">任务类型</label>
-                  <select id="dispatch-intent" value={replyTask?.intent || (replyTask ? 'mutation' : dispatchIntent)} disabled={!canWrite || writing || !!replyTask} onChange={(event) => setDispatchIntent(event.target.value)}>
-                    <option value="mutation">执行任务（默认）</option>
-                    <option value="query">问答（以完整回复交付）</option>
-                  </select>
-                </div>
-                <div className="composer-label">
-                  <label htmlFor="command">{replyTask ? `补充当前任务（下轮处理）` : continueTask ? `继续 ${taskID(continueTask)}（新任务，引用上次结果）` : `向 ${targetAgent || 'Agent'} 发送业务指令`}</label>
-                  {(replyTask || continueTask) && <button className="text-button" type="button" onClick={() => { setReplyTask(null); setContinueTask(null) }}>独立新任务</button>}
-                </div>
-                <div>
-                  <textarea id="command" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="输入业务指令..." disabled={!canWrite} rows={2} />
-                  <button className="send" type="button" disabled={!canSubmit || !draft.trim()} onClick={sendInstruction} aria-label="发送">↑</button>
-                </div>
-              </div>
-              <div className={`detail-pane ${selectedTaskID ? 'open' : ''}`} aria-live="polite">
-              {!selectedTaskID && <div className="detail-empty"><span className="detail-icon">◎</span><h3>选择一个任务</h3><p>从左侧列表打开详情，查看运行事实与结果。</p></div>}
-              {selectedTaskID && taskDetailState === 'loading' && <div className="detail-empty" role="status"><p>正在加载任务详情...</p></div>}
-              {selectedTaskID && taskDetailState === 'missing' && <div className="detail-empty"><h3>任务不存在</h3><p>任务已删除或该链接已失效。</p><button className="outline" type="button" onClick={closeTaskDetail}>返回列表</button></div>}
-              {selectedTaskID && taskDetailState === 'forbidden' && <div className="detail-empty"><h3>权限不足</h3><p>当前账号无权查看这个任务。</p><button className="outline" type="button" onClick={closeTaskDetail}>返回列表</button></div>}
-              {selectedTaskID && taskDetailState === 'error' && <div className="detail-empty"><h3>详情加载失败</h3><p>无法读取任务快照，请稍后重试。</p><button className="outline" type="button" onClick={() => loadTaskDetail(selectedTaskID)}>重试</button></div>}
-              {selectedTaskID && taskDetailState === 'filtered' && <div className="detail-empty"><h3>任务不再匹配</h3><p>任务状态或更新时间已超出当前筛选范围。</p><button className="outline" type="button" onClick={closeTaskDetail}>返回筛选结果</button></div>}
-              {selectedTaskID && taskDetail && ['ready', 'replay_error'].includes(taskDetailState) && (
-                <>
-                  <div className="detail-head">
-                    <button className="mobile-back" type="button" onClick={closeTaskDetail} aria-label="返回任务列表">←</button>
-                    <div className="detail-title">
-                      <span className="eyebrow">{taskDetail.task.target_agent_id}</span>
-                      <h2>{taskDetail.task.content?.split('\n')[0] || taskDetail.task.id}</h2>
-                      <p>{taskDetail.task.id} · 更新于 {formatAge(taskDetail.task.updated_at)}</p>
-                      <p>任务类型：{taskDetail.task.intent === 'query' ? '查询任务' : taskDetail.task.intent && taskDetail.task.intent !== 'mutation' ? '未知类型' : '变更任务'}</p>
-                      <p className="execution-progress" role="status">{taskDetail.review?.decision === 'accepted' ? '用户已验收；原始执行记录保留' : taskProgress(taskDetail.task, latestRun, activeWorkers.get(taskDetail.task.target_agent_id))}</p>
-                      {latestRun?.deadline_at && !terminalTask(taskDetail.task.status) && <p>本次运行截止：{new Date(latestRun.deadline_at).toLocaleTimeString()}</p>}
-                    </div>
-                    <span className={`pill status-${taskDetail.task.status}`}>{taskDetail.task.status}</span>
-                  </div>
-                  {terminalTask(taskDetail.task.status) && latestRun?.status === 'succeeded' && <details className="review-note"><summary>验收备注（可选）</summary><textarea aria-label="验收备注" maxLength={4096} rows={2} value={reviewNote} disabled={!canWrite} onChange={(event) => setReviewNote(event.target.value)} placeholder="结果哪里需要修改，或已核对的文件路径" /></details>}
-                  <div className="detail-actions">
-                    {terminalTask(taskDetail.task.status) && <button className="outline" type="button" disabled={!canWrite} onClick={() => { setSelectedAgent(taskDetail.task.target_agent_id); setReplyTask(null); setContinueTask(taskDetail.task); setDispatchIntent(taskDetail.task.intent); setDraft(''); document.getElementById('command')?.focus() }}>继续此工作</button>}
-                    {terminalTask(taskDetail.task.status) && latestRun?.status === 'succeeded' && <><button className="outline" type="button" disabled={!canWrite} onClick={() => reviewResult('accepted')}>接受结果</button><button className="outline" type="button" disabled={!canWrite} onClick={() => reviewResult('rejected')}>结果有问题</button></>}
-
-                    {['waiting_input', 'running'].includes(taskDetail.task.status) && <button className="outline" type="button" disabled={!canWrite} onClick={() => { setSelectedAgent(taskDetail.task.target_agent_id); setContinueTask(null); setReplyTask(taskDetail.task); setDraft(''); document.getElementById('command')?.focus() }}>补充（下轮处理）</button>}
-                    {!terminalTask(taskDetail.task.status) && taskDetail.task.status !== 'cancel_requested' && <button className="outline danger" type="button" disabled={!canWrite} onClick={() => cancelTask(taskDetail.task)}>取消任务</button>}
-                    <button className={`outline ${showRunLog ? 'active' : ''}`} type="button" onClick={() => setShowRunLog((prev) => !prev)}>
-                      {showRunLog ? '收起运行日志' : '查看运行日志'}
-                    </button>
-                    {newOutput && <button className="new-output" type="button" onClick={jumpToLatest}>跳到最新</button>}
-                  </div>
-                  {taskDetailState === 'replay_error' && <div className="replay-error" role="alert"><span>事件回放失败，当前内容可能不是最新。</span><button className="outline" type="button" onClick={() => replayRetryRef.current()}>重试</button></div>}
-                  <div className="detail-scroll" ref={detailScrollRef} onScroll={(event) => { const node = event.currentTarget; readingLatestRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48; if (readingLatestRef.current) setNewOutput(false) }}>
-                    <div className="task-content-view">
-                      <div className="task-section task-result-section">
-                        <div className="task-section-head">
-                          <h3 className="section-title">执行结果</h3>
-                          {taskDetail.review && <span className="pill">{taskDetail.review.decision === 'accepted' ? '用户已验收' : '用户指出结果有问题'}</span>}
-                          {taskDetail.review?.note && <p>{taskDetail.review.note}</p>}
-                          {latestRun && (
-                            <span className="run-meta-tag">
-                              {latestRun.adapter_id} · {latestRun.model} · {latestRun.run_id} · Runtime {latestRun.turn_result?.runtime_status || latestRun.status}
-                            </span>
-                          )}
-                        </div>
-                        {resultBody ? (
-                          <MarkdownContent value={resultBody} />
-                        ) : (
-                          !taskDetail.task.error && (
-                            <div className="empty-state">
-                              {terminalTask(taskDetail.task.status) ? '任务尚未产生最终结果' : taskProgress(taskDetail.task, latestRun, activeWorkers.get(taskDetail.task.target_agent_id))}
-                            </div>
-                          )
-                        )}
-                        {taskDetail.task.status === 'succeeded' && taskDetail.task.intent === 'query' && taskDetail.task.completion_basis === 'query_result_delivered' && (
-                          <p className="result-evidence">查询回复已完整交付。不代表答案真实性、全程只读或副作用已核验。</p>
-                        )}
-                        {taskDetail.task.completion_basis === 'mutation_effects_known' && (
-                          <p className="result-evidence">完成依据：执行副作用已知；不代表独立业务核验。</p>
-                        )}
-                        {latestRun?.turn_result && (
-                          <p className="result-evidence">
-                            {taskDetail.review ? `验收来源：用户确认（${taskDetail.review.decision === 'accepted' ? '接受' : '未接受'}）；不代表系统独立验证业务效果` : '执行结果可由你验收；业务效果尚未独立核验'}
-                          </p>
-                        )}
-                        {taskDetail.task.error && (
-                          <div className={`diagnostic ${taskDetail.task.error === 'business_effect_unverified' && latestRun?.status === 'succeeded' ? 'verification-note' : ''}`}>
-                            <strong>{taskDetail.task.error === 'business_effect_unverified' && latestRun?.status === 'succeeded' ? 'Runtime 已返回，业务效果尚未独立核验' : '执行诊断'}</strong>
-                            <pre>{taskDetail.task.error}</pre>
-                          </div>
-                        )}
-                      </div>
-                      <div className="task-section">
-                        <div className="task-section-head">
-                          <h3 className="section-title">任务指令</h3>
-                        </div>
-                        <MarkdownContent value={taskDetail.task.content} />
-                      </div>
-                      {followUpMessages.length > 0 && (
-                        <div className="task-section task-conversation-section">
-                          <div className="task-section-head">
-                            <h3 className="section-title">后续对话 ({followUpMessages.length})</h3>
-                          </div>
-                          <div className="conversation-list">
-                            {followUpMessages.map((message) => (
-                              <article className="message-item" key={message.id}>
-                                <div>
-                                  <strong>{message.sender_principal_id}</strong>
-                                  <time>{message.created_at}</time>
-                                </div>
-                                <MarkdownContent value={message.content} compact />
-                              </article>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {showRunLog && (
-                        <div className="task-section task-runlog-section">
-                          <div className="task-section-head">
-                            <h3 className="section-title">执行过程</h3>
-                            <button className="mini-close" type="button" onClick={() => setShowRunLog(false)} aria-label="收起日志">×</button>
-                          </div>
-                          <RunTimeline detail={taskDetail} onLoadMore={loadMoreEvents} loadingMore={loadingMoreEvents} />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {tab === 'org' && (
-          <section className="page">
-            <div className="page-head">
-              <button className="back" onClick={() => setTab('command')} aria-label="返回">←</button>
-              <div>
-                <p className="eyebrow">组织</p>
-                <h2>责任链</h2>
-              </div>
-            </div>
-            <div className="org-tree">
-              <div className="org-node root"><b>指挥者</b><span>{session.principal.username}</span></div>
-              {agents.map((agent) => (
-                <div className="org-node" key={agentID(agent)}>
-                  <b>{agent.display_name || agentID(agent)}</b>
-                  <span>{agent.status} · {agentID(agent)}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {tab === 'runtime' && (
-          <section className="page runtime-page">
-            <div className="page-head">
-              <button className="back" onClick={() => setTab('command')} aria-label="返回">←</button>
-              <div><p className="eyebrow">Runtime</p><h2>网络配置</h2></div>
-              <span className="connection-note">{networkLoading ? '同步中' : `${networkState.profiles?.length || 0} 个方案`}</span>
-            </div>
-            <NetworkSettings
-              networkState={networkState}
-              runtimeOptions={runtimeOptions}
-              canWrite={writable}
-              canManageSecrets={roles.includes('owner')}
-              offline={!browserOnline}
-              loading={networkLoading}
-              busy={writing}
-              onCommand={networkCommand}
-              onReload={() => refreshNetwork(false)}
-              onOpenTask={(id) => { selectTask(id); setTab('tasks') }}
-            />
-          </section>
-        )}
-      </main>
-
-      <nav className="bottom" aria-label="主导航">
-        {[
-          ['command', '⌂', '指挥'],
-          ['tasks', '▣', '任务'],
-          ['org', '⌘', '组织'],
-          ['runtime', '⚙', 'Runtime'],
-        ].map(([key, icon, label]) => (
-          <button className={tab === key ? 'active' : ''} onClick={() => setTab(key)} key={key}>
-            <span>{icon}</span>{label}
-          </button>
-        ))}
-      </nav>
-    </div>
+    <CommandCenter
+      key={draftStorageKey(session.principal)}
+      session={session}
+      setSession={setSession}
+      online={online}
+      installState={installState}
+      installPWA={installPWA}
+    />
   )
 }
 
+function CommandCenter({ session, setSession, online, installState, installPWA }) {
+  const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [] })
+  const [connection, setConnection] = useState('connecting')
+  const [now, setNow] = useState(Date.now())
+  const [tick, setTick] = useState(0)
+  const bump = () => setTick((n) => n + 1)
+  const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('agent') || '')
+  const [focusID, setFocusID] = useState(() => new URLSearchParams(location.search).get('task') || '')
+  const [drawer, setDrawer] = useState(() =>
+    new URLSearchParams(location.search).get('view') === 'tasks' &&
+    !new URLSearchParams(location.search).has('task')
+      ? 'history'
+      : '',
+  )
+  const storageKey = draftStorageKey(session.principal)
+  const [drafts, setDrafts] = useState(() => restoreDrafts(storageKey))
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(drafts))
+    } catch {
+      /* Keep the in-memory draft when storage is full or disabled. */
+    }
+  }, [storageKey, drafts])
+  const [error, setError] = useState('')
+  const [writing, setWriting] = useState(false)
+  const [reviewNotes, setReviewNotes] = useState({})
+  const [network, setNetwork] = useState({
+    profiles: [],
+    versions: [],
+    tests: [],
+    mode_tests: [],
+    bindings: [],
+    active_runs: [],
+  })
+  const [options, setOptions] = useState([])
+  const [networkBusy, setNetworkBusy] = useState(false)
+  const cursor = useRef(null),
+    locked = useRef(false),
+    keys = useRef(new Map())
+  const textBox = useRef(null),
+    conversation = useRef(null),
+    follow = useRef(true),
+    scrollTo = useRef(focusID)
+  const overviewRequest = useRef(0)
+  const refresh = useCallback(async () => {
+    const request = ++overviewRequest.current
+    const result = await api('/api/observe/v1/overview')
+    if (request === overviewRequest.current) setData(result)
+    return result
+  }, [])
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    let disposed = false,
+      source,
+      reconnect,
+      timer,
+      chatDirty = false,
+      delay = 750
+    if (!online) {
+      setConnection('offline')
+      return
+    }
+    const retry = () => {
+      if (disposed) return
+      source?.close()
+      clearTimeout(reconnect)
+      setConnection('connecting')
+      reconnect = setTimeout(connect, delay)
+      delay = Math.min(delay * 2, 15000)
+    }
+    const connect = async () => {
+      try {
+        const snapshot = await refresh()
+        if (disposed) return
+        const after = sseResumeAfter(cursor.current, snapshot.live_after_sequence)
+        cursor.current = after
+        source = new EventSource(`/api/observe/v1/events/stream?mode=normal&after_sequence=${after}`)
+        source.onopen = () => {
+          if (!disposed) {
+            setConnection('online')
+            delay = 750
+            bump()
+          }
+        }
+        source.onmessage = (e) => {
+          if (disposed) return
+          const seq = Number(e.lastEventId)
+          if (!Number.isSafeInteger(seq) || seq <= cursor.current) return
+          cursor.current = seq
+          try {
+            if (JSON.parse(e.data).aggregate_type !== 'worker_instance') chatDirty = true
+          } catch {
+            chatDirty = true
+          }
+          if (timer) return
+          timer = setTimeout(() => {
+            timer = null
+            if (disposed) return
+            if (chatDirty) {
+              chatDirty = false
+              bump()
+            }
+            refresh().catch(() => {})
+          }, 200)
+        }
+        source.onerror = retry
+      } catch (err) {
+        if (!disposed && err.status !== 401) retry()
+      }
+    }
+    setConnection('connecting')
+    connect()
+    return () => {
+      disposed = true
+      clearTimeout(reconnect)
+      clearTimeout(timer)
+      source?.close()
+    }
+  }, [online, refresh])
+
+  const agents = data.agents || [],
+    workers = data.workers || [],
+    approvals = data.approvals || [],
+    overviewTasks = data.tasks || []
+  const target = dispatchTarget(agents, workers, selected, now)
+  const channel = target.id
+  const who = agentName(target.agent)
+  const chanState = channelStatus(target)
+  const roles = session.principal.roles || []
+  const writable = roles.includes('owner') || roles.includes('operator')
+  const connected = online && connection === 'online'
+  const canWrite = writable && connected && !writing
+  useEffect(() => {
+    if (channel && !selected && (target.ready || (channel === 'orchestrator' && chanState === '准备中')))
+      setSelected(channel)
+  }, [channel, selected, target.ready, chanState])
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (selected) params.set('agent', selected)
+    else params.delete('agent')
+    if (focusID) params.set('task', focusID)
+    else params.delete('task')
+    if (drawer === 'history') params.set('view', 'tasks')
+    else params.delete('view')
+    const query = params.toString()
+    window.history.replaceState(null, '', location.pathname + (query ? '?' + query : ''))
+  }, [selected, focusID, drawer])
+  useEffect(() => {
+    if (!focusID || !online) return
+    let disposed = false
+    api(`/api/observe/v1/tasks/${encodeURIComponent(focusID)}?limit=1`)
+      .then((detail) => {
+        if (!disposed && detail.task.target_agent_id) setSelected(detail.task.target_agent_id)
+      })
+      .catch(() => {
+        if (!disposed) setError('这项任务暂时无法打开。')
+      })
+    return () => {
+      disposed = true
+    }
+  }, [focusID, online])
+  const draft = Object.hasOwn(drafts, channel) ? drafts[channel] : initialDraft
+  const feed = useChannelFeed({
+    agent: channel,
+    api,
+    online: connected,
+    tick,
+    focusID: focusID || draft.context?.id || '',
+  })
+  const rows = useMemo(() => chatRows(feed.details), [feed.details])
+  useEffect(() => {
+    document
+      .querySelector('.channel[aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [channel])
+  const editDraft = (change, id = channel) =>
+    setDrafts((current) => ({ ...current, [id]: { ...(current[id] || initialDraft), ...change } }))
+  const taskFor = (id) =>
+    feed.details.find((d) => d.task.id === id)?.task || overviewTasks.find((t) => taskID(t) === id)
+  const context = draft.context
+  const currentTask = context && taskFor(context.id)
+  const currentLive = [...feed.details]
+    .map((d) => d.task)
+    .filter((t) =>
+      ['running', 'queued', 'dispatching', 'waiting_approval', 'cancel_requested'].includes(t.status),
+    )
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
+  const stop = !draft.text.trim() && !context && currentLive
+  const canSubmit =
+    canWrite &&
+    target.ready &&
+    !!draft.text.trim() &&
+    (!context ||
+      (currentTask &&
+        currentTask.target_agent_id === channel &&
+        (context.mode === 'continue'
+          ? terminalTask(currentTask.status)
+          : ['running', 'waiting_input'].includes(currentTask.status))))
+  const selectChannel = (id) => {
+    if (id === channel) return
+    scrollTo.current = ''
+    follow.current = true
+    setSelected(id)
+    setFocusID('')
+    setError('')
+  }
+  const openTask = (t) => {
+    setDrawer('')
+    setSelected(t.target_agent_id)
+    setFocusID(taskID(t))
+    scrollTo.current = taskID(t)
+    follow.current = false
+    requestAnimationFrame(() =>
+      document.getElementById('turn-' + taskID(t))?.scrollIntoView({ block: 'start' }),
+    )
+  }
+  useEffect(() => {
+    const box = conversation.current
+    if (!box) return
+    const focus = scrollTo.current && document.getElementById('turn-' + scrollTo.current)
+    if (focus) {
+      focus.scrollIntoView({ block: 'start' })
+      scrollTo.current = ''
+    } else if (follow.current) box.scrollTop = box.scrollHeight
+  }, [rows, channel, focusID])
+  const begin = (task, mode) => {
+    editDraft({ context: { id: task.id, mode }, intent: task.intent || 'mutation' })
+    textBox.current?.focus()
+  }
+  const write = async (path, body) => {
+    if (!navigator.onLine || !canWrite || locked.current) return null
+    locked.current = true
+    setWriting(true)
+    setError('')
+    const signature = JSON.stringify([path, { ...body, meta: { ...body.meta, idempotency_key: undefined } }])
+    const key = keys.current.get(signature) || body.meta?.idempotency_key || newCommandKey('web')
+    keys.current.set(signature, key)
+    try {
+      const result = await api(path, {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': session.csrf_token, 'Idempotency-Key': key },
+        body: JSON.stringify({ ...body, meta: { ...body.meta, idempotency_key: key } }),
+      })
+      keys.current.delete(signature)
+      bump()
+      refresh().catch(() => {})
+      return result
+    } catch (err) {
+      if (err.status >= 400 && err.status < 500) keys.current.delete(signature)
+      if (err.status === 409) {
+        bump()
+        refresh().catch(() => {})
+      }
+      setError(
+        err.status === 409
+          ? '任务状态已变化，请核对最新对话后重试。'
+          : err.status === 403
+            ? '当前账号没有执行此操作的权限。'
+            : '提交未获确认，请查看最新记录后重试。',
+      )
+      throw err
+    } finally {
+      locked.current = false
+      setWriting(false)
+    }
+  }
+  const send = async () => {
+    if (!canSubmit) return
+    const content = draft.text.trim()
+    try {
+      if (context?.mode === 'reply') {
+        if (
+          !(await write(`/api/control/v1/tasks/${currentTask.id}/messages`, {
+            meta: { expected_version: currentTask.version },
+            content,
+          }))
+        )
+          return
+      } else {
+        const receipt = await write('/api/control/v1/tasks', {
+          target_agent_id: channel,
+          organization_id: target.agent.organization_id,
+          dispatch_mode: 'direct',
+          intent: draft.intent,
+          content,
+          ...(context ? { parent_task_id: context.id, continue_context: true } : {}),
+        })
+        if (!receipt) return
+        const id = createdTaskID(receipt)
+        if (!id) setError('服务已接受指令。请在历史记录中核对任务。')
+        else {
+          setFocusID(id)
+          scrollTo.current = ''
+          follow.current = true
+        }
+      }
+      editDraft({ text: '', context: null })
+    } catch {
+      /* The draft and stable retry key stay with the channel. */
+    }
+  }
+  const cancel = (t) =>
+    write(`/api/control/v1/tasks/${t.id}/cancel`, { meta: { expected_version: t.version } }).catch(() => {})
+  const decide = (a, decision) =>
+    write(`/api/control/v1/approvals/${a.approval_request_id}/decisions`, {
+      meta: { expected_version: Math.max(1, a.expected_run_version || 0) },
+      decision,
+    }).catch(() => {})
+  const review = (d, decision, note = '') => {
+    const r = latestTaskRun(d.run_attempts)
+    write(`/api/control/v1/tasks/${d.task.id}/review`, {
+      meta: { expected_version: d.task.version },
+      run_id: r.run_id,
+      run_version: r.version,
+      decision,
+      note,
+    })
+      .then((accepted) => {
+        if (accepted) {
+          feed.load('refresh', d.task.id)
+          if (decision === 'rejected') begin(d.task, 'continue')
+        }
+      })
+      .catch(() => {})
+  }
+  const reloadNetwork = useCallback(async () => {
+    if (!navigator.onLine) return
+    setNetworkBusy(true)
+    try {
+      const [n, o] = await Promise.all([
+        api('/api/observe/v1/network-profiles'),
+        api('/api/observe/v1/execution-options'),
+      ])
+      setNetwork(n)
+      setOptions(o.backends || [])
+    } catch {
+      setError('网络设置加载失败，请重试。')
+    } finally {
+      setNetworkBusy(false)
+    }
+  }, [])
+  useEffect(() => {
+    if (drawer === 'network' && online) reloadNetwork()
+  }, [drawer, online, reloadNetwork])
+  useEffect(() => {
+    if (drawer !== 'network' || !online || networkBusy) return
+    const pending =
+      (network.profiles || []).some((p) => p.state === 'testing') ||
+      [...(network.tests || []), ...(network.mode_tests || [])].some((t) =>
+        ['pending', 'claimed'].includes(t.state),
+      ) ||
+      (network.bindings || []).some((b) => b.desired_status === 'pending')
+    if (!pending) return
+    const timer = setTimeout(reloadNetwork, 2000)
+    return () => clearTimeout(timer)
+  }, [drawer, online, network, networkBusy, reloadNetwork])
+  const logout = async () => {
+    try {
+      await api('/api/auth/v1/logout', { method: 'POST', headers: { 'X-CSRF-Token': session.csrf_token } })
+      setSession(false)
+    } catch {
+      setError('退出失败，请重试。')
+    }
+  }
+  const todo = overviewTasks.filter(
+    (t) =>
+      t.status === 'waiting_input' ||
+      (t.status === 'waiting_approval' && !approvals.some((a) => a.task_id === t.id)),
+  )
+  const todoCount = todo.length + approvals.length
+  const streamLabel = connected ? '已连接' : online ? '连接中' : '已离线'
+  return (
+    <main className="command-center">
+      <header className="mast">
+        <div className="mast-inner">
+          <Brand />
+          <span className="mast-divider" />
+          <h1>指挥台</h1>
+          <span className={'connection ' + (connected ? 'good' : '')}>
+            <i />
+            {streamLabel}
+          </span>
+          <nav className="utilities" aria-label="指挥台工具">
+            {[
+              ['history', '历史记录', 'history'],
+              ['todo', '待办', 'inbox'],
+              ['network', '网络设置', 'settings'],
+            ].map(([id, label, icon]) => (
+              <button key={id} title={label} aria-label={label} onClick={() => setDrawer(id)}>
+                <Icon name={icon} />
+                <span>{label}</span>
+                {id === 'todo' && todoCount > 0 && <b>{todoCount}</b>}
+              </button>
+            ))}
+            <button title="退出" aria-label="退出" disabled={!online || writing} onClick={logout}>
+              <Icon name="exit" />
+            </button>
+          </nav>
+        </div>
+      </header>
+      <nav className="channels" aria-label="专家频道">
+        <div>
+          {agents.map((a) => {
+            const id = agentID(a),
+              state = channelStatus(dispatchTarget(agents, workers, id, now))
+            return (
+              <button
+                className={'channel ' + (channel === id ? 'selected' : '')}
+                key={id}
+                aria-pressed={channel === id}
+                disabled={writing}
+                onClick={() => selectChannel(id)}
+              >
+                <i className={'dot ' + (state === '就绪' ? 'ready' : state === '忙碌' ? 'busy' : '')} />
+                {agentName(a)}
+                <small>{state}</small>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+      {!online && (
+        <aside className="notice" role="status">
+          当前离线，草稿已保留。恢复后可手动发送。
+        </aside>
+      )}
+      {!writable && <aside className="notice">当前账号仅可查看对话。</aside>}
+      {error && (
+        <aside className="notice error" role="alert">
+          {error}
+          <button aria-label="关闭提示" onClick={() => setError('')}>
+            ×
+          </button>
+        </aside>
+      )}
+      <section className="channel-heading">
+        <div>
+          <span className="section-icon">
+            <Icon name="chat" />
+          </span>
+          <h2>{channel ? who + '对话' : '专家对话'}</h2>
+        </div>
+        <span className="channel-readiness">
+          {channel
+            ? target.ready
+              ? target.canStartNow
+                ? '可开始工作'
+                : '新指令将排队'
+              : target.agent?.readiness?.reason || '专家暂不可用'
+            : '暂无可用频道'}
+        </span>
+      </section>
+      <div
+        className="conversation"
+        aria-label="对话记录"
+        ref={conversation}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 64
+        }}
+      >
+        <div className="transcript">
+          {feed.more && (
+            <button
+              className="older"
+              disabled={!connected || feed.loading}
+              onClick={() => {
+                follow.current = false
+                feed.load('older')
+              }}
+            >
+              加载更早对话
+            </button>
+          )}
+          {feed.error && <button onClick={() => feed.load('refresh', focusID)}>{feed.error}</button>}
+          {!rows.length && !feed.error && (
+            <section className="empty">
+              <span className="empty-icon">
+                <Icon name="chat" />
+              </span>
+              <h3>
+                {feed.loading || (!channel && connection === 'connecting')
+                  ? '正在载入对话…'
+                  : channel
+                    ? '和' + who + '开始对话'
+                    : '暂无专家'}
+              </h3>
+              {channel && !feed.loading && (
+                <p>{target.ready ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
+              )}
+            </section>
+          )}
+          {rows.map((row, i) => {
+            const d = row.detail,
+              t = d.task,
+              r = latestTaskRun(d.run_attempts)
+            const reviewing = row.last && terminalTask(t.status) && r?.status === 'succeeded'
+            const state =
+              t.status === 'uncertain' && r?.status === 'succeeded'
+                ? '执行已返回，效果待核对'
+                : statusName(t.status)
+            return (
+              <React.Fragment key={row.key}>
+                {(i === 0 || day(rows[i - 1].at) !== day(row.at)) && (
+                  <div className="day">
+                    <span />
+                    {day(row.at)}
+                    <span />
+                  </div>
+                )}
+                <article className={'entry ' + row.side} id={row.key === t.id ? 'turn-' + t.id : undefined}>
+                  <div className="byline">
+                    <strong>{row.side === 'you' ? '你' : who}</strong>
+                    {row.tag && <span>{row.tag}</span>}
+                    <time dateTime={row.at}>{stamp(row.at)}</time>
+                  </div>
+                  <div className="bubble">
+                    {row.last && (
+                      <div className={'task-state ' + t.status}>
+                        <i />
+                        {state}
+                      </div>
+                    )}
+                    {row.text && <MarkdownContent value={row.text} />}
+                    {row.last && (
+                      <>
+                        {!row.text && t.status === 'uncertain' && (
+                          <p className="outcome-note">尚未收到已确认的结果，可展开步骤查看执行记录。</p>
+                        )}
+                        {d.review && (
+                          <p className="reviewed">
+                            {d.review.decision === 'accepted' ? '你已接受结果' : '你已提出修改'}
+                            {d.review.note && ' · ' + d.review.note}
+                          </p>
+                        )}
+                        {approvals
+                          .filter((a) => a.task_id === t.id)
+                          .map((a) => (
+                            <Approve
+                              key={a.approval_request_id}
+                              request={a}
+                              canWrite={canWrite}
+                              decide={decide}
+                            />
+                          ))}
+                        {reviewing && !d.review && (
+                          <details className="review-note">
+                            <summary>添加验收备注</summary>
+                            <textarea
+                              aria-label="验收备注"
+                              rows={2}
+                              maxLength={4096}
+                              disabled={!canWrite}
+                              value={reviewNotes[t.id] || ''}
+                              onChange={(e) =>
+                                setReviewNotes((notes) => ({ ...notes, [t.id]: e.target.value }))
+                              }
+                            />
+                          </details>
+                        )}
+                        <Steps detail={d} load={feed.load} disabled={feed.loading || !connected} />
+                      </>
+                    )}
+                  </div>
+                  {row.last && (
+                    <div className="actions">
+                      {terminalTask(t.status) && (
+                        <button disabled={!canWrite} onClick={() => begin(t, 'continue')}>
+                          继续追问
+                        </button>
+                      )}
+                      {['waiting_input', 'running'].includes(t.status) && (
+                        <button disabled={!canWrite} onClick={() => begin(t, 'reply')}>
+                          补充信息
+                        </button>
+                      )}
+                      {reviewing && !d.review && (
+                        <>
+                          <button
+                            disabled={!canWrite}
+                            onClick={() => review(d, 'accepted', reviewNotes[t.id])}
+                          >
+                            接受结果
+                          </button>
+                          <button
+                            disabled={!canWrite}
+                            onClick={() => review(d, 'rejected', reviewNotes[t.id])}
+                          >
+                            需修改
+                          </button>
+                        </>
+                      )}
+                      {!terminalTask(t.status) && t.status !== 'cancel_requested' && (
+                        <button disabled={!canWrite} onClick={() => cancel(t)}>
+                          停止此任务
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              </React.Fragment>
+            )
+          })}
+        </div>
+      </div>
+      <footer className="compose-area">
+        <form
+          className="compose"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!stop) send()
+          }}
+        >
+          {context && (
+            <div className="context">
+              <span>
+                {context.mode === 'reply' ? '补充信息' : '继续追问'} ·{' '}
+                {(currentTask?.content || '').split(inherited)[0]}
+              </span>
+              <button
+                disabled={writing}
+                type="button"
+                onClick={() => editDraft({ context: null })}
+                aria-label="取消关联"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <div className="input-row">
+            <button
+              type="button"
+              title="切换执行或问答"
+              aria-label={'切换模式，当前' + (draft.intent === 'query' ? '问答' : '执行')}
+              className={'mode ' + draft.intent}
+              disabled={writing || context?.mode === 'reply'}
+              onClick={() => editDraft({ intent: draft.intent === 'mutation' ? 'query' : 'mutation' })}
+            >
+              {draft.intent === 'query' ? '问答' : '执行'}
+              <span>⇄</span>
+            </button>
+            <textarea
+              rows="1"
+              id="command"
+              ref={textBox}
+              value={draft.text}
+              aria-label="消息"
+              placeholder={
+                context
+                  ? '输入' + (context.mode === 'reply' ? '补充信息' : '追问内容') + '…'
+                  : '给' + who + '发消息…'
+              }
+              disabled={!channel || !writable || writing}
+              onChange={(e) => editDraft({ text: e.target.value })}
+              onKeyDown={(e) => {
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing &&
+                  e.keyCode !== 229 &&
+                  (e.ctrlKey || e.metaKey || !matchMedia('(pointer:coarse)').matches)
+                ) {
+                  e.preventDefault()
+                  send()
+                }
+              }}
+            />
+            {stop ? (
+              <button
+                className="send stop"
+                type="button"
+                aria-label="停止"
+                title="停止最新任务"
+                disabled={!canWrite || currentLive.status === 'cancel_requested'}
+                onClick={() => cancel(currentLive)}
+              >
+                <Icon name="stop" />
+              </button>
+            ) : (
+              <button className="send" type="submit" aria-label="发送" title="发送" disabled={!canSubmit}>
+                <Icon name="arrow" />
+              </button>
+            )}
+          </div>
+        </form>
+      </footer>
+      {drawer && (
+        <Drawer
+          title={{ history: '历史记录', todo: '待办', network: '网络设置' }[drawer]}
+          onClose={() => setDrawer('')}
+        >
+          {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} />}
+          {drawer === 'todo' && (
+            <div className="todo-list">
+              {!todoCount && <p>暂时没有需要处理的任务。</p>}
+              {approvals.map((a) => (
+                <div key={a.approval_request_id}>
+                  <button
+                    onClick={() => {
+                      const t = overviewTasks.find((t) => taskID(t) === a.task_id)
+                      if (t) openTask(t)
+                      else {
+                        setFocusID(a.task_id)
+                        scrollTo.current = a.task_id
+                        setDrawer('')
+                      }
+                    }}
+                  >
+                    查看相关对话
+                  </button>
+                  <Approve request={a} decide={decide} canWrite={canWrite} />
+                </div>
+              ))}
+              {todo.map((t) => (
+                <button key={taskID(t)} onClick={() => openTask(t)}>
+                  <small>
+                    {agentName(agents.find((a) => agentID(a) === t.target_agent_id))} · {statusName(t.status)}
+                  </small>
+                  <strong>{t.content.split(inherited)[0]}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+          {drawer === 'network' && (
+            <>
+              <div className="network-panel">
+                <NetworkSettings
+                  networkState={network}
+                  runtimeOptions={options}
+                  canWrite={writable && connected}
+                  canManageSecrets={roles.includes('owner')}
+                  offline={!online}
+                  loading={networkBusy}
+                  busy={writing}
+                  onCommand={async (path, body) => {
+                    const res = await write(path, body)
+                    if (!res) throw Error('当前无法提交')
+                    return res
+                  }}
+                  onReload={reloadNetwork}
+                  onOpenTask={(id) => {
+                    setFocusID(id)
+                    scrollTo.current = id
+                    setDrawer('')
+                  }}
+                />
+              </div>
+              {installState === 'available' && <button onClick={installPWA}>安装指挥台</button>}
+              {installState === 'manual' && <p>从浏览器菜单添加到主屏幕</p>}
+            </>
+          )}
+        </Drawer>
+      )}
+    </main>
+  )
+}
 createRoot(document.getElementById('root')).render(<App />)

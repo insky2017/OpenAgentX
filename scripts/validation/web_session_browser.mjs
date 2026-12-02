@@ -27,8 +27,8 @@ try {
  assert('renewal_does_not_rotate_csrf', renewed.csrf_token===initial.csrf_token)
  const before = (await context.cookies()).find(cookie=>cookie.name==='openagentx_session')
  assert('secure_cookie_flags_and_336h', before.secure && before.httpOnly && before.sameSite==='Strict' && Math.abs(before.expires-Date.parse(renewed.absolute_expires_at)/1000)<2)
- await page.getByRole('button',{name:'查看任务',exact:false}).click()
- await page.getByRole('heading',{name:'任务',exact:true}).waitFor({timeout:5000}).catch(()=>{})
+ await page.getByRole('button',{name:'历史记录',exact:true}).click()
+ await page.getByRole('dialog',{name:'历史记录',exact:true}).waitFor({timeout:5000})
  const count = requests.filter(r=>r.method==='POST'&&r.path==='/api/auth/v1/session').length
  await page.waitForTimeout(1800)
  assert('foreground_commands_above_threshold_do_not_renew',requests.filter(r=>r.method==='POST'&&r.path==='/api/auth/v1/session').length===count)

@@ -1,0 +1,355 @@
+{
+  "mode": "desktop",
+  "browser": "143.0.7499.109",
+  "time": "2026-12-02T15:33:19.301Z",
+  "checks": {
+    "orchestrator_selected": true,
+    "default_mutation": true,
+    "real_runtime_reply": true
+  },
+  "posts": [
+    {
+      "path": "/api/auth/v1/login",
+      "method": "POST",
+      "csrf_present": false,
+      "idempotency_matches": false
+    },
+    {
+      "path": "/api/control/v1/tasks/task-58684276-e7f5-47af-831f-f49b2ba4ce72/review",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "run_id": "run-530b3f07-c1d6-417f-99a3-ef368a0875c7",
+      "run_version": 2,
+      "expected_version": 3,
+      "decision": "accepted"
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "query",
+      "parent": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "continue_context": true
+    }
+  ],
+  "streams": [
+    319
+  ],
+  "events": [
+    {
+      "sequence": 320,
+      "type": "task.result_reviewed"
+    },
+    {
+      "sequence": 321,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 322,
+      "type": "task.created"
+    },
+    {
+      "sequence": 323,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 324,
+      "type": "task.running"
+    },
+    {
+      "sequence": 325,
+      "type": "run_attempt.started"
+    },
+    {
+      "sequence": 326,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 327,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 328,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 329,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 330,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 331,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 332,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 333,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 334,
+      "type": "runtime.agy.init"
+    },
+    {
+      "sequence": 335,
+      "type": "runtime.agy.step_update"
+    },
+    {
+      "sequence": 336,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 337,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 338,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 339,
+      "type": "runtime.agy.step_update"
+    },
+    {
+      "sequence": 340,
+      "type": "runtime.agy.result"
+    },
+    {
+      "sequence": 341,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 342,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 343,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 344,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 345,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 346,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 347,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 349,
+      "type": "run_attempt.finished"
+    },
+    {
+      "sequence": 350,
+      "type": "task.settled"
+    },
+    {
+      "sequence": 351,
+      "type": "worker.heartbeat"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "status": "uncertain",
+      "completion_basis": "",
+      "result": "核对实际运行版本是为了确认线上真正生效的构建产物是否与预期发布的代码一致，从而排除未部署成功、未重启生效、节点不一致或缓存导致的误判。",
+      "error": "business_effect_unverified",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:32:21.604838532Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-530b3f07-c1d6-417f-99a3-ef368a0875c7",
+          "status": "succeeded",
+          "version": 2,
+          "model": "gemini-4-carbon-low",
+          "adapter": "agy-batch",
+          "worker": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+          "generation": 1,
+          "start": "2026-12-02T15:32:21.608469444Z",
+          "end": "2026-12-02T15:32:46.663726183Z",
+          "body": "核对实际运行版本是为了确认线上真正生效的构建产物是否与预期发布的代码一致，从而排除未部署成功、未重启生效、节点不一致或缓存导致的误判。",
+          "runtime": "succeeded"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 203,
+          "type": "task.created"
+        },
+        {
+          "seq": 205,
+          "type": "task.running"
+        },
+        {
+          "seq": 206,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 216,
+          "type": "runtime.agy.init"
+        },
+        {
+          "seq": 218,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 273,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 274,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 275,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 276,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 277,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 278,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 279,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 280,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 281,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 283,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 284,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 285,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 286,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 287,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 288,
+          "type": "runtime.agy.result"
+        },
+        {
+          "seq": 291,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 292,
+          "type": "task.settled"
+        }
+      ]
+    },
+    {
+      "id": "task-efce747b-4495-484a-a9d2-8897a78aaf6b",
+      "status": "uncertain",
+      "completion_basis": "",
+      "error": "FAILED_PRECONDITION (code 400): User location is not supported for the API use.; AGY stderr: error: FAILED_PRECONDITION ([REDACTED_PROMPT] 4",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:33:06.232345145Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-52bfc799-6ab7-48aa-ac56-5b0c6979709a",
+          "status": "uncertain",
+          "version": 2,
+          "model": "gemini-4-carbon-low",
+          "adapter": "agy-batch",
+          "worker": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+          "generation": 1,
+          "start": "2026-12-02T15:33:06.234843752Z",
+          "end": "2026-12-02T15:33:17.683421649Z",
+          "runtime": "uncertain"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 322,
+          "type": "task.created"
+        },
+        {
+          "seq": 324,
+          "type": "task.running"
+        },
+        {
+          "seq": 325,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 334,
+          "type": "runtime.agy.init"
+        },
+        {
+          "seq": 335,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 339,
+          "type": "runtime.agy.step_update"
+        },
+        {
+          "seq": 340,
+          "type": "runtime.agy.result"
+        },
+        {
+          "seq": 349,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 350,
+          "type": "task.settled"
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "AssertionError [ERR_ASSERTION]: real_continuation_result"
+  ]
+}

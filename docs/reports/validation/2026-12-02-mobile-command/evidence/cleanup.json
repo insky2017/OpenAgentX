@@ -1,0 +1,56 @@
+[
+  {
+    "profile": "fixture",
+    "label": "daemon",
+    "pid": 3410427,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture",
+    "label": "worker",
+    "pid": 3411003,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture",
+    "label": "quote-worker",
+    "pid": 3411897,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture",
+    "label": "approval-worker",
+    "pid": 3423147,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture",
+    "label": "codex-worker",
+    "pid": 3465554,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture-first",
+    "label": "daemon",
+    "pid": 3295905,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture-first",
+    "label": "worker",
+    "pid": 3296235,
+    "same_process_running": false
+  },
+  {
+    "profile": "fixture-first",
+    "label": "quote-worker",
+    "pid": 3297395,
+    "same_process_running": false
+  },
+  {
+    "profile": "review-only",
+    "label": "review-daemon",
+    "pid": 3600908,
+    "same_process_running": false
+  }
+]

@@ -11,7 +11,7 @@ export const dispatchTarget = (agents, workers, selectedID, now) => {
   const available = agents.filter((agent) => ready(latest.get(agentID(agent))) && (agent.readiness ? agent.readiness.ready : true))
   const agent = selectedID
     ? agents.find((item) => agentID(item) === selectedID)
-    : available.length === 1 ? available[0] : null
+    : agents.find((item) => agentID(item) === 'orchestrator' && ready(latest.get('orchestrator'))) || available[0] || agents[0]
   if (!agent) return {
     id: '', agent: null, worker: null, ready: false,
     reason: selectedID ? '所选 Agent 不存在，请重新选择'
@@ -45,6 +45,8 @@ export const createdTaskID = (response) => {
 
 export const taskProgress = (task, run, worker) => {
   if (!task) return ''
+  if (task.status === 'waiting_input') return '正在等待你的补充回复'
+  if (task.status === 'waiting_approval') return '正在等待审批'
   if (task.status === 'cancel_requested') return '正在停止：请求已接受，等待运行进程确认停止'
   if (task.status === 'canceled') return '已取消，运行已停止或尚未开始；已产生的文件修改不会自动撤销'
   if (task.status === 'uncertain' && run?.status === 'uncertain') return '执行结果或停止状态尚未确认，请检查诊断；不会自动重跑'
@@ -58,8 +60,6 @@ export const taskProgress = (task, run, worker) => {
       : 'Runtime 已执行完成，回复见下方'
   }
   if (['failed', 'uncertain', 'canceled'].includes(run?.status)) return '本次执行已结束，请查看结果与诊断'
-  if (task.status === 'waiting_input') return '正在等待你的补充回复'
-  if (task.status === 'waiting_approval') return '正在等待审批'
   if (task.status === 'queued' || task.status === 'dispatching') {
     return worker ? '指令已入队，等待 Worker 领取' : '指令已入队，但目标 Worker 离线，尚未开始执行'
   }
@@ -70,7 +70,10 @@ export const taskProgress = (task, run, worker) => {
 
 // The API orders runs newest-first. Choose by execution time rather than UI
 // visitation history or incidental array order.
-export const latestTaskRun = (runs = []) => [...runs].sort((a, b) =>
-  Date.parse(b.started_at || b.created_at) - Date.parse(a.started_at || a.created_at) ||
-  String(b.run_id).localeCompare(String(a.run_id))
-)[0]
+export const latestTaskRun = (runs = []) => runs.reduce((latest, run) => {
+  if (!latest) return run
+  const started = Date.parse(run.started_at || run.created_at)
+  const previous = Date.parse(latest.started_at || latest.created_at)
+  // Equal timestamps retain the API's newest-first ordering.
+  return started > previous || (Number.isFinite(started) && !Number.isFinite(previous)) ? run : latest
+}, undefined)

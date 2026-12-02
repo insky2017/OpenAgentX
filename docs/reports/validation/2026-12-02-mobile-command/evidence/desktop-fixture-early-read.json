@@ -1,0 +1,71 @@
+{
+  "mode": "desktop",
+  "browser": "143.0.7499.109",
+  "time": "2026-12-02T15:32:21.852Z",
+  "checks": {
+    "orchestrator_selected": true,
+    "default_mutation": true
+  },
+  "posts": [
+    {
+      "path": "/api/auth/v1/login",
+      "method": "POST",
+      "csrf_present": false,
+      "idempotency_matches": false
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    }
+  ],
+  "streams": [
+    201
+  ],
+  "events": [],
+  "snapshots": [
+    {
+      "id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "status": "running",
+      "completion_basis": "",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:32:21.604838532Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-530b3f07-c1d6-417f-99a3-ef368a0875c7",
+          "status": "starting",
+          "version": 1,
+          "model": "gemini-4-carbon-low",
+          "adapter": "agy-batch",
+          "worker": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+          "generation": 1,
+          "start": "2026-12-02T15:32:21.608469444Z"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 203,
+          "type": "task.created"
+        },
+        {
+          "seq": 205,
+          "type": "task.running"
+        },
+        {
+          "seq": 206,
+          "type": "run_attempt.started"
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "AssertionError [ERR_ASSERTION]: real_runtime_reply"
+  ]
+}
