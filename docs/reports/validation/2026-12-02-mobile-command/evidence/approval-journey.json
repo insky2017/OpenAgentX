@@ -1,0 +1,278 @@
+{
+  "mode": "approval",
+  "browser": "143.0.7499.109",
+  "time": "2026-12-02T15:32:34.705Z",
+  "checks": {
+    "orchestrator_selected": true,
+    "inline_批准": true,
+    "inline_拒绝": true,
+    "no_browser_errors": true,
+    "all_control_requests_protected": true
+  },
+  "posts": [
+    {
+      "path": "/api/auth/v1/login",
+      "method": "POST",
+      "csrf_present": false,
+      "idempotency_matches": false
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    },
+    {
+      "path": "/api/control/v1/approvals/approval-run-0cf95520-9920-48af-940b-93ad4945d153/decisions",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "expected_version": 1,
+      "decision": "approve"
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    },
+    {
+      "path": "/api/control/v1/approvals/approval-run-f3668b26-3600-4a38-88f0-23e5b010b60b/decisions",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "expected_version": 1,
+      "decision": "reject"
+    }
+  ],
+  "streams": [
+    226
+  ],
+  "events": [
+    {
+      "sequence": 227,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 228,
+      "type": "task.created"
+    },
+    {
+      "sequence": 229,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 230,
+      "type": "task.running"
+    },
+    {
+      "sequence": 231,
+      "type": "run_attempt.started"
+    },
+    {
+      "sequence": 232,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 233,
+      "type": "runtime.approval.requested"
+    },
+    {
+      "sequence": 234,
+      "type": "approval.created"
+    },
+    {
+      "sequence": 235,
+      "type": "task.waiting_approval"
+    },
+    {
+      "sequence": 236,
+      "type": "approval.decided"
+    },
+    {
+      "sequence": 237,
+      "type": "mailbox.approval_created"
+    },
+    {
+      "sequence": 238,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 239,
+      "type": "task.running"
+    },
+    {
+      "sequence": 240,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 241,
+      "type": "run_attempt.finished"
+    },
+    {
+      "sequence": 242,
+      "type": "task.settled"
+    },
+    {
+      "sequence": 243,
+      "type": "task.created"
+    },
+    {
+      "sequence": 244,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 245,
+      "type": "task.running"
+    },
+    {
+      "sequence": 246,
+      "type": "run_attempt.started"
+    },
+    {
+      "sequence": 247,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 248,
+      "type": "runtime.approval.requested"
+    },
+    {
+      "sequence": 249,
+      "type": "approval.created"
+    },
+    {
+      "sequence": 250,
+      "type": "task.waiting_approval"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "result": "审批决定已收到。",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:32:33.273926654Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-0cf95520-9920-48af-940b-93ad4945d153",
+          "status": "succeeded",
+          "version": 2,
+          "model": "approval-model",
+          "adapter": "fake",
+          "worker": "worker-web-approval",
+          "generation": 1,
+          "start": "2026-12-02T15:32:33.277627834Z",
+          "end": "2026-12-02T15:32:33.50627739Z",
+          "body": "审批决定已收到。",
+          "runtime": "succeeded"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 228,
+          "type": "task.created"
+        },
+        {
+          "seq": 230,
+          "type": "task.running"
+        },
+        {
+          "seq": 231,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 233,
+          "type": "runtime.approval.requested"
+        },
+        {
+          "seq": 235,
+          "type": "task.waiting_approval"
+        },
+        {
+          "seq": 239,
+          "type": "task.running"
+        },
+        {
+          "seq": 241,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 242,
+          "type": "task.settled"
+        }
+      ]
+    },
+    {
+      "id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "result": "审批决定已收到。",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:32:33.65122921Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-f3668b26-3600-4a38-88f0-23e5b010b60b",
+          "status": "succeeded",
+          "version": 2,
+          "model": "approval-model",
+          "adapter": "fake",
+          "worker": "worker-web-approval",
+          "generation": 1,
+          "start": "2026-12-02T15:32:33.68417163Z",
+          "end": "2026-12-02T15:32:34.655873654Z",
+          "body": "审批决定已收到。",
+          "runtime": "succeeded"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 243,
+          "type": "task.created"
+        },
+        {
+          "seq": 245,
+          "type": "task.running"
+        },
+        {
+          "seq": 246,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 248,
+          "type": "runtime.approval.requested"
+        },
+        {
+          "seq": 250,
+          "type": "task.waiting_approval"
+        },
+        {
+          "seq": 255,
+          "type": "task.running"
+        },
+        {
+          "seq": 257,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 258,
+          "type": "task.settled"
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

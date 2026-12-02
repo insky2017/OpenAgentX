@@ -1,0 +1,362 @@
+{
+  "workers": [
+    {
+      "worker_instance_id": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+      "agent_id": "orchestrator",
+      "generation": 1,
+      "status": "offline"
+    },
+    {
+      "worker_instance_id": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+      "agent_id": "quote-service",
+      "generation": 1,
+      "status": "online"
+    },
+    {
+      "worker_instance_id": "worker-web-approval",
+      "agent_id": "pay-service",
+      "generation": 1,
+      "status": "online"
+    },
+    {
+      "worker_instance_id": "worker-2e1c720b-a3a3-4398-ac6f-e8f1d4c32004",
+      "agent_id": "identity-service",
+      "generation": 1,
+      "status": "online"
+    }
+  ],
+  "runs": [
+    {
+      "task_id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "run_id": "run-530b3f07-c1d6-417f-99a3-ef368a0875c7",
+      "adapter_id": "agy-batch",
+      "model": "gemini-4-carbon-low",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+      "started_at": "2026-12-02T15:32:21.608469444Z",
+      "finished_at": "2026-12-02T15:32:46.663726183Z"
+    },
+    {
+      "task_id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "run_id": "run-0cf95520-9920-48af-940b-93ad4945d153",
+      "adapter_id": "fake",
+      "model": "approval-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-web-approval",
+      "started_at": "2026-12-02T15:32:33.277627834Z",
+      "finished_at": "2026-12-02T15:32:33.50627739Z"
+    },
+    {
+      "task_id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "run_id": "run-f3668b26-3600-4a38-88f0-23e5b010b60b",
+      "adapter_id": "fake",
+      "model": "approval-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-web-approval",
+      "started_at": "2026-12-02T15:32:33.68417163Z",
+      "finished_at": "2026-12-02T15:32:34.655873654Z"
+    },
+    {
+      "task_id": "task-efce747b-4495-484a-a9d2-8897a78aaf6b",
+      "run_id": "run-52bfc799-6ab7-48aa-ac56-5b0c6979709a",
+      "adapter_id": "agy-batch",
+      "model": "gemini-4-carbon-low",
+      "reasoning_value": "",
+      "status": "uncertain",
+      "version": 2,
+      "worker_instance_id": "worker-baf586d7-d01e-4048-b159-5236541acf00",
+      "started_at": "2026-12-02T15:33:06.234843752Z",
+      "finished_at": "2026-12-02T15:33:17.683421649Z"
+    },
+    {
+      "task_id": "task-b6e3e68b-7d34-4302-a4a9-c0cc2dd153db",
+      "run_id": "run-37e7a7d8-ee1b-4a0d-8eff-08eeafefe06b",
+      "adapter_id": "fake",
+      "model": "fake-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+      "started_at": "2026-12-02T15:33:25.248757949Z",
+      "finished_at": "2026-12-02T15:33:25.254963026Z"
+    },
+    {
+      "task_id": "task-b6e3e68b-7d34-4302-a4a9-c0cc2dd153db",
+      "run_id": "run-cf110153-733e-4063-abaf-4092e493d551",
+      "adapter_id": "fake",
+      "model": "fake-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+      "started_at": "2026-12-02T15:33:25.644793263Z",
+      "finished_at": "2026-12-02T15:33:25.650577741Z"
+    },
+    {
+      "task_id": "task-3bdc22ba-8709-4922-a151-7764fdbb221c",
+      "run_id": "run-4001e3fc-6d54-43d4-a10c-c22c520c6cfb",
+      "adapter_id": "codex-app-server",
+      "model": "gpt-6-astra",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-2e1c720b-a3a3-4398-ac6f-e8f1d4c32004",
+      "started_at": "2026-12-02T15:36:16.37966805Z",
+      "finished_at": "2026-12-02T15:36:22.837126347Z"
+    },
+    {
+      "task_id": "task-649a8f77-887c-4d48-bae1-651dbb4bf267",
+      "run_id": "run-6e7f4a99-212d-4b62-9d7a-8ce1db4c7d4c",
+      "adapter_id": "codex-app-server",
+      "model": "gpt-6-astra",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-2e1c720b-a3a3-4398-ac6f-e8f1d4c32004",
+      "started_at": "2026-12-02T15:36:23.959674169Z",
+      "finished_at": "2026-12-02T15:36:30.656553334Z"
+    },
+    {
+      "task_id": "task-60a52a7c-f0cf-434e-b757-8c650d05a2da",
+      "run_id": "run-986d4f5f-b3b3-4fed-a970-29d797136e1b",
+      "adapter_id": "codex-app-server",
+      "model": "gpt-6-astra",
+      "reasoning_value": "",
+      "status": "canceled",
+      "version": 2,
+      "worker_instance_id": "worker-2e1c720b-a3a3-4398-ac6f-e8f1d4c32004",
+      "started_at": "2026-12-02T15:38:53.367958619Z",
+      "finished_at": "2026-12-02T15:38:54.899922739Z"
+    },
+    {
+      "task_id": "task-0ddefa2e-7a5d-4ac6-ae11-bf1563552177",
+      "run_id": "run-3e879140-45ec-4c71-8c85-129f0ccbe324",
+      "adapter_id": "fake",
+      "model": "fake-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+      "started_at": "2026-12-02T15:38:55.365198286Z",
+      "finished_at": "2026-12-02T15:38:55.37148183Z"
+    },
+    {
+      "task_id": "task-5df8912c-0ecb-466c-b902-e5cea2cddb54",
+      "run_id": "run-5703925c-1b6c-4f03-a7ea-62b3b0f4af47",
+      "adapter_id": "fake",
+      "model": "fake-model",
+      "reasoning_value": "",
+      "status": "succeeded",
+      "version": 2,
+      "worker_instance_id": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+      "started_at": "2026-12-02T15:41:14.069887915Z",
+      "finished_at": "2026-12-02T15:41:14.076683477Z"
+    }
+  ],
+  "approvals": [
+    {
+      "task_id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "target_run_id": "run-0cf95520-9920-48af-940b-93ad4945d153",
+      "mode": "native",
+      "state": "approved",
+      "decision": "approve",
+      "decision_state": "applied",
+      "delivery": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "target_run_id": "run-f3668b26-3600-4a38-88f0-23e5b010b60b",
+      "mode": "native",
+      "state": "rejected",
+      "decision": "reject",
+      "decision_state": "applied",
+      "delivery": "accepted",
+      "attempts": 1
+    }
+  ],
+  "mailbox": [
+    {
+      "task_id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "kind": "approval",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "kind": "approval",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-efce747b-4495-484a-a9d2-8897a78aaf6b",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-b6e3e68b-7d34-4302-a4a9-c0cc2dd153db",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-b6e3e68b-7d34-4302-a4a9-c0cc2dd153db",
+      "kind": "message",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-3bdc22ba-8709-4922-a151-7764fdbb221c",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-649a8f77-887c-4d48-bae1-651dbb4bf267",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-60a52a7c-f0cf-434e-b757-8c650d05a2da",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-60a52a7c-f0cf-434e-b757-8c650d05a2da",
+      "kind": "cancel",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-0ddefa2e-7a5d-4ac6-ae11-bf1563552177",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    },
+    {
+      "task_id": "task-5df8912c-0ecb-466c-b902-e5cea2cddb54",
+      "kind": "task",
+      "state": "accepted",
+      "attempts": 1
+    }
+  ],
+  "task_states": [
+    {
+      "task_id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "parent_task_id": null,
+      "target_agent_id": "orchestrator",
+      "intent": "mutation",
+      "status": "uncertain",
+      "completion_basis": "",
+      "version": 4
+    },
+    {
+      "task_id": "task-995ac4f0-9919-4d4a-966e-cf58426fc066",
+      "parent_task_id": null,
+      "target_agent_id": "pay-service",
+      "intent": "mutation",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "version": 5
+    },
+    {
+      "task_id": "task-bb20d5ee-2fd7-4e5e-8711-f87d1ff1a83e",
+      "parent_task_id": null,
+      "target_agent_id": "pay-service",
+      "intent": "mutation",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "version": 5
+    },
+    {
+      "task_id": "task-efce747b-4495-484a-a9d2-8897a78aaf6b",
+      "parent_task_id": "task-58684276-e7f5-47af-831f-f49b2ba4ce72",
+      "target_agent_id": "orchestrator",
+      "intent": "query",
+      "status": "uncertain",
+      "completion_basis": "",
+      "version": 3
+    },
+    {
+      "task_id": "task-b6e3e68b-7d34-4302-a4a9-c0cc2dd153db",
+      "parent_task_id": null,
+      "target_agent_id": "quote-service",
+      "intent": "mutation",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "version": 7
+    },
+    {
+      "task_id": "task-3bdc22ba-8709-4922-a151-7764fdbb221c",
+      "parent_task_id": null,
+      "target_agent_id": "identity-service",
+      "intent": "mutation",
+      "status": "uncertain",
+      "completion_basis": "",
+      "version": 4
+    },
+    {
+      "task_id": "task-649a8f77-887c-4d48-bae1-651dbb4bf267",
+      "parent_task_id": "task-3bdc22ba-8709-4922-a151-7764fdbb221c",
+      "target_agent_id": "identity-service",
+      "intent": "query",
+      "status": "succeeded",
+      "completion_basis": "query_result_delivered",
+      "version": 4
+    },
+    {
+      "task_id": "task-60a52a7c-f0cf-434e-b757-8c650d05a2da",
+      "parent_task_id": null,
+      "target_agent_id": "identity-service",
+      "intent": "mutation",
+      "status": "canceled",
+      "completion_basis": "",
+      "version": 4
+    },
+    {
+      "task_id": "task-0ddefa2e-7a5d-4ac6-ae11-bf1563552177",
+      "parent_task_id": null,
+      "target_agent_id": "quote-service",
+      "intent": "mutation",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "version": 3
+    },
+    {
+      "task_id": "task-5df8912c-0ecb-466c-b902-e5cea2cddb54",
+      "parent_task_id": null,
+      "target_agent_id": "quote-service",
+      "intent": "mutation",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "version": 3
+    }
+  ]
+}

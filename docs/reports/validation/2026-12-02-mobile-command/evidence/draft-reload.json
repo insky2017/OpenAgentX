@@ -1,0 +1,25 @@
+{
+  "browser": "143.0.7499.109",
+  "at": "2026-12-02T15:49:45.728Z",
+  "cases": {
+    "channel_and_tab_reload": {
+      "channels": 2,
+      "restored_intent": "query",
+      "new_posts": []
+    },
+    "completion_basis": {
+      "visible_only_in_diagnostics": true,
+      "value": "完成依据（completion_basis） query_result_delivered"
+    },
+    "logout_clears_only_own_key": {
+      "other_user_key_retained": true,
+      "drafts_after_relogin": 0
+    },
+    "blocked_storage_memory_fallback": {
+      "errors": [],
+      "task_posts": 0
+    }
+  },
+  "control_posts": 0,
+  "browser_errors": []
+}

@@ -1,0 +1,31 @@
+{
+  "time": "2026-12-02T15:41:12.878Z",
+  "browser": "143.0.7499.109",
+  "checks": {
+    "default_first_ready": {
+      "selected": "identity-service",
+      "orchestrator": "offline"
+    },
+    "manual_retry": {
+      "same_key": true,
+      "receipts": [
+        "task-5df8912c-0ecb-466c-b902-e5cea2cddb54",
+        "task-5df8912c-0ecb-466c-b902-e5cea2cddb54"
+      ],
+      "matching_tasks": 1
+    },
+    "mobile_bounds": {
+      "header_right": 378,
+      "width": 390,
+      "composer": 68,
+      "document_width": 390,
+      "buttons": [
+        44,
+        44,
+        44,
+        44
+      ]
+    }
+  },
+  "errors": []
+}

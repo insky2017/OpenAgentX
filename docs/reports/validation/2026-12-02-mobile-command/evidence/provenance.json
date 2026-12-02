@@ -1,0 +1,61 @@
+{
+  "sampled_at": "2026-12-02T15:44:26.948223+00:00",
+  "web_source_base": "5e3cd58f59472e8f9da1ea38928092ac09b486d8",
+  "v6_schema": {
+    "version": 6,
+    "applied_at": "2026-12-02T15:30:08.336Z"
+  },
+  "isolated_loopback": "http://127.0.0.1:41795",
+  "browser": "Google Chrome 143.0.7499.109",
+  "node": "v20.19.4",
+  "go": "go version go1.22.4 linux/amd64",
+  "codex": "codex-cli 0.173.0",
+  "agy": "1.5.22",
+  "artifacts": {
+    "/home/sky/.local/bin/openagentx": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428",
+    "web/dist/assets/app.js": "806354c4c0e4229a3ab945bb0ca77c4ae8ba781b1bd55e2cf10d0561fd89465e",
+    "web/dist/assets/app.css": "9d1db369fff5e5d4e6080cd2d731f425aef3b680a962b1c5e0a487a5959e279a",
+    "web/dist/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+  },
+  "processes": [
+    {
+      "label": "daemon",
+      "pid": 3410427,
+      "actual_executable_sha256": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428"
+    },
+    {
+      "label": "worker",
+      "pid": 3411003,
+      "actual_executable_sha256": "already stopped for default-channel test"
+    },
+    {
+      "label": "quote-worker",
+      "pid": 3411897,
+      "actual_executable_sha256": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428"
+    },
+    {
+      "label": "approval-worker",
+      "pid": 3423147,
+      "actual_executable_sha256": "6bb0f6e3839ae14e2a2a9b11508798730653402d3e18e60cecd3b21ee69ba725"
+    },
+    {
+      "label": "codex-worker",
+      "pid": 3465554,
+      "actual_executable_sha256": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428"
+    }
+  ],
+  "worker_configs": {
+    "worker.yaml": "161bb76733fc68a10e91d15015561dcf8f38bb887b8f4cc652f667ec3dddc6dc",
+    "pay-service/worker.yaml": "8e8d6200672466e52b91ae313ea904cb63f40ec13af95425b6d33c1c3798b44c",
+    "quote-service/worker.yaml": "16e12fd3c8b05a9b13d5839123e332766ed62b7c2d221cd77f34b874820a121c",
+    "identity-service/worker.yaml": "6aa46a06bb00839299f16d592f30c318828adcc8e4f3f4401c7d9b1969aa465b"
+  },
+  "auth_scope": "fresh local profile, separate db, UDS, loopback TCP, login and PWA browser profile",
+  "initial_chat_commit": "23a0eec",
+  "review_fix_commit": "29c4f01",
+  "final_artifacts": {
+    "web/dist/assets/app.js": "392ab48ebf774f59090cad1cd5eaeeb3240f3f659120a22db76fbae22170ca4f",
+    "web/dist/assets/app.css": "9d1db369fff5e5d4e6080cd2d731f425aef3b680a962b1c5e0a487a5959e279a",
+    "web/dist/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+  }
+}

@@ -1,0 +1,152 @@
+
+> openagentx-command-center@0.1.0 test
+> npm run test:observation && npm run test:network && npm run test:pwa
+
+
+> openagentx-command-center@0.1.0 test:observation
+> node --test src/task-observation-state.test.js src/task-dispatch-state.test.js
+
+TAP version 13
+# Subtest: direct entry chooses the sole online Worker, never the offline first Agent
+ok 1 - direct entry chooses the sole online Worker, never the offline first Agent
+  ---
+  duration_ms: 3.600535
+  ...
+# Subtest: explicit and restored URL targets are authoritative and never silently replaced
+ok 2 - explicit and restored URL targets are authoritative and never silently replaced
+  ---
+  duration_ms: 0.547187
+  ...
+# Subtest: no Worker, draining and expired leases block sending
+ok 3 - no Worker, draining and expired leases block sending
+  ---
+  duration_ms: 2.452872
+  ...
+# Subtest: an offline replacement never falls back to an older online generation
+ok 4 - an offline replacement never falls back to an older online generation
+  ---
+  duration_ms: 0.769342
+  ...
+# Subtest: only the official create receipt can open the accepted Task
+ok 5 - only the official create receipt can open the accepted Task
+  ---
+  duration_ms: 0.560468
+  ...
+# Subtest: progress distinguishes not started, actual Runtime reply and unverified business outcome
+ok 6 - progress distinguishes not started, actual Runtime reply and unverified business outcome
+  ---
+  duration_ms: 0.755288
+  ...
+# Subtest: query delivery comes only from authoritative Task completion evidence
+ok 7 - query delivery comes only from authoritative Task completion evidence
+  ---
+  duration_ms: 0.579893
+  ...
+# Subtest: backend readiness blocks dispatch even with an online Worker, busy allows queueing
+ok 8 - backend readiness blocks dispatch even with an online Worker, busy allows queueing
+  ---
+  duration_ms: 0.854861
+  ...
+# Subtest: latest result belongs to the latest execution in either API ordering
+ok 9 - latest result belongs to the latest execution in either API ordering
+  ---
+  duration_ms: 0.747336
+  ...
+# Subtest: cancel feedback distinguishes requested, confirmed and unknown stopping
+ok 10 - cancel feedback distinguishes requested, confirmed and unknown stopping
+  ---
+  duration_ms: 0.730305
+  ...
+# Subtest: online orchestrator opens first and otherwise the first ready expert opens
+ok 11 - online orchestrator opens first and otherwise the first ready expert opens
+  ---
+  duration_ms: 0.484622
+  ...
+# Subtest: live response merges against history that completed after live was sent
+ok 12 - live response merges against history that completed after live was sent
+  ---
+  duration_ms: 7.329597
+  ...
+# Subtest: SSE bootstrap uses the safe pre-read overview cursor, including large histories
+ok 13 - SSE bootstrap uses the safe pre-read overview cursor, including large histories
+  ---
+  duration_ms: 1.143079
+  ...
+# Subtest: SSE reconnect preserves the confirmed cursor even when a fresh overview is newer
+ok 14 - SSE reconnect preserves the confirmed cursor even when a fresh overview is newer
+  ---
+  duration_ms: 0.348324
+  ...
+# Subtest: deferred UI work rejects a changed task, request, or view
+ok 15 - deferred UI work rejects a changed task, request, or view
+  ---
+  duration_ms: 0.431911
+  ...
+# Subtest: deferred close focus rejects a task reopened before the next frame
+ok 16 - deferred close focus rejects a task reopened before the next frame
+  ---
+  duration_ms: 0.329839
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 165.913893
+
+> openagentx-command-center@0.1.0 test:network
+> node --test src/network-binding-state.test.js
+
+TAP version 13
+# Subtest: historical gen 47 receipt is not current for gen 51
+ok 1 - historical gen 47 receipt is not current for gen 51
+  ---
+  duration_ms: 3.191511
+  ...
+# Subtest: same generation receipt from another Worker is not current
+ok 2 - same generation receipt from another Worker is not current
+  ---
+  duration_ms: 0.351752
+  ...
+# Subtest: receipt revision and mode-specific policy must match the current binding
+ok 3 - receipt revision and mode-specific policy must match the current binding
+  ---
+  duration_ms: 0.324561
+  ...
+# Subtest: pending and failed bindings do not claim current application
+ok 4 - pending and failed bindings do not claim current application
+  ---
+  duration_ms: 0.29185
+  ...
+# Subtest: a current successful mode test remains publishable with its CAS revision
+ok 5 - a current successful mode test remains publishable with its CAS revision
+  ---
+  duration_ms: 2.38518
+  ...
+# Subtest: only a complete exact receipt is current applied
+ok 6 - only a complete exact receipt is current applied
+  ---
+  duration_ms: 0.445082
+  ...
+# Subtest: named profile application requires the exact profile receipt
+ok 7 - named profile application requires the exact profile receipt
+  ---
+  duration_ms: 0.356511
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 154.687674
+
+> openagentx-command-center@0.1.0 test:pwa
+> node scripts/test-pwa-install.mjs
+
+PWA install source assertions passed

@@ -1,0 +1,243 @@
+{
+  "mode": "extra",
+  "browser": "143.0.7499.109",
+  "time": "2026-12-02T15:38:55.858Z",
+  "checks": {
+    "orchestrator_selected": true,
+    "new_v6_session_336h": true,
+    "stop_endpoint_and_state": true,
+    "safe_markdown": true,
+    "technical_details_on_demand": true,
+    "no_browser_errors": true,
+    "all_control_requests_protected": true
+  },
+  "posts": [
+    {
+      "path": "/api/auth/v1/login",
+      "method": "POST",
+      "csrf_present": false,
+      "idempotency_matches": false
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    },
+    {
+      "path": "/api/control/v1/tasks/task-60a52a7c-f0cf-434e-b757-8c650d05a2da/cancel",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "expected_version": 2
+    },
+    {
+      "path": "/api/control/v1/tasks",
+      "method": "POST",
+      "csrf_present": true,
+      "idempotency_matches": true,
+      "intent": "mutation"
+    }
+  ],
+  "streams": [
+    910
+  ],
+  "events": [
+    {
+      "sequence": 911,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 912,
+      "type": "task.created"
+    },
+    {
+      "sequence": 913,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 914,
+      "type": "task.running"
+    },
+    {
+      "sequence": 915,
+      "type": "run_attempt.started"
+    },
+    {
+      "sequence": 916,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 917,
+      "type": "task.cancel_requested"
+    },
+    {
+      "sequence": 918,
+      "type": "mailbox.cancel_created"
+    },
+    {
+      "sequence": 919,
+      "type": "worker.heartbeat"
+    },
+    {
+      "sequence": 920,
+      "type": "runtime.session.bound"
+    },
+    {
+      "sequence": 921,
+      "type": "mailbox.claimed"
+    },
+    {
+      "sequence": 922,
+      "type": "runtime.turn.output"
+    },
+    {
+      "sequence": 923,
+      "type": "mailbox.accepted"
+    },
+    {
+      "sequence": 925,
+      "type": "run_attempt.finished"
+    },
+    {
+      "sequence": 926,
+      "type": "task.settled"
+    }
+  ],
+  "snapshots": [
+    {
+      "title": "身份对话\n可开始工作",
+      "channels": "身份\n就绪\n语音\n离线\n平台\n离线\n总指挥\n就绪\n支付\n就绪\n行情\n就绪\n节奏\n离线",
+      "entries": [
+        "你\n23:36\n\n用一句中文回答：排查发布问题时，为什么要核对实际运行版本？不要调用工具。\n\n原文与复制",
+        "身份\n23:36\n执行已返回，效果待核对\n\n核对实际运行版本能确认部署是否生效，避免依据与运行工件不一致的源码或文档误判问题。\n\n原文与复制\n\n你已接受结果\n\n执行步骤与输出（9步）\n继续追问",
+        "你\n追问\n23:36\n\n请用一句中文补充：如何核对实际运行版本？不调用工具。\n\n原文与复制",
+        "身份\n23:36\n已完成\n\n应核对实际运行进程加载的二进制 SHA-256、对应源码提交及配置和数据库 schema 版本，并与已验收工件和部署记录逐项比对。\n\n原文与复制\n\n你已提出修改\n\n执行步骤与输出（9步）\n继续追问"
+      ],
+      "viewport": [
+        390,
+        844
+      ],
+      "touch": 1,
+      "scrollWidth": 390,
+      "composer": 68,
+      "conversation": 622
+    },
+    {
+      "id": "task-60a52a7c-f0cf-434e-b757-8c650d05a2da",
+      "status": "canceled",
+      "completion_basis": "",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:38:53.365170459Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-986d4f5f-b3b3-4fed-a970-29d797136e1b",
+          "status": "canceled",
+          "version": 2,
+          "model": "gpt-6-astra",
+          "adapter": "codex-app-server",
+          "worker": "worker-2e1c720b-a3a3-4398-ac6f-e8f1d4c32004",
+          "generation": 1,
+          "start": "2026-12-02T15:38:53.367958619Z",
+          "end": "2026-12-02T15:38:54.899922739Z",
+          "runtime": "canceled"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 912,
+          "type": "task.created"
+        },
+        {
+          "seq": 914,
+          "type": "task.running"
+        },
+        {
+          "seq": 915,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 917,
+          "type": "task.cancel_requested"
+        },
+        {
+          "seq": 920,
+          "type": "runtime.session.bound"
+        },
+        {
+          "seq": 922,
+          "type": "runtime.turn.output"
+        },
+        {
+          "seq": 925,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 926,
+          "type": "task.settled"
+        }
+      ]
+    },
+    {
+      "id": "task-0ddefa2e-7a5d-4ac6-ae11-bf1563552177",
+      "status": "succeeded",
+      "completion_basis": "mutation_effects_known",
+      "result": "已收到补充，记录已更新。",
+      "messages": [
+        {
+          "kind": "instruction",
+          "at": "2026-12-02T15:38:55.362575885Z"
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-3e879140-45ec-4c71-8c85-129f0ccbe324",
+          "status": "succeeded",
+          "version": 2,
+          "model": "fake-model",
+          "adapter": "fake",
+          "worker": "worker-b169cbff-e8ab-4600-9529-58b852ad0c56",
+          "generation": 1,
+          "start": "2026-12-02T15:38:55.365198286Z",
+          "end": "2026-12-02T15:38:55.37148183Z",
+          "body": "已收到补充，记录已更新。",
+          "runtime": "succeeded"
+        }
+      ],
+      "review": null,
+      "events": [
+        {
+          "seq": 929,
+          "type": "task.created"
+        },
+        {
+          "seq": 931,
+          "type": "task.running"
+        },
+        {
+          "seq": 932,
+          "type": "run_attempt.started"
+        },
+        {
+          "seq": 934,
+          "type": "runtime.turn.output"
+        },
+        {
+          "seq": 936,
+          "type": "run_attempt.finished"
+        },
+        {
+          "seq": 937,
+          "type": "task.settled"
+        }
+      ]
+    }
+  ],
+  "failures": []
+}
