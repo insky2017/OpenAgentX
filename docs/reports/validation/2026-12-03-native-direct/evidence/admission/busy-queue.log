@@ -1,0 +1,26 @@
+thread 01a2378e-1187-7151-9ced-b8fec56fc4a6
+front 01a2378e-11a1-73d2-9ac8-f969e1cb20f7
+EVENT thread/status/changed None None None  {'type': 'active', 'activeFlags': []}
+add {'queuedSubmission': {'id': '01a2378e-159e-7a83-8301-add9218f8b84', 'input': [{'type': 'text', 'text': 'queue marker', 'text_elements': []}], 'clientUserMessageId': 'oax-run-probe', 'responsesapiClientMetadata': None}}
+EVENT thread/queue/changed None None None  None
+thread/queue/start ERROR {'code': -32600, 'message': 'thread already has an active or pending turn'}
+qstartbusy {}
+qlist {'data': [{'id': '01a2378e-159e-7a83-8301-add9218f8b84', 'input': [{'type': 'text', 'text': 'queue marker', 'text_elements': []}], 'clientUserMessageId': 'oax-run-probe', 'responsesapiClientMetadata': None}], 'nextCursor': None}
+EVENT thread/status/changed None None None  {'type': 'active', 'activeFlags': []}
+EVENT turn/started 01a2378e-11a1-73d2-9ac8-f969e1cb20f7 None None  None
+EVENT item/started 01a2378e-11a1-73d2-9ac8-f969e1cb20f7 userMessage None [{'type': 'text', 'text': 'foreground marker', 'text_elements': []}] None
+EVENT item/completed 01a2378e-11a1-73d2-9ac8-f969e1cb20f7 userMessage None [{'type': 'text', 'text': 'foreground marker', 'text_elements': []}] None
+EVENT thread/queue/changed None None None  None
+EVENT thread/status/changed None None None  {'type': 'idle'}
+EVENT turn/completed 01a2378e-11a1-73d2-9ac8-f969e1cb20f7 None None  None
+qlist after front close {'data': [{'id': '01a2378e-159e-7a83-8301-add9218f8b84', 'input': [{'type': 'text', 'text': 'queue marker', 'text_elements': []}], 'clientUserMessageId': 'oax-run-probe', 'responsesapiClientMetadata': None}], 'nextCursor': None}
+status after first {'type': 'idle'}
+add2 {'queuedSubmission': {'id': '01a2378e-1d8e-7e42-9dfe-96debbeb6f27', 'input': [{'type': 'text', 'text': 'another queue marker', 'text_elements': []}], 'clientUserMessageId': 'oax-run-probe2', 'responsesapiClientMetadata': None}}
+EVENT thread/queue/changed None None None  None
+qstartidle {'turn': {'id': '01a2378e-1d93-7b82-9fbb-8f65293fcd47', 'rootTurnId': '01a2378e-1d93-7b82-9fbb-8f65293fcd47', 'items': [], 'itemsView': 'notLoaded', 'status': 'inProgress', 'error': None, 'startedAt': None, 'completedAt': None, 'durationMs': None}}
+EVENT thread/queue/changed None None None  None
+EVENT thread/status/changed None None None  {'type': 'active', 'activeFlags': []}
+EVENT turn/started 01a2378e-1d93-7b82-9fbb-8f65293fcd47 None None  None
+EVENT item/started 01a2378e-1d93-7b82-9fbb-8f65293fcd47 userMessage oax-run-probe2 [{'type': 'text', 'text': 'another queue marker', 'text_elements': []}] None
+EVENT item/completed 01a2378e-1d93-7b82-9fbb-8f65293fcd47 userMessage oax-run-probe2 [{'type': 'text', 'text': 'another queue marker', 'text_elements': []}] None
+qlist after idle {'data': [{'id': '01a2378e-159e-7a83-8301-add9218f8b84', 'input': [{'type': 'text', 'text': 'queue marker', 'text_elements': []}], 'clientUserMessageId': 'oax-run-probe', 'responsesapiClientMetadata': None}], 'nextCursor': None}

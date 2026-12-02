@@ -1,0 +1,41 @@
+{
+  "product": "9a5121c",
+  "go_version": "go version go1.22.4 linux/amd64",
+  "main_focused_packages": [
+    "internal/cli/fleet",
+    "internal/cli/worker",
+    "internal/nativebridge",
+    "internal/runtime/codex",
+    "internal/worker",
+    "cmd/openagentx"
+  ],
+  "main_focused": "passed",
+  "main_vet": "passed",
+  "main_all_go": {
+    "passed": false,
+    "failed_package": "internal/cli/console",
+    "failed_test": "TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident",
+    "diagnostic": "review detail did not refresh",
+    "previously_recorded": "2026-12-01 CLI status review"
+  },
+  "v6_focused": "passed after restoring agents/test-fake-multiturn/agent.yaml test fixture to the isolated test tree",
+  "v6_initial_test_failure": "TestFakeMultiTurnFixtureLoads: no such file or directory",
+  "release_gate": [
+    "CLEAN path cmd/agentbus",
+    "CLEAN path internal/connector/tmux.go",
+    "CLEAN path integrations/agy/hooks.json.example",
+    "CLEAN agentbus_runtime_naming",
+    "CLEAN agentbus_current_docs",
+    "CLEAN tmux_control",
+    "CLEAN pane_manifest",
+    "CLEAN pane_lifecycle",
+    "CLEAN agy_stop_hook",
+    "CLEAN legacy_schema",
+    "CLEAN legacy_runtime_paths",
+    "Legacy control-path release check passed."
+  ],
+  "frozen_ADR_008_sha256": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d",
+  "all_frozen_decisions_diff": 0,
+  "rebuilt_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+  "installed_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+}

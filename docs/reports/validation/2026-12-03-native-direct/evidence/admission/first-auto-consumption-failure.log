@@ -1,0 +1,7 @@
+=== RUN   TestStep4RealQueueContractLocal
+    step4_real_queue_overlay_test.go:15: probe output /tmp/oax-step4admission-external-log-3215821709
+    step4_real_queue_overlay_test.go:23: not admitted state=uncertain result=uncertain err=Codex RPC error -32600: queued submission not found: 01a2379c-d726-7fa0-b894-e3159a219bcf
+--- FAIL: TestStep4RealQueueContractLocal (0.81s)
+FAIL
+FAIL	openagentx/internal/runtime/codex	0.819s
+FAIL

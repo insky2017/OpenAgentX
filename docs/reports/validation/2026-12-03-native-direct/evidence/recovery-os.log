@@ -1,0 +1,7 @@
+2026-12-03T00:26:32.042805+08:00
+go test -race -v ./internal/runtime/codex -run ^TestRestoredRecovery -count=1
+=== RUN   TestRestoredRecoveryRequiresExitedProcessReleasedWriterAndExactRun
+--- PASS: TestRestoredRecoveryRequiresExitedProcessReleasedWriterAndExactRun (0.08s)
+PASS
+ok  	openagentx/internal/runtime/codex	1.108s
+exit=0

@@ -1,0 +1,17 @@
+INITIAL {'type': 'idle'} {'model': 'gpt-5', 'reasoningEffort': None, 'sandbox': {'type': 'readOnly', 'networkAccess': False}, 'approvalPolicy': 'never'}
+updatefresh {}
+thread 01a2379d-5c5d-7660-a413-63ed6502ddda
+EVENT thread/settings/updated None None None  None
+EVENT thread/queue/changed None None None  None
+EVENT thread/queue/changed None None None  None
+cold qid 01a2379d-5c79-7a50-98a9-5aed270d07f1
+thread/queue/start ERROR {'code': -32600, 'message': 'queued submission not found: 01a2379d-5c79-7a50-98a9-5aed270d07f1'}
+cold qstart {}
+cold list {'data': [], 'nextCursor': None}
+EVENT thread/status/changed None None None  {'type': 'active', 'activeFlags': []}
+EVENT turn/started 01a2379d-5c7c-7451-9a26-b8ac479c3261 None None  None
+EVENT item/started 01a2379d-5c7c-7451-9a26-b8ac479c3261 userMessage coldqueue [{'type': 'text', 'text': 'cold queue marker', 'text_elements': []}] None
+EVENT item/completed 01a2379d-5c7c-7451-9a26-b8ac479c3261 userMessage coldqueue [{'type': 'text', 'text': 'cold queue marker', 'text_elements': []}] None
+cold read 0 [{'id': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'rootTurnId': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'items': [{'type': 'userMessage', 'id': '01a2379d-5d0c-75a1-807a-4f4fedd07b98', 'clientId': 'coldqueue', 'content': [{'type': 'text', 'text': 'cold queue marker', 'text_elements': []}], 'startedAtMs': 1796229389583, 'completedAtMs': 1796229389583}], 'itemsView': 'full', 'status': 'inProgress', 'error': None, 'startedAt': 1796229389, 'completedAt': None, 'durationMs': None}]
+cold read 1 [{'id': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'rootTurnId': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'items': [{'type': 'userMessage', 'id': '01a2379d-5d0c-75a1-807a-4f4fedd07b98', 'clientId': 'coldqueue', 'content': [{'type': 'text', 'text': 'cold queue marker', 'text_elements': []}], 'startedAtMs': 1796229389583, 'completedAtMs': 1796229389583}], 'itemsView': 'full', 'status': 'inProgress', 'error': None, 'startedAt': 1796229389, 'completedAt': None, 'durationMs': None}]
+cold read 2 [{'id': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'rootTurnId': '01a2379d-5c7c-7451-9a26-b8ac479c3261', 'items': [{'type': 'userMessage', 'id': '01a2379d-5d0c-75a1-807a-4f4fedd07b98', 'clientId': 'coldqueue', 'content': [{'type': 'text', 'text': 'cold queue marker', 'text_elements': []}], 'startedAtMs': 1796229389583, 'completedAtMs': 1796229389583}], 'itemsView': 'full', 'status': 'inProgress', 'error': None, 'startedAt': 1796229389, 'completedAt': None, 'durationMs': None}]

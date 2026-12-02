@@ -1,0 +1,5 @@
+=== RUN   TestStep4RealQueueContractLocal
+OFFICIAL_QUEUE_CONTRACT thread=01a237a0-569c-7f83-b5ec-bbbfc5bd9354 turn=01a237a0-56d0-7af0-8aaf-e536800b5f2b terminal=canceled restored_idle=true
+--- PASS: TestStep4RealQueueContractLocal (1.54s)
+PASS
+ok  	openagentx/internal/runtime/codex	1.550s

@@ -1,0 +1,22 @@
+{
+  "observed_at": "2026-12-03T01:14:39.696869+08:00",
+  "codex": "codex-cli 0.173.0",
+  "rpc": "account/read(refreshToken=false)",
+  "private_stdio": true,
+  "thread_or_turn_started": false,
+  "original_config_and_login_unchanged": true,
+  "proxy_source": "existing Pay terminal's shared app-server, loopback verified",
+  "results": {
+    "pay_registered": {
+      "stage": "account/read",
+      "outcome": "rpc_error",
+      "elapsed_seconds": 15.03
+    },
+    "original_terminal_proxy": {
+      "stage": "account/read",
+      "outcome": "account_returned",
+      "elapsed_seconds": 1.14
+    }
+  },
+  "probe_sha256": "80f1b301d04c2a1078d444d45711f7f0cfe9bb4e65ab2af43d323cad108c4bbc"
+}

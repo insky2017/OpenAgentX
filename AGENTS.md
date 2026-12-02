@@ -12,6 +12,8 @@
 
 ## 当前实施约定（2026-10-03）
 
+- **2026-12-03 总指挥与原生直连**　总指挥已常驻，手机端默认选择它，Identity 与 Rhythm 的跨仓源码问答已读回。正式 v6 CLI 为 `15e65135…`，daemon 仍为 `ba9f0b6f…`。Worker、前台及当前操作者的实际切换状态分别见[逐域记录](docs/reports/validation/2026-12-03-native-direct/DELIVERY.md)与[总指挥交付](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md)。
+
 - **2026-12-02 Web 对话指挥台已上线**　`4bb290a` 合入移动优先的专家频道与对话流。正式静态目录已切换，公网及回环 Chromium 已核对实际资源与匿名 401。交互验收使用隔离 v6 daemon，线上 daemon 与五个 Worker 保持原进程。[交付与实机证据](docs/reports/validation/2026-12-02-mobile-command/DELIVERY.md)
 
 - **2026-12-02 Step 2 已上线**　正式 v6 CLI `3c0501a6…` 提供 `openagentx ask`。Ubuntu 专用 bwrap 策略已加载，离线 Quote 的双并发源码问答、隔离忙碌 Worker 与 OS 写拒均已核验。daemon 和五个在运行 Worker 继续运行 Step 1 工件 `ba9f0b6f…`。六个 thread、现场八个受管 pane 及业务账本逐项一致。[本批交付](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md) · [前次探测与 status 修正](docs/reports/validation/2026-12-02-step2-ask/DELIVERY.md)

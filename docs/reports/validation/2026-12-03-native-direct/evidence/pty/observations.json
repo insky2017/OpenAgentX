@@ -1,0 +1,502 @@
+{
+  "version": {
+    "at": "2026-12-02T16:44:59.467204+00:00",
+    "schema": 6,
+    "candidate_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+    "daemon_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+    "codex": "codex-cli 0.173.0",
+    "thread_id": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+    "codex_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+  },
+  "ledger": {
+    "bootstrap": {
+      "at": "2026-12-02T16:43:29.001924+00:00",
+      "task": {
+        "id": "task-84d2b9b5-2951-4767-bf19-322e1b2f9123",
+        "status": "succeeded"
+      },
+      "runs": [
+        {
+          "run_id": "run-59833a8f-7b43-4a76-bc1b-174c26b1518a",
+          "status": "succeeded",
+          "worker_generation": 1,
+          "model": "gpt-6-astra",
+          "reasoning_mode": "backend_default",
+          "reply_sha256": "379cf4b707a627c160271fe4327e658d24ebfee73ddd5375c3348adbf13963c1"
+        }
+      ],
+      "journal": [
+        [
+          15,
+          "task.created"
+        ],
+        [
+          17,
+          "task.running"
+        ],
+        [
+          18,
+          "run_attempt.started"
+        ],
+        [
+          20,
+          "runtime.session.bound"
+        ],
+        [
+          26,
+          "run_attempt.finished"
+        ],
+        [
+          27,
+          "task.settled"
+        ]
+      ]
+    },
+    "held-mailbox": {
+      "at": "2026-12-02T16:43:49.109552+00:00",
+      "task": {
+        "id": "task-b9640032-6700-453a-923e-cdba409d4a9f",
+        "status": "queued"
+      },
+      "runs": [],
+      "journal": [
+        [
+          30,
+          "task.created"
+        ]
+      ]
+    },
+    "completed-background": {
+      "at": "2026-12-02T16:44:01.159272+00:00",
+      "task": {
+        "id": "task-b9640032-6700-453a-923e-cdba409d4a9f",
+        "status": "succeeded"
+      },
+      "runs": [
+        {
+          "run_id": "run-19f6d875-f2e3-49b6-830f-4ef5a319bc81",
+          "status": "succeeded",
+          "worker_generation": 1,
+          "model": "gpt-6-astra",
+          "reasoning_mode": "effort",
+          "reply_sha256": "eae082cd69160e4882e36326a7f75b6b7d886486d2a3d22a830cda62d0b62af2"
+        }
+      ],
+      "journal": [
+        [
+          30,
+          "task.created"
+        ],
+        [
+          34,
+          "task.running"
+        ],
+        [
+          35,
+          "run_attempt.started"
+        ],
+        [
+          37,
+          "runtime.session.bound"
+        ],
+        [
+          44,
+          "run_attempt.finished"
+        ],
+        [
+          45,
+          "task.settled"
+        ]
+      ]
+    },
+    "interrupted-task": {
+      "at": "2026-12-02T16:44:27.235789+00:00",
+      "task": {
+        "id": "task-4e04d822-d1f8-422f-9df1-3cdb2f8d783a",
+        "status": "uncertain"
+      },
+      "runs": [
+        {
+          "run_id": "run-86d3213a-5fd7-4e37-ac77-06bb69c06430",
+          "status": "uncertain",
+          "worker_generation": 1,
+          "model": "gpt-6-astra",
+          "reasoning_mode": "effort"
+        }
+      ],
+      "journal": [
+        [
+          48,
+          "task.created"
+        ],
+        [
+          50,
+          "task.running"
+        ],
+        [
+          51,
+          "run_attempt.started"
+        ],
+        [
+          53,
+          "runtime.session.bound"
+        ],
+        [
+          56,
+          "run_attempt.finished"
+        ],
+        [
+          57,
+          "task.settled"
+        ]
+      ]
+    },
+    "after-recovery-task": {
+      "at": "2026-12-02T16:44:52.141639+00:00",
+      "task": {
+        "id": "task-4ecda906-ce24-44c9-9864-e8a6e7be4ea1",
+        "status": "succeeded"
+      },
+      "runs": [
+        {
+          "run_id": "run-02cac0bd-c268-49b3-b069-5f9df03a3642",
+          "status": "succeeded",
+          "worker_generation": 1,
+          "model": "gpt-6-astra",
+          "reasoning_mode": "effort",
+          "reply_sha256": "e410ce933116e3ce3303eb72846de90b4b14753efdbaae96b288df9bb1e12c6f"
+        }
+      ],
+      "journal": [
+        [
+          60,
+          "task.created"
+        ],
+        [
+          63,
+          "task.running"
+        ],
+        [
+          64,
+          "run_attempt.started"
+        ],
+        [
+          66,
+          "runtime.session.bound"
+        ],
+        [
+          70,
+          "run_attempt.finished"
+        ],
+        [
+          71,
+          "task.settled"
+        ]
+      ]
+    }
+  },
+  "native": {
+    "initial": {
+      "at": "2026-12-02T16:43:30.291948+00:00",
+      "tui_pid": 4010172,
+      "argv": [
+        "codex",
+        "resume",
+        "--remote",
+        "unix://…/ba2ddc4aa9c15785efa87783c25798b1.sock",
+        "--no-alt-screen",
+        "01a237a3-a0fb-7000-9a23-78eb64d83d92"
+      ],
+      "endpoint_sha256": "c63e64fd366191653f3cf2dbb760ecf606145f254809303cb64f657591c2ca8c",
+      "official_tui_heading": true,
+      "socket_mode": "0o600",
+      "parent_mode": "0o700",
+      "foreground_pty_exit": 0,
+      "pty_stream_sha256": "ff75580aab1c75d470cc4fee30c82871e71848dde34a1d37916180423fbe8c4f"
+    },
+    "reconnect": {
+      "at": "2026-12-02T16:44:39.420733+00:00",
+      "tui_pid": 4019030,
+      "argv": [
+        "codex",
+        "resume",
+        "--remote",
+        "unix://…/ba2ddc4aa9c15785efa87783c25798b1.sock",
+        "--no-alt-screen",
+        "01a237a3-a0fb-7000-9a23-78eb64d83d92"
+      ],
+      "endpoint_sha256": "c63e64fd366191653f3cf2dbb760ecf606145f254809303cb64f657591c2ca8c",
+      "official_tui_heading": false,
+      "socket_mode": "0o600",
+      "parent_mode": "0o700",
+      "foreground_pty_exit": 0,
+      "pty_stream_sha256": "0fcc86843cce3afa7494056ef4d80ba498f1aea9206d96618f54310ebc8a331f"
+    },
+    "rebuild": {
+      "thread": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+      "old_server_pid": 4002622,
+      "new_server_pid": 4018488,
+      "user_turn": "01a237a4-d8dc-7183-8d46-bfad46d95f14",
+      "unexpected_background_tasks": 0,
+      "reply_sha256": "6a0e5a7f7cce5fd94ddbcc270219c21a2a3c484b802c93e505e2926f9f14f7e6",
+      "history_pty_contains_reply": true,
+      "history_pty_size": 9298,
+      "history_pty_sha256": "b13c7ae6de8887abb2e45c892b87a3c37830cd02cb58b3527667c3c4be7acf45"
+    }
+  },
+  "turns": [
+    {
+      "id": "01a237a3-cec9-75b1-acb5-b0c54f4580a4",
+      "status": "completed",
+      "commands": [
+        {
+          "script": "hold.py",
+          "item_id": "exec-ecc25683-15fb-4e00-a5bb-b524180a505d",
+          "exit": 0
+        }
+      ],
+      "final_reply_sha256": "5cac844aef114f10d9951544c43f2a9c3af782af1a2c80b7e245c639cb60b9d0"
+    },
+    {
+      "id": "01a237a4-26af-7302-a5c4-6a4e7af8aca1",
+      "status": "completed",
+      "commands": [
+        {
+          "script": "once.py",
+          "item_id": "exec-b618150d-aeca-4614-b338-e3bae9f2acd7",
+          "exit": 0
+        }
+      ],
+      "final_reply_sha256": "eae082cd69160e4882e36326a7f75b6b7d886486d2a3d22a830cda62d0b62af2"
+    }
+  ],
+  "challenge": {
+    "reference_witness_sha256": "61a093c51bcd3ac7d0a5f1c602c075d42e02642023b91b59f21ab0a34a0b49f0",
+    "returned_witness_sha256": "61a093c51bcd3ac7d0a5f1c602c075d42e02642023b91b59f21ab0a34a0b49f0",
+    "expected_reply_sha256": "eae082cd69160e4882e36326a7f75b6b7d886486d2a3d22a830cda62d0b62af2"
+  },
+  "mailbox": {
+    "at": "2026-12-02T16:43:37.105813+00:00",
+    "task_id": "task-b9640032-6700-453a-923e-cdba409d4a9f",
+    "file_lock": true,
+    "foreground_status": {
+      "type": "active",
+      "activeFlags": []
+    },
+    "still_locked_at_read": true,
+    "worker": {
+      "worker_status": "online",
+      "generation": 1,
+      "backend_health": {
+        "codex": "healthy"
+      },
+      "busy_thread": "01a237a3-a0fb-7000-9a23-78eb64d83d92"
+    }
+  },
+  "settings": {
+    "before": {
+      "model": "gpt-6-astra",
+      "effort": "",
+      "version": 0
+    },
+    "after": {
+      "model": "gpt-6-astra",
+      "effort": "medium",
+      "version": 1
+    },
+    "update": {
+      "threadId": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+      "model": "gpt-6-astra",
+      "effort": "medium"
+    }
+  },
+  "rpc": {
+    "metadata_read": {
+      "at": "2026-12-02T16:43:30.298684+00:00",
+      "request": {
+        "threadId": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+        "includeTurns": false
+      },
+      "id": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+      "status": {
+        "type": "idle"
+      },
+      "turn_count": 0
+    },
+    "method_counts": {
+      "initialize": 5,
+      "model/list": 1,
+      "thread/start": 1,
+      "thread/queue/add": 3,
+      "thread/queue/start": 3,
+      "thread/read": 26,
+      "thread/resume": 1
+    },
+    "requests": [
+      {
+        "ts": 1796229777,
+        "nanos": 160911875,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "initialize",
+        "request_id": "oax-1"
+      },
+      {
+        "ts": 1796229777,
+        "nanos": 184604140,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "model/list",
+        "request_id": "oax-2"
+      },
+      {
+        "ts": 1796229800,
+        "nanos": 182395458,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "thread/start",
+        "request_id": "oax-3"
+      },
+      {
+        "ts": 1796229800,
+        "nanos": 274292924,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "thread/queue/add",
+        "request_id": "oax-6"
+      },
+      {
+        "ts": 1796229800,
+        "nanos": 294188400,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "thread/queue/start",
+        "request_id": "oax-7"
+      },
+      {
+        "ts": 1796229807,
+        "nanos": 260033258,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "thread/read",
+        "request_id": "oax-8"
+      },
+      {
+        "ts": 1796229834,
+        "nanos": 424493036,
+        "server": "pid:4002622:d7747135-56a6-4310-a0bc-a9eabbeadee9",
+        "connection": 0,
+        "method": "thread/queue/start",
+        "request_id": "oax-15"
+      },
+      {
+        "ts": 1796229877,
+        "nanos": 371718302,
+        "server": "pid:4018488:39df3da9-46e8-4bd7-bf91-16d868e3532a",
+        "connection": 0,
+        "method": "thread/resume",
+        "request_id": "oax-3"
+      },
+      {
+        "ts": 1796229889,
+        "nanos": 390837313,
+        "server": "pid:4018488:39df3da9-46e8-4bd7-bf91-16d868e3532a",
+        "connection": 0,
+        "method": "thread/queue/start",
+        "request_id": "oax-14"
+      }
+    ]
+  },
+  "recovery": {
+    "busy_exit": 1,
+    "same_running_task": true,
+    "preview": {
+      "exit": 0,
+      "eligible": true,
+      "unresolved": true,
+      "process": "exited",
+      "thread": "writer_released"
+    },
+    "confirmed": {
+      "exit": 0,
+      "eligible": false,
+      "unresolved": false,
+      "process": "not_checked",
+      "thread": "not_checked",
+      "receipt": {
+        "task_id": "task-4e04d822-d1f8-422f-9df1-3cdb2f8d783a",
+        "run_id": "run-86d3213a-5fd7-4e37-ac77-06bb69c06430",
+        "thread_id": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+        "turn_id": "01a237a4-9dd8-7ee0-888f-09f89ba59abc",
+        "worker_id": "worker-638a07f9-e2c6-4780-b4c1-1c155d1cf701",
+        "generation": 1,
+        "principal_id": "human-owner-d7b7ce84-edcc-44e1-a0f3-40e5655331d1",
+        "confirmed_at": "2026-12-02T16:44:27.31458131Z"
+      }
+    },
+    "repeated": {
+      "exit": 0,
+      "eligible": false,
+      "unresolved": false,
+      "process": "not_checked",
+      "thread": "not_checked",
+      "receipt": {
+        "task_id": "task-4e04d822-d1f8-422f-9df1-3cdb2f8d783a",
+        "run_id": "run-86d3213a-5fd7-4e37-ac77-06bb69c06430",
+        "thread_id": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+        "turn_id": "01a237a4-9dd8-7ee0-888f-09f89ba59abc",
+        "worker_id": "worker-638a07f9-e2c6-4780-b4c1-1c155d1cf701",
+        "generation": 1,
+        "principal_id": "human-owner-d7b7ce84-edcc-44e1-a0f3-40e5655331d1",
+        "confirmed_at": "2026-12-02T16:44:27.31458131Z"
+      }
+    }
+  },
+  "final_task_statuses": [
+    {
+      "id": "task-4ecda906-ce24-44c9-9864-e8a6e7be4ea1",
+      "status": "succeeded"
+    },
+    {
+      "id": "task-4e04d822-d1f8-422f-9df1-3cdb2f8d783a",
+      "status": "uncertain"
+    },
+    {
+      "id": "task-b9640032-6700-453a-923e-cdba409d4a9f",
+      "status": "succeeded"
+    },
+    {
+      "id": "task-84d2b9b5-2951-4767-bf19-322e1b2f9123",
+      "status": "succeeded"
+    }
+  ],
+  "failed_candidates": [
+    {
+      "at": "2026-12-02T16:33:34.606918+00:00",
+      "sha256": "55a51181cf4ebaaec8c450c3090e96001618e914f38a507c8307296360966e4e",
+      "stderr": "Error: Worker stopped abnormally: Worker Runtime self-check: describe Backend codex: Codex app-server unavailable: Codex socket must be owned by this user with mode 0600",
+      "worker_status": "offline",
+      "task_count": 0
+    },
+    {
+      "at": "2026-12-02T16:41:27.291374+00:00",
+      "sha256": "251e57f5bfc8f1707168331c84bfb8626a4bda534858ee88bd1f22a5a7c64c25",
+      "stderr": "Error: Worker stopped abnormally: register Worker: Worker API error (400 INVALID_REQUEST): invalid JSON request body",
+      "worker_status": "offline",
+      "task_count": 0
+    }
+  ],
+  "declared_gates": {
+    "native_direct": true,
+    "socket_private_stable": true,
+    "metadata_health_source_and_real_rpc": true,
+    "foreground_blocks_mailbox": true,
+    "independent_background_reply": true,
+    "thread_settings_synced": true,
+    "busy_recovery_rejected": true,
+    "recovery_owner_receipt": true,
+    "same_thread_pty_reconnect": true,
+    "new_work_after_explicit_recovery": true,
+    "history_uncertain": true
+  }
+}

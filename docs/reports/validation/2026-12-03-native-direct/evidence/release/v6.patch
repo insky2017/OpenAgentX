@@ -1,0 +1,93 @@
+--- a/internal/api/console/handler.go
++++ b/internal/api/console/handler.go
+@@ -81 +80,0 @@
+-	h.mux.HandleFunc("GET "+AgentSessionPath, h.agentSession)
+--- a/internal/api/panel/handler.go
++++ b/internal/api/panel/handler.go
+@@ -1581,6 +1580,0 @@
+-	if req.NewSession != nil {
+-		if _, err := h.auth.Authorize(r, requestauth.Requirement{Role: domain.WebRoleOwner, Write: true, Scope: domain.CLIScopeConsoleControl}); err != nil {
+-			h.auth.WriteFailure(w, err)
+-			return
+-		}
+-	}
+--- a/internal/cli/fleet/agent.go
++++ b/internal/cli/fleet/agent.go
+@@ -60,3 +59,0 @@
+-	if command == "new-session" {
+-		return executeAgentNewSession(args[1:], deps)
+-	}
+@@ -264 +260,0 @@
+-	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
+--- a/internal/nativebridge/bridge.go
++++ b/internal/nativebridge/bridge.go
+@@ -175,12 +174,0 @@
+-	current, err := readAgentSession(ctx, client, o.AgentID, backend.BackendID)
+-	if err != nil {
+-		return err
+-	}
+-	if current != nil {
+-		if current.PendingTaskID != "" {
+-			return fmt.Errorf("Agent 正在交接新会话（Task %s）；请等待初始化结果后重开终端", current.PendingTaskID)
+-		}
+-		if current.ThreadID != "" {
+-			threadID = current.ThreadID
+-		}
+-	}
+@@ -416,6 +403,0 @@
+-	switch method {
+-	case "turn/start", "turn/steer", "turn/interrupt", "thread/settings/update", "config/batchWrite":
+-		if err := b.checkActiveSession(ctx); err != nil {
+-			return nil, err
+-		}
+-	}
+--- a/internal/persistence/sqlite/external_session_repository.go
++++ b/internal/persistence/sqlite/external_session_repository.go
+@@ -116,3 +115,0 @@
+-		return nil, err
+-	}
+-	if err = sessionGate(ctx, tx, b.AgentID, ""); err != nil {
+@@ -213,3 +209,0 @@
+-	if err = sessionGate(ctx, tx, agentID, ""); err != nil {
+-		return err
+-	}
+@@ -328,6 +321,0 @@
+-	if err := sessionGate(ctx, tx, b.AgentID, ""); err != nil {
+-		return nil, err
+-	}
+-	if err := sessionGate(ctx, tx, m.TargetAgentID, ""); err != nil {
+-		return nil, err
+-	}
+--- a/internal/persistence/sqlite/managed_collaboration_repository.go
++++ b/internal/persistence/sqlite/managed_collaboration_repository.go
+@@ -47,11 +46,0 @@
+-	if err := sessionGate(ctx, tx, b.AgentID, ""); err != nil {
+-		return err
+-	}
+-	var active string
+-	err = tx.QueryRowContext(ctx, `SELECT provider_session_id FROM agent_sessions WHERE agent_id=? AND backend_id=?`, b.AgentID, b.ManagedBackendID).Scan(&active)
+-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+-		return err
+-	}
+-	if err == nil && active != "" && active != provider {
+-		return domain.ErrConflict("managed context belongs to a retired Agent session")
+-	}
+@@ -64,3 +52,0 @@
+-	if err := sessionGate(ctx, tx, b.AgentID, ""); err != nil {
+-		return err
+-	}
+--- a/internal/runtime/codex/adapter.go
++++ b/internal/runtime/codex/adapter.go
+@@ -196 +196 @@
+-	return openruntime.AdapterDescriptor{AdapterID: AdapterID, BackendType: "codex", Version: "1", SessionHandoff: true, LaunchProtocol: "app-server", Models: append([]string(nil), a.config.Models...), ModelReasoningEfforts: cloneModelEfforts(a.modelEfforts),
++	return openruntime.AdapterDescriptor{AdapterID: AdapterID, BackendType: "codex", Version: "1", LaunchProtocol: "app-server", Models: append([]string(nil), a.config.Models...), ModelReasoningEfforts: cloneModelEfforts(a.modelEfforts),
+@@ -615,3 +614,0 @@
+-	if request.Execution.Spec.Session.ForceNew && request.SessionBinding != nil {
+-		return nil, errors.New("a fresh session cannot resume an existing Task binding")
+-	}
+@@ -669 +666 @@
+-	} else if a.joinedID != "" && !request.Execution.Spec.Session.ForceNew {
++	} else if a.joinedID != "" {
+@@ -760 +757 @@
+-	if a.handoff != "" && !a.handoffUsed && !request.Execution.Spec.Session.ForceNew && joinedContext {
++	if a.handoff != "" && !a.handoffUsed && joinedContext {

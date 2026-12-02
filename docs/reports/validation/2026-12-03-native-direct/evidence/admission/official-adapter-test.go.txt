@@ -1,0 +1,89 @@
+package codex
+
+import (
+	"context"
+	"fmt"
+	"openagentx/internal/domain"
+	openruntime "openagentx/internal/runtime"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestStep4RealQueueContractLocal(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	conf := `model_provider = "probe"
+model = "gpt-5"
+[model_providers.probe]
+name = "probe"
+base_url = "http://127.0.0.1:1/v1"
+wire_api = "responses"
+`
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(conf), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Binary: "codex", WorkingDir: dir, Models: []string{"gpt-5"}, StateDir: filepath.Join(dir, "state"), Environment: []string{"CODEX_HOME=" + dir}}
+	a, err := NewAdapter(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	if err = a.Health(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r := fixtureRequest()
+	r.Execution.Spec.Model = "gpt-5"
+	r.Execution.Spec.ApprovalPolicy = "never"
+	r.Execution.Spec.Sandbox = "read-only"
+	r.Execution.Spec.Reasoning = domain.ReasoningSpec{Mode: domain.ReasoningEffort, Value: "high"}
+	h, err := a.StartTurn(ctx, r, successfulSink())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := a.State()
+	if st.TurnID == "" || st.JoinedThreadID != st.ThreadID {
+		res, e := h.Wait(ctx)
+		t.Fatalf("not admitted state=%v result=%s err=%v", st.State, res.Status, e)
+	}
+	var active bool
+	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
+		s, e := joinedStatus(ctx, a.client, st.ThreadID)
+		if e == nil && s == "active" {
+			active = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !active || a.CheckClaimReady(ctx) {
+		t.Fatal("active admitted")
+	}
+	time.Sleep(300 * time.Millisecond)
+	if e := h.RequestCancel(ctx); e != nil {
+		t.Fatal(e)
+	}
+	res, e := h.Wait(ctx)
+	if e != nil || res.Status != openruntime.TurnResultCanceled {
+		t.Fatalf("terminal=%v err=%v", res.Status, e)
+	}
+	if err = a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, e := NewAdapter(cfg)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer b.Close()
+	if e = b.Health(ctx); e != nil {
+		t.Fatal(e)
+	}
+	if b.ThreadID() != st.ThreadID || !b.CheckClaimReady(ctx) {
+		t.Fatal("restored thread failed admission")
+	}
+	fmt.Printf("OFFICIAL_QUEUE_CONTRACT thread=%s turn=%s terminal=%s restored_idle=true\n", st.ThreadID, st.TurnID, res.Status)
+}

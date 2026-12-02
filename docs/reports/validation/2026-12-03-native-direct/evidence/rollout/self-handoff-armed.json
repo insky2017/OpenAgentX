@@ -1,0 +1,39 @@
+{
+  "observed_at": "2026-12-03T01:16:39.895374+08:00",
+  "status": "armed_waiting_for_this_turn",
+  "service": "oax-native-self-20261203.service",
+  "state": {
+    "MainPID": "102145",
+    "ActiveState": "active",
+    "SubState": "running",
+    "InvocationID": "5482c16d8cd84685a2220b1e57c620c2"
+  },
+  "run_started": {
+    "time": "2026-12-03T01:16:06+08:00",
+    "turn": "01a23784-ae03-7a32-ae6e-265b6aad90e6",
+    "invocation": "5482c16d8cd84685a2220b1e57c620c2"
+  },
+  "target": "openagentx",
+  "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+  "target_window": "@8",
+  "target_pane": "%83",
+  "protected_sibling": "%162",
+  "original_worker_generation": 23,
+  "original_worker_pid": 998271,
+  "owner": "oaxops",
+  "maintenance_event": "oax-native-self-20261203-01a23784",
+  "directory": "/home/sky/.local/state/openagentx/validation/2026-12-03-native-orchestrator/run-qx6y_wtc/rollout/self-handoff",
+  "manifest_sha256": "676b27516fe95a9f5ff280504a90b7bf55e33167c33ceb100b783ebccafc2e8b",
+  "target_was_active_at_independent_check": true,
+  "dry_run_checks": {
+    "still-working": "waiting",
+    "scoped-completion": "completed",
+    "new-user-steer": "blocked",
+    "new-user-item": "blocked",
+    "other-turn-completes": "blocked",
+    "new-turn-after-completion": "blocked",
+    "interrupted": "blocked"
+  },
+  "send_intent_at_observation": false,
+  "maintenance_result_at_observation": false
+}

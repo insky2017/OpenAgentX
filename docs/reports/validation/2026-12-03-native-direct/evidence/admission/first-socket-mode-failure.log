@@ -1,0 +1,6 @@
+=== RUN   TestStep4RealQueueContractLocal
+    step4_real_queue_overlay_test.go:16: Codex app-server unavailable: Codex socket must be owned by this user with mode 0600
+--- FAIL: TestStep4RealQueueContractLocal (10.21s)
+FAIL
+FAIL	openagentx/internal/runtime/codex	10.219s
+FAIL

@@ -47,6 +47,8 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 
 第二步已在本机上线。运行 `openagentx ask quote-service "分时曲线的数据点有哪些字段？"`，即可在当前会话取得该领域的只读答复。离线或忙碌的 Codex 专家也可回答。[命令与权限](docs/plans/2026-12-02-step2-ask.md) · [实机验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
+手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。在已切换的 Codex 专家上，`openagentx agent open <id> --native` 直连官方终端，`openagentx agent recover <id>` 可预览异常执行。[总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [原生终端上线范围](docs/reports/validation/2026-12-03-native-direct/DELIVERY.md)
+
 ```text
 OpenAgentX daemon
   ├─ Transactional SQLite + Event Journal

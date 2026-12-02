@@ -1,0 +1,841 @@
+{
+  "interval_seconds": 105,
+  "samples": [
+    {
+      "observed_at": "2026-12-03T01:10:09+08:00",
+      "schema": 6,
+      "installed_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+      "daemon": {
+        "MainPID": "989491",
+        "InvocationID": "2bbc380066c04e6e8a5f327c09a0556e",
+        "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+        "ActiveState": "active"
+      },
+      "workers": {
+        "identity-service": {
+          "agent_worker": {
+            "MainPID": "4083747",
+            "InvocationID": "7fb12e4a0853496b8fef8dc22750794c",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-c995742f-8c26-42bc-87ba-461408694e03",
+            "generation": 24,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:30.876270352Z"
+          },
+          "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+          "runtime_pid": 4083852,
+          "real_writer_pids": [
+            4083852
+          ],
+          "real_writer": {
+            "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+            "status": "idle",
+            "pid": 4083852,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+            "status": "idle",
+            "pid": 4083852,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@30",
+              "window_name": "identity-service",
+              "pane": "%103",
+              "index": 0,
+              "root": 4096552,
+              "dead": false,
+              "marker": "identity-service",
+              "native_client_pids": [
+                4097465
+              ]
+            },
+            {
+              "window": "@30",
+              "window_name": "identity-service",
+              "pane": "%170",
+              "index": 1,
+              "root": 1221105,
+              "dead": false,
+              "marker": "identity-service",
+              "native_client_pids": []
+            }
+          ],
+          "config_sha256": "36cb228018e74303c94e81f5e9e4dab5763331848f311c1835a559bc1a730d2f",
+          "task_count": 6,
+          "run_count": 6,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4096552
+          ],
+          "native_cli_pid": 4096552,
+          "official_client_pid": 4097465,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "oneaxe-voice": {
+          "agent_worker": {
+            "MainPID": "4107566",
+            "InvocationID": "32dfe555ace54029bb0904a2f06d8bb4",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-a52a1fea-b102-4492-a9f2-3cd086bf57ea",
+            "generation": 24,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:35.15590734Z"
+          },
+          "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+          "runtime_pid": 4107693,
+          "real_writer_pids": [
+            4107693
+          ],
+          "real_writer": {
+            "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+            "status": "idle",
+            "pid": 4107693,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+            "status": "idle",
+            "pid": 4107693,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@52",
+              "window_name": "oneaxe-voice",
+              "pane": "%172",
+              "index": 0,
+              "root": 4109664,
+              "dead": false,
+              "marker": "oneaxe-voice",
+              "native_client_pids": [
+                4110195
+              ]
+            },
+            {
+              "window": "@52",
+              "window_name": "oneaxe-voice",
+              "pane": "%173",
+              "index": 1,
+              "root": 3595845,
+              "dead": false,
+              "marker": "oneaxe-voice",
+              "native_client_pids": []
+            }
+          ],
+          "config_sha256": "6564316e0fb2181326f8ea983ef565142e57d9ddd99e241ea06f547ba2615320",
+          "task_count": 40,
+          "run_count": 40,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4109664
+          ],
+          "native_cli_pid": 4109664,
+          "official_client_pid": 4110195,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "rhythm": {
+          "agent_worker": {
+            "MainPID": "4124674",
+            "InvocationID": "a095f360a8024d3080d5fb6765bcff95",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-ce375543-354e-4730-bb88-61e1300a999c",
+            "generation": 22,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:33.605067711Z"
+          },
+          "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+          "runtime_pid": 4124797,
+          "real_writer_pids": [
+            4124797
+          ],
+          "real_writer": {
+            "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+            "status": "idle",
+            "pid": 4124797,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+            "status": "idle",
+            "pid": 4124797,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@28",
+              "window_name": "rhythm",
+              "pane": "%164",
+              "index": 0,
+              "root": 4126059,
+              "dead": false,
+              "marker": "rhythm",
+              "native_client_pids": [
+                4126931
+              ]
+            }
+          ],
+          "config_sha256": "ad70077aaa160b33556cb3a94795bd7f156585ef7c3dcb5bb88db697c35e0034",
+          "task_count": 14,
+          "run_count": 14,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4126059
+          ],
+          "native_cli_pid": 4126059,
+          "official_client_pid": 4126931,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "pay-service": {
+          "agent_worker": {
+            "MainPID": "50947",
+            "InvocationID": "d960289893b04b2583b2adf28aa2ffc4",
+            "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+          },
+          "lease": {
+            "worker_instance_id": "worker-8ac8d436-608e-44a1-ab7b-b9a5b631c66b",
+            "generation": 25,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:33.278848216Z"
+          },
+          "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+          "runtime_pid": 51474,
+          "real_writer_pids": [
+            4023969
+          ],
+          "real_writer": {
+            "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+            "status": "idle",
+            "pid": 4023969,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+            "status": "notLoaded",
+            "pid": 51474
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@27",
+              "window_name": "pay-service",
+              "pane": "%154",
+              "index": 0,
+              "root": 49782,
+              "dead": false,
+              "marker": "pay-service",
+              "native_client_pids": [
+                49782
+              ]
+            }
+          ],
+          "config_sha256": "9d845eb21cfd54b0a887ab816a3e8ab561345e034557e95bcbae3e6422dd12d0",
+          "task_count": 5,
+          "run_count": 5,
+          "historical_ids_status_versions_equal": true,
+          "mode": "restored-shared-client",
+          "official_client_pid": 49782,
+          "same_cwd": true,
+          "siblings_same": true,
+          "registration_env_bytes": 0
+        },
+        "orchestrator": {
+          "agent_worker": {
+            "MainPID": "4142509",
+            "InvocationID": "7f2f2149e5c342049ba5c6054e45b509",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-d8bd3f5a-d9d1-4691-88ee-e12ae3509972",
+            "generation": 37,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:30.343863718Z"
+          },
+          "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+          "runtime_pid": 4142667,
+          "real_writer_pids": [
+            4142667
+          ],
+          "real_writer": {
+            "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+            "status": "idle",
+            "pid": 4142667,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+            "status": "idle",
+            "pid": 4142667,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [],
+          "config_sha256": "2cc04e4a07f14bfdd6b6e6fe0fa62fecab64fc5783d3fc276510afd9a8c7aa79",
+          "task_count": 3,
+          "run_count": 2,
+          "historical_ids_status_versions_equal": true
+        }
+      },
+      "protected": {
+        "openagentx": {
+          "agent_worker": {
+            "MainPID": "998271",
+            "InvocationID": "56ed2056152a4586a3e122c46378e978",
+            "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+          },
+          "lease": {
+            "worker_instance_id": "worker-bcddb110-76a6-44f0-a0dd-8ecdef97cda7",
+            "generation": 23,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:10:39.023962851Z"
+          },
+          "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+          "runtime_pid": 998373,
+          "real_writer_pids": [
+            4023969
+          ],
+          "real_writer": {
+            "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+            "status": "active",
+            "pid": 4023969,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+            "status": "notLoaded",
+            "pid": 998373
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@8",
+              "window_name": "openagentx",
+              "pane": "%83",
+              "index": 0,
+              "root": 296503,
+              "dead": false,
+              "marker": "openagentx",
+              "native_client_pids": [
+                1228681
+              ]
+            },
+            {
+              "window": "@8",
+              "window_name": "openagentx",
+              "pane": "%162",
+              "index": 1,
+              "root": 3845722,
+              "dead": false,
+              "marker": "openagentx",
+              "native_client_pids": []
+            }
+          ]
+        },
+        "quote-service": {
+          "agent_worker": {
+            "MainPID": "0",
+            "InvocationID": "",
+            "sha256": null
+          },
+          "lease": {
+            "worker_instance_id": "worker-8d2d4066-ba7b-410f-85ba-b7bac19b7917",
+            "generation": 55,
+            "status": "offline",
+            "health": "healthy",
+            "lease_until": "2026-10-26T16:18:09.260546402Z"
+          },
+          "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+          "runtime_pid": 189977,
+          "real_writer_pids": [],
+          "real_writer": null,
+          "runtime_view": null,
+          "persisted_runtime_state": "closed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@3",
+              "window_name": "quote-service",
+              "pane": "%113",
+              "index": 0,
+              "root": 3019374,
+              "dead": false,
+              "marker": "quote-service",
+              "native_client_pids": []
+            },
+            {
+              "window": "@3",
+              "window_name": "quote-service",
+              "pane": "%150",
+              "index": 1,
+              "root": 1535635,
+              "dead": false,
+              "marker": "quote-service",
+              "native_client_pids": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "observed_at": "2026-12-03T01:11:54+08:00",
+      "schema": 6,
+      "installed_sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+      "daemon": {
+        "MainPID": "989491",
+        "InvocationID": "2bbc380066c04e6e8a5f327c09a0556e",
+        "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+        "ActiveState": "active"
+      },
+      "workers": {
+        "identity-service": {
+          "agent_worker": {
+            "MainPID": "4083747",
+            "InvocationID": "7fb12e4a0853496b8fef8dc22750794c",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-c995742f-8c26-42bc-87ba-461408694e03",
+            "generation": 24,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:20.875821235Z"
+          },
+          "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+          "runtime_pid": 4083852,
+          "real_writer_pids": [
+            4083852
+          ],
+          "real_writer": {
+            "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+            "status": "idle",
+            "pid": 4083852,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+            "status": "idle",
+            "pid": 4083852,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@30",
+              "window_name": "identity-service",
+              "pane": "%103",
+              "index": 0,
+              "root": 4096552,
+              "dead": false,
+              "marker": "identity-service",
+              "native_client_pids": [
+                4097465
+              ]
+            },
+            {
+              "window": "@30",
+              "window_name": "identity-service",
+              "pane": "%170",
+              "index": 1,
+              "root": 1221105,
+              "dead": false,
+              "marker": "identity-service",
+              "native_client_pids": []
+            }
+          ],
+          "config_sha256": "36cb228018e74303c94e81f5e9e4dab5763331848f311c1835a559bc1a730d2f",
+          "task_count": 6,
+          "run_count": 6,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4096552
+          ],
+          "native_cli_pid": 4096552,
+          "official_client_pid": 4097465,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "oneaxe-voice": {
+          "agent_worker": {
+            "MainPID": "4107566",
+            "InvocationID": "32dfe555ace54029bb0904a2f06d8bb4",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-a52a1fea-b102-4492-a9f2-3cd086bf57ea",
+            "generation": 24,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:15.156128943Z"
+          },
+          "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+          "runtime_pid": 4107693,
+          "real_writer_pids": [
+            4107693
+          ],
+          "real_writer": {
+            "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+            "status": "idle",
+            "pid": 4107693,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+            "status": "idle",
+            "pid": 4107693,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@52",
+              "window_name": "oneaxe-voice",
+              "pane": "%172",
+              "index": 0,
+              "root": 4109664,
+              "dead": false,
+              "marker": "oneaxe-voice",
+              "native_client_pids": [
+                4110195
+              ]
+            },
+            {
+              "window": "@52",
+              "window_name": "oneaxe-voice",
+              "pane": "%173",
+              "index": 1,
+              "root": 3595845,
+              "dead": false,
+              "marker": "oneaxe-voice",
+              "native_client_pids": []
+            }
+          ],
+          "config_sha256": "6564316e0fb2181326f8ea983ef565142e57d9ddd99e241ea06f547ba2615320",
+          "task_count": 40,
+          "run_count": 40,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4109664
+          ],
+          "native_cli_pid": 4109664,
+          "official_client_pid": 4110195,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "rhythm": {
+          "agent_worker": {
+            "MainPID": "4124674",
+            "InvocationID": "a095f360a8024d3080d5fb6765bcff95",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-ce375543-354e-4730-bb88-61e1300a999c",
+            "generation": 22,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:23.601717209Z"
+          },
+          "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+          "runtime_pid": 4124797,
+          "real_writer_pids": [
+            4124797
+          ],
+          "real_writer": {
+            "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+            "status": "idle",
+            "pid": 4124797,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+            "status": "idle",
+            "pid": 4124797,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@28",
+              "window_name": "rhythm",
+              "pane": "%164",
+              "index": 0,
+              "root": 4126059,
+              "dead": false,
+              "marker": "rhythm",
+              "native_client_pids": [
+                4126931
+              ]
+            }
+          ],
+          "config_sha256": "ad70077aaa160b33556cb3a94795bd7f156585ef7c3dcb5bb88db697c35e0034",
+          "task_count": 14,
+          "run_count": 14,
+          "historical_ids_status_versions_equal": true,
+          "terminal_lock_owner": [
+            4126059
+          ],
+          "native_cli_pid": 4126059,
+          "official_client_pid": 4126931,
+          "same_cwd": true,
+          "siblings_same": true
+        },
+        "pay-service": {
+          "agent_worker": {
+            "MainPID": "50947",
+            "InvocationID": "d960289893b04b2583b2adf28aa2ffc4",
+            "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+          },
+          "lease": {
+            "worker_instance_id": "worker-8ac8d436-608e-44a1-ab7b-b9a5b631c66b",
+            "generation": 25,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:23.278002444Z"
+          },
+          "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+          "runtime_pid": 51474,
+          "real_writer_pids": [
+            4023969
+          ],
+          "real_writer": {
+            "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+            "status": "idle",
+            "pid": 4023969,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+            "status": "notLoaded",
+            "pid": 51474
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@27",
+              "window_name": "pay-service",
+              "pane": "%154",
+              "index": 0,
+              "root": 49782,
+              "dead": false,
+              "marker": "pay-service",
+              "native_client_pids": [
+                49782
+              ]
+            }
+          ],
+          "config_sha256": "9d845eb21cfd54b0a887ab816a3e8ab561345e034557e95bcbae3e6422dd12d0",
+          "task_count": 5,
+          "run_count": 5,
+          "historical_ids_status_versions_equal": true,
+          "mode": "restored-shared-client",
+          "official_client_pid": 49782,
+          "same_cwd": true,
+          "siblings_same": true,
+          "registration_env_bytes": 0
+        },
+        "orchestrator": {
+          "agent_worker": {
+            "MainPID": "4142509",
+            "InvocationID": "7f2f2149e5c342049ba5c6054e45b509",
+            "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+          },
+          "lease": {
+            "worker_instance_id": "worker-d8bd3f5a-d9d1-4691-88ee-e12ae3509972",
+            "generation": 37,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:20.346215539Z"
+          },
+          "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+          "runtime_pid": 4142667,
+          "real_writer_pids": [
+            4142667
+          ],
+          "real_writer": {
+            "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+            "status": "idle",
+            "pid": 4142667,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+            "status": "idle",
+            "pid": 4142667,
+            "queued": 0,
+            "terminals": 0
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [],
+          "config_sha256": "2cc04e4a07f14bfdd6b6e6fe0fa62fecab64fc5783d3fc276510afd9a8c7aa79",
+          "task_count": 3,
+          "run_count": 2,
+          "historical_ids_status_versions_equal": true
+        }
+      },
+      "protected": {
+        "openagentx": {
+          "agent_worker": {
+            "MainPID": "998271",
+            "InvocationID": "56ed2056152a4586a3e122c46378e978",
+            "sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+          },
+          "lease": {
+            "worker_instance_id": "worker-bcddb110-76a6-44f0-a0dd-8ecdef97cda7",
+            "generation": 23,
+            "status": "online",
+            "health": "healthy",
+            "lease_until": "2026-12-02T17:12:19.022796824Z"
+          },
+          "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+          "runtime_pid": 998373,
+          "real_writer_pids": [
+            4023969
+          ],
+          "real_writer": {
+            "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+            "status": "active",
+            "pid": 4023969,
+            "queued": 0,
+            "terminals": 0
+          },
+          "runtime_view": {
+            "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+            "status": "notLoaded",
+            "pid": 998373
+          },
+          "persisted_runtime_state": "restored_unconfirmed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@8",
+              "window_name": "openagentx",
+              "pane": "%83",
+              "index": 0,
+              "root": 296503,
+              "dead": false,
+              "marker": "openagentx",
+              "native_client_pids": [
+                1228681
+              ]
+            },
+            {
+              "window": "@8",
+              "window_name": "openagentx",
+              "pane": "%162",
+              "index": 1,
+              "root": 3845722,
+              "dead": false,
+              "marker": "openagentx",
+              "native_client_pids": []
+            }
+          ]
+        },
+        "quote-service": {
+          "agent_worker": {
+            "MainPID": "0",
+            "InvocationID": "",
+            "sha256": null
+          },
+          "lease": {
+            "worker_instance_id": "worker-8d2d4066-ba7b-410f-85ba-b7bac19b7917",
+            "generation": 55,
+            "status": "offline",
+            "health": "healthy",
+            "lease_until": "2026-10-26T16:18:09.260546402Z"
+          },
+          "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+          "runtime_pid": 189977,
+          "real_writer_pids": [],
+          "real_writer": null,
+          "runtime_view": null,
+          "persisted_runtime_state": "closed",
+          "active_task_counts": [],
+          "active_run_counts": [],
+          "panes": [
+            {
+              "window": "@3",
+              "window_name": "quote-service",
+              "pane": "%113",
+              "index": 0,
+              "root": 3019374,
+              "dead": false,
+              "marker": "quote-service",
+              "native_client_pids": []
+            },
+            {
+              "window": "@3",
+              "window_name": "quote-service",
+              "pane": "%150",
+              "index": 1,
+              "root": 1535635,
+              "dead": false,
+              "marker": "quote-service",
+              "native_client_pids": []
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

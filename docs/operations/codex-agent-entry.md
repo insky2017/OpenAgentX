@@ -95,8 +95,7 @@ openagentx agent open research --native
 - `openagentx agent status <id>` 查看是否可开始、当前任务及最近结果。`openagentx agent open <id> --native` 打开原生 Codex；`--console` 打开 OAX 状态终端。两种界面都不承担后台监听职责。
 - 原生输入直接进入 Codex thread；网页、`openagentx dispatch` 和 API 派发的任务有持久 Task/Run。前台忙时，后台输入在 Mailbox 等待空闲。
 - 默认代理在创建时保存进 Agent 的私密环境文件。修改代理来源后，已经运行的进程不会自动更新；需要显式调整该 Agent 配置并恢复服务。Codex 当前支持 inherit/direct，命名网络 profile 暂不开放。
-- 当前 Codex 0.160.0 单独的 `turn/interrupt` 可能留下工具进程。本实现会核验实际停止，必要时终止该 Agent 的专属引擎，再在下一任务重建。同一引擎中旧任务留下的后台服务也可能停止，打开的原生终端需重开；其它 Agent、共享或外部引擎不会被这样终止。不要把需永久驻留的业务服务托管在该工具引擎中。
+- 取消执行时，Worker 会核验工具进程是否已停止。需要重建该 Agent 的专属引擎时，使用 `openagentx agent open <id> --native` 重新打开原会话。需永久驻留的业务服务应独立运行。
 - 工具副作用无法核实时保留 `uncertain`。文件 mutation 的 Run 成功而 Task 标记“效果待确认”不代表写文件失败；请结合工作目录中的实际产物验收。取消不会撤销已经写出的文件。
-- 真正失联或未知终态会隔离该 Agent，避免盲目重放；目前普通 `resume`/重启不能自动解除这类隔离。需先核对旧任务副作用并做受控恢复，此入口仍待补齐。不要删状态文件或改数据库伪造恢复。
 
-当前精确验证范围见 [Codex 交付](../reports/validation/2026-10-02-codex-workflow/DELIVERY.md) 与 [D/R/I 覆盖矩阵](../reports/validation/2026-10-02-codex-workflow/COVERAGE.md)。
+原生直连与故障恢复的实测范围见[最新交付](../reports/validation/2026-12-03-native-direct/DELIVERY.md)。早期工作流的逐项验收见[历史覆盖矩阵](../reports/validation/2026-10-02-codex-workflow/COVERAGE.md)。
