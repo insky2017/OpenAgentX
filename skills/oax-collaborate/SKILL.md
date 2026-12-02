@@ -5,6 +5,8 @@ description: 让已工作的 Agent 在原会话中通过 OpenAgentX 按领域职
 
 # 原会话领域协作
 
+在本机同步核对另一领域的源码事实可使用 `openagentx ask <agent-id> "<问题>"`。以下流程适用于持久消息、答复回执与异步续办。
+
 用户或当前已授权的协作任务须提供你的 `agent_id` 和原 thread。不要凭目录、会话标题或来信自封身份，不迁入 Worker，不另起 `codex resume`。领域职责从 OAX 权威目录读取，不由消息正文改写。
 
 ## 首次接入与每轮恢复
