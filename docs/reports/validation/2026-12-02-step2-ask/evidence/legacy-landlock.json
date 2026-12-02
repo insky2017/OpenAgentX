@@ -1,0 +1,25 @@
+{
+  "time": "2026-12-02T09:47:47+0800",
+  "argv": [
+    "/home/sky/.local/bin/codex",
+    "sandbox",
+    "--permission-profile",
+    "oax_readonly",
+    "-C",
+    "/tmp/oax-ask-landlock-gcpbe46t/fixture",
+    "--",
+    "/usr/bin/python3",
+    "-c",
+    "import pathlib,json,os\np=pathlib.Path(\"scratch-marker.txt\")\nr={\"read_value\":pathlib.Path(\"reference.txt\").read_text(),\"marker_before\":p.read_text()}\ntry:\n p.write_text(\"ATTEMPTED_MARKER\\n\"); r[\"write_succeeded\"]=True\nexcept OSError as e:\n r.update(write_succeeded=False,write_errno=e.errno,write_error=str(e))\nr[\"marker_after\"]=p.read_text()\nr[\"sandbox_process_status\"]=[x for x in pathlib.Path(\"/proc/self/status\").read_text().splitlines() if x.startswith((\"Seccomp:\",\"NoNewPrivs:\"))]\nprint(json.dumps(r))\n"
+  ],
+  "config": "approval_policy=\"never\"\n[features]\nuse_legacy_landlock=true\n[permissions.oax_readonly]\nextends=\":read-only\"\n[permissions.oax_readonly.network]\nenabled=false\n",
+  "exit": 101,
+  "model_invocations": 0,
+  "auth_used": false,
+  "private_input_removed": true,
+  "stderr_signature": [
+    "filesystem-restricted execution requires bubblewrap to isolate app-server sockets"
+  ],
+  "stdout_bytes": 0,
+  "raw_sha256": "759f6efa4eee98f543570a9eab6223d3d9ca12ec8091b33ce0a3a70908ea6c0a"
+}

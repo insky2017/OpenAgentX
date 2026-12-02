@@ -1,0 +1,26 @@
+{
+  "time": "2026-12-02T09:48:17+0800",
+  "argv": [
+    "/home/sky/.local/bin/codex",
+    "sandbox",
+    "--permission-profile",
+    "oax_readonly",
+    "-C",
+    "/tmp/oax-ask-bwrap-u465vavm/fixture",
+    "--",
+    "/usr/bin/python3",
+    "-c",
+    "import pathlib,json,os\np=pathlib.Path(\"scratch-marker.txt\")\nr={\"read_value\":pathlib.Path(\"reference.txt\").read_text(),\"marker_before\":p.read_text()}\ntry:\n p.write_text(\"ATTEMPTED_MARKER\\n\"); r[\"write_succeeded\"]=True\nexcept OSError as e:\n r.update(write_succeeded=False,write_errno=e.errno,write_error=str(e))\nr[\"marker_after\"]=p.read_text()\nr[\"sandbox_process_status\"]=[x for x in pathlib.Path(\"/proc/self/status\").read_text().splitlines() if x.startswith((\"Seccomp:\",\"NoNewPrivs:\"))]\nprint(json.dumps(r))\n"
+  ],
+  "config": "approval_policy=\"never\"\n[features]\nuse_legacy_landlock=false\n[permissions.oax_readonly]\nextends=\":read-only\"\n[permissions.oax_readonly.network]\nenabled=false\n",
+  "exit": 1,
+  "system_bwrap": "/usr/bin/bwrap",
+  "model_invocations": 0,
+  "auth_used": false,
+  "private_input_removed": true,
+  "stderr_signature": [
+    "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted"
+  ],
+  "stdout_bytes": 0,
+  "raw_sha256": "3946c01098656200a5cea8e1e59c29f8cd293a0309a59cf045308c4d606761db"
+}

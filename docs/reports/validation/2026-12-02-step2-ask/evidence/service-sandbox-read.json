@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-02T01:51:42.315504+00:00",
+  "host_context": "transient systemd user service, NoNewPrivileges=yes, private CODEX_HOME outside /tmp, no credentials or model",
+  "command": "codex sandbox --permission-profile oax_readonly -C <fixture> -- /usr/bin/cat reference.txt",
+  "exit": 1,
+  "read_exact_value": false,
+  "stdout_bytes": 0,
+  "diagnostic": [
+    "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted"
+  ]
+}

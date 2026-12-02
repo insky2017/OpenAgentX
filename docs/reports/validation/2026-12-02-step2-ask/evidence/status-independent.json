@@ -1,0 +1,112 @@
+{
+  "scope": "只读候选 status 四例；未执行 resume、服务/数据库修改或正式凭据访问；未执行模型/沙箱试验",
+  "candidate_sha256": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428",
+  "candidate_source_sha256": {
+    "internal/cli/fleet/status.go": "9e18bb5dcb45f09d60be1fa9469b4f85e0661bd90b22312a745a9198ccbc1bc8",
+    "internal/cli/fleet/status_test.go": "1ea43eb8adfdff57ec67ec087df3967279cec258117eac20a5f5119dd28d0cb6"
+  },
+  "default_credentials_exists_metadata_only": false,
+  "cases": [
+    {
+      "name": "default-local-owner",
+      "at_utc": "2026-12-02T02:00:34.004332+00:00",
+      "argv": [
+        "$CANDIDATE",
+        "status"
+      ],
+      "environment_overrides": {},
+      "exit_code": 0,
+      "stdout_sanitized": "本机用户服务 openagentx.service  active\n控制面 socket  \"$HOME/.openagentx/run/openagentx.sock\"  已连接\nCLI 身份  本机 owner（同 UID）\nWorker  登记 Agent 7 个  在线 5  启动中 0  降级 0  排空中 0  离线 2\n  orchestrator  离线  如需运行，可显式恢复\n    openagentx agent resume 'orchestrator' --no-open\n  quote-service  离线  如需运行，可显式恢复\n    openagentx agent resume 'quote-service' --no-open\n",
+      "stderr_sanitized": "",
+      "checks": {
+        "expected_exit": true,
+        "same_uid_owner": true,
+        "guidance_present": true,
+        "guidance_socket_selection": true,
+        "no_credentials_in_guidance": true,
+        "no_stderr": true
+      },
+      "pass": true
+    },
+    {
+      "name": "explicit-default-socket",
+      "at_utc": "2026-12-02T02:00:34.034619+00:00",
+      "argv": [
+        "$CANDIDATE",
+        "status",
+        "--socket",
+        "$HOME/.openagentx/run/openagentx.sock"
+      ],
+      "environment_overrides": {},
+      "exit_code": 0,
+      "stdout_sanitized": "本机用户服务 openagentx.service  active\n控制面 socket  \"$HOME/.openagentx/run/openagentx.sock\"  已连接\nCLI 身份  本机 owner（同 UID）\nWorker  登记 Agent 7 个  在线 5  启动中 0  降级 0  排空中 0  离线 2\n  orchestrator  离线  如需运行，可显式恢复\n    openagentx agent resume 'orchestrator' --no-open --socket '$HOME/.openagentx/run/openagentx.sock'\n  quote-service  离线  如需运行，可显式恢复\n    openagentx agent resume 'quote-service' --no-open --socket '$HOME/.openagentx/run/openagentx.sock'\n",
+      "stderr_sanitized": "",
+      "checks": {
+        "expected_exit": true,
+        "same_uid_owner": true,
+        "guidance_present": true,
+        "guidance_socket_selection": true,
+        "no_credentials_in_guidance": true,
+        "no_stderr": true
+      },
+      "pass": true
+    },
+    {
+      "name": "environment-selected-socket",
+      "at_utc": "2026-12-02T02:00:34.065933+00:00",
+      "argv": [
+        "$CANDIDATE",
+        "status"
+      ],
+      "environment_overrides": {
+        "OPENAGENTX_SOCKET_PATH": "$HOME/.openagentx/run/openagentx.sock"
+      },
+      "exit_code": 0,
+      "stdout_sanitized": "本机用户服务 openagentx.service  active\n控制面 socket  \"$HOME/.openagentx/run/openagentx.sock\"  已连接\nCLI 身份  本机 owner（同 UID）\nWorker  登记 Agent 7 个  在线 5  启动中 0  降级 0  排空中 0  离线 2\n  orchestrator  离线  如需运行，可显式恢复\n    openagentx agent resume 'orchestrator' --no-open --socket '$HOME/.openagentx/run/openagentx.sock'\n  quote-service  离线  如需运行，可显式恢复\n    openagentx agent resume 'quote-service' --no-open --socket '$HOME/.openagentx/run/openagentx.sock'\n",
+      "stderr_sanitized": "",
+      "checks": {
+        "expected_exit": true,
+        "same_uid_owner": true,
+        "guidance_present": true,
+        "guidance_socket_selection": true,
+        "no_credentials_in_guidance": true,
+        "no_stderr": true
+      },
+      "pass": true
+    },
+    {
+      "name": "explicit-missing-credentials",
+      "at_utc": "2026-12-02T02:00:34.096831+00:00",
+      "argv": [
+        "$CANDIDATE",
+        "status",
+        "--credentials",
+        "$EVIDENCE/independent-nonexistent-credentials.json"
+      ],
+      "environment_overrides": {},
+      "exit_code": 1,
+      "stdout_sanitized": "本机用户服务 openagentx.service  active\n控制面 socket  \"$HOME/.openagentx/run/openagentx.sock\"  已连接\nWorker  未知\n",
+      "stderr_sanitized": "CLI 登录  尚未保存此控制面的 CLI 登录凭据。请在交互终端登录。\nopenagentx console login --credentials '$EVIDENCE/independent-nonexistent-credentials.json'\n",
+      "checks": {
+        "expected_exit": true,
+        "no_owner_fallback": true,
+        "no_worker_guidance": true,
+        "worker_unknown": true,
+        "credential_error": true,
+        "missing_path_not_created": true
+      },
+      "pass": true
+    }
+  ],
+  "all_cases_passed": true,
+  "review": {
+    "status_and_test_match_workspace": true,
+    "behavior": "默认用户目录来源不附加 --socket；显式/环境选定 socket 保留；显式选定凭据保持 bearer 语义",
+    "regression_reviewed": "现有 UDS 测试限定 GET 请求、验证四类过期时间/服务失败场景、非在线 Worker 指引、凭据内容不变；新增路径来源矩阵覆盖七例。这里只读审查，不宣称重新运行。"
+  },
+  "limitations": [
+    "未执行打印的 resume 建议",
+    "未使用正式 bearer 凭据",
+    "未覆盖不存在/断开 socket 或新增别名 socket 服务"
+  ]
+}

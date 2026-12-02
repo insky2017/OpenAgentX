@@ -1,0 +1,27 @@
+{
+  "main_test": {
+    "argv": "go test -count=1 ./internal/cli/fleet ./cmd/openagentx",
+    "exit": 0,
+    "output": [
+      "ok  \topenagentx/internal/cli/fleet\t15.812s",
+      "ok  \topenagentx/cmd/openagentx\t0.549s"
+    ]
+  },
+  "v6_test": {
+    "argv": "go test -count=1 ./internal/cli/fleet ./cmd/openagentx",
+    "exit": 0,
+    "output": [
+      "ok  \topenagentx/internal/cli/fleet\t15.431s",
+      "ok  \topenagentx/cmd/openagentx\t0.589s"
+    ]
+  },
+  "main_vet": {
+    "argv": "go vet ./internal/cli/fleet ./cmd/openagentx",
+    "exit": 0
+  },
+  "frozen_decisions": {
+    "argv": "git diff --exit-code 17a0927 -- docs/decisions",
+    "exit": 0,
+    "adr_008_sha256": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d"
+  }
+}

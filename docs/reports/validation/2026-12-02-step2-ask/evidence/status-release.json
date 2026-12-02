@@ -1,0 +1,169 @@
+{
+  "product": "6dc4d4aeab78167b0b9c80c636d768b3f846dfd7",
+  "input_manifest": "docs/reports/validation/2026-12-01-step1-auth/evidence/release/v6-source-map.json",
+  "input_manifest_sha256": "823243ea52b60baeb9943351d229ca150fbb8cbbe44b2c59d850b406ee0dc4dc",
+  "verified_input_files": 338,
+  "previous_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1",
+  "replaced_files": {
+    "internal/cli/fleet/status.go": "9e18bb5dcb45f09d60be1fa9469b4f85e0661bd90b22312a745a9198ccbc1bc8",
+    "internal/cli/fleet/status_test.go": "1ea43eb8adfdff57ec67ec087df3967279cec258117eac20a5f5119dd28d0cb6"
+  },
+  "other_inputs_identical": true,
+  "go": "go1.22.4 linux/amd64",
+  "build": "GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=1 GOWORK=off go build -trimpath -buildvcs=false -o <candidate> ./cmd/openagentx",
+  "installed_sha256": "231ea0fd608408917cccd8d7b64ad042706b5788549282c12254f9755b794428",
+  "binary_path": "$HOME/.local/bin/openagentx",
+  "install_mode": "0755",
+  "before_at": "2026-12-02T01:58:26.875293+00:00",
+  "after_at": "2026-12-02T02:01:24.797730+00:00",
+  "status_exit": 0,
+  "credentials_file_present": false,
+  "selected_status_lines": {
+    "before": [
+      "openagentx agent resume 'orchestrator' --no-open --socket '/home/sky/.openagentx/run/openagentx.sock'",
+      "openagentx agent resume 'quote-service' --no-open --socket '/home/sky/.openagentx/run/openagentx.sock'"
+    ],
+    "after": [
+      "CLI 身份  本机 owner（同 UID）",
+      "Worker  登记 Agent 7 个  在线 5  启动中 0  降级 0  排空中 0  离线 2",
+      "openagentx agent resume 'orchestrator' --no-open",
+      "openagentx agent resume 'quote-service' --no-open"
+    ]
+  },
+  "unchanged": {
+    "services": true,
+    "schema": true,
+    "generations": true,
+    "threads": true,
+    "managed_panes": true,
+    "ledger": true
+  },
+  "schema": 6,
+  "ledger": {
+    "tasks": 158,
+    "run_attempts": 158
+  },
+  "service_processes": {
+    "openagentx.service": {
+      "pid": 989491,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@openagentx.service": {
+      "pid": 998271,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@identity-service.service": {
+      "pid": 989768,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "pid": 993118,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@pay-service.service": {
+      "pid": 1001020,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    },
+    "openagentx-worker@rhythm.service": {
+      "pid": 995629,
+      "state": "active",
+      "running_sha256": "ba9f0b6fe25490afbfc76f99e704e05c1d85a18b80d21d9040e4102e1e4edce1"
+    }
+  },
+  "thread_id_sha256_by_agent": {
+    "openagentx": "a4391363f6b7f23ac143ea3c767da414bf47d5e9392326019703912469543cfe",
+    "identity-service": "abfa6d1abbcf6fceda0fcfde1a69ed2644ad623f4e013208ef7e0e380e58c713",
+    "oneaxe-voice": "4bfacdd14a8b7ac5b8fb2135a627f9f4df164437f9839fba530151ef3da3c11b",
+    "pay-service": "df4b238dc656c302a809f39e955f73878f549ba46a9ab860e311c8c9e53f5315",
+    "rhythm": "d6398ab5538b1ffff1770439bd8863ce5bd72f79052eae96ebbb5afa8441ea38",
+    "quote-service": "c8f6e5e21d7c0a20d1cfb25b2c7750b9096f24dc5f56fa9557d2cec3088dfb12"
+  },
+  "window_pane_pid_by_agent": {
+    "openagentx": [
+      [
+        "@8",
+        "%158",
+        3545744
+      ],
+      [
+        "@8",
+        "%162",
+        3845722
+      ],
+      [
+        "@8",
+        "%83",
+        296503
+      ]
+    ],
+    "identity-service": [
+      [
+        "@30",
+        "%103",
+        315245
+      ],
+      [
+        "@30",
+        "%170",
+        1221105
+      ]
+    ],
+    "oneaxe-voice": [
+      [
+        "@11",
+        "%155",
+        1201781
+      ],
+      [
+        "@11",
+        "%168",
+        885323
+      ]
+    ],
+    "pay-service": [
+      [
+        "@27",
+        "%154",
+        1194320
+      ]
+    ],
+    "rhythm": [
+      [
+        "@28",
+        "%164",
+        546541
+      ]
+    ],
+    "quote-service": [
+      [
+        "@3",
+        "%108",
+        2866216
+      ],
+      [
+        "@3",
+        "%113",
+        3019374
+      ],
+      [
+        "@3",
+        "%150",
+        1535635
+      ],
+      [
+        "@3",
+        "%151",
+        2314414
+      ]
+    ]
+  },
+  "raw_snapshot_sha256": {
+    "before": "73399347d3c9bcdca985d180b65cc45119bee71614b3697bc99470c6015e0c33",
+    "after": "6917cb010cf5d598a43396119ddbe220a03872dc365cfa392bb525560042e14d"
+  }
+}

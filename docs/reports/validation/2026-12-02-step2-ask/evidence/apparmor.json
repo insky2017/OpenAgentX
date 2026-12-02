@@ -1,0 +1,41 @@
+{
+  "source": "kernel journal",
+  "window_local": [
+    "2026-12-02 09:51:40 +0800",
+    "2026-12-02 09:51:45 +0800"
+  ],
+  "records": [
+    {
+      "at": "2026-12-02T09:51:42.397159+08:00",
+      "apparmor": "DENIED",
+      "profile": "unprivileged_userns",
+      "operation": "capable",
+      "comm": "bwrap",
+      "capname": "setpcap"
+    },
+    {
+      "at": "2026-12-02T09:51:42.397275+08:00",
+      "apparmor": "DENIED",
+      "profile": "unprivileged_userns",
+      "operation": "capable",
+      "comm": "bwrap",
+      "capname": "net_admin"
+    },
+    {
+      "at": "2026-12-02T09:51:42.406134+08:00",
+      "apparmor": "DENIED",
+      "profile": "unprivileged_userns",
+      "operation": "capable",
+      "comm": "bwrap",
+      "capname": "setpcap"
+    },
+    {
+      "at": "2026-12-02T09:51:42.406253+08:00",
+      "apparmor": "DENIED",
+      "profile": "unprivileged_userns",
+      "operation": "capable",
+      "comm": "bwrap",
+      "capname": "net_admin"
+    }
+  ]
+}

@@ -45,6 +45,8 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
 [双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域专家分工、同步只读询问和原生显示边界。第一步已在本机 schema v6 上线。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [上线与验收记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md)
 
+第二步的 `openagentx ask` 仍在设计阶段。当前宿主的官方只读沙箱无法启动文件读取命令。[同步询问设计与实测](docs/plans/2026-12-02-step2-ask.md)
+
 ```text
 OpenAgentX daemon
   ├─ Transactional SQLite + Event Journal
