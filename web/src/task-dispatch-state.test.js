@@ -23,10 +23,9 @@ test('explicit and restored URL targets are authoritative and never silently rep
   assert.equal(dispatchTarget(agents, [offline, quote], 'missing', now).id, '')
 })
 
-test('no Worker, multiple ready Workers, draining and expired leases require a choice or recovery', () => {
+test('no Worker, draining and expired leases block sending', () => {
   const cases = [
     [[], ''],
-    [[quote, { ...quote, agent_id: 'orchestrator' }], ''],
     [[{ ...quote, status: 'draining' }], 'quote-service'],
     [[{ ...quote, status: 'bootstrapping' }], 'quote-service'],
     [[{ ...quote, lease_until: '2026-09-22T12:00:00Z' }], 'quote-service'],
@@ -96,4 +95,11 @@ test('cancel feedback distinguishes requested, confirmed and unknown stopping', 
   assert.match(taskProgress({status:'cancel_requested'}, {status:'running'}, quote), /等待.*确认停止/)
   assert.match(taskProgress({status:'canceled'}, {status:'canceled'}, quote), /不会自动撤销/)
   assert.match(taskProgress({status:'uncertain'}, {status:'uncertain'}, quote), /尚未确认/)
+})
+
+test('online orchestrator opens first and otherwise the first ready expert opens', () => {
+  const both = [quote, { ...quote, agent_id: 'orchestrator' }]
+  assert.equal(dispatchTarget([...agents].reverse(), both, '', now).id, 'orchestrator')
+  assert.equal(dispatchTarget(agents, [quote, offline], '', now).id, 'quote-service')
+  assert.match(taskProgress({status: 'waiting_input'}, {status:'succeeded'}, quote), /等待你的补充/)
 })
