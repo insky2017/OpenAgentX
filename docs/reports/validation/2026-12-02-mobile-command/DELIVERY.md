@@ -3,7 +3,13 @@
 - 产品提交 `23a0eec`，复审修正 `29c4f01`，分支 `codex/mobile-command-chat`，基于 `5e3cd58`。页面沿用 v6 HTTP 接口，打开后直接进入专家对话。同一浏览器标签页按登录用户和专家保存草稿、模式及关联任务，重载后可继续编辑。
 - 1440×900 的真实 Chrome 经隔离 v6 daemon 和 Codex 完成两轮工作。390×844 触控模拟完成补充、验收、历史筛选、停止、抽屉和离线恢复。手机输入栏实测 68 px，四个顶栏操作均有 44 px 宽的点击区域。[桌面](evidence/after-desktop.png) · [手机](evidence/after-mobile.png) · [尺寸实测](evidence/final-checks.json)
 - 真实写入使用 CSRF 和幂等键。服务接受后丢失响应，手动重试得到相同任务；移动端离线期间及恢复后没有自动业务 POST。[丢失响应与重试](evidence/final-checks.json) · [移动操作](evidence/mobile-journey.json)
-- 本次使用独立安装目录、数据库、UDS、回环 TCP 端口、临时用户和专属 Worker。读取到数据库 schema v6，daemon 为本机 `231ea0fd…` 工件。产品和验收资料留在工作分支，生产服务及 Web 入口未变更。[运行来源与 SHA-256](evidence/provenance.json) · [测试进程退出记录](evidence/cleanup.json)
+- 隔离验收使用独立安装目录、数据库、UDS、回环 TCP 端口、临时用户和专属 Worker。实测数据库 schema v6，隔离 daemon 工件为 `231ea0fd…`。[运行来源与 SHA-256](evidence/provenance.json) · [测试进程退出记录](evidence/cleanup.json)
+
+## 正式上线
+
+Step 2 收口后，以 `4bb290a` 将已验分支合入 `main`。主工作树再次通过 `npm test` 与 `npm run build`。仓库 `web/dist`、独立工作树的验收产物、daemon 配置的 `~/.openagentx/web` 和本机 HTTP 实际返回的 8 个文件，SHA-256 逐个相同。静态目录通过原子交换切换，旧版本保存在本机私有发布目录。[工件和服务读回](evidence/production.json)
+
+两个全新 Chromium 浏览器分别从回环入口和公网 HTTPS 打开登录页。两侧均加载新版 JavaScript、CSS 与 Service Worker，匿名会话和总览 API 均返回 401。切换前后 daemon、5 个 Worker、6 个 thread、8 个受管 pane、schema 6 和 158 Task / 158 RunAttempt 逐项一致。登录后的派发、审批与停止在隔离 v6 中验证。[公网登录页](evidence/public-login.png) · [访问指挥台](https://agentx.oneaxe.cn)
 
 ## 页面与协议验收
 

@@ -193,7 +193,7 @@ openagentx fleet force-stop --confirm-force-stop --confirm-active-run-uncertain
 
 ## 指挥台
 
-使用 Nginx/Tailscale 提供 HTTPS 入口，静态资源来自 `web/dist`。指挥台支持密码登录、RBAC、CSRF、SSE 状态观察、任务创建/回复/审批/取消和 PWA 安装。离线状态下所有写操作 fail closed，不排队、不自动重放。
+登录后直接进入在线总指挥或首个就绪专家的对话。顶部可切频道、查历史和待办，底部可发送或停止任务。每个频道的草稿在当前标签页刷新后可恢复；断网期间仅保留草稿，恢复后由用户发送。指挥台沿用 HTTPS、RBAC、CSRF、SSE 与 PWA 安装，静态资源由 `web/dist` 构建。[移动端和桌面使用实测](docs/reports/validation/2026-12-02-mobile-command/DELIVERY.md)
 
 ## 数据与发布
 

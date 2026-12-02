@@ -1,0 +1,144 @@
+{
+  "merge": "4bb290a45f8cca6a40d963bf5f9caac67d65775c",
+  "branch_head": "3c71729178269324cd4b21c3a94fe8a114ff0909",
+  "tested_web_product": "29c4f01",
+  "repository_dist": "web/dist",
+  "served_dir": "$HOME/.openagentx/web",
+  "web_listener": "127.0.0.1:18100",
+  "static": {
+    "at": "2026-12-02T15:56:10.076814+00:00",
+    "activation": "renameat2(RENAME_EXCHANGE)",
+    "asset_hashes": {
+      "/assets/app.css": {
+        "http": 200,
+        "sha256": "9d1db369fff5e5d4e6080cd2d731f425aef3b680a962b1c5e0a487a5959e279a"
+      },
+      "/assets/app.js": {
+        "http": 200,
+        "sha256": "392ab48ebf774f59090cad1cd5eaeeb3240f3f659120a22db76fbae22170ca4f"
+      },
+      "/icon-192.png": {
+        "http": 200,
+        "sha256": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309"
+      },
+      "/icon-512.png": {
+        "http": 200,
+        "sha256": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3"
+      },
+      "/icon.svg": {
+        "http": 200,
+        "sha256": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175"
+      },
+      "/": {
+        "http": 200,
+        "sha256": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871"
+      },
+      "/manifest.webmanifest": {
+        "http": 200,
+        "sha256": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc"
+      },
+      "/sw.js": {
+        "http": 200,
+        "sha256": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+      }
+    },
+    "anonymous": {
+      "/api/auth/v1/session": 401,
+      "/api/observe/v1/overview": 401
+    },
+    "previous_files_retained": 8
+  },
+  "previous_hashes": {
+    "assets/app.css": "0160b18a815f3d2ea8dd32c4b9063514202072e9003ffc27d1411a4f435bef8a",
+    "assets/app.js": "f6a6c52f73931f44d45b3f80c8ca0b828064dabd10572a05493a15a815b51906",
+    "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "index.html": "7eedf7bd4c23834a8a57b47f1dc66db204424192ff9215db48a0ee296019be38",
+    "manifest.webmanifest": "4a2b8f3a8773ac45410f90cd05c9412e711c8406edfdcd1c3697802f975e995c",
+    "sw.js": "d8c8313657d08152836de7f29e735da5c2704a8a7a12b781a13170ac3190f381"
+  },
+  "browser": {
+    "local": {
+      "origin": "http://127.0.0.1:18100",
+      "agent": "fresh Google Chrome via agent-browser",
+      "time": "2026-12-02T15:57:20.509569+00:00",
+      "login_button_in_accessibility_tree": true,
+      "dom_and_http": {
+        "asset_hashes": {
+          "/assets/app.css": "9d1db369fff5e5d4e6080cd2d731f425aef3b680a962b1c5e0a487a5959e279a",
+          "/assets/app.js": "392ab48ebf774f59090cad1cd5eaeeb3240f3f659120a22db76fbae22170ca4f",
+          "/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+        },
+        "login": true,
+        "origin": "http://127.0.0.1:18100",
+        "overview": 401,
+        "secureContext": true,
+        "session": 401,
+        "title": "OpenAgentX 指挥台",
+        "viewport": [
+          390,
+          844
+        ]
+      },
+      "pass": true
+    },
+    "public": {
+      "origin": "https://agentx.oneaxe.cn",
+      "agent": "fresh Google Chrome via agent-browser",
+      "time": "2026-12-02T15:57:20.511063+00:00",
+      "login_button_in_accessibility_tree": true,
+      "dom_and_http": {
+        "asset_hashes": {
+          "/assets/app.css": "9d1db369fff5e5d4e6080cd2d731f425aef3b680a962b1c5e0a487a5959e279a",
+          "/assets/app.js": "392ab48ebf774f59090cad1cd5eaeeb3240f3f659120a22db76fbae22170ca4f",
+          "/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+        },
+        "login": true,
+        "origin": "https://agentx.oneaxe.cn",
+        "overview": 401,
+        "secureContext": true,
+        "session": 401,
+        "title": "OpenAgentX 指挥台",
+        "viewport": [
+          390,
+          844
+        ]
+      },
+      "pass": true
+    }
+  },
+  "continuity": {
+    "before_at": "2026-12-02T15:54:42.488402+00:00",
+    "after_at": "2026-12-02T15:56:34.135081+00:00",
+    "live_cli_sha256": "3c0501a61ade732036cf56846f4c982ba6949eaffc12ee46050a5d5a4e0df22c",
+    "schema": 6,
+    "ledger": {
+      "tasks": 158,
+      "run_attempts": 158
+    },
+    "unit_pids": {
+      "openagentx.service": "989491",
+      "openagentx-worker@openagentx.service": "998271",
+      "openagentx-worker@identity-service.service": "989768",
+      "openagentx-worker@oneaxe-voice.service": "993118",
+      "openagentx-worker@pay-service.service": "1001020",
+      "openagentx-worker@rhythm.service": "995629"
+    },
+    "business_threads": 6,
+    "managed_panes": 8,
+    "fields_with_equal_values_and_digests": {
+      "services": "6a765f576e4448c3b16347ea879157ccc3ee94f881bcf9bbac458d6d7e694db8",
+      "threads": "4e67a566db93b21b4bf7f74553c0d9e0f91d054dbda4c7b371b871f603f6e3b0",
+      "generations": "ce036fe21a67c86c37c81b46fe9c4600d80b4c481ed1054ca92af67d5412c8e7",
+      "managed_panes": "519279ab211eb19be1b72d37c923e4b7afe0793ae4627c90edf1d23fcafb80e8"
+    }
+  },
+  "checks": {
+    "main_npm_test_exit": 0,
+    "main_npm_build_exit": 0,
+    "same_eight_files_in_isolated_dist_main_dist_installed_and_served": true,
+    "isolated_sha256_manifest_verified_files": 45,
+    "operator_submitted_production_business_commands": 0
+  }
+}
