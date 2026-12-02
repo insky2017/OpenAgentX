@@ -271,6 +271,19 @@ func printPreparedAgentStatus(o agentOptions, deps Dependencies) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// Resuming an already registered identity enables its Fleet entry without
+	// writing a bootstrap registration marker. Show its live Worker status.
+	manifest, err := fleetmodel.LoadFile(o.paths.manifest)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if err == nil {
+		for _, agent := range manifest.Agents {
+			if agent.AgentID == o.id && agent.Enabled {
+				return false, nil
+			}
+		}
+	}
 	var receipt joinReceipt
 	if err = json.Unmarshal(data, &receipt); err != nil {
 		return false, err
