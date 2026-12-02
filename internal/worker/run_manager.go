@@ -324,12 +324,27 @@ func (m *ActiveRunManager) finish(ctx context.Context, active *activeTurn, compl
 			SideEffectsKnown: false,
 		}
 	}
-	return m.client.FinishRun(ctx, active.request.RunAttempt.ID, api.FinishRunRequest{
+	req := api.FinishRunRequest{
 		WorkerInstanceID: m.session.Worker.ID, Generation: m.session.Worker.Generation,
 		FencingToken:        m.session.Worker.FencingToken,
 		ExpectedTaskVersion: active.request.Task.Version,
 		ExpectedRunVersion:  active.request.RunAttempt.Version, Result: result,
-	})
+	}
+	if active.request.Execution.Spec.Session.ForceNew {
+		if client, ok := m.client.(interface {
+			FinishRunWithSession(context.Context, string, api.FinishRunRequest) (*domain.AgentSession, error)
+		}); ok {
+			published, err := client.FinishRunWithSession(ctx, active.request.RunAttempt.ID, req)
+			if err != nil {
+				return err
+			}
+			if published == nil || published.AgentID != m.session.Worker.AgentID || published.BackendID != active.request.Execution.Spec.BackendID {
+				return errors.New("invalid published Agent session receipt")
+			}
+			return m.backends.applyPublishedSession(ctx, *published)
+		}
+	}
+	return m.client.FinishRun(ctx, active.request.RunAttempt.ID, req)
 }
 
 func (m *ActiveRunManager) shutdownActive(active *activeTurn) error {

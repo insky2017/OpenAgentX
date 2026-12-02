@@ -67,10 +67,11 @@ func (r RegisterRequest) Validate() error {
 }
 
 type WorkerSession struct {
-	Worker          domain.WorkerInstance   `json:"worker"`
-	SessionToken    string                  `json:"session_token"`
-	TokenExpiresAt  time.Time               `json:"token_expires_at"`
-	NetworkBindings []domain.NetworkBinding `json:"network_bindings,omitempty"`
+	PublishedSessions []domain.AgentSession   `json:"published_sessions,omitempty"`
+	Worker            domain.WorkerInstance   `json:"worker"`
+	SessionToken      string                  `json:"session_token"`
+	TokenExpiresAt    time.Time               `json:"token_expires_at"`
+	NetworkBindings   []domain.NetworkBinding `json:"network_bindings,omitempty"`
 }
 
 type NetworkBindingAck struct {

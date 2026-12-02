@@ -26,13 +26,13 @@ openagentx agent new-session openagentx \
 
 命令会创建一项只读交接初始化任务。新 thread 只确认身份、工作目录和交接标识，不执行交接中的业务。初始化成功后发布新活动会话，后续任务和协作采用它。忙碌、待处理咨询和版本冲突会明确拒绝。
 
-看到成功回执后，退出旧原生 view，在原 Agent pane 中重新连接：
+使用官方直连终端时，先退出该 Agent 的前台，再提交交接。已有直连 view 会阻止创建新会话。看到成功回执后，在原 Agent pane 中重新连接：
 
 ```sh
 openagentx agent open openagentx --native
 ```
 
-旧 view 的新输入被拒绝并提示重开，不会偷偷送到旧 thread。一个 Agent 仍只打开一个受管原生 view。终端重开不创建业务任务。
+使用 `--bridge-legacy` 的旧 view 在交接后会拒绝新输入并提示重开。每个 Agent 保留一个受管原生 view，终端重开沿用正式活动会话。
 
 ## 中断与失败
 

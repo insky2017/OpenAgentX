@@ -443,6 +443,22 @@ func (h *Handler) finishRun(response http.ResponseWriter, request *http.Request)
 		h.writeError(response, err)
 		return
 	}
+	if request.URL.Query().Get("include_agent_session") == "true" {
+		reader, ok := h.service.(interface {
+			PublishedSessionForFinishedRun(context.Context, string) (*domain.AgentSession, error)
+		})
+		if !ok {
+			h.writeError(response, domain.ErrUnsupportedCapability)
+			return
+		}
+		published, err := reader.PublishedSessionForFinishedRun(request.Context(), request.PathValue("runID"))
+		if err != nil {
+			h.writeError(response, err)
+			return
+		}
+		h.writeJSON(response, http.StatusOK, published)
+		return
+	}
 	response.WriteHeader(http.StatusNoContent)
 }
 

@@ -5,9 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	consoleclient "openagentx/internal/client/console"
 	"openagentx/internal/domain"
+	"openagentx/internal/runtime/codex"
+	"openagentx/internal/worker"
 )
 
 type agentSessionReader interface {
@@ -43,6 +47,38 @@ func (b *bridge) checkActiveSession(ctx context.Context) error {
 	}
 	if current.ThreadID != "" && current.ThreadID != b.threadID {
 		return fmt.Errorf("此终端仍连接旧会话；请退出后运行 openagentx agent open %s --native 连接当前会话", b.agentID)
+	}
+	return nil
+}
+
+func codexStateDir(configPath, agent string, backend worker.RuntimeBackendConfig) string {
+	dir, _ := backend.Options["state_dir"].(string)
+	if dir == "" {
+		dir = filepath.Join("codex", agent)
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(filepath.Dir(configPath), dir)
+	}
+	return dir
+}
+
+// Local CLI rejection avoids consuming the handoff idempotency key. The
+// Worker repeats the lock check after the daemon has installed pending_task_id.
+func CheckLocalHandoffView(configPath, agent, backendID, socket string) error {
+	cfg, err := worker.LoadProcessConfig(configPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if cfg.AgentID != agent || cfg.Transport != domain.WorkerTransportUnix || filepath.Clean(cfg.UnixSocket) != filepath.Clean(socket) {
+		return nil
+	}
+	for _, backend := range cfg.RuntimeBackendConfig {
+		if backend.BackendID == backendID && backend.AdapterID == "codex-app-server" {
+			return codex.CheckHandoffView(codexStateDir(configPath, agent, backend))
+		}
 	}
 	return nil
 }

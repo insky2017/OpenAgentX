@@ -1,0 +1,6 @@
+=== RUN   TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration
+    worker_session_publication_test.go:56: unsupported capability
+--- FAIL: TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration (0.17s)
+FAIL
+FAIL	openagentx/internal/persistence/sqlite	0.174s
+FAIL

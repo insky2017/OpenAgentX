@@ -57,6 +57,13 @@ func registerMessageWorker(t *testing.T, repository *Repository, fixture reposit
 		journalEvent("event-worker-message-route-online", "worker.heartbeat", fixture.ownerPrincipal, fixture.organizationID)); err != nil {
 		t.Fatalf("activate Message worker: %v", err)
 	}
+	applyMessageWorkerNetwork(t, repository, fixture, worker, guard, "message", 0)
+	return worker, guard
+}
+
+func applyMessageWorkerNetwork(t *testing.T, repository *Repository, fixture repositoryFixture, worker *domain.WorkerInstance, guard domain.WorkerWriteGuard, key string, revision int64) {
+	t.Helper()
+	ctx := context.Background()
 	secrets, err := secretstore.Open(filepath.Join(t.TempDir(), "network-secrets"))
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +73,7 @@ func registerMessageWorker(t *testing.T, repository *Repository, fixture reposit
 		t.Fatal(err)
 	}
 	testResult, err := workflow.StartModeTest(ctx, fixture.ownerPrincipal, api.TestNetworkModeRequest{
-		Meta:    api.CommandMeta{IdempotencyKey: "message-bootstrap-inherit", ExpectedVersion: 0},
+		Meta:    api.CommandMeta{IdempotencyKey: key + "-bootstrap-inherit", ExpectedVersion: revision},
 		AgentID: fixture.agentID, BackendID: "local", Mode: domain.NetworkInherit,
 		WorkerInstanceID: worker.ID, Generation: worker.Generation,
 	})
@@ -82,7 +89,7 @@ func registerMessageWorker(t *testing.T, repository *Repository, fixture reposit
 	testWork := pullNetworkWork(t, workflow, guard)
 	ackNetworkWork(t, workflow, guard, testWork.Work.ID, api.NetworkWorkAckRequest{State: "succeeded", ProbeResults: successfulInheritProbeResults()})
 	if _, err := workflow.PublishMode(ctx, fixture.ownerPrincipal, api.PublishNetworkModeRequest{
-		Meta: api.CommandMeta{IdempotencyKey: "message-publish-inherit", ExpectedVersion: 0}, TestID: receipt.TestID,
+		Meta: api.CommandMeta{IdempotencyKey: key + "-publish-inherit", ExpectedVersion: revision}, TestID: receipt.TestID,
 		WorkerInstanceID: worker.ID, Generation: worker.Generation,
 	}); err != nil {
 		t.Fatal(err)
@@ -90,7 +97,6 @@ func registerMessageWorker(t *testing.T, repository *Repository, fixture reposit
 	applyWork := pullNetworkWork(t, workflow, guard)
 	policy := policyForWork(applyWork.Work)
 	ackNetworkWork(t, workflow, guard, applyWork.Work.ID, api.NetworkWorkAckRequest{State: "succeeded", Policy: &policy})
-	return worker, guard
 }
 
 func successfulInheritProbeResults() []domain.NetworkProbeResult {

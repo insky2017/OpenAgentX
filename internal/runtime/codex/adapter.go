@@ -59,6 +59,7 @@ type SessionState struct {
 }
 
 type Adapter struct {
+	publishedVersion int64
 	observerDelivery sync.Mutex
 	joinedID         string
 	observation      threadWatch
@@ -614,6 +615,14 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	}
 	if request.Execution.Spec.Session.ForceNew && request.SessionBinding != nil {
 		return nil, errors.New("a fresh session cannot resume an existing Task binding")
+	}
+	if request.Execution.Spec.Session.ForceNew {
+		// The daemon has already published pending_task_id. A direct view
+		// opened afterwards checks that value under its read lock; an older
+		// direct view still holds its read lock and rejects this handoff.
+		if err := CheckHandoffView(a.config.StateDir); err != nil {
+			return &finishedHandle{result: openruntime.TurnResult{Status: openruntime.TurnResultFailed, Error: err.Error(), SideEffectsKnown: true}}, nil
+		}
 	}
 	expected := request.Execution.Spec.Network.RuntimeIdentity
 	if expected.IsZero() {

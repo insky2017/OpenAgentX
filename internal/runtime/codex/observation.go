@@ -18,6 +18,7 @@ type ThreadObservation struct {
 }
 
 type threadWatch struct {
+	stop             func()
 	client           *RPCClient
 	status           string
 	waiting          bool
@@ -131,6 +132,7 @@ func (a *Adapter) observeJoinedLocked(ctx context.Context, started *threadRespon
 		a.state.ThreadID = threadID
 	}
 	a.observation.waiting = waitingOnUser(joined.Thread.Status.Flags)
+	a.observation.stop = unsubscribe
 	a.observation.owned = make(map[string]bool)
 	if changed := a.observation.admissionChanged; changed != nil {
 		changed()
@@ -163,7 +165,7 @@ func (a *Adapter) watchJoined(client *RPCClient, threadID, status string, waitin
 		out := ThreadObservation{ThreadID: threadID, TurnID: p.Turn.ID, Method: event.Method}
 		a.mu.Lock()
 		w := &a.observation
-		if w.client != client || a.client != client {
+		if w.client != client || a.client != client || a.joinedID != threadID {
 			a.mu.Unlock()
 			return
 		}
@@ -218,7 +220,7 @@ func (a *Adapter) watchJoined(client *RPCClient, threadID, status string, waitin
 		}
 	}
 	a.mu.Lock()
-	if a.observation.client != client {
+	if a.observation.client != client || a.joinedID != threadID {
 		a.mu.Unlock()
 		return
 	}
@@ -238,7 +240,7 @@ func (a *Adapter) emitObservation(client *RPCClient, event ThreadObservation) {
 	a.observerDelivery.Lock()
 	defer a.observerDelivery.Unlock()
 	a.mu.Lock()
-	active := a.observation.client == client
+	active := a.observation.client == client && a.joinedID == event.ThreadID
 	listener := a.observation.listener
 	a.mu.Unlock()
 	if active && listener != nil {

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"openagentx/internal/api"
 	"openagentx/internal/domain"
 	"openagentx/internal/localprofile"
+	"openagentx/internal/nativebridge"
 )
 
 type sessionClient interface {
@@ -168,6 +170,11 @@ func agentNewSession(args []string, deps Dependencies) error {
 		raw, _ := json.Marshal([]any{agent, backend, expectedThread, expectedVersion, content})
 		key = fmt.Sprintf("session-%x", sha256.Sum256(raw))
 	}
+	if current.PendingTaskID == "" && current.Version == expectedVersion && current.ThreadID == expectedThread {
+		if err := nativebridge.CheckLocalHandoffView(filepath.Join(paths.workerDir, agent+".yaml"), agent, backend, paths.socket); err != nil {
+			return err
+		}
+	}
 	receipt, err := client.Dispatch(ctx, api.CreateTaskRequest{Meta: api.CommandMeta{IdempotencyKey: key}, TargetAgentID: agent, OrganizationID: organization, DispatchMode: domain.DispatchModeDirect, Intent: domain.TaskIntentQuery, Content: content, NewSession: &domain.NewSessionRequest{BackendID: backend, ExpectedThreadID: expectedThread, ExpectedVersion: expectedVersion}})
 	if err != nil {
 		return err
@@ -195,6 +202,9 @@ func agentNewSession(args []string, deps Dependencies) error {
 				}
 			}
 			if snapshot.Task.Status != domain.TaskStatusSucceeded {
+				if run := snapshot.LatestRun; run != nil && run.TurnResult != nil && run.TurnResult.Error != "" {
+					return fmt.Errorf("交接 Task %s 结束为 %s，原活动会话保留。%s", receipt.TaskID, snapshot.Task.Status, run.TurnResult.Error)
+				}
 				return fmt.Errorf("交接 Task %s 结束为 %s；原活动会话保留，失败记录可查，未自动重试", receipt.TaskID, snapshot.Task.Status)
 			}
 			if active.ContextTaskID != receipt.TaskID || active.ThreadID == "" || active.ThreadID == expectedThread {

@@ -95,13 +95,7 @@ func Open(ctx context.Context, o Options) error {
 	if backend == nil {
 		return errors.New("此 Agent 未配置 Codex；请先使用 agent add --runtime codex")
 	}
-	stateDir, _ := backend.Options["state_dir"].(string)
-	if stateDir == "" {
-		stateDir = filepath.Join(filepath.Dir(o.WorkerConfig), "codex", o.AgentID)
-	}
-	if !filepath.IsAbs(stateDir) {
-		stateDir = filepath.Join(filepath.Dir(o.WorkerConfig), stateDir)
-	}
+	stateDir := codexStateDir(o.WorkerConfig, o.AgentID, *backend)
 	statePath := filepath.Join(stateDir, "state.json")
 	state, err := readState(statePath)
 	if err != nil || state.Endpoint == "" {
@@ -172,6 +166,11 @@ func Open(ctx context.Context, o Options) error {
 	if !o.LegacyBridge && state.JoinedThreadID != "" {
 		threadID = state.JoinedThreadID
 	}
+	if !o.LegacyBridge {
+		if err := codex.GuardNativePublication(lock, true); err != nil {
+			return fmt.Errorf("Agent 正在交接会话，请稍后重开原生终端：%w", err)
+		}
+	}
 	current, err := readAgentSession(ctx, client, o.AgentID, backend.BackendID)
 	if err != nil {
 		return err
@@ -185,7 +184,7 @@ func Open(ctx context.Context, o Options) error {
 		}
 	}
 	if !o.LegacyBridge {
-		return openDirect(ctx, o, *backend, stateDir, state, threadID)
+		return openDirect(ctx, o, *backend, stateDir, state, threadID, lock)
 	}
 	rpc, err := codex.DialRPC(ctx, state.Endpoint)
 	if err != nil {

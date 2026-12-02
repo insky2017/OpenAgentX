@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -292,3 +293,12 @@ func replacePath(path string, placeholder string, value string) string {
 }
 
 var _ openapi.WorkerControlClient = (*UnixHTTPWorkerClient)(nil)
+
+func (c *UnixHTTPWorkerClient) FinishRunWithSession(ctx context.Context, id string, req openapi.FinishRunRequest) (*domain.AgentSession, error) {
+	var published *domain.AgentSession
+	err := c.do(ctx, http.MethodPost, replacePath(openapi.RunFinishPath, "{run-id}", id), url.Values{"include_agent_session": {"true"}}, req, &published, true)
+	if err == nil && published == nil {
+		return nil, errors.New("Worker received no publication receipt after session handoff")
+	}
+	return published, err
+}

@@ -1,0 +1,30 @@
+=== RUN   TestAgentSessionHandoffPublishesAtomicallyAndPreservesHistory
+--- PASS: TestAgentSessionHandoffPublishesAtomicallyAndPreservesHistory (0.25s)
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay/failed
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay/canceled
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay/uncertain
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay/waiting_input
+=== RUN   TestAgentSessionHandoffFailureCancellationAndNoReplay/queued-cancel
+--- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay (0.80s)
+    --- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay/failed (0.16s)
+    --- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay/canceled (0.16s)
+    --- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay/uncertain (0.17s)
+    --- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay/waiting_input (0.16s)
+    --- PASS: TestAgentSessionHandoffFailureCancellationAndNoReplay/queued-cancel (0.15s)
+=== RUN   TestAgentSessionHandoffAdmissionRollbackCASAndBusy
+--- PASS: TestAgentSessionHandoffAdmissionRollbackCASAndBusy (0.33s)
+=== RUN   TestAgentSessionBootstrapDoesNotTrustUnexecutedNativeReference
+--- PASS: TestAgentSessionBootstrapDoesNotTrustUnexecutedNativeReference (0.12s)
+=== RUN   TestAgentSessionHandoffRecoveryAndPendingConsultation
+=== RUN   TestAgentSessionHandoffRecoveryAndPendingConsultation/lease-expiry
+=== RUN   TestAgentSessionHandoffRecoveryAndPendingConsultation/pending-consultation
+--- PASS: TestAgentSessionHandoffRecoveryAndPendingConsultation (0.33s)
+    --- PASS: TestAgentSessionHandoffRecoveryAndPendingConsultation/lease-expiry (0.18s)
+    --- PASS: TestAgentSessionHandoffRecoveryAndPendingConsultation/pending-consultation (0.15s)
+=== RUN   TestAgentRemovalIncludesActiveSessionInDigestAndClosure
+--- PASS: TestAgentRemovalIncludesActiveSessionInDigestAndClosure (0.29s)
+=== RUN   TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration
+--- PASS: TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration (0.22s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	3.430s

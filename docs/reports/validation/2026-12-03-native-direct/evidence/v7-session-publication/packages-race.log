@@ -1,0 +1,8 @@
+ok  	openagentx/internal/runtime/codex	18.629s
+ok  	openagentx/internal/nativebridge	1.416s
+ok  	openagentx/internal/client/worker	1.041s
+ok  	openagentx/internal/controlplane	12.832s
+ok  	openagentx/internal/worker	3.632s
+ok  	openagentx/internal/api/workerapi	1.028s
+ok  	openagentx/internal/cli/fleet	31.605s
+ok  	openagentx/internal/cli/worker	2.248s

@@ -1,0 +1,14 @@
+=== RUN   TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration
+    worker_session_publication_test.go:51: unsupported capability
+--- FAIL: TestHandoffWorkerReadsCommittedSessionAtFinishAndRegistration (0.17s)
+FAIL
+FAIL	openagentx/internal/persistence/sqlite	0.186s
+=== RUN   TestDirectViewBlocksHandoffBeforeDispatchAndPublishedThreadReplacesOld
+--- PASS: TestDirectViewBlocksHandoffBeforeDispatchAndPublishedThreadReplacesOld (0.10s)
+PASS
+ok  	openagentx/internal/runtime/codex	0.105s
+=== RUN   TestOldNativeViewCannotWriteDuringOrAfterHandoff
+--- PASS: TestOldNativeViewCannotWriteDuringOrAfterHandoff (0.00s)
+PASS
+ok  	openagentx/internal/nativebridge	0.008s
+FAIL

@@ -202,6 +202,20 @@ func (s *WorkerService) Register(ctx context.Context, principalID string, reques
 		return nil, err
 	}
 	session := &api.WorkerSession{Worker: *worker, SessionToken: token, TokenExpiresAt: registration.TokenExpiresAt}
+	if reader, ok := s.state.(agentSessionReader); ok {
+		for _, backend := range request.Backends {
+			if !backend.Descriptor.SessionHandoff {
+				continue
+			}
+			published, err := reader.ReadAgentSession(ctx, worker.AgentID, backend.BackendID)
+			if err != nil {
+				return nil, err
+			}
+			if published != nil && published.Version > 0 {
+				session.PublishedSessions = append(session.PublishedSessions, *published)
+			}
+		}
+	}
 	for i := range bindings {
 		if registeredBackendSupportsNetwork(request.Backends, bindings[i].BackendID) &&
 			networkBindingNeedsApply(bindings[i], session.Worker.ID, session.Worker.Generation) {
@@ -1061,4 +1075,22 @@ func freezeAGYAgentInput(profile *domain.AgentProfileRecord) (*domain.AgentExecu
 	}
 	digest := sha256.Sum256(content)
 	return &domain.AgentExecutionInput{ProfileVersion: profile.Version, InstructionsPath: rolePath, InstructionsSHA256: hex.EncodeToString(digest[:]), InstructionsContent: string(content), WorkspaceRoot: root}, nil
+}
+
+type agentSessionReader interface {
+	ReadAgentSession(context.Context, string, string) (*domain.AgentSession, error)
+}
+
+// The handler invokes this only after the same authenticated Finish succeeds.
+// Resolve the backend and agent from that Run, never from caller-supplied IDs.
+func (s *WorkerService) PublishedSessionForFinishedRun(ctx context.Context, runID string) (*domain.AgentSession, error) {
+	run, err := s.state.GetRunAttempt(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	reader, ok := s.state.(agentSessionReader)
+	if !ok {
+		return nil, domain.ErrUnsupportedCapability
+	}
+	return reader.ReadAgentSession(ctx, run.AgentID, run.BackendID)
 }

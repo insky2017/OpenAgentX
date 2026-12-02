@@ -472,3 +472,16 @@ func (p *BackendPool) checkClaimReady(ctx context.Context) bool {
 	}
 	return true
 }
+
+func (p *BackendPool) applyPublishedSession(ctx context.Context, s domain.AgentSession) error {
+	p.mu.RLock()
+	backend := p.backends[s.BackendID]
+	p.mu.RUnlock()
+	consumer, ok := backend.Adapter.(interface {
+		ApplyPublishedSession(context.Context, domain.AgentSession) error
+	})
+	if !ok {
+		return domain.ErrUnsupportedCapability
+	}
+	return consumer.ApplyPublishedSession(ctx, s)
+}

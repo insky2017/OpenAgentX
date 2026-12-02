@@ -63,6 +63,14 @@ func (r *Runner) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("register Worker: %w", err)
 	}
+	for _, published := range session.PublishedSessions {
+		if published.AgentID != session.Worker.AgentID {
+			return errors.New("Worker registration returned another agent session")
+		}
+		if err = r.backends.applyPublishedSession(ctx, published); err != nil {
+			return err
+		}
+	}
 	networkAcks := r.applyNetworkBindings(session.NetworkBindings)
 	initialStatus := workerStatusForHealth(health)
 	if session.Worker.Status == domain.WorkerStatusDraining {
