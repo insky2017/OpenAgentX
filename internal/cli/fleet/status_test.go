@@ -21,7 +21,35 @@ import (
 	consoleapi "openagentx/internal/api/console"
 	"openagentx/internal/credentialstore"
 	"openagentx/internal/domain"
+	"openagentx/internal/localprofile"
 )
+
+func TestStatusGuidancePreservesSelectedProfileAndIdentity(t *testing.T) {
+	socket := localprofile.ResolvedPath{Path: "/home/user/.openagentx/run/openagentx.sock", Source: localprofile.SourceUserHome}
+	credentials := localprofile.ResolvedPath{Path: "/home/user/.openagentx/credentials.json", Source: localprofile.SourceUserHome}
+	const command = "openagentx agent resume 'quote-service' --no-open"
+	const customSocket = "/selected/control 'selected'.sock"
+	for _, tc := range []struct {
+		name        string
+		socket      localprofile.ResolvedPath
+		credentials localprofile.ResolvedPath
+		want        string
+	}{
+		{"default-local-owner", socket, credentials, command},
+		{"explicit-default-socket", localprofile.ResolvedPath{Path: socket.Path, Source: localprofile.SourceExplicit}, credentials, command + " --socket '" + socket.Path + "'"},
+		{"custom-socket", localprofile.ResolvedPath{Path: customSocket, Source: localprofile.SourceExplicit}, credentials, command + " --socket '/selected/control '\"'\"'selected'\"'\"'.sock'"},
+		{"environment-socket", localprofile.ResolvedPath{Path: customSocket, Source: localprofile.SourceResourceEnv}, credentials, command + " --socket '/selected/control '\"'\"'selected'\"'\"'.sock'"},
+		{"environment-home", localprofile.ResolvedPath{Path: customSocket, Source: localprofile.SourceHomeEnv}, credentials, command + " --socket '/selected/control '\"'\"'selected'\"'\"'.sock'"},
+		{"explicit-default-credentials", socket, localprofile.ResolvedPath{Path: credentials.Path, Source: localprofile.SourceExplicit}, command + " --credentials '" + credentials.Path + "'"},
+		{"environment-credentials", socket, localprofile.ResolvedPath{Path: credentials.Path, Source: localprofile.SourceResourceEnv}, command + " --credentials '" + credentials.Path + "'"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := statusCommandWithProfile(command, tc.socket, tc.credentials); got != tc.want {
+				t.Fatalf("guidance=%q want=%q", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestTopStatusWorkerGuidanceAndExpiryOverUnixSocket(t *testing.T) {
 	for _, tc := range []struct {

@@ -154,7 +154,7 @@ func ExecuteStatus(args []string, deps Dependencies) int {
 				command = "openagentx agent resume " + quoteLoginPath(agent.AgentID) + " --no-open"
 			}
 		}
-		fmt.Fprintf(deps.Out, "  %s  %s  %s\n    %s\n", agent.AgentID, workerStatusLabel(agent.WorkerStatus), next, statusCommandWithProfile(command, socket.Path, credentials))
+		fmt.Fprintf(deps.Out, "  %s  %s  %s\n    %s\n", agent.AgentID, workerStatusLabel(agent.WorkerStatus), next, statusCommandWithProfile(command, socket, credentials))
 	}
 	return 0
 }
@@ -176,9 +176,14 @@ func workerStatusLabel(status domain.WorkerStatus) string {
 	}
 }
 
-func statusCommandWithProfile(command, socket string, credentials localprofile.ResolvedPath) string {
-	if credentials.ExplicitCredentials() {
-		return commandWithProfile(command, socket, credentials.Path)
+func statusCommandWithProfile(command string, socket, credentials localprofile.ResolvedPath) string {
+	if socket.Source != localprofile.SourceUserHome {
+		command += " --socket " + quoteLoginPath(socket.Path)
 	}
-	return command + " --socket " + quoteLoginPath(socket)
+	if credentials.ExplicitCredentials() {
+		// Selecting credentials also selects bearer authentication. Preserve that
+		// choice even when the file path happens to match the default profile.
+		command += " --credentials " + quoteLoginPath(credentials.Path)
+	}
+	return command
 }
