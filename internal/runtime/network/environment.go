@@ -32,6 +32,7 @@ var agyEnvironmentKeys = map[string]struct{}{
 
 var codexEnvironmentKeys = map[string]struct{}{
 	"CODEX_HOME": {}, "OPENAI_API_KEY": {}, "OPENAI_BASE_URL": {},
+	"OPENAGENTX_ASK_TRANSPORT": {}, // Configured per Worker, selects the typed read-only local service.
 }
 
 var blockedKeys = map[string]struct{}{
