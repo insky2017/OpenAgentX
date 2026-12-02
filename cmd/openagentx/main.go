@@ -61,6 +61,8 @@ func execute(args []string) int {
 		return fleetcli.ExecuteAgent(args[1:], fleetcli.DefaultDependencies())
 	case "worker":
 		return workercli.ExecuteOpenAgentX(args, workercli.RunWorkerProcess)
+	case "dispatch", "task":
+		return fleetcli.ExecuteTask(args[0], args[1:], fleetcli.DefaultDependencies())
 	case "ask":
 		return fleetcli.ExecuteAsk(args[1:], fleetcli.DefaultDependencies())
 	case "status":
@@ -82,6 +84,7 @@ func execute(args []string) int {
 	case "help", "--help", "-h":
 		fmt.Fprintln(os.Stderr, "OpenAgentX - Agent Organization Control Plane")
 		fmt.Fprintln(os.Stderr, "Usage: openagentx init [--db <path>]")
+		fmt.Fprintln(os.Stderr, "       openagentx dispatch AGENT TEXT / task <show|wait|cancel> AGENT TASK  派发和跟踪持久任务")
 		fmt.Fprintln(os.Stderr, "       openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]  同步只读领域询问（文本、-、@文件）")
 		fmt.Fprintln(os.Stderr, "       openagentx status [--socket PATH] [--credentials PATH]  本机服务、登录与 Worker 诊断")
 		fmt.Fprintln(os.Stderr, "       openagentx agent --help  添加、打开、恢复或管理单个 Agent")
