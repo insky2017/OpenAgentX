@@ -625,12 +625,13 @@ systemctl --user status openagentx.service --no-pager
 
 退出码 0 表示读回成功，1 表示诊断未完成，2 表示参数错误。部分 Worker 离线时，只要状态已成功读回，退出码仍为 0。
 
-按故障选择日志或详细状态。
+用 `openagentx agent logs AGENT` 查看本机 Worker 最近 100 条日志，`-n` 指定条数，`-f` 持续跟踪，按 Ctrl-C 结束。
 
 ```bash
 systemctl --user status openagentx.service --no-pager
 journalctl --user -u openagentx.service -n 100 --no-pager
-journalctl --user -u openagentx-worker@quote-service.service -n 100 --no-pager
+openagentx agent logs quote-service
+openagentx agent logs quote-service -n 20 -f
 openagentx fleet status
 loginctl show-user "$(id -un)" -p Linger
 ```

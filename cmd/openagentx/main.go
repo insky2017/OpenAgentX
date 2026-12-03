@@ -46,7 +46,8 @@ func main() {
 
 func execute(args []string) int {
 	if len(args) == 0 {
-		return workercli.ExecuteOpenAgentX(args, workercli.RunWorkerProcess)
+		printUsage(os.Stderr)
+		return 0
 	}
 	switch args[0] {
 	case "tmux-spinner":
@@ -55,8 +56,13 @@ func execute(args []string) int {
 	case "init":
 		return admincli.ExecuteInit(args[1:], admincli.DefaultDependencies())
 	case "agent":
-		if len(args) > 1 && args[1] == "apply" {
-			return admincli.ExecuteAgent(args[1:], admincli.DefaultDependencies())
+		if len(args) > 1 {
+			switch args[1] {
+			case "apply":
+				return admincli.ExecuteAgent(args[1:], admincli.DefaultDependencies())
+			case "logs":
+				return runAgentLogs(args[2:])
+			}
 		}
 		return fleetcli.ExecuteAgent(args[1:], fleetcli.DefaultDependencies())
 	case "worker":
@@ -87,28 +93,80 @@ func execute(args []string) int {
 	case "schema":
 		return runSchema(args[1:])
 	case "help", "--help", "-h":
-		fmt.Fprintln(os.Stderr, "OpenAgentX - Agent Organization Control Plane")
-		fmt.Fprintln(os.Stderr, "Usage: openagentx init [--db <path>]")
-		fmt.Fprintln(os.Stderr, "       openagentx dispatch AGENT TEXT / task <show|wait|cancel> AGENT TASK  派发和跟踪持久任务")
-		fmt.Fprintln(os.Stderr, "       openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]  同步只读领域询问（文本、-、@文件）")
-		fmt.Fprintln(os.Stderr, "       openagentx status [--socket PATH] [--credentials PATH]  本机服务、登录与 Worker 诊断")
-		fmt.Fprintln(os.Stderr, "       openagentx agent --help  添加、打开、恢复或管理单个 Agent")
-		fmt.Fprintln(os.Stderr, "       openagentx agent apply [--db <path>] --file <identity.yaml>")
-		fmt.Fprintln(os.Stderr, "       openagentx serve [--db <path>] [--socket <path>] [--http-addr :18100] [--web-dir web/dist]")
-		fmt.Fprintln(os.Stderr, "       optional remote Worker HTTPS: --worker-https-addr :18101 --worker-mtls-ca <ca.pem> --worker-mtls-cert <server.pem> --worker-mtls-key <server.key> --worker-mtls-binding <principal=agent[,agent...]>")
-		fmt.Fprintln(os.Stderr, "       openagentx worker run --config <agent.yaml>")
-		fmt.Fprintln(os.Stderr, "       openagentx console [login|logout|attach]")
-		fmt.Fprintln(os.Stderr, "       openagentx overview [--socket PATH] [--credentials PATH] [--worker-dir PATH]")
-		fmt.Fprintln(os.Stderr, "       openagentx external <bind|status|send|reply|inbox|ack|revoke> [flags] (existing host, messages only)")
-		fmt.Fprintln(os.Stderr, "       openagentx collaborate <enable|ask|status|instructions|inbox|roles|disable> [flags] (managed consultation and continuation)")
-		fmt.Fprintln(os.Stderr, "       openagentx fleet <init|workspace|up|status|down|force-stop> [--file <fleet.yaml>] [--db <path>] [--socket <path>] [--worker-dir <dir>] [--credentials <path>]")
-		fmt.Fprintln(os.Stderr, "       openagentx schema verify [--db <path>]")
-		fmt.Fprintln(os.Stderr, "Local path precedence: explicit flag > resource environment > OPENAGENTX_HOME > ~/.openagentx")
+		printUsage(os.Stderr)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", args[0])
+		fmt.Fprintf(os.Stderr, "Unknown command: %q\n", args[0])
+		if suggested := suggestCommand(args[0]); suggested != "" {
+			fmt.Fprintf(os.Stderr, "你可能想用 openagentx %s。\n", suggested)
+		}
+		fmt.Fprintln(os.Stderr, "运行 openagentx --help 查看命令。")
 		return 1
 	}
+}
+
+func printUsage(w io.Writer) {
+	fmt.Fprintln(w, `OpenAgentX - Agent Organization Control Plane
+openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标准库），oaxops 用于独立旁路运维。
+
+日常使用
+  openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]  同步只读询问
+  openagentx dispatch AGENT TEXT                                      派发持久任务
+  openagentx agent open AGENT --native                                打开 Agent 原生终端
+  openagentx agent logs AGENT [-f] [-n 100]                           查看或跟踪 Worker 日志
+
+编排与状态
+  openagentx status                            检查本机服务、登录与 Worker
+  openagentx overview                          交互查看各 Agent 的任务与阻塞原因
+  openagentx task <show|wait> AGENT TASK       查询或等待任务
+  openagentx task cancel AGENT TASK --expected-version N
+  openagentx agent --help                      查看单个 Agent 的管理命令
+  openagentx fleet <init|workspace|up|status|down|force-stop>
+  openagentx collaborate --help                 咨询领域 Agent，管理协作消息
+  openagentx external --help                    管理外部宿主绑定与消息
+
+服务与底层
+  openagentx console [login|logout|attach]
+  openagentx init [--db PATH]
+  openagentx agent apply --file IDENTITY.yaml
+  openagentx serve [--db PATH] [--socket PATH] [--http-addr :18100] [--web-dir web/dist]
+  openagentx worker run --config AGENT.yaml
+  openagentx schema verify [--db PATH]
+
+本机路径优先级为显式参数、对应环境变量、OPENAGENTX_HOME、~/.openagentx。`)
+}
+
+// Suggest a public command only when a single common typo identifies it uniquely.
+func suggestCommand(input string) string {
+	if len(input) < 3 {
+		return ""
+	}
+	var suggested string
+	for _, name := range strings.Fields("agent ask collaborate console dispatch external fleet help init overview schema serve status task worker") {
+		if isCommandTypo(input, name) {
+			if suggested != "" {
+				return ""
+			}
+			suggested = name
+		}
+	}
+	return suggested
+}
+
+func isCommandTypo(input, name string) bool {
+	for len(input) > 0 && len(name) > 0 && input[0] == name[0] {
+		input, name = input[1:], name[1:]
+	}
+	switch len(input) - len(name) {
+	case -1:
+		return input == name[1:]
+	case 1:
+		return input[1:] == name
+	case 0:
+		return len(input) > 0 && input[1:] == name[1:] ||
+			len(input) >= 2 && input[0] == name[1] && input[1] == name[0] && input[2:] == name[2:]
+	}
+	return false
 }
 
 func runDaemon(args []string) int {

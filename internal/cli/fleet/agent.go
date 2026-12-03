@@ -263,6 +263,7 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 
 func agentUsage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
+	fmt.Fprintln(w, "       openagentx agent logs AGENT [-f] [-n 100]  查看本机 Worker 日志，加 -f 持续跟踪")
 	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
 	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
 	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
