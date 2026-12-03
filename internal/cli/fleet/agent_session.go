@@ -19,7 +19,7 @@ import (
 	"openagentx/internal/api"
 	"openagentx/internal/domain"
 	"openagentx/internal/localprofile"
-	"openagentx/internal/nativebridge"
+	"openagentx/internal/nativeterminal"
 )
 
 type sessionClient interface {
@@ -171,7 +171,7 @@ func agentNewSession(args []string, deps Dependencies) error {
 		key = fmt.Sprintf("session-%x", sha256.Sum256(raw))
 	}
 	if current.PendingTaskID == "" && current.Version == expectedVersion && current.ThreadID == expectedThread {
-		if err := nativebridge.CheckLocalHandoffView(filepath.Join(paths.workerDir, agent+".yaml"), agent, backend, paths.socket); err != nil {
+		if err := nativeterminal.CheckLocalHandoffView(filepath.Join(paths.workerDir, agent+".yaml"), agent, backend, paths.socket); err != nil {
 			return err
 		}
 	}

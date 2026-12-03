@@ -32,7 +32,7 @@ openagentx agent new-session openagentx \
 openagentx agent open openagentx --native
 ```
 
-使用 `--bridge-legacy` 的旧 view 在交接后会拒绝新输入并提示重开。每个 Agent 保留一个受管原生 view，终端重开沿用正式活动会话。
+每个 Agent 保留一个受管原生 view。原生终端持有的发布锁直到官方客户端退出才释放；交接期间拒绝打开终端，交接成功后重开沿用正式活动会话。
 
 ## 中断与失败
 

@@ -256,7 +256,7 @@ class HandoffRun(SettingsRun):
         launcher = self.script(label, [self.a.binary, "agent", "open", self.aid, "--native"])
         self.tmux("respawn-pane", "-t", pane, launcher)
         self.wait(self.lock_held, 60)
-        self.wait(lambda: "OpenAgentX · " + self.aid in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane), 60)
+        self.wait(lambda: "OpenAI Codex" in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane), 60)
         require(self.state()["thread_id"] == thread, "reopened native view has wrong runtime thread")
         self.capture(pane, label, False)
         # Inspect only the owned pane process tree, without unrelated argv/env.
@@ -475,6 +475,11 @@ class HandoffRun(SettingsRun):
         old_history = self.db_snapshot("old-history-settled")
         key = "switch-" + self.nonce
         tasks = self.task_set()
+        # A direct client owns the original thread until it exits. Never rotate
+        # behind an open official TUI and then inject into its stale view.
+        self.cli("open-view-reject", self.handoff_args(old, key), expected=None)
+        require(self.task_set() == tasks and self.session() == old, "open view consumed handoff key or changed state")
+        self.native_close()
         self.cli("handoff-apply", self.handoff_args(old, key))
         new_ids = self.task_set() - tasks
         require(len(new_ids) == 1, "handoff did not create exactly one Task")
@@ -493,16 +498,7 @@ class HandoffRun(SettingsRun):
         require(self.task_set() == tasks | {handoff_id} and self.session() == new, "idempotency replay changed pointer/task count")
         self.cli("stale-cas-reject", self.handoff_args(old, "stale-" + self.nonce), expected=None)
         require(self.task_set() == tasks | {handoff_id} and self.session() == new, "stale CAS changed pointer/task count")
-        pane = self.windows["native"] + ".0"
         task_ids = self.task_set()
-        self.tmux("send-keys", "-t", pane, "-l", "Do not use tools. Reply exactly STALE_VIEW_MUST_NOT_RUN.")
-        time.sleep(0.5)
-        self.tmux("send-keys", "-t", pane, "Enter")
-        time.sleep(8)
-        stale_screen = self.capture(pane, "stale-native-rejected", False)
-        require(self.task_set() == task_ids, "old native view submitted a new Task")
-        require(any(word in stale_screen for word in ["旧会话", "新会话", "会话已", "重新打开", "session changed", "stale"]), "old view did not show an actionable rejection")
-        self.native_close()
         self.native_open("new-native", new["thread_id"])
         require(self.task_set() == task_ids, "reopening view started model work")
         query_id = self.create_query("Do not use tools. From your received session handoff, reply with only the exact value of HANDOFF_NONCE. Do not infer it from this request.")
@@ -529,7 +525,7 @@ class HandoffRun(SettingsRun):
             "new_session": new, "model_runs": run_count, "nonce": self.nonce, "source_commit": self.a.commit,
             "final_harness_sha256": sha(__file__), "finished_at": now(),
             "binary_sha256": sha(self.a.binary), "preview_zero_write": True, "busy_rejected": True,
-            "stale_view_rejected": True, "restart_uses_new_thread": True, "history_preserved": True,
+            "open_view_blocks_handoff": True, "restart_uses_new_thread": True, "history_preserved": True,
             "not_tested": ["production deployment", "peer automatic continuation", "all cancellation/runtime failure combinations"]})
         self.checkpoint()
 

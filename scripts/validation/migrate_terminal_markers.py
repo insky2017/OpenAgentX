@@ -39,8 +39,8 @@ def plan(snapshot):
             raise RuntimeError(f'{agent}: live pane 0 missing')
         pane = panes[0]
         processes = [pane['process'], *pane.get('native_children', [])]
-        if not any(p.get('role') == 'native_bridge' and p.get('agent_id') == agent for p in processes):
-            raise RuntimeError(f'{agent}: actual native bridge identity not proven')
+        if not any(p.get('role') == 'native_launcher' and p.get('agent_id') == agent for p in processes):
+            raise RuntimeError(f'{agent}: actual native launcher identity not proven')
         tid = snapshot['threads'][agent]['thread_id']
         if not any(p.get('role') == 'codex_tui' and tid in p.get('thread_ids', []) for p in processes):
             raise RuntimeError(f'{agent}: actual native frontend thread not proven')

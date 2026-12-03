@@ -1,0 +1,4 @@
+ok  	openagentx/internal/nativeterminal	0.029s
+ok  	openagentx/internal/cli/worker	(cached)
+ok  	openagentx/internal/cli/fleet	21.350s
+ok  	openagentx/internal/runtime/codex	(cached)

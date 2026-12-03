@@ -1,0 +1,12 @@
+{
+  "passed": false,
+  "binary_sha256": "dd0b44ce247a94b5602ee3499b44955b71a72238557de4231e6023188ab000c4",
+  "harness_sha256": "2af72cf79366d262eab5bc7f5b6bed20b96f9b33b6d39a60f9e1dc868decfb18",
+  "boundary": "real Codex, native PTY, daemon and Worker; one isolated query Run; no installed service manager",
+  "error_type": "RuntimeError",
+  "error": "read HTTP 403",
+  "owned_exit_codes": [
+    1,
+    0
+  ]
+}

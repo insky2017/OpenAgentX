@@ -28,7 +28,7 @@ import (
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
 	"openagentx/internal/localprofile"
-	"openagentx/internal/nativebridge"
+	"openagentx/internal/nativeterminal"
 	workerconfig "openagentx/internal/worker"
 )
 
@@ -99,7 +99,7 @@ func DefaultDependencies() Dependencies {
 	return Dependencies{
 		Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
 		OpenNative: func(ctx context.Context, r NativeOpenRequest) error {
-			return nativebridge.Open(ctx, nativebridge.Options{LocalPeer: r.LocalPeer, LegacyBridge: r.LegacyBridge, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
+			return nativeterminal.Open(ctx, nativeterminal.Options{LocalPeer: r.LocalPeer, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
 		},
 		IsInteractive: func() bool { return term.IsTerminal(int(os.Stdin.Fd())) },
 		Tmux:          fleetmodel.ExecRunner{CurrentTarget: os.Getenv("TMUX_PANE")}, Now: time.Now, UserHomeDir: os.UserHomeDir,
@@ -986,9 +986,9 @@ func usage(writer io.Writer) {
 	fmt.Fprintln(writer, "       fleet workspace [--respawn-dead] [--console]")
 	fmt.Fprintln(writer, "       fleet up [--console] (wait for Codex readiness, then revive compatible dead panes; preserve live panes)")
 	fmt.Fprintln(writer, "       fleet force-stop --confirm-force-stop --confirm-active-run-uncertain")
-	fmt.Fprintln(writer, "Fleet uses the stored CLI session from openagentx console login; it never reads an Owner password")
+	fmt.Fprintln(writer, "Fleet uses the same-user local owner identity by default; explicit --credentials selects stored CLI login.")
 	fmt.Fprintln(writer, "Managed tmux workspace: exact session OAX with stable pane 0; existing agentx sessions are not migrated")
-	fmt.Fprintln(writer, "New Codex panes use the managed native terminal; --console selects status Console. Existing live panes are preserved.")
-	fmt.Fprintln(writer, "AGY has no managed native terminal bridge yet; its pane remains the OAX status Console.")
+	fmt.Fprintln(writer, "New Codex panes connect the official terminal directly to the Worker app-server; --console selects status Console. Existing live panes are preserved.")
+	fmt.Fprintln(writer, "AGY uses the OAX status Console; native terminal access is available for Codex.")
 	fmt.Fprintf(writer, "Defaults: $%s/$%s/$%s/$%s/$%s > $%s > ~/.openagentx\n", localprofile.EnvFleetManifest, localprofile.EnvDatabasePath, localprofile.EnvSocketPath, localprofile.EnvWorkerConfigDir, localprofile.EnvCredentialsPath, localprofile.EnvHome)
 }

@@ -1,0 +1,15 @@
+{
+  "passed": false,
+  "binary_sha256": "dd0b44ce247a94b5602ee3499b44955b71a72238557de4231e6023188ab000c4",
+  "harness_sha256": "040012b82ad1086cb0f23d14efff1db9d22ede3bea26399efc80d29375c0cac5",
+  "boundary": "real Codex, native PTY, daemon and Worker; one isolated query Run; no installed service manager",
+  "codex_version": "codex-cli 0.173.0",
+  "codex_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
+  "native_processes": [],
+  "error_type": "RuntimeError",
+  "error": "expected one official native client",
+  "owned_exit_codes": [
+    0,
+    0
+  ]
+}

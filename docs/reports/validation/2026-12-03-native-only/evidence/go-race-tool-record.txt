@@ -1,0 +1,8 @@
+Command: go test -race ./internal/nativeterminal ./internal/cli/worker ./internal/runtime/codex ./internal/persistence/sqlite ./internal/api/panel
+Execution session: 79639; exit_code: 0
+
+ok  	openagentx/internal/nativeterminal	1.105s
+ok  	openagentx/internal/cli/worker	2.514s
+ok  	openagentx/internal/runtime/codex	19.485s
+ok  	openagentx/internal/persistence/sqlite	56.807s
+ok  	openagentx/internal/api/panel	52.521s

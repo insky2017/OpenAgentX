@@ -91,9 +91,15 @@ check_forbidden_path() {
 runtime_paths=(go.mod cmd internal agents integrations)
 current_docs=(README.md docs/ARCHITECTURE.md docs/runtime)
 
+check_forbidden_path internal/nativebridge
 check_forbidden_path cmd/agentbus
 check_forbidden_path internal/connector/tmux.go
 check_forbidden_path integrations/agy/hooks.json.example
+
+print_matches \
+    native_request_proxy \
+    'bridge-legacy|LegacyBridge|nativebridge|NativeBridge|bridge\.sock|inputClientIDs|queueStartNotifications' \
+    "${runtime_paths[@]}" "${current_docs[@]}" docs/operations/codex-agent-entry.md docs/operations/agent-new-session.md
 
 print_matches \
     agentbus_runtime_naming \
@@ -141,7 +147,7 @@ if [[ "${mode}" == "--release" && ${release_failures} -ne 0 ]]; then
 fi
 
 if [[ "${mode}" == "--inventory" ]]; then
-    printf 'Inventory complete. Matches are expected until Task 18.\n'
+    printf 'Inventory complete. Any runtime match blocks release.\n'
 else
     printf 'Legacy control-path release check passed.\n'
 fi

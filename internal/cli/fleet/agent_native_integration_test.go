@@ -99,7 +99,7 @@ print -r -- "$?|$$|$PWD" > "$ZDOTDIR/result"
 }
 
 // Exercises the real tmux boundary and checks that native dispatch occurs only
-// after adoption succeeds. The bridge seam does not run a model or a Worker.
+// after adoption succeeds. The native opener seam does not run a model or a Worker.
 func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("tmux unavailable")
@@ -190,7 +190,7 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 			} else if after := run("show-options", "-w", "-t", target); after != beforeTarget {
 				t.Fatalf("rejected/skipped native adoption changed options: %s -> %s", beforeTarget, after)
 			}
-			t.Logf("isolated server=%s scenario=%s exact pane=%s bridge called=%v processes=%q result=%v", runner.SocketName, scenario, pane, called, before, err)
+			t.Logf("isolated server=%s scenario=%s exact pane=%s native opener called=%v processes=%q result=%v", runner.SocketName, scenario, pane, called, before, err)
 		})
 	}
 }

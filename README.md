@@ -16,12 +16,16 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 
 正式文档维护在本工程 `main` 分支的 [docs/design](docs/design/README.md)；外部阅读目录仅保留副本。
 
-当前架构以已安装 `886ba7f` / schema v5 和真实验收记录为基线：
+当前产品只以 `main` 的单一架构交付：CLI、daemon 与 Worker 使用当前 schema；Codex 前台直连官方 app-server，后台派单通过 Task/Run。历史安装版本和验收仅代表对应批次，不作为构建来源或当前部署声明。
+
+- [当前原生终端与验收入口](scripts/validation/README.md)：直连边界、发布门禁与可执行验证。
+
+以下设计图和旧批次报告保留其历史上下文：
 
 - [总体架构七视图（HTML）](docs/design/current-architecture.html) · [Markdown 与源码依据](docs/design/CURRENT_ARCHITECTURE.md)：总览、任务流、领域初始化、AGY 运行、事件观察、外部依赖及 Codex 原生终端。
 - [终端总览用法](docs/operations/overview.md) · [接入准备 `$oax-join`](docs/design/codex-session-join.html) · [本批安装与真实验收](docs/reports/validation/2026-10-05-terminal-overview-join/DELIVERY.md)：在 `OAX:overview` 选中 Agent、查看详情并进入已有终端。
 - [测试 Agent 清理](docs/operations/agent-removal.md) · [11 身份实际清理与验收](docs/reports/validation/2026-10-05-agent-cleanup/DELIVERY.md)：预览并删除选定身份、Worker 与所属 OAX 历史，原生会话及外部目录按归属单独核对。
-- [事件协作与终端方案（HTML）](docs/design/event-collaboration.html)：终端、Native Bridge、Worker、app-server 与消息任务的关系，以及两条事件连接。
+- [事件协作与终端方案（HTML）](docs/design/event-collaboration.html)：历史事件协作设计；当前前台直接连接官方 app-server。
 - [新的 Codex 会话怎样加入（HTML）](docs/design/codex-session-join.html)：已实现的 Skill 安装、自检和简化准备、三种会话入口与自动协作前置条件；命令见[接入指南](docs/operations/codex-agent-entry.md)。
 - [同一 Agent 交接到新 thread](docs/operations/agent-new-session.md)：正式预览、版本校验、交接初始化与旧历史保留；实际工件与验收见[本批交付](docs/reports/validation/2026-10-07-session-handoff/DELIVERY.md)。
 - [Rhythm / Pay 使用与恢复](docs/operations/rhythm-pay-managed-handoff.md) · [原会话切换及真实自动往返证据](docs/reports/validation/2026-10-03-rhythm-pay-managed/DELIVERY.md)。原身份已迁入；协作通过不等于收费业务完成。

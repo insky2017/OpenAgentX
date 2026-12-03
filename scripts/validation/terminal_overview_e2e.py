@@ -261,6 +261,16 @@ class TerminalRun(Setup):
         self.csrf = login["csrf_token"]
         self.wait(lambda: any(item["agent_id"] == self.aid for item in self.api("/api/observe/v1/overview").get("workers", [])))
         self.cli("05-resume", ["agent", "resume", self.aid, "--password-file", str(self.root / "password"), "--no-open", "--wait", "3m"])
+        task = self.api("/api/control/v1/tasks", {"target_agent_id": self.aid, "organization_id": "default",
+                        "dispatch_mode": "direct", "intent": "query",
+                        "content": "Do not use tools. Confirm your role and workspace using the exact required one-line marker."})["task_id"]
+        self.task_ids.append(task)
+        def initialized():
+            detail = self.api("/api/observe/v1/tasks/" + task)
+            return detail if detail["task"]["status"] in {"succeeded", "failed", "uncertain", "canceled"} else None
+        initial = self.wait(initialized, 360)
+        require(initial["task"]["status"] == "succeeded", "formal bootstrap query failed")
+        self.save("initialization.json", initial)
         self.checkpoint()
 
     def checkpoint(self):
@@ -307,7 +317,7 @@ class TerminalRun(Setup):
         self.save("12-native-run.json", self.api("/api/observe/v1/run-attempts/" + run["run_id"]))
         task_id = task.get("task_id", task.get("id"))
         self.task_ids = [task_id]
-        self.wait(lambda: "OpenAgentX · " + self.aid + " · 原生 Codex" in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane))
+        self.wait(lambda: "OpenAI Codex" in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane))
         self.capture(pane, "13-native-initial")
         after = self.snapshot("14-native-bound")
         self.assert_native(after, target, extra)
@@ -322,7 +332,7 @@ class TerminalRun(Setup):
         self.tmux("set-option", "-w", "-t", target, "pane-border-format", "fixture drift")
         self.tmux("respawn-pane", "-t", pane, launcher)
         self.wait(self.lock_held)
-        self.wait(lambda: "原生 Codex" in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane))
+        self.wait(lambda: "OpenAI Codex" in self.tmux("capture-pane", "-p", "-S", "-", "-t", pane))
         reopened = self.snapshot("16-native-reopened")
         self.assert_native(reopened, target, extra)
         require(reopened["engine"]["thread_id"] == thread, "reopen changed thread")

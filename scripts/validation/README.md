@@ -1,0 +1,42 @@
+# 当前验证入口与历史边界
+
+- 当前产品只从 `main` 构建同一套 CLI、daemon、Worker 和 schema v7；不以历史 v6 source map、回移植工件或旧 Bridge 作为发布路径。
+- Codex 前台为 `openagentx agent open <id> --native` → 官方 `codex resume --remote <Worker socket> <thread>`。本机 owner、权威 AgentSession、socket/PID、thread 和 `terminal.lock` 校验成功后才打开客户端。OAX 不代理其请求、不合成输入回执、不重排前台事件。
+- 首个正式 query 建立新 Agent 的 thread。打开、关闭或重开前台不创建 Task；后台 `dispatch`、Mailbox、Task/Run、队列关联和 `recover` 继续使用正式协议。
+- 交接新会话前须关闭官方前台；已打开 view 的发布锁会阻止交接。交接期间的新 view 同样被拒绝。旧 Task、uncertain 和冻结 ADR 保持原语义。
+
+## 当前可执行检查
+
+```sh
+bash scripts/check-legacy-control-paths.sh --release
+go test ./internal/nativeterminal ./internal/cli/fleet ./internal/cli/worker ./internal/runtime/codex
+go test -race ./internal/nativeterminal ./internal/runtime/codex ./internal/persistence/sqlite ./internal/api/panel
+go vet ./...
+go build -o bin/openagentx ./cmd/openagentx
+```
+
+| 入口 | 验证内容与边界 |
+| --- | --- |
+| `local_peer_native_acceptance.py` | 独立目录、正式 daemon/Worker、一个只读 query、两次官方 TUI 打开；核对权威会话、实际客户端 argv、内核 socket peer、二进制 SHA 和单 view 锁。只删除所复制的临时认证文件并停止自建进程，不接触正式服务。 |
+| `agent_session_handoff_e2e.py` | 隔离完整 handoff；预览零写入、忙时拒绝、直连 view 阻止交接、退出后成功、幂等/CAS、nonce、重启与历史保留。真实模型测试须另行选择执行，不以 Go 测试代替。 |
+| `terminal_overview_e2e.py` | 独立 tmux server 的总览和终端入口；通过正式 query 显式初始化，再打开官方 TUI。 |
+| `native_model_settings_e2e.py` | 上述 handoff 和终端验收的共享隔离夹具；保留旧文件名以免扩散无关改动。 |
+| `tmux_work_spinner_e2e.py` | 正式后台任务与独立 tmux 状态联动；不证明前台输入生成 OAX Task。 |
+| `codex_protocol_probe.py` | 官方协议探索，独立于产品验收；其结果不自动证明 OAX 权限或任务链路。 |
+
+真实运行示例（所有目录必须为新建的独立路径）：
+
+```sh
+python3 scripts/validation/local_peer_native_acceptance.py \
+  --binary "$PWD/bin/openagentx" --web "$PWD/web" \
+  --profile /path/to/new-private-profile --evidence /path/to/new-evidence \
+  --codex-auth /path/to/existing/private/auth.json
+```
+
+证据应记录源码、构建 SHA、Codex 版本、输入和实际归属；认证内容不输出、不入库。真实验收结果以当批报告为准，脚本更新不代表对应长流程已重验。
+
+## 历史脚本
+
+以下脚本保留源码供历史定位，不属于当前发布或执行入口：`managed_collaboration_e2e.py`、`managed_collaboration_recovery_e2e.py`、`native_pending_input_e2e.py`、`resume_timeout_e2e.py`、`resume_timeout_release_smoke.py`、`verify_resume_timeout_long.py`、`deploy_native_model_settings.py`、`deploy_resume_timeout.py`、`rollout_resume_timeout_batch.py`、`agent-removal-live.py`。它们依赖旧前台输入转 Task、旧 schema 或当批固定生产部署清单。
+
+历史复现应检出对应交付报告的源码 commit 并使用隔离环境；例如 `7afdd22` 保留移除前的脚本。`docs/reports/validation/` 内原始证据、SHA256SUMS 和冻结 ADR 不回写，也不作为当前 main 的发布门禁。

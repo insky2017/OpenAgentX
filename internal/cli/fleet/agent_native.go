@@ -19,7 +19,7 @@ import (
 
 // NativeOpenRequest identifies the local Worker and its interactive view.
 type NativeOpenRequest struct {
-	LocalPeer, LegacyBridge                    bool
+	LocalPeer                                  bool
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
@@ -103,5 +103,5 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 			}
 		}
 	}
-	return deps.OpenNative(ctx, NativeOpenRequest{LocalPeer: o.paths.localPeer, LegacyBridge: o.legacyBridge, AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
+	return deps.OpenNative(ctx, NativeOpenRequest{LocalPeer: o.paths.localPeer, AgentID: o.id, WorkerConfig: filepath.Join(o.paths.workerDir, o.id+".yaml"), Socket: o.paths.socket, Credentials: o.paths.credentials, In: deps.In, Out: deps.Out, Err: deps.Err})
 }

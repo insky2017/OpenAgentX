@@ -1,0 +1,48 @@
+{
+  "passed": false,
+  "binary_sha256": "dd0b44ce247a94b5602ee3499b44955b71a72238557de4231e6023188ab000c4",
+  "harness_sha256": "d55c8a67be9a2bbc1308b7015a2bb79adbab00a429ad3f32f552c69f1c208f35",
+  "boundary": "real Codex, native PTY, daemon and Worker; one isolated query Run; no installed service manager",
+  "initialization_reused": true,
+  "codex_version": "codex-cli 0.173.0",
+  "codex_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
+  "native_processes": [
+    {
+      "peer_pid": 3839261,
+      "peer_uid": 1000,
+      "server_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
+      "official": [
+        {
+          "pid": 3843967,
+          "argv": [
+            "codex",
+            "resume",
+            "--remote",
+            "unix:///run/user/1000/oax-codex/dcac8bf85ca9a01e88b7e1c9f67a0b90.sock",
+            "--no-alt-screen",
+            "01a23bcc-069b-70b1-8cf2-ea26a28d14a5"
+          ],
+          "exe_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+        }
+      ],
+      "session": {
+        "agent_id": "codex-local-e2e",
+        "backend_id": "codex",
+        "thread_id": "01a23bcc-069b-70b1-8cf2-ea26a28d14a5",
+        "context_task_id": "task-fc55d0de-4938-4478-ab19-259bbfe4eb10",
+        "version": 0,
+        "updated_at": "2026-12-03T12:05:56.593169246Z"
+      },
+      "single_view_locked": true
+    }
+  ],
+  "native_0_exit": 0,
+  "native_0_root_pid": 3843951,
+  "native_0_shutdown": "/quit",
+  "error_type": "AttributeError",
+  "error": "'list' object has no attribute 'binary'",
+  "owned_exit_codes": [
+    0,
+    0
+  ]
+}

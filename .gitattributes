@@ -3,3 +3,4 @@ docs/reports/validation/2026-10-03-external-session/evidence/host-probe01/protoc
 docs/reports/validation/2026-10-03-external-session/evidence/host-probe01/protocol01/proxy-help.txt -whitespace
 docs/reports/validation/2026-10-03-external-session/evidence/release01/build-info.txt -whitespace
 docs/reports/validation/2026-10-03-managed-collaboration/evidence/checks01/console-retest02.log -whitespace
+docs/reports/validation/2026-12-03-native-only/evidence/attempt-*/*.pty.txt -whitespace

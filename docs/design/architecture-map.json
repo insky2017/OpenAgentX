@@ -159,11 +159,13 @@
     "codexbridge": {
       "label": "原生终端写入桥接",
       "path": "internal/nativebridge/bridge.go",
+      "url": "https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/bridge.go#L339",
       "line": 339
     },
     "codexevents": {
       "label": "原生通知过滤与响应排序",
       "path": "internal/nativebridge/event_order.go",
+      "url": "https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/event_order.go#L27",
       "line": 27
     },
     "codexjoin": {

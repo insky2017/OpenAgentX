@@ -76,7 +76,7 @@ openagentx agent open research --native
 
 首次 resume 会按现有管理入口注册身份，可能需要本地 owner 密码；可用 `--password-file` 指向私密文件。成功登记后保留输入指纹，后续 resume 不重复注册。只有 Worker、网络和 readiness 全部通过后，才持久启用该 Agent 的 Fleet 条目，供后续批量启动；失败保留禁用状态。当前 CLI 不应在仍执行自己的 turn 时调用 resume 来接管自己。
 
-`--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`，旧版桥接入口为 `--bridge-legacy`。
+`--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`。前台输入由官方 Codex 处理；后台派单继续使用 OAX Task/Run。
 
 新 Codex Agent 的代理优先保留既有私密 `<worker-dir>/<id>.env`；也可显式导入 `--environment-file`。无既有文件或显式来源时，从用户 `~/.config/mihomo/config.yaml` 的 `mixed-port` 读取本机代理端口并持久保存；不猜测固定端口。`NO_PROXY/no_proxy` 包含回环地址，保存 `CODEX_HOME` 和已提供的最小 OpenAI provider 环境，不修改全局 Codex 配置。
 

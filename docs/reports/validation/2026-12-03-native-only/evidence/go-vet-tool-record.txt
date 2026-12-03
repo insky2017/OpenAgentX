@@ -1,0 +1,4 @@
+Command: go vet ./...
+Execution session: 20907; exit_code: 0
+stdout: empty
+stderr: empty

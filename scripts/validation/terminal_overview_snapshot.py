@@ -39,7 +39,7 @@ def process(pid):
         args = (base / 'cmdline').read_bytes().split(b'\0')
         if b'agent' in args and b'open' in args and b'--native' in args:
             index = args.index(b'open') + 1
-            result.update(role='native_bridge', agent_id=args[index].decode())
+            result.update(role='native_launcher', agent_id=args[index].decode())
         elif b'resume' in args and b'--remote' in args:
             thread_ids = [a.decode() for a in args if re.fullmatch(rb'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', a)]
             result.update(role='codex_tui', thread_ids=thread_ids)

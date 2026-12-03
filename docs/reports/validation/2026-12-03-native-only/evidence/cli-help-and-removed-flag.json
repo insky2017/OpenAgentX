@@ -1,0 +1,31 @@
+[
+  {
+    "argv": [
+      "agent",
+      "--help"
+    ],
+    "exit_code": 0,
+    "stdout": "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]\n       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]\n       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]\n       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)\n       openagentx agent recover AGENT [--confirm] [--json] (默认只读预览上次不确定执行与当前宿主)\n       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)\n       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "fleet",
+      "--help"
+    ],
+    "exit_code": 0,
+    "stdout": "Usage: openagentx fleet <init|workspace|up|status|down|force-stop> [--file <fleet.yaml>] [--db <path>] [--socket <path>] [--worker-dir <dir>] [--credentials <path>]\n       fleet init [--agent <agent-id> ...] [--worker-config <agent-id=/absolute/source.yaml> ...] [--respawn-dead]\n       fleet workspace [--respawn-dead] [--console]\n       fleet up [--console] (wait for Codex readiness, then revive compatible dead panes; preserve live panes)\n       fleet force-stop --confirm-force-stop --confirm-active-run-uncertain\nFleet uses the same-user local owner identity by default; explicit --credentials selects stored CLI login.\nManaged tmux workspace: exact session OAX with stable pane 0; existing agentx sessions are not migrated\nNew Codex panes connect the official terminal directly to the Worker app-server; --console selects status Console. Existing live panes are preserved.\nAGY uses the OAX status Console; native terminal access is available for Codex.\nDefaults: $OPENAGENTX_FLEET_MANIFEST/$OPENAGENTX_DATABASE_PATH/$OPENAGENTX_SOCKET_PATH/$OPENAGENTX_WORKER_CONFIG_DIR/$OPENAGENTX_CREDENTIALS_PATH > $OPENAGENTX_HOME > ~/.openagentx\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "agent",
+      "open",
+      "fixture",
+      "--bridge-legacy"
+    ],
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "flag provided but not defined: -bridge-legacy\nUsage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]\n       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]\n       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]\n       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)\n       openagentx agent recover AGENT [--confirm] [--json] (默认只读预览上次不确定执行与当前宿主)\n       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)\n       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials\n  -configure-only\n    \tRegister/configure without starting Worker\n  -console\n    \tOpen terminal Console\n  -credentials value\n    \tCredential store\n  -db value\n    \tDatabase path\n  -endpoint string\n    \tManaged Codex app-server endpoint\n  -environment-file string\n    \tExisting private Worker environment file to import\n  -file value\n    \tFleet manifest\n  -handoff-file string\n    \tExisting Markdown handoff to snapshot privately\n  -id string\n    \tStable Agent ID (default derived from name) (default \"fixture\")\n  -identity string\n    \tExisting identity YAML to import\n  -json\n    \tFull diagnostic JSON instead of concise navigation\n  -model string\n    \tRuntime model\n  -name string\n    \tDisplay name\n  -native\n    \t直连 Worker 的 Codex 原生终端\n  -no-open\n    \tPrint status without opening UI\n  -organization-id string\n    \tOrganization ID (default \"default\")\n  -owner-username string\n    \tOwner username (default \"owner\")\n  -password-file string\n    \tPrivate password file; content is never printed\n  -prepare\n    \tPrepare locally only; do not start or dispatch (join default)\n  -role string\n    \tRole Markdown file\n  -role-text string\n    \tRole text to save as Markdown\n  -runtime string\n    \tRuntime: agy or codex (default \"agy\")\n  -runtime-binary string\n    \tRuntime executable (agy-graft or codex by runtime)\n  -socket value\n    \tDaemon socket\n  -thread-id string\n    \tExplicit existing Codex thread ID; never inferred\n  -timeout duration\n    \tPer-run timeout for add/join (Codex default 0 = no execution deadline; AGY default 30m) (default 30m0s)\n  -wait duration\n    \tStartup/network readiness deadline (default 3m0s)\n  -watch\n    \tRefresh read-only status every five seconds\n  -web-url string\n    \tWeb origin (otherwise discover from user service)\n  -worker-config string\n    \tExisting Worker YAML to import\n  -worker-dir value\n    \tWorker config directory\n  -workspace string\n    \tWorking directory\nflag provided but not defined: -bridge-legacy\n"
+  }
+]

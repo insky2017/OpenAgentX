@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Owned native settings acceptance; no production services or default tmux server."""
+"""Shared isolated official native-terminal fixture; no production services."""
 import argparse,json,os,secrets,sys,time,signal,shlex
 from pathlib import Path
 sys.dont_write_bytecode=True
-sys.path.insert(0,str(Path(__file__).resolve().parent) if (Path(__file__).resolve().parent/'terminal_overview_e2e.py').exists() else '/home/sky/work/touzi/OneAxe/OpenAgentX-native-model-worktree/scripts/validation')
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from terminal_overview_e2e import TerminalRun,AttachedClient,require,sha,now
 
 class SettingsRun(TerminalRun):
@@ -27,8 +27,9 @@ class SettingsRun(TerminalRun):
    if tasks and tasks[0]['status'] in {'succeeded','failed','uncertain','canceled'}: return self.api('/api/observe/v1/tasks/'+tasks[0].get('id',tasks[0].get('task_id')))
   initial=self.wait(initial_done,360);self.save('initialization.json',initial)
   require(initial['task']['status']=='succeeded','initialization failed')
-  self.task_ids.append(initial['task'].get('id',initial['task'].get('task_id')))
-  self.wait(lambda:'OpenAgentX · '+self.aid in self.capture(self.windows['native']+'.0','native-ready'),60)
+  initial_id=initial['task'].get('id',initial['task'].get('task_id'))
+  if initial_id not in self.task_ids:self.task_ids.append(initial_id)
+  self.wait(lambda:'OpenAI Codex' in self.capture(self.windows['native']+'.0','native-ready'),60)
   self.checkpoint();self.snapshot('ready')
   self.client.close();self.client=None
   print(json.dumps({'status':'READY','root':str(self.root),'agent':self.aid,'tmux_server':self.server}),flush=True)

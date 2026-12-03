@@ -1,0 +1,66 @@
+{
+  "task": {
+    "completion_basis": "query_result_delivered",
+    "task_id": "task-fc55d0de-4938-4478-ab19-259bbfe4eb10",
+    "version": 3,
+    "agent_id": "codex-local-e2e",
+    "status": "succeeded",
+    "intent": "query",
+    "content": "Do not call tools. Reply exactly OAX_LOCAL_PEER_NATIVE.",
+    "result": "OAX_LOCAL_PEER_NATIVE",
+    "outcome_state": "available",
+    "created_at": "2026-12-03T12:05:55.257683743Z",
+    "updated_at": "2026-12-03T12:06:01.147498124Z"
+  },
+  "work_delivery": {
+    "mailbox_item_id": "mailbox-180efc1b-bbf4-40f3-8385-e4358a2a3b5c",
+    "kind": "task",
+    "lane": "work",
+    "state": "accepted",
+    "attempts": 1,
+    "worker_instance_id": "worker-cdb01abc-026b-4118-a444-8316c164d75d",
+    "lease_until": "2026-12-03T12:06:24.281852847Z",
+    "created_at": "2026-12-03T12:05:55.257683743Z",
+    "accepted_at": "2026-12-03T12:05:55.262750639Z"
+  },
+  "latest_run": {
+    "instructions_sha256": "0a77ab9df742ff9cb7c37239e8a6109d5b5fd3fbc9ca56a3ea3ff0b2147d1ca7",
+    "instructions_path": "/home/sky/.local/state/openagentx/validation/2026-12-03-native-only/profile-03/profile/workers/identities/codex-local-e2e.role.md",
+    "run_id": "run-7586423b-924e-4792-91dc-49ed52ab1ee4",
+    "task_id": "task-fc55d0de-4938-4478-ab19-259bbfe4eb10",
+    "agent_id": "codex-local-e2e",
+    "version": 2,
+    "status": "succeeded",
+    "worker_instance_id": "worker-cdb01abc-026b-4118-a444-8316c164d75d",
+    "worker_generation": 1,
+    "execution_spec_version": 1,
+    "adapter_id": "codex-app-server",
+    "backend_id": "codex",
+    "model": "gpt-6-astra",
+    "reasoning_mode": "backend_default",
+    "network_mode": "inherit",
+    "network_policy_version": 1,
+    "network_binding_revision": 1,
+    "turn_result": {
+      "final_reply": true,
+      "runtime_status": "succeeded",
+      "body": "OAX_LOCAL_PEER_NATIVE",
+      "side_effects_source": "not_recorded",
+      "business_verification_source": "not_recorded"
+    },
+    "turn_result_state": "available",
+    "started_at": "2026-12-03T12:05:55.262750639Z",
+    "finished_at": "2026-12-03T12:06:01.147498124Z",
+    "created_at": "2026-12-03T12:05:55.262750639Z",
+    "updated_at": "2026-12-03T12:06:01.147498124Z"
+  },
+  "latest_message": {
+    "message_id": "message-5e63e001-062d-4c0c-be19-463e84ac2cc7",
+    "version": 1,
+    "sequence": 1,
+    "kind": "instruction",
+    "content": "Do not call tools. Reply exactly OAX_LOCAL_PEER_NATIVE.",
+    "created_at": "2026-12-03T12:05:55.257683743Z"
+  },
+  "snapshot_sequence": 25
+}

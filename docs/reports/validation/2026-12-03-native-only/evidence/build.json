@@ -1,0 +1,9 @@
+{
+  "base_commit": "7afdd22e2d37373075ac55d2006c1dac244b30f5",
+  "branch": "codex/native-only-20261203",
+  "binary": "/home/sky/.local/state/openagentx/validation/2026-12-03-native-only/openagentx",
+  "sha256": "76a53d5d0b4d3f63afe1445361cc5cc8257f244b532f7bcf1290f8ae0aa4ecad",
+  "command": "go build -o /home/sky/.local/state/openagentx/validation/2026-12-03-native-only/openagentx ./cmd/openagentx",
+  "go_version": "go version go1.22.4 linux/amd64",
+  "recorded_at": "2026-12-03T12:13:29.748398+00:00"
+}

@@ -1,0 +1,17 @@
+{
+  "profile-01": {
+    "auth_copy_removed": true,
+    "daemon_stopped": true,
+    "worker_stopped": true
+  },
+  "profile-02": {
+    "auth_copy_removed": true,
+    "daemon_stopped": true,
+    "worker_stopped": true
+  },
+  "profile-03": {
+    "auth_copy_removed": true,
+    "daemon_stopped": true,
+    "worker_stopped": true
+  }
+}

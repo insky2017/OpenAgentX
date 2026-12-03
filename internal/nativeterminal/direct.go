@@ -1,4 +1,4 @@
-package nativebridge
+package nativeterminal
 
 import (
 	"context"

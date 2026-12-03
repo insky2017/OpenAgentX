@@ -2,6 +2,8 @@
 
 本目录是 OpenAgentX `main` 分支的正式架构文档入口；工程外的阅读文件仅为副本。
 
+当前 main 已移除 Native Bridge，前台仅官方直连；后台仍走结构化 Task/Run。当前命令、发布门禁与验证入口见[原生终端验收](../../scripts/validation/README.md)。下方 2026 年 10 月图册与安装叙述属于对应批次快照，不描述当前前台协议或实时部署。
+
 | 文档 | 用途 |
 |---|---|
 | [OpenAgentX 长会话恢复](2026-10-07-large-session-recovery.md) | 32 MiB 响应上限故障、单域恢复、原 thread/pane 与真实只读验收 |

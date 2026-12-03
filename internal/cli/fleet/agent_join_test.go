@@ -150,12 +150,12 @@ func TestCodexEnvironmentUsesPersistentProxyAndPreservesExisting(t *testing.T) {
 	}
 }
 
-func TestNativeOpenRequiresBridgeAndPreservesManagedReferences(t *testing.T) {
+func TestNativeOpenRequiresNativeOpenerAndPreservesManagedReferences(t *testing.T) {
 	t.Setenv("TMUX", "")
 	t.Setenv("TMUX_PANE", "")
 	f := newFleetFixture(t)
 	deps := withDefaults(Dependencies{IsInteractive: func() bool { return true }})
-	deps.OpenNative = nil // Test the absent bridge fail-closed seam.
+	deps.OpenNative = nil // Test the absent native opener fail-closed seam.
 	o := agentOptions{id: "research", paths: fleetPaths{workerDir: f.workerDir, socket: f.socket, credentials: f.credentials}}
 	if err := openAgentNative(context.Background(), o, deps); err == nil {
 		t.Fatal("bare native launch accepted")
@@ -172,7 +172,7 @@ func TestNativeOpenRequiresBridgeAndPreservesManagedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !called {
-		t.Fatal("bridge not called")
+		t.Fatal("native opener not called")
 	}
 }
 

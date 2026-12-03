@@ -33,6 +33,7 @@ TEMPLATE = r'''<!doctype html>
 <header>
  <div class="masthead"><div class="brand"><span class="mark">OAX</span> OPENAGENTX / SYSTEM ATLAS</div><span class="edition">实现快照 · @@DATE@@ · 离线可用</span></div>
  <h1>架构与关键流程</h1>
+ <p><strong>历史实现快照：</strong>本图保留 2026 年 10 月批次。当前 main 的 Codex 前台只连接官方 app-server，旧 Bridge 已移除；<a href="@@CURRENT@@">当前入口与验证边界</a>。</p>
  <p>先看全局，再进入关键链路。每个节点都附有职责、实现边界与源码／验收依据。范围是 OpenAgentX 任务后台；交易业务作为受管工作，不在此展开。</p>
  <div class="meta"><span>核对源码 <code>@@SOURCE@@</code></span><span>安装工件来源 <code>@@INSTALLED@@</code></span><span>本机 Linux · schema v5 · 原 Rhythm/Pay 已托管</span><a href="@@MARKDOWN@@">阅读 Markdown ↗</a></div>
 </header>
@@ -86,6 +87,9 @@ window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));setVie
 def validate(data):
     ids = {v['id'] for v in data['views']}
     for ref in data['refs'].values():
+        if ref.get('url'):
+            assert ref['url'].startswith('https://github.com/insky2017/OpenAgentX/blob/'), ref
+            continue
         p = ROOT / ref['path']
         assert p.is_file(), p
         assert 1 <= ref['line'] <= len(p.read_text().splitlines()), ref
@@ -105,9 +109,10 @@ def validate(data):
 def markdown(data, destination, html_name, absolute=False):
     def link(k):
         r = data['refs'][k]
-        path = str(ROOT / r['path']) if absolute else os.path.relpath(ROOT / r['path'], destination)
+        path = r.get('url') or (str(ROOT / r['path']) if absolute else os.path.relpath(ROOT / r['path'], destination))
         return f"[{r['label']}]({path})"
-    lines = [f"# {data['title']}\n", f"交互图：[打开 HTML 图册]({html_name})；关联阅读：[事件协作与终端方案]({'OpenAgentX-事件协作与终端方案.html' if absolute else 'event-collaboration.html'})。快照日期：{data['date']}。",
+    current = str(ROOT / 'scripts/validation/README.md') if absolute else '../../scripts/validation/README.md'
+    lines = [f"# {data['title']}\n", f"**历史实现快照：** 本图保留 2026 年 10 月批次。当前 main 的 Codex 前台只连接官方 app-server，旧 Bridge 已移除；[当前入口与验证边界]({current})。\n", f"交互图：[打开 HTML 图册]({html_name})；关联阅读：[事件协作与终端方案]({'OpenAgentX-事件协作与终端方案.html' if absolute else 'event-collaboration.html'})。快照日期：{data['date']}。",
         "本图描述 OpenAgentX 任务后台。交易、行情等属于受管领域及业务工作区；不声称券商、交易所或真实交易执行已经接通。\n",
         "## 要点\n",
         "- 控制面是一个 daemon；每个领域有独立 Worker service。API、领域服务不是分别部署的微服务。",
@@ -154,11 +159,12 @@ def render(data, destination, html_name, md_name, absolute=False):
     view_data = json.loads(json.dumps(data))
     for r in view_data['refs'].values():
         target = ROOT / r['path']
-        r['href'] = target.as_uri() if absolute else os.path.relpath(target, destination)
+        r['href'] = r.get('url') or (target.as_uri() if absolute else os.path.relpath(target, destination))
     embedded = json.dumps(view_data, ensure_ascii=False).replace('<', '\\u003c')
     substitutions = {'DATE': data['date'], 'SOURCE': data['source_commit'],
                      'INSTALLED': data['installed_commit'][:7], 'SHA': data['binary_sha256'],
                      'MARKDOWN': md_name,
+                     'CURRENT': (ROOT / 'scripts/validation/README.md').as_uri() if absolute else '../../scripts/validation/README.md',
                      'EVENT_HTML': 'OpenAgentX-事件协作与终端方案.html' if absolute else 'event-collaboration.html'}
     output = TEMPLATE
     for k,value in substitutions.items():

@@ -2,9 +2,7 @@ package workercli
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"sync"
 	"time"
@@ -65,7 +63,6 @@ func observeNativeViews(ctx context.Context, cfg *worker.ProcessConfig, backends
 
 func persistThreadSettings(ctx context.Context, socket, agentID, backendID string, adapter *codex.Adapter, updates <-chan codex.ThreadObservation) {
 	var client *console.Client
-	var versioned *bool
 	for {
 		select {
 		case <-ctx.Done():
@@ -91,23 +88,10 @@ func persistThreadSettings(ctx context.Context, socket, agentID, backendID strin
 						effort = event.Effort
 					}
 					if (current.Model != event.Model || current.Effort != effort) && adapter.ThreadID() == event.ThreadID {
-						if versioned == nil {
-							_, e := client.ReadAgentSession(bounded, agentID, backendID)
-							var apiErr *console.APIError
-							hasSession := e == nil
-							if e != nil && !(errors.As(e, &apiErr) && apiErr.StatusCode == http.StatusNotFound) {
-								err = e
-							} else {
-								versioned = &hasSession
-							}
-						}
-						if err == nil {
-							update := domain.AgentModelSettingsUpdate{BackendID: backendID, Model: event.Model, Effort: effort, ExpectedVersion: current.Version}
-							if *versioned {
-								update.ExpectedThreadID = event.ThreadID
-							}
-							_, err = client.SetAgentModelSettings(bounded, agentID, update)
-						}
+						_, err = client.SetAgentModelSettings(bounded, agentID, domain.AgentModelSettingsUpdate{
+							BackendID: backendID, Model: event.Model, Effort: effort,
+							ExpectedVersion: current.Version, ExpectedThreadID: event.ThreadID,
+						})
 					}
 				}
 			}
@@ -115,7 +99,6 @@ func persistThreadSettings(ctx context.Context, socket, agentID, backendID strin
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "同步 %s 的原生模型设置失败：%v\n", agentID, err)
 				client = nil
-				versioned = nil
 			}
 		}
 	}

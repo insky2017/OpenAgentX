@@ -12,8 +12,8 @@ import (
 )
 
 // GuardNativePublication shares the terminal.lock inode with the existing
-// single-view flock. OFD byte locks independently distinguish direct clients
-// from legacy Bridge views, which already validate the session in each write.
+// single-view flock. The inherited OFD read lock prevents session publication
+// until the official foreground client has closed its view.
 func GuardNativePublication(f *os.File, directView bool) error {
 	kind := int16(unix.F_WRLCK)
 	if directView {

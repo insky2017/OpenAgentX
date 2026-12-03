@@ -43,8 +43,8 @@ OpenAgentX 的目标不是通用的多租户企业异步工单平台，而是服
 | 代际 | 做法 | 通信层（机器 ◀──▶ 机器） | 显示与交互层（人 ◀──▶ 终端） | 真实问题与结论 |
 | --- | --- | --- | --- | --- |
 | **第一代（已废弃 AgentBus v0）** | `TmuxConnector` 键盘注入 | 往 `tmux` pane 发 `send-keys` / `paste-buffer`，靠 `capture-pane` 抓屏判断结束 | 原生 CLI 跑在 pane 里 | **通信彻底不可靠（严禁回退）**：人机抢输入框、换行/弹窗误触、抓屏无法判断完成边界、关窗即断。已由 [发布门禁脚本](../../scripts/check-legacy-control-paths.sh) 明令禁止 |
-| **第二代（当前实现）** | `Native Bridge` 协议中间人劫持 | 控制面 UDS API + Worker + `codex app-server` JSON-RPC | `codex resume --remote` 连自写的 [bridge.go](../../internal/nativebridge/bridge.go)，拦截 `turn/start` 转 Task，再订阅广播做 [事件重排](../../internal/nativebridge/event_order.go) | **通信可靠了，但界面被中间人拖垮**：自写 Bridge 欺骗官方 TUI 协议，引发 32MB 历史断连（[恢复记录](../design/2026-10-07-large-session-recovery.md)）、重建 `app-server` 后旧 endpoint 报废、回执上限、spinner 时序与 `uncertain` 锁死等一连串 Bug |
-| **第三代（目标方案）** | **显示原生直连 + 通信结构化协议（前后台解耦）** | **100% 走结构化协议**：daemon UDS/HTTPS API ──▶ Worker ──▶ `codex app-server` JSON-RPC / `codex exec`（零 `tmux` 注入！） | **100% 官方原生直连**：`tmux` 里的 Codex TUI 直接连官方 `app-server`（或原生会话），**砍掉自写的 `Native Bridge` 协议劫持层** | **兼顾两者优点**：机器通信有结构化事件、幂等与持久回执（关掉 `tmux` 照常运行）；人手敲字走官方原生链路，不再被中间人改包搞崩 |
+| **第二代（历史实现，已移除）** | `Native Bridge` 协议中间人劫持 | 控制面 UDS API + Worker + `codex app-server` JSON-RPC | `codex resume --remote` 连自写的 [bridge.go](https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/bridge.go)，拦截 `turn/start` 转 Task，再订阅广播做 [事件重排](https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/event_order.go) | **通信可靠了，但界面被中间人拖垮**：自写 Bridge 欺骗官方 TUI 协议，引发 32MB 历史断连（[恢复记录](../design/2026-10-07-large-session-recovery.md)）、重建 `app-server` 后旧 endpoint 报废、回执上限、spinner 时序与 `uncertain` 锁死等一连串 Bug |
+| **第三代（当前 main）** | **显示原生直连 + 通信结构化协议（前后台解耦）** | **100% 走结构化协议**：daemon UDS/HTTPS API ──▶ Worker ──▶ `codex app-server` JSON-RPC / `codex exec`（零 `tmux` 注入！） | **100% 官方原生直连**：`tmux` 里的 Codex TUI 直接连官方 `app-server`（或原生会话），**砍掉自写的 `Native Bridge` 协议劫持层** | **兼顾两者优点**：机器通信有结构化事件、幂等与持久回执（关掉 `tmux` 照常运行）；人手敲字走官方原生链路，不再被中间人改包搞崩 |
 
 ### 第三代“显示原生 + 通信结构化”具体怎么跑通？
 
@@ -110,6 +110,6 @@ flowchart LR
 
 ### 第四步：Codex 前台去 `Native Bridge` 中间人化（保留后台结构化控制）
 - **落地动作**：
-  1. 将“TUI 直连官方 `codex app-server` + Worker 旁路观察与后台 RPC 派单”跑通并验证长会话、取消和重连稳定性（参考 [adapter.go](../../internal/runtime/codex/adapter.go) 现有 `app-server` 托管能力，剥离 [bridge.go](../../internal/nativebridge/bridge.go) 的请求拦截与伪造回执逻辑）。
+  1. 将“TUI 直连官方 `codex app-server` + Worker 旁路观察与后台 RPC 派单”跑通并验证长会话、取消和重连稳定性（参考 [adapter.go](../../internal/runtime/codex/adapter.go) 现有 `app-server` 托管能力，剥离 [bridge.go](https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/bridge.go) 的请求拦截与伪造回执逻辑）。
   2. 补齐异常未决状态（`uncertain`）的显式受控恢复命令，避免单次异常永久锁死领域 Worker。
   3. 全程严守底线：**只简化中间人桥接，绝不恢复任何 `tmux send-keys / paste-buffer / capture-pane` 控制路径**。
