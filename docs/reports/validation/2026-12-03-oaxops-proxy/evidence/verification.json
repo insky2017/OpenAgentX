@@ -1,0 +1,14 @@
+{
+  "status": "verified",
+  "key": "oaxops-proxy-273b8b6af6b1",
+  "thread_id": "01a115e8-e528-75f3-9e30-612d617cfb84",
+  "real_maintenance_side_effect": true,
+  "real_codex_final_nonce": true,
+  "old_uncertain_preserved": true,
+  "manager_environment_unchanged": true,
+  "installed_sha256": "949e64804471ea1b042d4e4bea67e49925eaf2a84aa68df04763fc9fd43fe8a2",
+  "source_sha256": "949e64804471ea1b042d4e4bea67e49925eaf2a84aa68df04763fc9fd43fe8a2",
+  "receipt_sha256": "b9a69c3a2a39f950b2a4f59ef7ecc2f3b8fbb596d4123879d20dc756624d6f50",
+  "proof_sha256": "6a7c0875166e2bc9c63e84a2077cc8c8332d73c89fbeb71707a837455054183d",
+  "codex_version": "0.173.0"
+}

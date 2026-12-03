@@ -7,7 +7,8 @@
 当前宿主已安装到 `~/.local/bin/oaxops`。从仓库根更新：
 
 ```sh
-install -Dm755 scripts/operations/oaxops "$HOME/.local/bin/oaxops"
+install -Dm755 scripts/operations/oaxops "$HOME/.local/bin/.oaxops.new"
+mv -f "$HOME/.local/bin/.oaxops.new" "$HOME/.local/bin/oaxops"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -21,6 +22,10 @@ oaxops send --maintenance --key <稳定事件ID> --prompt <已授权维护交接
 ```
 
 `status` 查看 thread、最近结果及忙锁；`open` 进入原会话。`send` 成功仅表示临时 systemd 单元已提交，完成情况要查回执。普通事件默认只读；`--maintenance` 只承接正文的具体授权。当前宿主使用 `danger-full-access`，只读提示词不是 OS 隔离。
+
+`open` 和事件执行优先保留已有大小写 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`，显式空值也不会被默认代理覆盖。环境没有这些变量时，只读取 `~/.config/mihomo/config.yaml` 的顶层 `mixed-port`，为 Codex 子进程设置 HTTP 回环代理；端口无效或重复时拒绝猜测。`NO_PROXY/no_proxy` 保留原值，缺少的大小写变量沿用已有值，两者均未设置时使用回环地址。
+
+`send` 通过权限为 `0600` 的临时 systemd `EnvironmentFile` 传递调用方已有代理和绕行设置，启动后删除。代理认证不放进命令参数或日志，不修改 systemd manager 全局环境，不加载 shell 配置。事件回执只记录 `proxy_source`，不记录代理值。
 
 ## 结果与排障
 

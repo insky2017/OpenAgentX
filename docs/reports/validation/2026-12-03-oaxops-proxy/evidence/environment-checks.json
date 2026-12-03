@@ -1,0 +1,10 @@
+{
+  "fallback_from_local_config": true,
+  "explicit_empty_disables_fallback": true,
+  "no_proxy_values_preserved": true,
+  "systemd_private_environment_roundtrip": true,
+  "environment_file_mode": "0600",
+  "environment_directory_mode": "0700",
+  "synthetic_proxy_not_on_argv": true,
+  "initial_fixture_failure": "systemd-run lacked --pipe so successful child output was journal-only; corrected output transport"
+}

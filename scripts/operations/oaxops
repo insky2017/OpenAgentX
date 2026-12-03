@@ -10,9 +10,59 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 WORKSPACE = Path('/home/sky/docs')
 CODEX = '/home/sky/.local/bin/codex'
+PROXY_NAMES = ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
+               'http_proxy', 'https_proxy', 'all_proxy')
+BYPASS_NAMES = ('NO_PROXY', 'no_proxy')
+
+
+def codex_environment():
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(('OAX_', 'OPENAGENTX_')) and k not in
+           ('CODEX_THREAD_ID', 'CODEX_INTERNAL_ORIGINATOR_OVERRIDE')}
+    source = 'environment' if any(k in env for k in PROXY_NAMES) else 'none'
+    if source == 'none':
+        # Read only the public port field. Never source a shell or copy proxy credentials.
+        config = Path.home() / '.config' / 'mihomo' / 'config.yaml'
+        if config.is_file():
+            ports = []
+            for line in config.read_text().splitlines():
+                if re.match(r'^mixed-port\s*:', line):
+                    match = re.fullmatch(r'''mixed-port\s*:\s*["']?([0-9]+)["']?\s*(?:#.*)?''', line)
+                    if not match or not 1 <= int(match[1]) <= 65535:
+                        raise SystemExit('Invalid local proxy mixed-port; refusing to guess a proxy.')
+                    ports.append(int(match[1]))
+            if len(ports) > 1:
+                raise SystemExit('Duplicate local proxy mixed-port; refusing to guess a proxy.')
+            if ports:
+                for key in PROXY_NAMES:
+                    env[key] = 'http://127.0.0.1:' + str(ports[0])
+                source = 'mihomo-mixed-port'
+    bypass = next((env[k] for k in BYPASS_NAMES if k in env), '127.0.0.1,localhost,::1')
+    for key in BYPASS_NAMES:
+        env.setdefault(key, bypass)
+    return env, source
+
+
+def proxy_environment_file(root):
+    # systemd-run does not inherit the caller's proxy environment. Use a private
+    # EnvironmentFile so credentials never become command arguments or journal text.
+    values = {k: os.environ[k] for k in PROXY_NAMES + BYPASS_NAMES if k in os.environ}
+    if not values:
+        return None
+    if any('\0' in v or '\n' in v or '\r' in v for v in values.values()):
+        raise SystemExit('Proxy environment must contain single-line values.')
+    directory = root / 'dispatch'
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='proxy-', suffix='.env', dir=directory)
+    with os.fdopen(fd, 'w') as output:
+        for key, value in values.items():
+            value = value.replace('\\', '\\\\').replace('"', '\\"')
+            output.write(key + '="' + value + '"\n')
+    return Path(name)
 
 
 def state_root():
@@ -70,14 +120,26 @@ def main():
 
     if args.action == 'send':
         event_args(parser, args)
-        return subprocess.call(['systemd-run', '--user', '--collect',
+        os.umask(0o077)
+        proxy_file = proxy_environment_file(root)
+        cmd = ['systemd-run', '--user', '--collect',
             '--unit=oaxops-event-' + args.key,
             '--setenv=XDG_STATE_HOME=' + str(root.parent),
             '--property=Type=exec', '--property=UMask=0077',
-            '--property=WorkingDirectory=' + str(WORKSPACE),
+            '--property=WorkingDirectory=' + str(WORKSPACE)]
+        if proxy_file:
+            cmd += ['--property=EnvironmentFile=' + str(proxy_file)]
+        cmd += ([
             '/usr/bin/python3', str(Path(__file__).resolve()), 'event',
             '--key', args.key, '--prompt', str(args.prompt.resolve())] +
             (['--maintenance'] if args.maintenance else []))
+        try:
+            return subprocess.call(cmd)
+        finally:
+            # Type=exec has consumed EnvironmentFile once systemd-run returns success.
+            # On rejection it is also unused. No secret copy needs to persist.
+            if proxy_file:
+                proxy_file.unlink(missing_ok=True)
 
     os.umask(0o077)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -92,9 +154,10 @@ def main():
         if args.action == 'open':
             if not state.get('thread_id'):
                 raise SystemExit('No verified host operator thread exists.')
+            env, _ = codex_environment()
             return subprocess.call(base + ['resume', '-m', 'gpt-6-astra', '-s', 'danger-full-access',
                 '-C', str(WORKSPACE), '--no-alt-screen', state['thread_id']],
-                cwd=WORKSPACE, pass_fds=(lock.fileno(),))
+                cwd=WORKSPACE, env=env, pass_fds=(lock.fileno(),))
 
         event_args(parser, args)
         # Keep this scope text stable: migrated event receipts hash the full prompt.
@@ -123,12 +186,14 @@ def main():
             raise SystemExit('Host operator already initialized; use event to resume its exact thread.')
         if args.action == 'event' and not state.get('thread_id'):
             raise SystemExit('No verified host operator thread exists.')
+        env, proxy_source = codex_environment()
         event.mkdir(parents=True, mode=0o700)
         (event / 'prompt.md').write_text(prompt)
         started = {'at': now(), 'event': args.key, 'prompt_sha256': prompt_hash,
                    'workspace': str(WORKSPACE), 'model': 'gpt-6-astra', 'effort': 'high',
                    'sandbox': 'danger-full-access', 'task_scope': 'authorized-maintenance' if args.maintenance else 'read-only', 'thread_before': state.get('thread_id'),
                    'operator_pid': os.getpid()}
+        started['proxy_source'] = proxy_source
         save(event / 'started.json', started)
         cmd = base + ['-c', 'sandbox_mode="danger-full-access"', 'exec']
         if args.action == 'event':
@@ -137,8 +202,6 @@ def main():
         else:
             cmd += ['--json', '--skip-git-repo-check', '-m', 'gpt-6-astra',
                     '-C', str(WORKSPACE), '-o', str(event / 'final.md'), '-']
-        env = {k: v for k, v in os.environ.items()
-               if not k.startswith(('OAX_', 'OPENAGENTX_')) and k not in ('CODEX_THREAD_ID', 'CODEX_INTERNAL_ORIGINATOR_OVERRIDE')}
         turn_completed = False
         with (event / 'events.jsonl').open('w') as output, (event / 'stderr.log').open('w') as err:
             proc = subprocess.Popen(cmd, cwd=WORKSPACE, env=env, stdin=subprocess.PIPE,
