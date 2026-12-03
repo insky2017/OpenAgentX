@@ -115,8 +115,8 @@ func (s *WorkStatus) installFormats(ctx context.Context, window string) {
 		if err != nil {
 			continue
 		}
-		original := strings.TrimSuffix(out, "\n")
-		if strings.HasSuffix(original, suffix) {
+		base, installed := strings.CutSuffix(strings.TrimSuffix(out, "\n"), suffix)
+		if installed && strings.TrimSpace(base) != "" {
 			continue
 		}
 		// Remember the last suffix, so binary relocation replaces only our own
@@ -124,10 +124,21 @@ func (s *WorkStatus) installFormats(ctx context.Context, window string) {
 		marker := "@oax_" + option + "_suffix"
 		old, _ := s.runner.Run(ctx, "show-options", "-w", "-v", "-t", window, marker)
 		old = strings.TrimSuffix(old, "\n")
-		if old != "" {
-			original = strings.TrimSuffix(original, old)
+		base = strings.TrimSuffix(base, old)
+		if strings.TrimSpace(base) == "" {
+			// A suffix-only override hides the window whenever it is idle.
+			// Restore this option's own theme, including the selected-window style.
+			inherited, err := s.runner.Run(ctx, "show-options", "-g", "-w", "-v", option)
+			if err != nil {
+				continue
+			}
+			base = strings.TrimSuffix(strings.TrimSuffix(inherited, "\n"), suffix)
+			base = strings.TrimSuffix(base, old)
+			if strings.TrimSpace(base) == "" {
+				base = "#I:#W"
+			}
 		}
-		if _, err := s.runner.Run(ctx, "set-option", "-w", "-t", window, option, original+suffix); err == nil {
+		if _, err := s.runner.Run(ctx, "set-option", "-w", "-t", window, option, base+suffix); err == nil {
 			_, _ = s.runner.Run(ctx, "set-option", "-w", "-t", window, marker, suffix)
 		}
 	}

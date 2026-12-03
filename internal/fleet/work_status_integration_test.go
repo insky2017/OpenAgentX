@@ -48,6 +48,23 @@ func TestWorkStatusIsolatedTmuxPreservesFormatsAndWindowIsolation(t *testing.T) 
 			}
 		}
 	}
+	// Previously decorated windows may have lost the entire theme except our suffix.
+	option := "window-status-current-format"
+	suffix := command("show-options", "-w", "-v", "-t", b, "@oax_"+option+"_suffix")
+	command("set-option", "-w", "-t", b, option, suffix)
+	sb.project(false)
+	if got := command("show-options", "-w", "-v", "-t", b, option); got != current+suffix {
+		t.Fatalf("repaired active window format = %q, want theme followed by spinner", got)
+	}
+	if got := command("display-message", "-p", "-t", b, "#{E:window-status-current-format}"); !strings.Contains(got, "CURRENT:b") {
+		t.Fatalf("idle window lost its rendered label: %q", got)
+	}
+	command("set-option", "-gw", option, "")
+	command("set-option", "-w", "-t", b, option, "")
+	sb.project(false)
+	if got := command("show-options", "-w", "-v", "-t", b, option); got != "#I:#W"+suffix {
+		t.Fatalf("missing fallback when both templates are empty: %q", got)
+	}
 	sa.project(true)
 	sa.project(true)
 	if got := command("show-options", "-w", "-v", "-t", a, WorkStateOption); got != "running" {

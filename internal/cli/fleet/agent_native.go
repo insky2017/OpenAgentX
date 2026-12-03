@@ -5,11 +5,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
+	"golang.org/x/term"
+	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
-	"path/filepath"
+	"openagentx/internal/worker"
 )
 
 // NativeOpenRequest identifies the local Worker and its interactive view.
@@ -18,6 +23,51 @@ type NativeOpenRequest struct {
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
+}
+
+// A Fleet-created native terminal runs the CLI as the pane's root process.
+// A CLI invoked at a shell prompt already has a shell to return to.
+func returnNativePaneToShell(o agentOptions, deps Dependencies, tty *term.State) {
+	pane := os.Getenv("TMUX_PANE")
+	if !strings.HasPrefix(pane, "%") || domain.ValidateIdentifier("agent_id", o.id) != nil {
+		return
+	}
+	if _, err := strconv.ParseUint(pane[1:], 10, 64); err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	const format = "#{session_name}\t#{window_name}\t#{@openagentx_managed}\t#{@openagentx_agent_id}\t#{pane_index}\t#{pane_pid}\t#{default-shell}"
+	output, err := deps.Tmux.Run(ctx, "display-message", "-p", "-t", pane, format)
+	prefix := fmt.Sprintf("%s\t%s\t1\t%s\t0\t%d\t", fleetmodel.SessionName, o.id, o.id, os.Getpid())
+	shell, matched := strings.CutPrefix(strings.TrimSuffix(output, "\n"), prefix)
+	if err != nil || !matched || !filepath.IsAbs(shell) {
+		return
+	}
+
+	// The native client changes to the configured workspace in its child
+	// process. Start the shell there too, retaining the pane cwd as fallback.
+	cfg, err := worker.LoadProcessConfig(filepath.Join(o.paths.workerDir, o.id+".yaml"))
+	if err == nil && cfg.AgentID == o.id {
+		for _, backend := range cfg.RuntimeBackendConfig {
+			if backend.AdapterID == "codex-app-server" {
+				if dir, ok := backend.Options["working_dir"].(string); ok && dir != "" {
+					if err := os.Chdir(dir); err != nil {
+						fmt.Fprintf(deps.Err, "无法进入 Agent 工作目录：%v\n", err)
+					}
+				}
+				break
+			}
+		}
+	}
+	if tty != nil {
+		_ = term.Restore(int(os.Stdin.Fd()), tty)
+	}
+	// Match tmux's default login shell. Exec preserves the pane's PTY, PID
+	// and foreground process group after all native locks have been released.
+	if err := syscall.Exec(shell, []string{"-" + filepath.Base(shell)}, os.Environ()); err != nil {
+		fmt.Fprintf(deps.Err, "无法启动 tmux 默认 shell：%v\n", err)
+	}
 }
 
 func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) error {

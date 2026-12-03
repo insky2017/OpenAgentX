@@ -77,6 +77,10 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		fmt.Fprintln(deps.Err, err)
 		return 2
 	}
+	if o.native && os.Getenv("TMUX") != "" && deps.IsInteractive() {
+		tty, _ := term.GetState(int(os.Stdin.Fd()))
+		defer returnNativePaneToShell(o, deps, tty)
+	}
 	ctx := deps.Context
 	if ctx == nil {
 		ctx = context.Background()

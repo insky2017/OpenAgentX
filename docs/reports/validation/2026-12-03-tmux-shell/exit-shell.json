@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-03T12:08:28.695165+00:00",
+  "synthetic_thread": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+  "candidate_sha": "a5ed66a6fddd082bf72d6848cf044e193b5ed9f562f71c26898fe253c8738226",
+  "codex": "codex-cli 0.173.0",
+  "tmux": "tmux 3.4",
+  "stage": "passed",
+  "pane": "%0",
+  "pane_root": 3847982,
+  "official_client_pid": 3848216,
+  "worker_pid": 3847418,
+  "rendered": true,
+  "shell": "zsh",
+  "root_preserved": true,
+  "interactive_input": true,
+  "cwd_matches": true,
+  "lock_released": true,
+  "worker_still_online": true,
+  "model_turns_sent": 0
+}

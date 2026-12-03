@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-03T12:06:50.785021+00:00",
+  "synthetic_thread": "01a237a3-a0fb-7000-9a23-78eb64d83d92",
+  "candidate_sha": "a5ed66a6fddd082bf72d6848cf044e193b5ed9f562f71c26898fe253c8738226",
+  "codex": "codex-cli 0.173.0",
+  "tmux": "tmux 3.4",
+  "stage": "quit-and-shell",
+  "pane": "%0",
+  "pane_root": 3832105,
+  "official_client_pid": 3832393,
+  "worker_pid": 3831504,
+  "rendered": true
+}

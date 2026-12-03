@@ -1,0 +1,17 @@
+{
+  "time": "2026-12-03T19:48:43.696779+08:00",
+  "windows": {
+    "identity-service": {
+      "window": "@30",
+      "prior_base_missing": true,
+      "restored": true,
+      "selected_format_render": "1:identity-service"
+    },
+    "rhythm": {
+      "window": "@28",
+      "prior_base_missing": true,
+      "restored": true,
+      "selected_format_render": "5:rhythm"
+    }
+  }
+}

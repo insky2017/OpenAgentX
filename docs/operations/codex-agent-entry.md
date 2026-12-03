@@ -86,6 +86,8 @@ openagentx agent open research --native
 
 在官方 Codex 终端使用 `/model`。后台 Worker 订阅当前 thread 的 `thread/settings/updated`，将收到的模型和推理强度保存到该 Agent 的执行偏好。工作台的 Run 记录可核对某次派单实际采用的设置。
 
+在 Fleet 创建的受管 pane 里输入 `/quit` 后，可在该 Agent 的工作目录继续使用 tmux 默认的交互 shell。手动从 shell 启动的 Codex 退出后回到原 shell。再次执行 `openagentx agent open <id> --native` 可打开原会话。
+
 ## 故障后恢复接单
 
 `openagentx agent recover <id>` 显示上次不确定的 Task、Run、thread，以及旧进程或 writer 是否仍在。核实旧执行已经停止后，使用 `openagentx agent recover <id> --confirm`。确认会留下回执，旧任务保留原状态。后台重建后，用 `openagentx agent open <id> --native` 回到原 thread。
