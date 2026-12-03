@@ -1,0 +1,13 @@
+=== RUN   TestInheritBindingRealCodexRejectsLocalModeChange
+    inherit_binding_integration_test.go:22: set OAX_INHERIT_REAL_CODEX=1 for real app-server health without model turns
+--- SKIP: TestInheritBindingRealCodexRejectsLocalModeChange (0.00s)
+PASS
+ok  	openagentx/internal/worker	0.007s
+=== RUN   TestInheritRevalidationFencingCASAuditAndRollback
+--- PASS: TestInheritRevalidationFencingCASAuditAndRollback (0.16s)
+=== RUN   TestNetworkModeWorkflowPreservesAppliedSnapshotAcrossPendingSwitch
+--- PASS: TestNetworkModeWorkflowPreservesAppliedSnapshotAcrossPendingSwitch (0.13s)
+=== RUN   TestListWorkerBackendsRequiresCurrentGenerationAckAndPersistsExplicitPolicy
+--- PASS: TestListWorkerBackendsRequiresCurrentGenerationAckAndPersistsExplicitPolicy (0.09s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	0.388s

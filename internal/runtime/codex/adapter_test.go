@@ -16,6 +16,7 @@ import (
 	"github.com/gorilla/websocket"
 	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
+	runtimenetwork "openagentx/internal/runtime/network"
 )
 
 type fakeServer struct {
@@ -128,6 +129,108 @@ func fixtureRequest() openruntime.TurnRequest {
 }
 func successfulSink() openruntime.EventSink {
 	return openruntime.EventSinkFunc(func(context.Context, openruntime.RuntimeEvent) error { return nil })
+}
+
+// This is a real transport/protocol integration with a deterministic provider
+// fixture, not a live model test. The independent daemon acceptance executes
+// the actual G1 -> G2 query against the released candidate.
+func TestRestartedInheritExecutionIgnoresOnlyLocalEvidence(t *testing.T) {
+	ctx := context.Background()
+	f := newFake(t)
+	identity, err := runtimenetwork.InspectRuntimeIdentity(ctx, AdapterID, "1", "/bin/true", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	frozen := domain.NetworkPolicy{Mode: domain.NetworkInherit, PolicyVersion: 3, BindingRevision: 4, ManifestDigest: strings.Repeat("a", 64), RuntimeIdentity: identity}
+	first := f.adapter(t, func(cfg *Config) { cfg.Network, cfg.RuntimeIdentity = frozen, identity })
+	materializer, err := runtimenetwork.NewMaterializer(filepath.Join(t.TempDir(), "network"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH"), "OPENAI_BASE_URL=" + f.server.URL}
+	proof, err := materializer.InheritEvidence(ctx, env, frozen, first.Health)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed := frozen
+	installed.InheritEvidence = proof
+	if err = first.ApplyNetworkPolicy(installed); err != nil {
+		t.Fatal(err)
+	}
+	if err = first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second := f.adapter(t, func(cfg *Config) { cfg.Network, cfg.RuntimeIdentity = frozen, identity })
+	rechecked, err := materializer.InheritEvidence(ctx, env, frozen, second.Health)
+	if err != nil || rechecked != proof {
+		t.Fatal("same-host recheck did not preserve signed evidence")
+	}
+	if err = second.ApplyNetworkPolicy(installed); err != nil {
+		t.Fatal(err)
+	}
+	request := fixtureRequest()
+	request.Execution.Spec.Network = frozen // daemon's immutable execution projection
+	handle, err := second.StartTurn(ctx, request, successfulSink())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	result, err := handle.Wait(wait)
+	if err != nil || result.Status != openruntime.TurnResultSucceeded || !result.FinalReply || result.Result != "Complete authoritative reply" {
+		t.Fatalf("signed restart did not execute frozen request: status=%s err=%v", result.Status, err)
+	}
+	if request.Execution.Spec.Network.InheritEvidence != "" || second.config.Network.InheritEvidence != proof {
+		t.Fatal("execution comparison mutated frozen or installed evidence")
+	}
+	// An explicit matching proof keeps the previous exact-match behavior.
+	request.Task.ID, request.RunAttempt.ID = "task-explicit-proof", "run-explicit-proof"
+	request.Execution.Spec.Network.InheritEvidence = proof
+	handle, err = second.StartTurn(ctx, request, successfulSink())
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = handle.Wait(wait)
+	if err != nil || result.Status != openruntime.TurnResultSucceeded || !result.FinalReply {
+		t.Fatal("matching explicit evidence was rejected")
+	}
+}
+
+func TestStartTurnNetworkMismatchStillRejectsBeforeProvider(t *testing.T) {
+	identity, err := runtimenetwork.InspectRuntimeIdentity(context.Background(), AdapterID, "1", "/bin/true", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := domain.NetworkPolicy{Mode: domain.NetworkInherit, PolicyVersion: 3, BindingRevision: 4, ManifestDigest: strings.Repeat("a", 64), RuntimeIdentity: identity}
+	changes := map[string]func(*domain.NetworkPolicy){
+		"explicit_different_proof": func(p *domain.NetworkPolicy) { p.InheritEvidence = strings.Repeat("b", 64) },
+		"mode":                     func(p *domain.NetworkPolicy) { p.Mode = domain.NetworkDirect },
+		"policy_version":           func(p *domain.NetworkPolicy) { p.PolicyVersion++ },
+		"binding_revision":         func(p *domain.NetworkPolicy) { p.BindingRevision++ },
+		"manifest":                 func(p *domain.NetworkPolicy) { p.ManifestDigest = strings.Repeat("b", 64) },
+		"direct_destinations":      func(p *domain.NetworkPolicy) { p.DirectDestinations = []string{"127.0.0.1"} },
+		"materialization":          func(p *domain.NetworkPolicy) { p.MaterializationDigest = strings.Repeat("b", 64) },
+	}
+	for name, change := range changes {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			installed := base
+			installed.InheritEvidence = strings.Repeat("c", 64)
+			a := f.adapter(t, func(cfg *Config) { cfg.Network, cfg.RuntimeIdentity = installed, identity })
+			request := fixtureRequest()
+			request.Execution.Spec.Network = base
+			change(&request.Execution.Spec.Network)
+			handle, err := a.StartTurn(context.Background(), request, successfulSink())
+			if err == nil || handle != nil {
+				t.Fatalf("network mismatch not rejected: handle=%v err=%v", handle != nil, err)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if len(f.methods) != 0 {
+				t.Fatal("network mismatch reached provider before rejection")
+			}
+		})
+	}
 }
 
 func TestEarlyBindingBeforeTurnAndAuthoritativeReply(t *testing.T) {

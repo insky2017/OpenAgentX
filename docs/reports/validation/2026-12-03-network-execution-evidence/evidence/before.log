@@ -1,0 +1,22 @@
+=== RUN   TestRestartedInheritExecutionIgnoresOnlyLocalEvidence
+    adapter_test.go:175: Codex execution network policy differs from installed host policy
+--- FAIL: TestRestartedInheritExecutionIgnoresOnlyLocalEvidence (0.16s)
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/policy_version
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/binding_revision
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/manifest
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/direct_destinations
+    adapter_test.go:213: network mismatch not rejected: handle=false err=INVALID_INPUT: direct_destinations require direct or named_profile mode
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/materialization
+    adapter_test.go:213: network mismatch not rejected: handle=false err=INVALID_INPUT: network profile fields require named_profile mode
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/mode
+--- FAIL: TestStartTurnNetworkMismatchStillRejectsBeforeProvider (0.05s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/policy_version (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/binding_revision (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/manifest (0.01s)
+    --- FAIL: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/direct_destinations (0.01s)
+    --- FAIL: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/materialization (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/mode (0.01s)
+FAIL
+FAIL	openagentx/internal/runtime/codex	0.217s
+FAIL

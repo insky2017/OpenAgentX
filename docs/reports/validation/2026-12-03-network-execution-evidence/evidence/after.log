@@ -1,0 +1,20 @@
+=== RUN   TestRestartedInheritExecutionIgnoresOnlyLocalEvidence
+--- PASS: TestRestartedInheritExecutionIgnoresOnlyLocalEvidence (0.25s)
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/materialization
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/explicit_different_proof
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/mode
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/policy_version
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/binding_revision
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/manifest
+=== RUN   TestStartTurnNetworkMismatchStillRejectsBeforeProvider/direct_destinations
+--- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider (0.05s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/materialization (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/explicit_different_proof (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/mode (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/policy_version (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/binding_revision (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/manifest (0.01s)
+    --- PASS: TestStartTurnNetworkMismatchStillRejectsBeforeProvider/direct_destinations (0.01s)
+PASS
+ok  	openagentx/internal/runtime/codex	0.307s

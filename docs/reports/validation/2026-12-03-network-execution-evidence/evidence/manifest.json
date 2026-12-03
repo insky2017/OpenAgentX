@@ -1,0 +1,22 @@
+[
+  {
+    "path": "after.log",
+    "sha256": "78abeccc1f079cd70afbbc30c64f00e3f428121b87853a8350b49bee44dcc8b5"
+  },
+  {
+    "path": "authoritative-boundaries.log",
+    "sha256": "f3c9f5625cff7a129314be852325928d47e890537a554822712f3ed3e28868d4"
+  },
+  {
+    "path": "before.log",
+    "sha256": "719db3353b2641e9ef761d84c1a77f727854fa81391d52b59dd3678b5b445895"
+  },
+  {
+    "path": "codex-package.log",
+    "sha256": "238b8644279f57d392168159b1e626dc12352148337f0847a02e9fba83318682"
+  },
+  {
+    "path": "provenance.json",
+    "sha256": "3c12be001548c65cb626bb5c33e6c8ecac10c62860bccacf1fffe180f5e58bc2"
+  }
+]

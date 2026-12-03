@@ -515,6 +515,16 @@ func sameNetworkEnvironment(left, right domain.NetworkPolicy, binary string) boo
 	r, re := runtimenetwork.Environment(base, right, AdapterID, binary)
 	return le == nil && re == nil && reflect.DeepEqual(l, r)
 }
+
+func sameExecutionNetworkPolicy(frozen, installed domain.NetworkPolicy) bool {
+	// Restart evidence authenticates the local Worker/host binding. The daemon
+	// deliberately omits it from the frozen execution projection. Compare every
+	// execution/authorization field while retaining the installed local proof.
+	if frozen.Mode == domain.NetworkInherit && installed.Mode == domain.NetworkInherit && frozen.InheritEvidence == "" {
+		installed.InheritEvidence = ""
+	}
+	return reflect.DeepEqual(frozen, installed)
+}
 func (a *Adapter) writeStateLocked() error {
 	if !a.unresolved {
 		a.state.JoinedThreadID = a.joinedID
@@ -670,7 +680,7 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	a.starting = true
 	defer func() { a.starting = false }()
 	policy := request.Execution.Spec.Network
-	if !policy.IsZero() && !reflect.DeepEqual(policy, a.config.Network) {
+	if !policy.IsZero() && !sameExecutionNetworkPolicy(policy, a.config.Network) {
 		return fail(errors.New("Codex execution network policy differs from installed host policy"))
 	}
 	if err = a.ensureLocked(turnCtx); err != nil {

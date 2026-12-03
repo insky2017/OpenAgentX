@@ -1,0 +1,16 @@
+{
+  "base_commit": "4bbaf8bc4a8c6c3e5367439eee2a67511cfc0d5c",
+  "binary": "/tmp/openagentx-inherit-execution",
+  "binary_sha256": "d9b10b9f2d064d61ee24be947e6766c122c4862d36a603ff5e98c85987f35810",
+  "build_exit": 0,
+  "codex_package_exit": 0,
+  "targeted_protocol_exit": 0,
+  "authoritative_boundary_tests_exit": 0,
+  "frozen_adrs_unchanged": true,
+  "production_state_changed": false,
+  "real_model_requests_by_this_branch": 0,
+  "sources": {
+    "internal/runtime/codex/adapter.go": "111f9723924103e409782faa185169348573f0b6c5355529fd811f560ddf1c04",
+    "internal/runtime/codex/adapter_test.go": "6a1570bcea7a9c0e2d29881cb521a8688444cb250f133cb0266bce0974f7eabc"
+  }
+}
