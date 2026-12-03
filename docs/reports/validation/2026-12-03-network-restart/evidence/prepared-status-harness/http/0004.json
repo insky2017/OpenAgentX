@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-03T12:12:58.973355+00:00",
+  "method": "POST",
+  "path": "/api/control/v1/network-bindings/mode/tests",
+  "request": {
+    "meta": {
+      "expected_version": 0,
+      "idempotency_key": "512a5ea59c1273ac8d499f63"
+    },
+    "agent_id": "inherit-restart-3803affa",
+    "backend_id": "codex",
+    "mode": "inherit",
+    "worker_instance_id": "worker-cc5ce2a3-0248-43e0-aabf-6f79281bb6dd",
+    "generation": 1
+  },
+  "status": 200,
+  "response": {
+    "receipt": {
+      "agent_id": "inherit-restart-3803affa",
+      "backend_id": "codex",
+      "binding_revision": 0,
+      "manifest_digest": "a304bb9661df4c5bd65c5263261bc17e50631f8116d202a2f870aa5b94eb9dc4",
+      "mode": "inherit",
+      "policy_version": 1,
+      "state": "pending",
+      "test_id": "network-mode-test-46650bdd-5941-41d4-9973-f8c924404801"
+    }
+  }
+}

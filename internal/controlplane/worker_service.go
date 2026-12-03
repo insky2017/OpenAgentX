@@ -217,7 +217,7 @@ func (s *WorkerService) Register(ctx context.Context, principalID string, reques
 		}
 	}
 	for i := range bindings {
-		if registeredBackendSupportsNetwork(request.Backends, bindings[i].BackendID) &&
+		if registeredBackendSupportsNetwork(request.Backends, bindings[i].BackendID, bindings[i].Mode) &&
 			networkBindingNeedsApply(bindings[i], session.Worker.ID, session.Worker.Generation) {
 			session.NetworkBindings = append(session.NetworkBindings, bindings[i])
 		}
@@ -247,13 +247,18 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 		application := domain.NetworkBindingApplication{
 			BackendID: backendID, ProfileID: ack.ProfileID, ProfileVersion: ack.ProfileVersion,
 			BindingRevision: ack.BindingRevision, State: ack.State, Diagnostic: diagnostic,
+			Policy: ack.Policy, SourceWorkerID: ack.SourceWorkerID, SourceGeneration: ack.SourceGeneration,
 		}
 		application.Event = s.event("network-binding", "network_binding."+ack.State, principalID, "", guard.AgentID+":"+backendID, map[string]any{
 			"agent_id": guard.AgentID, "backend_id": backendID, "profile_id": ack.ProfileID,
 			"profile_version": ack.ProfileVersion, "binding_revision": ack.BindingRevision,
 			"worker_instance_id": guard.WorkerInstanceID, "worker_generation": guard.Generation,
 			"state": ack.State, "diagnostic": diagnostic,
+			"source_worker_id": ack.SourceWorkerID, "source_generation": ack.SourceGeneration,
 		})
+		if ack.Policy != nil {
+			application.Event.EventType = "network_binding.inherit_revalidated." + ack.State
+		}
 		applications = append(applications, application)
 	}
 	_, err = s.state.HeartbeatWorker(ctx, guard, request.Status, request.BackendHealth,
@@ -306,13 +311,13 @@ func (s *WorkerService) PullNetworkBindings(ctx context.Context, principalID, to
 	return result, nil
 }
 
-func registeredBackendSupportsNetwork(backends []openruntime.BackendRegistration, backendID string) bool {
+func registeredBackendSupportsNetwork(backends []openruntime.BackendRegistration, backendID string, wanted domain.NetworkMode) bool {
 	for _, backend := range backends {
 		if backend.BackendID != backendID {
 			continue
 		}
 		for _, mode := range backend.Descriptor.NetworkModes {
-			if mode == string(domain.NetworkNamedProfile) {
+			if mode == string(wanted) {
 				return true
 			}
 		}
@@ -321,6 +326,9 @@ func registeredBackendSupportsNetwork(backends []openruntime.BackendRegistration
 }
 
 func networkBindingNeedsApply(binding domain.NetworkBinding, workerID string, generation int64) bool {
+	if binding.Mode == domain.NetworkInherit {
+		return binding.InheritPolicy != nil && binding.DesiredStatus == "applied" && binding.AppliedWorkerID != workerID && binding.AppliedGeneration+1 == generation
+	}
 	if binding.DesiredStatus == "pending" || binding.DesiredStatus == "failed" {
 		return true
 	}

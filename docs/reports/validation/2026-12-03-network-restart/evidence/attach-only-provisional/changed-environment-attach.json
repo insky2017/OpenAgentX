@@ -1,0 +1,21 @@
+{
+  "readiness": {
+    "ready": false,
+    "can_start_now": false,
+    "reason": "运行环境或网络尚未就绪",
+    "next_action": "openagentx agent resume inherit-restart-5cd7bf8d"
+  },
+  "agent_id": "inherit-restart-5cd7bf8d",
+  "mode": "normal",
+  "generation": 4,
+  "worker_status": "online",
+  "worker_instance_id": "worker-fb621a01-6217-470f-93c5-d33f60d8e51c",
+  "last_heartbeat_at": "2026-12-03T12:08:16.325317285Z",
+  "lease_until": "2026-12-03T12:08:46.325317285Z",
+  "backend_health": {
+    "codex": "unavailable"
+  },
+  "observe_base_path": "/api/observe/v1",
+  "control_base_path": "/api/control/v1",
+  "snapshot_sequence": 27
+}

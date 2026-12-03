@@ -194,6 +194,17 @@ func (p *BackendPool) ProcessNetworkWork(ctx context.Context, envelope *openapi.
 		ack.DiagnosticCode = domain.NetworkDiagnosticInvalidConfig
 		return ack
 	}
+	if work.Mode == domain.NetworkInherit {
+		if _, supports := backend.Adapter.(openruntime.InheritNetworkEnvironment); supports {
+			evidence, err := p.verifyInherit(ctx, backend, policy)
+			if err != nil {
+				p.blockNetwork(work.BackendID)
+				ack.DiagnosticCode = domain.NetworkDiagnosticRuntime
+				return ack
+			}
+			policy.InheritEvidence = evidence
+		}
+	}
 	p.mu.Lock()
 	backend.Network = policy
 	p.backends[work.BackendID] = backend
@@ -484,4 +495,73 @@ func (p *BackendPool) applyPublishedSession(ctx context.Context, s domain.AgentS
 		return domain.ErrUnsupportedCapability
 	}
 	return consumer.ApplyPublishedSession(ctx, s)
+}
+
+func (p *BackendPool) blockNetwork(id string) {
+	p.mu.Lock()
+	p.blocked[id], p.available[id] = true, false
+	p.mu.Unlock()
+}
+
+func (p *BackendPool) verifyInherit(ctx context.Context, backend RuntimeBackend, policy domain.NetworkPolicy) (string, error) {
+	source, ok := backend.Adapter.(openruntime.InheritNetworkEnvironment)
+	if !ok {
+		return "", domain.ErrUnsupportedCapability
+	}
+	p.mu.RLock()
+	materializer := p.materializer
+	p.mu.RUnlock()
+	if materializer == nil {
+		return "", domain.ErrUnsupportedCapability
+	}
+	verifier, ok := backend.Adapter.(openruntime.RuntimeIdentityVerifier)
+	if !ok {
+		return "", domain.ErrUnsupportedCapability
+	}
+	changed, err := verifier.VerifyRuntimeIdentity(ctx, policy.RuntimeIdentity)
+	if err != nil || changed {
+		return "", domain.ErrStaleVersion
+	}
+	env, err := source.InheritNetworkEnvironment()
+	if err != nil {
+		return "", err
+	}
+	return materializer.InheritEvidence(ctx, env, policy, backend.Adapter.Health)
+}
+
+func (p *BackendPool) RevalidateInheritBinding(ctx context.Context, binding domain.NetworkBinding) error {
+	p.blockNetwork(binding.BackendID)
+	if binding.Mode != domain.NetworkInherit || binding.DesiredStatus != "applied" || binding.InheritPolicy == nil || binding.InheritPolicy.InheritEvidence == "" {
+		return domain.ErrInvalidManifest
+	}
+	policy := *binding.InheritPolicy
+	if policy.Mode != binding.Mode || policy.PolicyVersion != binding.PolicyVersion || policy.ManifestDigest != binding.ManifestDigest || policy.RuntimeIdentity != binding.RuntimeIdentity || policy.BindingRevision != binding.Version {
+		return domain.ErrStaleVersion
+	}
+	p.mu.RLock()
+	backend, ok := p.backends[binding.BackendID]
+	p.mu.RUnlock()
+	if !ok {
+		return domain.ErrNotFound
+	}
+	if backend.Network.Mode != "" && backend.Network.Mode != domain.NetworkInherit {
+		return domain.ErrStaleVersion
+	}
+	proof, err := p.verifyInherit(ctx, backend, policy)
+	if err != nil || proof != policy.InheritEvidence {
+		return domain.ErrStaleVersion
+	}
+	applier, ok := backend.Adapter.(openruntime.NetworkPolicyApplier)
+	if !ok {
+		return domain.ErrUnsupportedCapability
+	}
+	if err := applier.ApplyNetworkPolicy(policy); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	backend.Network = policy
+	p.backends[binding.BackendID] = backend
+	p.blocked[binding.BackendID], p.available[binding.BackendID] = false, true
+	p.mu.Unlock()
+	return nil
 }

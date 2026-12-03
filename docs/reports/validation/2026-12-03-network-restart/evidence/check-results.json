@@ -1,0 +1,13 @@
+{
+  "related_initial_tests_exit": 0,
+  "go_test_all_exit": 1,
+  "console_targeted_retry_exit": 1,
+  "console_failure": "review detail did not refresh at workflow_integration_test.go:412",
+  "go_vet_exit": 0,
+  "safety_targeted_tests_exit": 0,
+  "local_mode_real_codex_test_exit": 0,
+  "delivery_build_exit": 0,
+  "final_e2e_exit": 0,
+  "frozen_adrs_unchanged": true,
+  "whole_matrix_not_repeated_after_local_mode_guard": "accepted by coordinating agent; real Adapter targeted verification passed"
+}

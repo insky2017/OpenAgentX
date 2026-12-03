@@ -1,0 +1,12 @@
+ok  	openagentx/internal/worker	2.561s
+?   	openagentx/internal/api/external	[no test files]
+ok  	openagentx/internal/persistence/sqlite	38.296s
+ok  	openagentx/internal/controlplane	10.840s
+ok  	openagentx/internal/runtime/network	0.478s
+ok  	openagentx/internal/runtime/codex	5.586s
+ok  	openagentx/internal/api	0.006s
+ok  	openagentx/internal/api/admin	1.263s
+ok  	openagentx/internal/api/auth	1.590s
+ok  	openagentx/internal/api/console	4.743s
+ok  	openagentx/internal/api/panel	24.223s
+ok  	openagentx/internal/api/workerapi	0.007s

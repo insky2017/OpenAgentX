@@ -304,6 +304,12 @@ type RuntimeIdentityVerifier interface {
 	VerifyRuntimeIdentity(context.Context, domain.RuntimeIdentity) (bool, error)
 }
 
+// InheritNetworkEnvironment exposes the actual filtered child environment only
+// inside the Worker. Callers must never log or persist its secret-bearing values.
+type InheritNetworkEnvironment interface {
+	InheritNetworkEnvironment() ([]string, error)
+}
+
 // NetworkProbeCloner creates an isolated Adapter for candidate diagnostics.
 type NetworkProbeCloner interface {
 	CloneForNetworkProbe(domain.NetworkPolicy) (AgentRuntimeAdapter, error)

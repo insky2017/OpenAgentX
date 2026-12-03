@@ -1,0 +1,8 @@
+=== RUN   TestInheritRevalidationFencingCASAuditAndRollback
+--- PASS: TestInheritRevalidationFencingCASAuditAndRollback (0.17s)
+PASS
+ok  	openagentx/internal/persistence/sqlite	0.178s
+=== RUN   TestInheritEvidenceUsesLiveTransportAndRejectsChangedOrFailedEnvironment
+--- PASS: TestInheritEvidenceUsesLiveTransportAndRejectsChangedOrFailedEnvironment (0.36s)
+PASS
+ok  	openagentx/internal/runtime/network	0.362s

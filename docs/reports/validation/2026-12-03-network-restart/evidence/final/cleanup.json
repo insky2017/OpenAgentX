@@ -1,0 +1,24 @@
+[
+  {
+    "pid": 3942051,
+    "stop_sent": true,
+    "alive_after": false
+  },
+  {
+    "pid": 3941336,
+    "already_stopped": true
+  },
+  {
+    "pid": 3940578,
+    "already_stopped": true
+  },
+  {
+    "pid": 3936556,
+    "already_stopped": true
+  },
+  {
+    "pid": 3936282,
+    "stop_sent": true,
+    "alive_after": false
+  }
+]

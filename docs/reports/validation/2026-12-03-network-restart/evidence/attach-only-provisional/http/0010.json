@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-03T12:07:33.365754+00:00",
+  "method": "GET",
+  "path": "/api/observe/v1/network-profiles?agent_id=inherit-restart-5cd7bf8d",
+  "request": null,
+  "status": 200,
+  "response": {
+    "profiles": [],
+    "versions": [],
+    "tests": [],
+    "mode_tests": [
+      {
+        "test_id": "network-mode-test-2cc6b75b-2a1b-4dac-92bb-64e5036ccf5a",
+        "agent_id": "inherit-restart-5cd7bf8d",
+        "backend_id": "codex",
+        "policy_version": 1,
+        "mode": "inherit",
+        "manifest_digest": "c5ccbdf923e3e937d09d7a92b8956443c36bd55a99b68f7653e6cea64fd16a8c",
+        "worker_instance_id": "worker-e48df65c-c7aa-4f02-a765-9978c05149ca",
+        "generation": 1,
+        "runtime_identity": {
+          "adapter_id": "codex-app-server",
+          "adapter_version": "1",
+          "executable_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+        },
+        "binding_revision": 0,
+        "state": "pending",
+        "created_by": "human-owner-4b8a957d-87dc-4a1f-830c-9fc16988ca07",
+        "created_at": "2026-12-03T12:07:23.340619532Z"
+      }
+    ],
+    "bindings": [],
+    "active_runs": []
+  }
+}

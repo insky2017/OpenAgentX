@@ -1,0 +1,20 @@
+{
+  "active_run": null,
+  "agent_id": "inherit-restart-31b758c1",
+  "created_at": "2026-12-03T12:15:21.222806371Z",
+  "display_name": "inherit-restart-31b758c1",
+  "open_command": "openagentx agent open inherit-restart-31b758c1",
+  "organization_id": "default",
+  "pending_task": null,
+  "principal_id": "agent-inherit-restart-31b758c1",
+  "readiness": {
+    "can_start_now": false,
+    "next_action": "openagentx agent resume inherit-restart-31b758c1",
+    "ready": false,
+    "reason": "运行环境或网络尚未就绪"
+  },
+  "resume_command": "openagentx agent resume inherit-restart-31b758c1",
+  "status": "active",
+  "updated_at": "2026-12-03T12:15:21.222806371Z",
+  "version": 1
+}

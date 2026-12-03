@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "/tmp/openagentx-network-ready",
+    "agent",
+    "status",
+    "inherit-restart-5cd7bf8d",
+    "--json"
+  ],
+  "exit": 0,
+  "transcript": "\u001b]11;?\u001b\\\u001b[6n{\"version\":1,\"state\":\"local_prepared\",\"ready\":false,\"agent_id\":\"inherit-restart-5cd7bf8d\",\"runtime\":\"codex\",\"identity_file\":\"/home/sky/.local/state/openagentx/validation/network-restart-20261203-03/profile/workers/identities/inherit-restart-5cd7bf8d.yaml\",\"workspace\":\"/home/sky/.local/state/openagentx/validation/network-restart-20261203-03/workspace\",\"role_file\":\"/home/sky/.local/state/openagentx/validation/network-restart-20261203-03/profile/workers/identities/inherit-restart-5cd7bf8d.role.md\",\"runtime_state\":\"unverified\"}\r\n"
+}

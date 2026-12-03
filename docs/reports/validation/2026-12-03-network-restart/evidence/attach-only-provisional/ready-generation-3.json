@@ -1,0 +1,20 @@
+{
+  "readiness": {
+    "ready": true,
+    "can_start_now": true,
+    "reason": "可开始工作"
+  },
+  "agent_id": "inherit-restart-5cd7bf8d",
+  "mode": "normal",
+  "generation": 3,
+  "worker_status": "online",
+  "worker_instance_id": "worker-b62df180-3215-4111-86b6-d4a28288bd3a",
+  "last_heartbeat_at": "2026-12-03T12:08:07.329681475Z",
+  "lease_until": "2026-12-03T12:08:37.329681475Z",
+  "backend_health": {
+    "codex": "healthy"
+  },
+  "observe_base_path": "/api/observe/v1",
+  "control_base_path": "/api/control/v1",
+  "snapshot_sequence": 23
+}

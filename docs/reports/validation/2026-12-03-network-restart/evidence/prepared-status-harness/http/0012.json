@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-03T12:13:11.007218+00:00",
+  "method": "POST",
+  "path": "/api/control/v1/network-bindings/mode/publish",
+  "request": {
+    "meta": {
+      "expected_version": 0,
+      "idempotency_key": "3171721ebb909b4e78149df1"
+    },
+    "test_id": "network-mode-test-46650bdd-5941-41d4-9973-f8c924404801",
+    "worker_instance_id": "worker-cc5ce2a3-0248-43e0-aabf-6f79281bb6dd",
+    "generation": 1
+  },
+  "status": 200,
+  "response": {
+    "receipt": {
+      "agent_id": "inherit-restart-3803affa",
+      "backend_id": "codex",
+      "binding_revision": 1,
+      "mode": "inherit",
+      "policy_version": 1,
+      "state": "pending",
+      "work_id": "network-mode-apply-464541be-a39c-4edf-97ea-dc7df6e5dd36"
+    }
+  }
+}

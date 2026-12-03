@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "generations": [
+    1,
+    2,
+    3
+  ],
+  "changed_generation": 4,
+  "schema": 7,
+  "model_tasks": 0,
+  "audit": [
+    {
+      "event_type": "network_binding.inherit_revalidated.applied",
+      "payload": {
+        "agent_id": "inherit-restart-5cd7bf8d",
+        "backend_id": "codex",
+        "binding_revision": 1,
+        "diagnostic": "",
+        "profile_id": "",
+        "profile_version": 0,
+        "source_generation": 1,
+        "source_worker_id": "worker-e48df65c-c7aa-4f02-a765-9978c05149ca",
+        "state": "applied",
+        "worker_generation": 2,
+        "worker_instance_id": "worker-9050cab1-3966-42f2-9ce5-08b71502cd74"
+      }
+    },
+    {
+      "event_type": "network_binding.inherit_revalidated.applied",
+      "payload": {
+        "agent_id": "inherit-restart-5cd7bf8d",
+        "backend_id": "codex",
+        "binding_revision": 1,
+        "diagnostic": "",
+        "profile_id": "",
+        "profile_version": 0,
+        "source_generation": 2,
+        "source_worker_id": "worker-9050cab1-3966-42f2-9ce5-08b71502cd74",
+        "state": "applied",
+        "worker_generation": 3,
+        "worker_instance_id": "worker-b62df180-3215-4111-86b6-d4a28288bd3a"
+      }
+    },
+    {
+      "event_type": "network_binding.inherit_revalidated.failed",
+      "payload": {
+        "agent_id": "inherit-restart-5cd7bf8d",
+        "backend_id": "codex",
+        "binding_revision": 1,
+        "diagnostic": "network configuration could not be applied",
+        "profile_id": "",
+        "profile_version": 0,
+        "source_generation": 3,
+        "source_worker_id": "worker-b62df180-3215-4111-86b6-d4a28288bd3a",
+        "state": "failed",
+        "worker_generation": 4,
+        "worker_instance_id": "worker-fb621a01-6217-470f-93c5-d33f60d8e51c"
+      }
+    }
+  ],
+  "scope": "real daemon, real Worker generations, real Codex app-server health, real HTTPS transport; zero model turns; isolated profile",
+  "binary_sha256": "718d32c6cb655db1a79d1c28843c3420326b46c351f5ef0da07efe2cc6be0b2e"
+}

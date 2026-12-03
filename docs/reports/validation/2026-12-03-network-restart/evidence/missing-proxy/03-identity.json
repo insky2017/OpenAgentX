@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "/tmp/openagentx-network-ready",
+    "agent",
+    "apply",
+    "--file",
+    "/home/sky/.local/state/openagentx/validation/network-restart-20261203-02/profile/workers/identities/inherit-restart-7604d310.yaml"
+  ],
+  "exit": 0,
+  "transcript": "\u001b]11;?\u001b\\\u001b[6nOwner  \r\nCreated Agent \"inherit-restart-7604d310\" in Organization \"default\"\r\n"
+}

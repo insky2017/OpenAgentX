@@ -88,6 +88,7 @@ func (p ProxyProfile) Validate() error {
 }
 
 type NetworkBinding struct {
+	InheritPolicy          *NetworkPolicy  `json:"inherit_policy,omitempty"`
 	AgentID                string          `json:"agent_id"`
 	BackendID              string          `json:"backend_id"`
 	Mode                   NetworkMode     `json:"mode"`
@@ -112,13 +113,16 @@ type NetworkBinding struct {
 }
 
 type NetworkBindingApplication struct {
-	BackendID       string
-	ProfileID       string
-	ProfileVersion  int64
-	BindingRevision int64
-	State           string
-	Diagnostic      string
-	Event           *JournalEvent
+	Policy           *NetworkPolicy
+	SourceWorkerID   string
+	SourceGeneration int64
+	BackendID        string
+	ProfileID        string
+	ProfileVersion   int64
+	BindingRevision  int64
+	State            string
+	Diagnostic       string
+	Event            *JournalEvent
 }
 
 const NetworkApplyFailedDiagnostic = "network configuration could not be applied"
@@ -127,11 +131,26 @@ func (a NetworkBindingApplication) Validate() error {
 	if err := ValidateIdentifier("network binding backend_id", a.BackendID); err != nil {
 		return err
 	}
-	if err := ValidateIdentifier("network binding profile_id", a.ProfileID); err != nil {
+	if a.Policy != nil {
+		if a.Policy.Mode != NetworkInherit || a.Policy.InheritEvidence == "" || a.Policy.BindingRevision != a.BindingRevision || a.ProfileID != "" || a.ProfileVersion != 0 {
+			return ErrInvalidInput("invalid inherit acknowledgement policy")
+		}
+		if err := a.Policy.Validate(); err != nil {
+			return err
+		}
+		if err := ValidateOpaqueID("source Worker", a.SourceWorkerID); err != nil {
+			return err
+		}
+		if err := ValidatePositiveVersion("source generation", a.SourceGeneration); err != nil {
+			return err
+		}
+	} else if err := ValidateIdentifier("network binding profile_id", a.ProfileID); err != nil {
 		return err
 	}
-	if err := ValidatePositiveVersion("network binding profile_version", a.ProfileVersion); err != nil {
-		return err
+	if a.Policy == nil {
+		if err := ValidatePositiveVersion("network binding profile_version", a.ProfileVersion); err != nil {
+			return err
+		}
 	}
 	if err := ValidatePositiveVersion("network binding revision", a.BindingRevision); err != nil {
 		return err

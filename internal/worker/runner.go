@@ -71,7 +71,7 @@ func (r *Runner) Run(ctx context.Context) error {
 			return err
 		}
 	}
-	networkAcks := r.applyNetworkBindings(session.NetworkBindings)
+	networkAcks := r.applyNetworkBindings(ctx, session.NetworkBindings)
 	initialStatus := workerStatusForHealth(health)
 	if session.Worker.Status == domain.WorkerStatusDraining {
 		r.draining.Store(true)
@@ -174,7 +174,7 @@ func (r *Runner) heartbeatLoop(ctx context.Context, session *api.WorkerSession, 
 					return fmt.Errorf("pull Worker network bindings: %w", pullErr)
 				}
 				if len(bindings) > 0 {
-					networkAcks = r.applyNetworkBindings(bindings)
+					networkAcks = r.applyNetworkBindings(ctx, bindings)
 					if err := r.heartbeat(ctx, session, domain.WorkerStatusOnline, networkAcks); err != nil {
 						if ctx.Err() != nil {
 							return nil
@@ -265,9 +265,21 @@ func (r *Runner) heartbeat(ctx context.Context, session *api.WorkerSession, stat
 	})
 }
 
-func (r *Runner) applyNetworkBindings(bindings []domain.NetworkBinding) map[string]api.NetworkBindingAck {
+func (r *Runner) applyNetworkBindings(ctx context.Context, bindings []domain.NetworkBinding) map[string]api.NetworkBindingAck {
 	acks := make(map[string]api.NetworkBindingAck, len(bindings))
 	for _, binding := range bindings {
+		if binding.Mode == domain.NetworkInherit && binding.InheritPolicy != nil {
+			ack := api.NetworkBindingAck{BackendID: binding.BackendID, BindingRevision: binding.Version, State: "applied", Policy: binding.InheritPolicy, SourceWorkerID: binding.AppliedWorkerID, SourceGeneration: binding.AppliedGeneration}
+			probeCtx, cancel := context.WithTimeout(ctx, networkWorkTimeout)
+			err := r.backends.RevalidateInheritBinding(probeCtx, binding)
+			cancel()
+			if err != nil {
+				ack.State = "failed"
+				ack.Diagnostic = domain.NetworkApplyFailedDiagnostic
+			}
+			acks[binding.BackendID] = ack
+			continue
+		}
 		if binding.Mode != domain.NetworkNamedProfile || binding.ProfileID == "" || binding.Profile == nil {
 			continue
 		}

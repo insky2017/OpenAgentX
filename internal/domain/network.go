@@ -24,6 +24,9 @@ func (m NetworkMode) Valid() bool {
 // references and non-sensitive paths only; proxy credentials must live in a
 // worker-owned 0600 file and are never represented here.
 type NetworkPolicy struct {
+	// InheritEvidence is a Worker-keyed digest of the effective network and host.
+	// It is recorded only after a fresh endpoint and Runtime health probe.
+	InheritEvidence       string          `json:"inherit_evidence,omitempty" yaml:"-"`
 	Mode                  NetworkMode     `json:"mode,omitempty" yaml:"mode,omitempty"`
 	PolicyVersion         int64           `json:"policy_version,omitempty" yaml:"policy_version,omitempty"`
 	ProfileID             string          `json:"profile_id,omitempty" yaml:"profile_id,omitempty"`
@@ -40,7 +43,7 @@ type NetworkPolicy struct {
 }
 
 func (p NetworkPolicy) IsZero() bool {
-	return p.Mode == "" && p.PolicyVersion == 0 && p.ProfileID == "" && p.ProfileVersion == 0 &&
+	return p.InheritEvidence == "" && p.Mode == "" && p.PolicyVersion == 0 && p.ProfileID == "" && p.ProfileVersion == 0 &&
 		p.ProxyMode == "" && p.ConfigFile == "" && len(p.DirectDestinations) == 0 && p.BindingRevision == 0 &&
 		p.ManifestDigest == "" && p.SecretVersion == "" && p.RuntimeIdentity.IsZero() && p.MaterializationDigest == "" && p.BlackIPFile == ""
 }
@@ -48,6 +51,9 @@ func (p NetworkPolicy) IsZero() bool {
 func (p NetworkPolicy) Validate() error {
 	if p.IsZero() {
 		return nil
+	}
+	if p.InheritEvidence != "" && (p.Mode != NetworkInherit || !validSHA256Digest(p.InheritEvidence)) {
+		return ErrInvalidInput("invalid inherit network evidence")
 	}
 	if !p.Mode.Valid() {
 		return ErrInvalidInput("unsupported network mode")

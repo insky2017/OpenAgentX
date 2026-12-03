@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-03T12:07:52.646944+00:00",
+  "method": "GET",
+  "path": "/api/console/v1/attach?agent_id=inherit-restart-5cd7bf8d",
+  "request": null,
+  "status": 200,
+  "response": {
+    "readiness": {
+      "ready": false,
+      "can_start_now": false,
+      "reason": "后台未运行",
+      "next_action": "openagentx agent resume inherit-restart-5cd7bf8d"
+    },
+    "agent_id": "inherit-restart-5cd7bf8d",
+    "mode": "normal",
+    "generation": 2,
+    "worker_status": "bootstrapping",
+    "worker_instance_id": "worker-9050cab1-3966-42f2-9ce5-08b71502cd74",
+    "last_heartbeat_at": "2026-12-03T12:07:51.575191674Z",
+    "lease_until": "2026-12-03T12:08:21.575120261Z",
+    "backend_health": {
+      "codex": "unavailable"
+    },
+    "observe_base_path": "/api/observe/v1",
+    "control_base_path": "/api/control/v1",
+    "snapshot_sequence": 16
+  }
+}

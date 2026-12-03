@@ -1,0 +1,80 @@
+package worker
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"openagentx/internal/api"
+	"openagentx/internal/domain"
+	"openagentx/internal/runtime/codex"
+	runtimenetwork "openagentx/internal/runtime/network"
+)
+
+func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
+	if os.Getenv("OAX_INHERIT_REAL_CODEX") != "1" {
+		t.Skip("set OAX_INHERIT_REAL_CODEX=1 for real app-server health without model turns")
+	}
+	binary, err := exec.LookPath("codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	if err = os.Mkdir(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer endpoint.Close()
+	identity, err := runtimenetwork.InspectRuntimeIdentity(context.Background(), codex.AdapterID, "1", binary, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter, err := codex.NewAdapter(codex.Config{Binary: binary, WorkingDir: root, StateDir: filepath.Join(root, "state"), Models: []string{"gpt-6-astra"}, Environment: []string{"CODEX_HOME=" + home, "OPENAI_BASE_URL=" + endpoint.URL}, RuntimeIdentity: identity, Network: domain.NetworkPolicy{Mode: domain.NetworkDirect}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer adapter.Close()
+	pool, err := NewBackendPool([]RuntimeBackend{{ID: "codex", Adapter: adapter, Network: domain.NetworkPolicy{Mode: domain.NetworkDirect}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	materializer, err := runtimenetwork.NewMaterializer(filepath.Join(root, "network"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.SetNetworkMaterializer(materializer)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	work := domain.NetworkWork{ID: "real-apply", Kind: domain.NetworkWorkApply, BackendID: "codex", Mode: domain.NetworkInherit, PolicyVersion: 1, BindingRevision: 1, ManifestDigest: strings.Repeat("a", 64), RuntimeIdentity: identity}
+	ack := pool.ProcessNetworkWork(ctx, &api.NetworkWorkEnvelope{Work: work})
+	if ack.State != "succeeded" || ack.Policy == nil || ack.Policy.InheritEvidence == "" {
+		t.Fatalf("explicit inherit apply did not health-check actual target: state=%s diagnostic=%s", ack.State, ack.DiagnosticCode)
+	}
+	// The same Adapter proves actual inherit after the explicit switch. Changing
+	// local policy is then rejected before a prior binding can override it.
+	if _, err = adapter.InheritNetworkEnvironment(); err != nil {
+		t.Fatal(err)
+	}
+	if err = adapter.ApplyNetworkPolicy(domain.NetworkPolicy{Mode: domain.NetworkDirect}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = adapter.InheritNetworkEnvironment(); err == nil {
+		t.Fatal("hypothetical inherit environment exposed for direct Runtime")
+	}
+	pool.mu.Lock()
+	b := pool.backends["codex"]
+	b.Network = domain.NetworkPolicy{Mode: domain.NetworkDirect}
+	pool.backends["codex"] = b
+	pool.mu.Unlock()
+	binding := domain.NetworkBinding{AgentID: "agent", BackendID: "codex", Mode: domain.NetworkInherit, PolicyVersion: 1, Version: 1, DesiredStatus: "applied", ManifestDigest: work.ManifestDigest, RuntimeIdentity: identity, InheritPolicy: ack.Policy}
+	if err = pool.RevalidateInheritBinding(ctx, binding); err == nil || pool.HasAvailableBackend() {
+		t.Fatal("changed local mode reused prior authorization")
+	}
+}

@@ -75,12 +75,15 @@ type WorkerSession struct {
 }
 
 type NetworkBindingAck struct {
-	BackendID       string `json:"backend_id"`
-	ProfileID       string `json:"profile_id"`
-	ProfileVersion  int64  `json:"profile_version"`
-	BindingRevision int64  `json:"binding_revision"`
-	State           string `json:"state"`
-	Diagnostic      string `json:"diagnostic,omitempty"`
+	Policy           *domain.NetworkPolicy `json:"policy,omitempty"`
+	SourceWorkerID   string                `json:"source_worker_id,omitempty"`
+	SourceGeneration int64                 `json:"source_generation,omitempty"`
+	BackendID        string                `json:"backend_id"`
+	ProfileID        string                `json:"profile_id"`
+	ProfileVersion   int64                 `json:"profile_version"`
+	BindingRevision  int64                 `json:"binding_revision"`
+	State            string                `json:"state"`
+	Diagnostic       string                `json:"diagnostic,omitempty"`
 }
 
 type NetworkBindingPullRequest struct {
@@ -253,14 +256,21 @@ func (r HeartbeatRequest) Validate() error {
 		if err := domain.ValidateIdentifier("network binding backend_id", backendID); err != nil {
 			return err
 		}
-		if binding.BackendID != backendID || binding.ProfileID == "" {
+		if binding.BackendID != backendID {
 			return domain.ErrInvalidInput("network binding acknowledgement does not match map key")
 		}
-		if err := domain.ValidateIdentifier("network binding profile_id", binding.ProfileID); err != nil {
-			return err
-		}
-		if err := domain.ValidatePositiveVersion("network binding profile_version", binding.ProfileVersion); err != nil {
-			return err
+		if binding.Policy != nil {
+			application := domain.NetworkBindingApplication{BackendID: backendID, Policy: binding.Policy, SourceWorkerID: binding.SourceWorkerID, SourceGeneration: binding.SourceGeneration, BindingRevision: binding.BindingRevision, ProfileID: binding.ProfileID, ProfileVersion: binding.ProfileVersion, State: binding.State, Diagnostic: binding.Diagnostic, Event: &domain.JournalEvent{}}
+			if err := application.Validate(); err != nil {
+				return err
+			}
+		} else {
+			if err := domain.ValidateIdentifier("network binding profile_id", binding.ProfileID); err != nil {
+				return err
+			}
+			if err := domain.ValidatePositiveVersion("network binding profile_version", binding.ProfileVersion); err != nil {
+				return err
+			}
 		}
 		if err := domain.ValidatePositiveVersion("network binding revision", binding.BindingRevision); err != nil {
 			return err

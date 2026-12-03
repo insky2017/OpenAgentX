@@ -174,6 +174,11 @@ func (r *Repository) RegisterWorker(
 	if err != nil {
 		return nil, nil, fmt.Errorf("load initial Worker network bindings: %w", err)
 	}
+	for i := range bindings {
+		if !inheritBindingEligible(ctx, tx, *worker, bindings[i]) {
+			bindings[i].InheritPolicy = nil
+		}
+	}
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return nil, nil, err
 	}
@@ -318,6 +323,12 @@ func (r *Repository) HeartbeatWorker(
 		}
 	}
 	for _, application := range applications {
+		if application.Policy != nil {
+			if err := acknowledgeInheritBinding(ctx, tx, credential.Worker, guard, application); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		var descriptorJSON string
 		if err := tx.QueryRowContext(ctx, `SELECT descriptor_json FROM runtime_backend_registrations
 			WHERE worker_instance_id=? AND backend_id=?`, guard.WorkerInstanceID, application.BackendID).

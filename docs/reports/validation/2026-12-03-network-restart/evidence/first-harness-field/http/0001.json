@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-03T12:02:50.697485+00:00",
+  "method": "POST",
+  "path": "/api/auth/v1/login",
+  "request": {
+    "login": "omitted"
+  },
+  "status": 200,
+  "response": {
+    "principal": {
+      "user_id": "human-owner-9f6561a1-8b48-40f0-825b-52060ffa5667",
+      "username": "owner",
+      "roles": [
+        "owner"
+      ]
+    },
+    "csrf_token": "[REDACTED]",
+    "idle_expires_at": "2026-12-17T12:02:50.48413755Z",
+    "absolute_expires_at": "2026-12-17T12:02:50.48413755Z"
+  }
+}

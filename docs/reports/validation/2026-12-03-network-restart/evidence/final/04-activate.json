@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "/tmp/openagentx-network-ready-final",
+    "agent",
+    "resume",
+    "inherit-restart-31b758c1",
+    "--password-file",
+    "/home/sky/.local/state/openagentx/validation/network-restart-20261203-final02/password",
+    "--no-open",
+    "--wait",
+    "3m"
+  ],
+  "exit": 0,
+  "transcript": "\u001b]11;?\u001b\\\u001b[6nAgent inherit-restart-31b758c1 服务在线，当前代 1 网络已应用。\r\ninherit-restart-31b758c1 (inherit-restart-31b758c1) · 可开始工作\r\n  当前：无\r\n  最近：暂无结果\r\n  打开：openagentx agent open inherit-restart-31b758c1\r\n  恢复：openagentx agent resume inherit-restart-31b758c1\r\n\r\n"
+}

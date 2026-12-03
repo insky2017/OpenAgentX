@@ -1,0 +1,4 @@
+=== RUN   TestInheritBindingRealCodexRejectsLocalModeChange
+--- PASS: TestInheritBindingRealCodexRejectsLocalModeChange (2.80s)
+PASS
+ok  	openagentx/internal/worker	2.871s

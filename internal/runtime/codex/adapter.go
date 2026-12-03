@@ -329,6 +329,16 @@ func (a *Adapter) ApplyNetworkPolicy(p domain.NetworkPolicy) error {
 	a.config.Network = p
 	return nil
 }
+func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
+	a.mu.Lock()
+	cfg := a.config
+	a.mu.Unlock()
+	if cfg.Endpoint != "" || (cfg.Network.Mode != "" && cfg.Network.Mode != domain.NetworkInherit) {
+		return nil, domain.ErrUnsupportedCapability
+	}
+	return runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
+}
+
 func (a *Adapter) CloneForNetworkProbe(p domain.NetworkPolicy) (openruntime.AgentRuntimeAdapter, error) {
 	a.mu.Lock()
 	cfg := a.config

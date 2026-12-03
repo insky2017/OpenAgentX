@@ -1,0 +1,6 @@
+=== RUN   TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident
+    workflow_integration_test.go:412: review detail did not refresh
+--- FAIL: TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident (30.32s)
+FAIL
+FAIL	openagentx/internal/cli/console	30.326s
+FAIL

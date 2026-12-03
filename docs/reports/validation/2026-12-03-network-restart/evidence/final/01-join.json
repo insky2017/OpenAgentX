@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/tmp/openagentx-network-ready-final",
+    "agent",
+    "join",
+    "--id",
+    "inherit-restart-31b758c1",
+    "--name",
+    "inherit-restart-31b758c1",
+    "--workspace",
+    "/home/sky/.local/state/openagentx/validation/network-restart-20261203-final02/workspace",
+    "--role",
+    "/home/sky/.local/state/openagentx/validation/network-restart-20261203-final02/workspace/ROLE.md",
+    "--model",
+    "gpt-6-astra",
+    "--prepare"
+  ],
+  "exit": 0,
+  "transcript": "\u001b]11;?\u001b\\\u001b[6nAgent inherit-restart-31b758c1 已离线准备；未绑定 live CLI、未启动服务、未派单。当前轮结束后运行 openagentx agent resume inherit-restart-31b758c1。\r\n"
+}

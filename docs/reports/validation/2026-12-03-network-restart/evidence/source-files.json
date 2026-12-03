@@ -1,0 +1,17 @@
+{
+  "internal/api/worker.go": "8224d84fbd91b1515c1548e1f56fba82a6493b9a206f36f49246149194ec4482",
+  "internal/controlplane/worker_service.go": "5a1afc7adb6d4b8dfeee37abbd66fa3f4df2c3ccc33dd23e1d3057a699fcecb1",
+  "internal/domain/network.go": "b562f3f4c74dd47b6354af8f3186fb128928f9d93973643c6ea8d5cd77d085c9",
+  "internal/domain/network_profile.go": "f6ff4dce4d20f16289e54522067eccdcf2c55017df310a1af1215428f67b897e",
+  "internal/persistence/sqlite/inherit_network_repository.go": "ec7da0fbb1e30759cfe48950c8e0519e3736b1bd47d49b81f6206afe4c8044c8",
+  "internal/persistence/sqlite/inherit_network_repository_test.go": "fe1745d671af3173e5f0ce86fa35f0f39b061a07c5ade7d1cbcb02f6918aec5d",
+  "internal/persistence/sqlite/network_profile_repository.go": "43562b72792f7e6d9df72f8f1672179ae624445beb5a82e69ea7bc4730b13a90",
+  "internal/persistence/sqlite/worker_control_repository.go": "2dcf9af3cc48a26cdda76a16c2ae75b142532e18abfa216e8fac6f816b70cdbb",
+  "internal/runtime/codex/adapter.go": "6d962eb16677237a1c0652e05abc9b63e504637ce9322e7623013e2a9a68a83d",
+  "internal/runtime/contract.go": "9cd3de66fb6d7492d3e32bd0c31d1fa26ca3ae3b3d25dbad431d16fb72aaa2b2",
+  "internal/runtime/network/inherit.go": "d13f8c57437870e23cde3a7311f181fb51cb2421bde8facd061d5a9be432e535",
+  "internal/runtime/network/inherit_test.go": "5f84b90ed1f80fe3fcb7f1c851e41aa20d29b812fc6bf39afb76f1231a5c1135",
+  "internal/worker/backend_pool.go": "57cc7fc9991638a0ee1943ac2164a4a1c898d863abfc62af7830f7bdb55d2cbd",
+  "internal/worker/inherit_binding_integration_test.go": "ac632ed7bf5ac77b9b80861664762065d04ff0a40d90cb9a4341afbb3db4eb4d",
+  "internal/worker/runner.go": "e88e607139dc0135d134547bfdf94f13453d05f7345fa16661f1b4f1cba88b90"
+}
