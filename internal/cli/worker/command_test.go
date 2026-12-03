@@ -245,7 +245,7 @@ func TestAssembleFakeAdapterRejectsInvalidOptions(t *testing.T) {
 
 func TestFakeMultiTurnFixtureLoads(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	config, err := residentworker.LoadProcessConfig(filepath.Join(root, "agents", "test-fake-multiturn", "agent.yaml"))
+	config, err := residentworker.LoadProcessConfig(filepath.Join(root, "testdata", "agents", "test-fake-multiturn", "agent.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

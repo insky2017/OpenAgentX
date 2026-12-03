@@ -2,8 +2,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-UNIT_FILE="$SCRIPT_DIR/openagentx-worker@.service"
-USER_UNIT_FILE="$SCRIPT_DIR/openagentx-worker-user@.service"
+UNIT_FILE="$SCRIPT_DIR/historical-system/openagentx-worker@.service"
+USER_UNIT_FILE="$SCRIPT_DIR/user/openagentx-worker@.service"
 
 grep -Fq 'EnvironmentFile=-/etc/openagentx/workers/%i.env' "$UNIT_FILE"
 grep -Fq 'Environment=PATH=' "$UNIT_FILE"
@@ -35,4 +35,12 @@ if grep -Fq '/home/sky' "$USER_UNIT_FILE"; then
   exit 1
 fi
 
-echo "worker template static assertions passed: $UNIT_FILE and $USER_UNIT_FILE"
+ASK_SOCKET="$SCRIPT_DIR/user/openagentx-orchestrator-ask.socket"
+ASK_SERVICE="$SCRIPT_DIR/user/openagentx-orchestrator-ask@.service"
+grep -Fxq 'ListenStream=%h/.openagentx/run/orchestrator-ask.sock' "$ASK_SOCKET"
+grep -Fxq 'SocketMode=0600' "$ASK_SOCKET"
+grep -Fxq 'Accept=yes' "$ASK_SOCKET"
+grep -Fxq 'ExecStart=%h/.local/bin/openagentx orchestrator-ask-service' "$ASK_SERVICE"
+grep -Fxq 'StandardInput=socket' "$ASK_SERVICE"
+grep -Fxq 'StandardOutput=socket' "$ASK_SERVICE"
+echo "systemd template assertions passed"

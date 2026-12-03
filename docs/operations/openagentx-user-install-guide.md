@@ -14,8 +14,7 @@ Worker 和全屏 Console：
 - tmux workspace：大小写敏感的 `OAX`
 - 管理方式：`systemctl --user`
 
-默认 Worker 宿主是用户级 systemd。系统级
-`deploy/systemd/openagentx-worker@.service` 仅供明确的系统部署使用，不要与本指南的用户级模板混装。
+用户级单元位于 [deploy/systemd/user](../../deploy/systemd/user)。daemon 与 Worker 常驻。总指挥通过 `openagentx-orchestrator-ask.socket` 监听私有 UDS，每个连接激活一个 `openagentx-orchestrator-ask@.service` 处理只读询问。
 
 主机必须提供可用的 user-systemd manager；终端 Console 入口另需 `tmux`。从源码构建时还需要仓库声明的 Go、Node.js 与
 npm 版本；使用预构建发布产物时不需要编译工具。安装后确认当前 shell 能找到 canonical binary：
@@ -212,23 +211,20 @@ install -m 0755 /tmp/openagentx-release-agy-graft ~/.local/bin/agy-graft
 cp -a web/dist/. ~/.openagentx/web/
 find ~/.openagentx/web -type d -exec chmod 0755 {} +
 find ~/.openagentx/web -type f -exec chmod 0644 {} +
-install -m 0644 deploy/systemd/openagentx-user.service \
-  ~/.config/systemd/user/openagentx.service
-install -m 0644 deploy/systemd/openagentx-worker-user@.service \
-  ~/.config/systemd/user/openagentx-worker@.service
+install -m 0644 deploy/systemd/user/*.service deploy/systemd/user/*.socket ~/.config/systemd/user/
 ```
 
-在 reload 或启动服务前，按最终安装名静态校验两个用户级 unit；此命令不会 reload 或启动 unit：
+在 reload 或启动服务前，静态校验四个用户级 unit；此命令不会 reload 或启动 unit：
 
 ```bash
 systemd-analyze --user verify \
   ~/.config/systemd/user/openagentx.service \
-  ~/.config/systemd/user/openagentx-worker@.service
+  ~/.config/systemd/user/openagentx-worker@.service \
+  ~/.config/systemd/user/openagentx-orchestrator-ask.socket \
+  ~/.config/systemd/user/openagentx-orchestrator-ask@.service
 ```
 
-不要直接在 `deploy/systemd/` 中使用源文件名运行上述校验。该目录还包含系统级的同名
-`openagentx.service`，Worker 的依赖解析可能误加载系统级 unit，并产生与实际用户级安装无关的
-`User=` 校验错误。
+也可直接校验 `deploy/systemd/user/` 内的四个模板。系统级历史模板另存于 `deploy/systemd/historical-system/`。
 
 daemon 的非秘密参数保存在 `~/.openagentx/openagentx.env`。只允许本机访问时监听回环地址：
 
@@ -304,7 +300,7 @@ openagentx agent apply --file /absolute/path/to/identity.yaml
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now openagentx.service
+systemctl --user enable --now openagentx.service openagentx-orchestrator-ask.socket
 systemctl --user status openagentx.service --no-pager
 curl --fail --silent --show-error \
   http://127.0.0.1:18100/api/observe/v1/health
@@ -568,13 +564,11 @@ install -m 0755 /tmp/openagentx-release-agy-graft ~/.local/bin/agy-graft
 cp -a web/dist/. ~/.openagentx/web/
 find ~/.openagentx/web -type d -exec chmod 0755 {} +
 find ~/.openagentx/web -type f -exec chmod 0644 {} +
-install -m 0644 deploy/systemd/openagentx-user.service \
-  ~/.config/systemd/user/openagentx.service
-install -m 0644 deploy/systemd/openagentx-worker-user@.service \
-  ~/.config/systemd/user/openagentx-worker@.service
+install -m 0644 deploy/systemd/user/*.service deploy/systemd/user/*.socket ~/.config/systemd/user/
 systemctl --user daemon-reload
 openagentx schema verify
 systemctl --user start openagentx.service
+systemctl --user enable --now openagentx-orchestrator-ask.socket
 
 openagentx fleet workspace --respawn-dead
 openagentx fleet up
@@ -644,8 +638,7 @@ loginctl show-user "$(id -un)" -p Linger
 常见边界：
 
 - 对用户级 unit 运行 `systemd-analyze --user verify` 时，校验已安装的 `~/.config/systemd/user/`
-  路径，或把两个源文件复制为最终安装名后在隔离目录校验；不要让依赖解析选中
-  `deploy/systemd/openagentx.service` 这个系统级 unit。
+  路径或 `deploy/systemd/user/` 中的同名单元。
 - `console login` 必须从交互 TTY 隐藏读取密码；Attach 还必须位于 `OAX` pane `0`。
 - `~/.openagentx`、`workers` 等私有目录权限不宽于 `0700`；manifest、canonical Worker config、
   Worker `.env`、credential 和 release evidence 不宽于 `0600`，且必须由当前用户持有。

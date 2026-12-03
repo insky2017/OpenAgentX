@@ -7,5 +7,10 @@ run/
 web/node_modules/
 web/dist/
 
-scripts/e2e/__pycache__/
-scripts/validation/__pycache__/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/build/
+/test-results/
+/coverage.out
+*.test

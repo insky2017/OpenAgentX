@@ -48,7 +48,7 @@ controlled turn。当前文件mtime17:38:07，实际摘要与网络策略固化�
 跨Task取旧output的显示缺口待修复，见末节；不能把单任务回复通过写成全部ADR现场验收完成。
 
 来源：[候选报告](2026-09-20-openagentx-adr009-release-candidate.md)、
-[执行记录](../../plans/2026-09-19-openagentx-adr-009-implementation/EXECUTION-LOG.md)。
+[执行记录](../../plans/archive/2026-09-19-openagentx-adr-009-implementation/EXECUTION-LOG.md)。
 
 ## 安装 provenance 与回滚
 

@@ -58,7 +58,7 @@ scope: OpenAgentX ADR-002 & ADR-003 execution analysis
 
 ### 3. 当前仍未完成 / 遗留的边界与缺口
 
-根据最新 [U2/E1 验收报告](file:///home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX/docs/reports/validation/2026-09-05-openagentx-u2-e1-validation.md) 与 [后续收口计划](file:///home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX/docs/plans/2026-09-05-openagentx-follow-up-hardening.md)：
+根据最新 [U2/E1 验收报告](file:///home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX/docs/reports/validation/2026-09-05-openagentx-u2-e1-validation.md) 与 [后续收口计划](../../plans/archive/2026-09-05-openagentx-follow-up-hardening.md)：
 
 1. **动态闭环验收未最终通过（状态仍为 `partial/incomplete`）**：
    - **Observer Fake Task 阻塞**：用于验证 Markdown 渲染的 Fake 任务此前因夹具未做模式绑定而停留在 `queued`，随后触发 Worker 422 退出；虽已修复代码，但尚未在干净环境中重新跑通完整的 `waiting_input -> succeeded` 交互流程。

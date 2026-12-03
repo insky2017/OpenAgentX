@@ -24,7 +24,7 @@
 | 专属工作目录 | 8 个目录、30 个文件删除；共享工作目录保留 |
 | 保留身份 | `openagentx`、`rhythm`、`pay-service`、`quote-service`、`identity-service`、`oneaxe-voice`、`orchestrator` |
 
-精确名单见[实施计划](../../../plans/2026-10-05-agent-cleanup.md)。数据库计数、分批顺序、每批耗时和连续采样见[正式结果汇总](evidence/production/production-summary.json)；它链接各批真实命令和逐步骤输出。外部目录单独归属核对并删除，见[目录删除回执](evidence/production/owned-workspaces-deletion.json)。不是仅隐藏总览条目。
+精确名单见[实施计划](../../../plans/archive/2026-10-05-agent-cleanup.md)。数据库计数、分批顺序、每批耗时和连续采样见[正式结果汇总](evidence/production/production-summary.json)；它链接各批真实命令和逐步骤输出。外部目录单独归属核对并删除，见[目录删除回执](evidence/production/owned-workspaces-deletion.json)。不是仅隐藏总览条目。
 
 ## 现在的使用方法
 

@@ -7,7 +7,7 @@
 - 职责、绑定、backend变化隔离为 needs_review；普通任务可继续。未恢复 LLM heartbeat。
 - `go test ./...`、`go vet ./...` 和核心五包 race 通过；真实 Codex 发问、读文件答复、自动消费结果、同 thread 续办已有 Task/Run/Journal 与独立事实证据。完整状态见[覆盖矩阵](COVERAGE.md)，失败及修正见[执行记录](EXECUTION-LOG.md)。
 
-源码规则与用例见[实施计划](../../../plans/2026-10-03-managed-collaboration.md)，用法见[托管协作指南](../../../operations/managed-collaboration.md)。本机证据根目录：`/home/sky/.local/state/openagentx/validation/2026-10-03-managed-collaboration/`。
+源码规则与用例见[实施计划](../../../plans/archive/2026-10-03-managed-collaboration.md)，用法见[托管协作指南](../../../operations/managed-collaboration.md)。本机证据根目录：`/home/sky/.local/state/openagentx/validation/2026-10-03-managed-collaboration/`。
 
 关键真实结果：
 

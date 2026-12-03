@@ -16,7 +16,7 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 
 正式文档维护在本工程 `main` 分支的 [docs/design](docs/design/README.md)；外部阅读目录仅保留副本。
 
-当前产品只以 `main` 的单一架构交付：CLI、daemon 与 Worker 使用当前 schema；Codex 前台直连官方 app-server，后台派单通过 Task/Run。历史安装版本和验收仅代表对应批次，不作为构建来源或当前部署声明。
+当前产品只以 `main` 的单一架构交付：CLI、daemon 与 Worker 使用当前 schema；Codex 前台直连官方 app-server，后台派单通过 Task/Run。历次安装与验收见[发布流水](docs/reports/RELEASE-HISTORY.md)。当前计划与历史方案见[计划目录](docs/plans/README.md)。
 
 - [当前原生终端与验收入口](scripts/validation/README.md)：直连边界、发布门禁与可执行验证。
 
@@ -77,6 +77,8 @@ go vet ./...
 go build -o bin/openagentx ./cmd/openagentx
 cd web && npm install --no-audit --no-fund && npm run build
 ```
+
+正式 Agent 示例位于 `agents/`。测试专用的两个 fake 身份与 verification-runner 位于 [testdata/agents](testdata/agents)。
 
 将二进制安装到 `~/.local/bin/openagentx`、运行配置和状态放到
 `~/.openagentx`，并通过用户级 systemd 启动的步骤见
@@ -156,10 +158,10 @@ openagentx fleet up
 openagentx fleet status
 ```
 
-默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/openagentx-worker-user@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon 并自行重连，daemon stop/restart 不会通过 systemd 依赖关系强停 Worker。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。系统级 `deploy/systemd/openagentx-worker@.service` 仍保留给明确的系统部署，不是 Fleet 默认值。
+默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon 并自行重连，daemon stop/restart 不会通过 systemd 依赖关系强停 Worker。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的只读询问由同目录的 `openagentx-orchestrator-ask.socket` 按连接激活 `openagentx-orchestrator-ask@.service`。
 
 ```bash
-install -m 0644 deploy/systemd/openagentx-worker-user@.service \
+install -m 0644 deploy/systemd/user/openagentx-worker@.service \
   ~/.config/systemd/user/openagentx-worker@.service
 systemctl --user daemon-reload
 openagentx fleet up
@@ -209,4 +211,4 @@ daemon 打开数据库时会初始化空库，或迁移支持的旧 schema。升
 ./scripts/check-legacy-control-paths.sh --release
 ```
 
-ADR-001 的分阶段实机验收入口见 [ADR-001 测试计划](docs/plans/2026-08-30-openagentx-adr-001-test-plan.md)。测试按 T01-T10 顺序执行，失败关卡修复并重测后才能继续。
+ADR-001 的分阶段实机验收入口见 [ADR-001 测试计划](docs/plans/archive/2026-08-30-openagentx-adr-001-test-plan.md)。测试按 T01-T10 顺序执行，失败关卡修复并重测后才能继续。

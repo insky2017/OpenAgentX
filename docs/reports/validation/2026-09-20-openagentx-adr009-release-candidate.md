@@ -53,8 +53,8 @@ validated_at: 2026-09-20
 | 验收失败路径 | Panel SSE、task snapshot、credential/auth、Runtime parser | ownership/projection/encode/write、CAS、token、retention、socket、output faults | 查询/投影错误在 frame 前终止；无误报成功或 cursor 跳过 |
 | 明确排除 | 正式 Control API、safeoutput、Fleet tmux 协调 | release scanner、ADR-006/007 diff、禁用命令与 TurnHandle scan | 无 ADR-006/007 语义、Foreground、Runtime TTY、Console TurnHandle 或 tmux 控制协议 |
 
-冻结契约与逐 Task 设计证据见 [Task 01 contract](../../plans/2026-09-19-openagentx-adr-009-implementation/TASK-01-CONTRACT-FREEZE.md)
-及 [ADR-009 implementation plan](../../plans/2026-09-19-openagentx-adr-009-implementation-plan.md)。默认路径用户命令链见
+冻结契约与逐 Task 设计证据见 [Task 01 contract](../../plans/archive/2026-09-19-openagentx-adr-009-implementation/TASK-01-CONTRACT-FREEZE.md)
+及 [ADR-009 implementation plan](../../plans/archive/2026-09-19-openagentx-adr-009-implementation-plan.md)。默认路径用户命令链见
 [README](../../../README.md) 与 [用户安装指南](../../operations/openagentx-user-install-guide.md)。
 
 ## 完整提交与范围审查

@@ -1,0 +1,43 @@
+{
+  "baseline": "876b06c",
+  "scope": "repository-only",
+  "checks": {
+    "immutable_files": 6717,
+    "frozen_adrs": 9,
+    "markdown_relative_links": {
+      "checked": 2178,
+      "missing": []
+    },
+    "history_prose_preserved": true,
+    "agents_bytes": 4982,
+    "preserved_plan_files": 85,
+    "preserved_planning_ledger_files": 3,
+    "fixture_profiles": 3,
+    "user_units": 4,
+    "historical_units": 2,
+    "ignore_cases": 10
+  },
+  "raw_root": "~/.local/state/openagentx/validation/2026-12-03-necessary-batches/batch-a/",
+  "raw_sha256": {
+    "audit.py": "5f6e250a64df83d46510148d3679a40c9146e2e05de48dd1faa54f969411da27",
+    "audit.json": "9297b32a6ed94257931eef75eb0dcd5bc94b453872b66931534d81bf90378c72",
+    "links.json": "1688f3ee4539fcaee68cbc46a9f2438ee2f4fa02c1df15416db3bbbb32dcbeae",
+    "go-first.log": "025bf64c7bdce1024f03c785adf40427cc39ed808c775e3361bc8dcb3eb77b59",
+    "go.log": "d871e677d5a255e33487b7c62dcfe49b93b2ee324a74e961aa7a992ceb1c168d",
+    "systemd.log": "802e2ac310905f699b4c7a74ce26c486449bb9b63a7ab36b67fd3893d47a53b9",
+    "moves.json": "29e752f6b079acea7b3f12774c20cb51f23323ac40e522ce781ff75daae269da"
+  },
+  "commands": [
+    {
+      "command": "go test ./internal/cli/worker -run '^TestFakeMultiTurnFixtureLoads$' -count=1",
+      "initial_exit": 127,
+      "retry_exit": 0,
+      "version": "go1.22.4"
+    },
+    {
+      "command": "bash -n deploy/systemd/openagentx-worker_template_test.sh && bash deploy/systemd/openagentx-worker_template_test.sh && systemd-analyze --user verify deploy/systemd/user/*.service deploy/systemd/user/*.socket",
+      "exit": 0,
+      "systemd": "255"
+    }
+  ]
+}
