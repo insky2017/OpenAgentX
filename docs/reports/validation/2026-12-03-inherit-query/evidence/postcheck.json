@@ -1,0 +1,23 @@
+{
+  "checked_at": "2026-12-03T12:55:54.441310+00:00",
+  "owned_root_pids": [
+    61595,
+    61901,
+    64805
+  ],
+  "remaining_owned_process_group_pids": [],
+  "temporary_auth_removed": true,
+  "workspace_files": [
+    "ROLE.md"
+  ],
+  "role_unchanged": true,
+  "rollouts": [
+    {
+      "private_path": "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/codex-home/sessions/2026/12/03/rollout-2026-12-03T20-54-13-01a23bf8-3b12-7763-856d-185e7c0a9426.jsonl",
+      "bytes": 136130,
+      "sha256": "924c67710951a43861a9b749f87f787221a9e13d5694b92908ccb8d7b8748d54",
+      "tool_call_count": 0
+    }
+  ],
+  "scope": "Local read-only postcheck of owned fixture and its one actual Codex rollout; no production process control."
+}

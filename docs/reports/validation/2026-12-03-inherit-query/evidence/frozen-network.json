@@ -1,0 +1,20 @@
+{
+  "network": {
+    "mode": "inherit",
+    "policy_version": 1,
+    "binding_revision": 1,
+    "manifest_digest": "5fcfe0f7a542375dbde6fcc0375b8b193464a8b7f8aabf83f6c9bb06ce6aee4e",
+    "runtime_identity": {
+      "adapter_id": "codex-app-server",
+      "adapter_version": "1",
+      "executable_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+    },
+    "inherit_evidence_present": false
+  },
+  "task_run_count": {
+    "tasks": 1,
+    "run_attempts": 1
+  },
+  "provider_session_id": "01a23bf8-3b12-7763-856d-185e7c0a9426",
+  "provider_turn_id": null
+}

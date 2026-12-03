@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/home/sky/.local/state/openagentx/validation/2026-12-03-unified-runtime/corrected-main-55_8rim1/openagentx",
+    "agent",
+    "join",
+    "--id",
+    "inherit-query-78b32d5b",
+    "--name",
+    "inherit restart query",
+    "--workspace",
+    "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/workspace",
+    "--role",
+    "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/workspace/ROLE.md",
+    "--model",
+    "gpt-6-astra",
+    "--prepare"
+  ],
+  "exit": 0,
+  "transcript": "\u001b]11;?\u001b\\\u001b[6nAgent inherit-query-78b32d5b 已离线准备；未绑定 live CLI、未启动服务、未派单。当前轮结束后运行 openagentx agent resume inherit-query-78b32d5b。\r\n"
+}

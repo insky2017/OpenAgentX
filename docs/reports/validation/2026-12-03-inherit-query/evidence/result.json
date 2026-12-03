@@ -1,0 +1,32 @@
+{
+  "started_at": "2026-12-03T12:53:25.361763+00:00",
+  "passed": true,
+  "candidate_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+  "harness_sha256": "a45daa958cfdecfcd6b70e5d90cf96a8f49984999693ff000d2e3a1a7ca8c7c1",
+  "source_commit": "b71803e12651497f63d3f2181c6cc8f9642cdc1a",
+  "agent_id": "inherit-query-78b32d5b",
+  "profile": "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01",
+  "scope": "real isolated v7 daemon and Codex Worker; G1 explicit inherit apply, G2 ordinary restart, exactly one CLI query; no native TUI or production endpoints",
+  "task_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+  "run_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+  "reply": "INHERIT_RESTART_cb906290c562=408",
+  "g1_instance": "worker-ced1b8e3-e0e8-49b7-b5f0-7f1644e8d9e9",
+  "g1_generation": 1,
+  "g2_instance": "worker-031af7fa-0612-4b17-833f-2a58dc8aeab6",
+  "g2_generation": 2,
+  "unchanged_binding_version": 1,
+  "unchanged_policy_version": 1,
+  "frozen_local_evidence_absent": true,
+  "task_run_count": {
+    "tasks": 1,
+    "run_attempts": 1
+  },
+  "post_restart_resume": false,
+  "finished_at": "2026-12-03T12:54:20.421153+00:00",
+  "owned_exit_codes": {
+    "worker-g2": 0,
+    "worker-g1": 0,
+    "daemon": 0
+  },
+  "temporary_auth_removed": true
+}

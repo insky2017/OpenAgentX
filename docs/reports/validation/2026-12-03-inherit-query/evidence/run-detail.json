@@ -1,0 +1,31 @@
+{
+  "instructions_sha256": "33355432b7c197d57344b1221c07c4daafb20cb0255738e7dacea1b42eaf2ed6",
+  "instructions_path": "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/profile/workers/identities/inherit-query-78b32d5b.role.md",
+  "run_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+  "task_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+  "agent_id": "inherit-query-78b32d5b",
+  "version": 2,
+  "status": "succeeded",
+  "worker_instance_id": "worker-031af7fa-0612-4b17-833f-2a58dc8aeab6",
+  "worker_generation": 2,
+  "execution_spec_version": 1,
+  "adapter_id": "codex-app-server",
+  "backend_id": "codex",
+  "model": "gpt-6-astra",
+  "reasoning_mode": "backend_default",
+  "network_mode": "inherit",
+  "network_policy_version": 1,
+  "network_binding_revision": 1,
+  "turn_result": {
+    "final_reply": true,
+    "runtime_status": "succeeded",
+    "body": "INHERIT_RESTART_cb906290c562=408",
+    "side_effects_source": "not_recorded",
+    "business_verification_source": "not_recorded"
+  },
+  "turn_result_state": "available",
+  "started_at": "2026-12-03T12:54:12.214622414Z",
+  "finished_at": "2026-12-03T12:54:19.047392247Z",
+  "created_at": "2026-12-03T12:54:12.214622414Z",
+  "updated_at": "2026-12-03T12:54:19.047392247Z"
+}

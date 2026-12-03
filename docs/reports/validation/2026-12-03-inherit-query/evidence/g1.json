@@ -1,0 +1,56 @@
+{
+  "attach": {
+    "readiness": {
+      "ready": true,
+      "can_start_now": true,
+      "reason": "可开始工作"
+    },
+    "agent_id": "inherit-query-78b32d5b",
+    "mode": "normal",
+    "generation": 1,
+    "worker_status": "online",
+    "worker_instance_id": "worker-ced1b8e3-e0e8-49b7-b5f0-7f1644e8d9e9",
+    "last_heartbeat_at": "2026-12-03T12:54:06.019229334Z",
+    "lease_until": "2026-12-03T12:54:36.019229334Z",
+    "backend_health": {
+      "codex": "healthy"
+    },
+    "observe_base_path": "/api/observe/v1",
+    "control_base_path": "/api/control/v1",
+    "snapshot_sequence": 14
+  },
+  "binding": {
+    "inherit_policy": {
+      "mode": "inherit",
+      "policy_version": 1,
+      "binding_revision": 1,
+      "manifest_digest": "5fcfe0f7a542375dbde6fcc0375b8b193464a8b7f8aabf83f6c9bb06ce6aee4e",
+      "runtime_identity": {
+        "adapter_id": "codex-app-server",
+        "adapter_version": "1",
+        "executable_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+      },
+      "inherit_evidence_present": true,
+      "inherit_evidence_sha256": "43a6efd6a678bfe40c2ea5ddde93375d51032ef9423ae9af9b0499f2d6d6dc68"
+    },
+    "agent_id": "inherit-query-78b32d5b",
+    "backend_id": "codex",
+    "mode": "inherit",
+    "policy_version": 1,
+    "test_id": "network-mode-test-5cf70f99-11f7-4c8e-be02-edfa64e4df38",
+    "manifest_digest": "5fcfe0f7a542375dbde6fcc0375b8b193464a8b7f8aabf83f6c9bb06ce6aee4e",
+    "runtime_identity": {
+      "adapter_id": "codex-app-server",
+      "adapter_version": "1",
+      "executable_sha256": "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63"
+    },
+    "version": 1,
+    "desired_status": "applied",
+    "applied_worker_id": "worker-ced1b8e3-e0e8-49b7-b5f0-7f1644e8d9e9",
+    "applied_generation": 1,
+    "applied_mode": "inherit",
+    "applied_policy_version": 1,
+    "applied_binding_revision": 1,
+    "updated_at": "2026-12-03T12:54:07.782063656Z"
+  }
+}

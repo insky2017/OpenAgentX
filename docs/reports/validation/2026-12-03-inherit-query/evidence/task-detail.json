@@ -1,0 +1,152 @@
+{
+  "task": {
+    "completion_basis": "query_result_delivered",
+    "id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+    "version": 3,
+    "target_agent_id": "inherit-query-78b32d5b",
+    "organization_id": "default",
+    "dispatch_mode": "coordinated",
+    "intent": "query",
+    "content": "Do not use any tools. What is 17 multiplied by 24? Reply exactly INHERIT_RESTART_cb906290c562=<answer> with no extra text.\n",
+    "status": "succeeded",
+    "result": "INHERIT_RESTART_cb906290c562=408",
+    "outcome_state": "available",
+    "created_at": "2026-12-03T12:54:12.211256334Z",
+    "updated_at": "2026-12-03T12:54:19.047392247Z"
+  },
+  "messages": [
+    {
+      "id": "message-1150ecb9-a732-4d33-9e57-0f1fb48581a5",
+      "version": 1,
+      "sequence": 1,
+      "task_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+      "sender_agent_id": "",
+      "sender_principal_id": "human-owner-bfe05d75-441a-4895-8a9e-6b8049e266da",
+      "target_agent_id": "inherit-query-78b32d5b",
+      "kind": "instruction",
+      "content": "Do not use any tools. What is 17 multiplied by 24? Reply exactly INHERIT_RESTART_cb906290c562=<answer> with no extra text.\n",
+      "created_at": "2026-12-03T12:54:12.211256334Z"
+    }
+  ],
+  "run_attempts": [
+    {
+      "instructions_sha256": "33355432b7c197d57344b1221c07c4daafb20cb0255738e7dacea1b42eaf2ed6",
+      "instructions_path": "/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/profile/workers/identities/inherit-query-78b32d5b.role.md",
+      "run_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "task_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+      "agent_id": "inherit-query-78b32d5b",
+      "version": 2,
+      "status": "succeeded",
+      "worker_instance_id": "worker-031af7fa-0612-4b17-833f-2a58dc8aeab6",
+      "worker_generation": 2,
+      "execution_spec_version": 1,
+      "adapter_id": "codex-app-server",
+      "backend_id": "codex",
+      "model": "gpt-6-astra",
+      "reasoning_mode": "backend_default",
+      "network_mode": "inherit",
+      "network_policy_version": 1,
+      "network_binding_revision": 1,
+      "turn_result": {
+        "final_reply": true,
+        "runtime_status": "succeeded",
+        "body": "INHERIT_RESTART_cb906290c562=408",
+        "side_effects_source": "not_recorded",
+        "business_verification_source": "not_recorded"
+      },
+      "turn_result_state": "available",
+      "started_at": "2026-12-03T12:54:12.214622414Z",
+      "finished_at": "2026-12-03T12:54:19.047392247Z",
+      "created_at": "2026-12-03T12:54:12.214622414Z",
+      "updated_at": "2026-12-03T12:54:19.047392247Z"
+    }
+  ],
+  "events": [
+    {
+      "sequence": 19,
+      "event_id": "event-27e9b8f6-0593-492d-a942-d581f065b1ab",
+      "aggregate_type": "task",
+      "aggregate_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+      "event_type": "task.created",
+      "created_at": "2026-12-03T12:54:12.211256334Z"
+    },
+    {
+      "sequence": 21,
+      "event_id": "event-task-bf59bd95-7941-4d95-ab95-5ae051bc2e9a",
+      "aggregate_type": "task",
+      "aggregate_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+      "event_type": "task.running",
+      "created_at": "2026-12-03T12:54:12.216213094Z"
+    },
+    {
+      "sequence": 22,
+      "event_id": "event-run-a0207c6a-2f11-4359-a165-c0214ea8dc9c",
+      "aggregate_type": "run_attempt",
+      "aggregate_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "event_type": "run_attempt.started",
+      "created_at": "2026-12-03T12:54:12.216217762Z"
+    },
+    {
+      "sequence": 24,
+      "event_id": "event-runtime-afb3d953-a64e-4093-b462-8428f5e1eac4",
+      "aggregate_type": "runtime",
+      "aggregate_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "event_type": "runtime.session.bound",
+      "created_at": "2026-12-03T12:54:13.600649984Z",
+      "output": {
+        "stage": "session",
+        "status": "bound",
+        "text": "Runtime session bound",
+        "has_output": true
+      }
+    },
+    {
+      "sequence": 25,
+      "event_id": "event-runtime-66be9c1f-fa91-4d1b-bfec-a157b662f414",
+      "aggregate_type": "runtime",
+      "aggregate_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "event_type": "runtime.turn.output",
+      "created_at": "2026-12-03T12:54:16.76700916Z",
+      "output": {
+        "stage": "output",
+        "status": "running",
+        "text": "Codex completed userMessage",
+        "has_output": true
+      }
+    },
+    {
+      "sequence": 26,
+      "event_id": "event-runtime-3834d974-7439-4e7a-9c6a-7c478416f3a7",
+      "aggregate_type": "runtime",
+      "aggregate_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "event_type": "runtime.turn.output",
+      "created_at": "2026-12-03T12:54:18.995808874Z",
+      "output": {
+        "stage": "output",
+        "status": "running",
+        "text": "INHERIT_RESTART_cb906290c562=408",
+        "has_output": true
+      }
+    },
+    {
+      "sequence": 28,
+      "event_id": "event-run-98fec5a5-5314-4913-84be-976f6c9bc511",
+      "aggregate_type": "run_attempt",
+      "aggregate_id": "run-0f78b4c3-f713-445d-8e53-a3cfb34ec43b",
+      "event_type": "run_attempt.finished",
+      "created_at": "2026-12-03T12:54:19.047474836Z"
+    },
+    {
+      "sequence": 29,
+      "event_id": "event-task-3a470462-8b99-4998-bbc3-ba2dfffa01b8",
+      "aggregate_type": "task",
+      "aggregate_id": "task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203",
+      "event_type": "task.settled",
+      "created_at": "2026-12-03T12:54:19.047478616Z"
+    }
+  ],
+  "snapshot_sequence": 29,
+  "live_after_sequence": 29,
+  "has_older_events": false,
+  "has_more_live_events": false
+}

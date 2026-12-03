@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-03T12:54:12.213676+00:00",
+  "argv": [
+    "dispatch",
+    "inherit-query-78b32d5b",
+    "@/home/sky/.local/state/openagentx/validation/2026-12-03-inherit-query/profile-01/question.txt",
+    "--intent",
+    "query",
+    "--key",
+    "inherit-restart-query-cb906290c562"
+  ],
+  "exit_code": 0,
+  "stdout": "{\"task_id\":\"task-6d1a29e8-bf95-4d3a-9b65-3ad37847e203\",\"task_version\":1,\"task_status\":\"queued\",\"sequence\":1}\n",
+  "stderr": "dispatch --key inherit-restart-query-cb906290c562\n"
+}
