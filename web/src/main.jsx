@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { sseResumeAfter } from './task-observation-state.js'
+import { useTaskIndex } from './use-task-index.js'
 import { useChannelFeed } from './use-channel-feed.js'
 import { createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
@@ -77,6 +78,32 @@ class MarkdownBoundary extends React.Component {
   }
 }
 
+function CodeBlock({ children }) {
+  const pre = useRef(null)
+  const timer = useRef(null)
+  const [feedback, setFeedback] = useState('')
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const copy = async () => {
+    let message
+    try {
+      await navigator.clipboard.writeText(pre.current.textContent)
+      message = '已复制'
+    } catch {
+      message = '复制失败'
+    }
+    if (!pre.current) return
+    setFeedback(message)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setFeedback(''), 1600)
+  }
+  return (
+    <div className="code-block">
+      <button type="button" onClick={copy} aria-live="polite">{feedback || '复制代码'}</button>
+      <pre className="markdown-pre" ref={pre}>{children}</pre>
+    </div>
+  )
+}
+
 function MarkdownContent({ value, compact = false }) {
   const [raw, setRaw] = useState(false)
   const [copyState, setCopyState] = useState('')
@@ -104,9 +131,7 @@ function MarkdownContent({ value, compact = false }) {
             components={{
               a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
               img: () => <span className="blocked-media">图片已隐藏</span>,
-              pre: ({ children }) => <pre className="markdown-pre">{children}</pre>,
-              code: ({ inline, children, ...props }) =>
-                inline ? <code {...props}>{children}</code> : <code {...props}>{children}</code>,
+              pre: CodeBlock,
             }}
           >
             {source}
@@ -714,12 +739,18 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     conversation = useRef(null),
     follow = useRef(true),
     scrollTo = useRef(focusID)
+  const [following, setFollowing] = useState(true)
+  const setFollow = (value) => {
+    follow.current = value
+    setFollowing(value)
+  }
+  const onTask = useRef(null)
   const overviewRequest = useRef(0)
   const approvalTaskCache = useRef(new Map())
   const refresh = useCallback(async () => {
     const request = ++overviewRequest.current
     const result = await api('/api/observe/v1/overview')
-    // Pending approvals can outlive the overview's 100 most recent tasks.
+    // Pending approvals can refer to a task outside the bounded overview page.
     const recentIDs = new Set(result.tasks?.map(taskID))
     const missing = new Set(result.approvals?.map((a) => a.task_id).filter((id) => !recentIDs.has(id)))
     for (const id of approvalTaskCache.current.keys()) {
@@ -781,6 +812,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           cursor.current = seq
           try {
             const event = JSON.parse(e.data)
+            if (event.task) onTask.current?.(event.task)
             if (event.aggregate_type !== 'worker_instance') chatDirty = true
             if (event.event_type === 'approval.decided' && event.task && event.approval) {
               setApprovalFeedback((current) =>
@@ -834,6 +866,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const roles = session.principal.roles || []
   const writable = roles.includes('owner') || roles.includes('operator')
   const connected = online && connection === 'online'
+  const index = useTaskIndex({ api, connected, channel, capped: overviewTasks.length >= 100, onTask })
+  const indexedTasks = index.tasks || overviewTasks
   const canWrite = writable && connected && !writing
   useEffect(() => {
     if (channel && !selected && (target.ready || (channel === 'orchestrator' && chanState === '准备中')))
@@ -884,6 +918,29 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     feed.details.find((d) => d.task.id === id)?.task || overviewTasks.find((t) => taskID(t) === id)
   const approvalTask = (request) => taskFor(request.task_id) || approvalTaskCache.current.get(request.task_id)
   const channelApprovals = approvals.filter((a) => approvalTask(a)?.target_agent_id === channel)
+  const approvalIDs = new Set(approvals.map((approval) => approval.task_id))
+  const todo = indexedTasks.filter((task) =>
+    task.status === 'waiting_input' || (task.status === 'waiting_approval' && !approvalIDs.has(task.id)))
+  const channelTodo = todo.filter((task) => task.target_agent_id === channel)
+  const todoCount = approvals.length + todo.length
+  const counts = new Map()
+  for (const id of [...approvals.map((a) => approvalTask(a)?.target_agent_id), ...todo.map((t) => t.target_agent_id)]) {
+    if (id) counts.set(id, (counts.get(id) || 0) + 1)
+  }
+  useEffect(() => {
+    const title = 'OpenAgentX 指挥台'
+    document.title = todoCount ? `(${todoCount}) ${title}` : title
+    return () => { document.title = title }
+  }, [todoCount])
+  const childrenByParent = useMemo(() => {
+    const grouped = new Map()
+    for (const task of indexedTasks) {
+      if (!task.parent_task_id || task.target_agent_id === channel) continue
+      if (!grouped.has(task.parent_task_id)) grouped.set(task.parent_task_id, [])
+      grouped.get(task.parent_task_id).push(task)
+    }
+    return grouped
+  }, [indexedTasks, channel])
   const activeChannel = useRef(channel)
   activeChannel.current = channel
   const context = draft.context
@@ -908,7 +965,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const selectChannel = (id) => {
     if (id === channel) return
     scrollTo.current = ''
-    follow.current = true
+    setFollow(true)
     setSelected(id)
     setFocusID('')
     setError('')
@@ -918,7 +975,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     setSelected(t.target_agent_id)
     setFocusID(taskID(t))
     scrollTo.current = taskID(t)
-    follow.current = false
+    setFollow(false)
     requestAnimationFrame(() =>
       document.getElementById('turn-' + taskID(t))?.scrollIntoView({ block: 'start' }),
     )
@@ -1001,7 +1058,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         else if (activeChannel.current === channel) {
           setFocusID(id)
           scrollTo.current = ''
-          follow.current = true
+          setFollow(true)
         }
       }
       // A late receipt belongs to the submitted draft, even after a channel switch.
@@ -1100,12 +1157,6 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       setError('退出失败，请重试。')
     }
   }
-  const todo = overviewTasks.filter(
-    (t) =>
-      t.status === 'waiting_input' ||
-      (t.status === 'waiting_approval' && !approvals.some((a) => a.task_id === t.id)),
-  )
-  const todoCount = todo.length + approvals.length
   const streamLabel = connected ? '已连接' : online ? '连接中' : '已离线'
   return (
     <main className="command-center">
@@ -1152,11 +1203,15 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                 <i className={'dot ' + (state === '就绪' ? 'ready' : state === '忙碌' ? 'busy' : '')} />
                 {agentName(a)}
                 <small>{state}</small>
+                {counts.has(id) && <b className="channel-count" aria-label={counts.get(id) + ' 项待办'}>{counts.get(id)}</b>}
               </button>
             )
           })}
         </div>
       </nav>
+      {index.error && <aside className="notice" role="status">
+        待办与协作任务未同步。<button onClick={index.retry} disabled={!connected}>重试</button>
+      </aside>}
       {!online && (
         <aside className="notice" role="status">
           当前离线，草稿已保留。恢复后可手动发送。
@@ -1188,13 +1243,21 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             : '暂无可用频道'}
         </span>
       </section>
-      {(channelApprovals.length > 0 || (approvalFeedback && approvalFeedback.channel === channel)) && (
+      {(channelApprovals.length > 0 || channelTodo.length > 0 || (approvalFeedback && approvalFeedback.channel === channel)) && (
         <div className="channel-approvals" aria-label="频道审批">
           <ApprovalFeedback feedback={approvalFeedback?.channel === channel ? approvalFeedback : null}
             clear={() => setApprovalFeedback(null)} />
           {channelApprovals.map((a) => (
             <Approve key={a.approval_request_id} request={a} task={approvalTask(a)}
               feedback={approvalFeedback} canWrite={canWrite} decide={decide} />
+          ))}
+          {channelTodo.map((task) => (
+            <div className="pinned-todo" key={task.id}>
+              <span>{statusName(task.status)} · {task.summary || task.content?.split(inherited)[0]}</span>
+              {task.status === 'waiting_input' ? (
+                <button disabled={!canWrite} onClick={() => { openTask(task); begin(task, 'reply') }}>补充信息</button>
+              ) : <button onClick={() => openTask(task)}>查看任务</button>}
+            </div>
           ))}
         </div>
       )}
@@ -1204,7 +1267,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         ref={conversation}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 64
+          setFollow(el.scrollHeight - el.clientHeight - el.scrollTop < 64)
         }}
       >
         <div className="transcript">
@@ -1213,7 +1276,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
               className="older"
               disabled={!connected || feed.loading}
               onClick={() => {
-                follow.current = false
+                setFollow(false)
                 feed.load('older')
               }}
             >
@@ -1292,6 +1355,16 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                           <p className="outcome-note">任务已停止。此前产生的输出和修改会保留。</p>
                         )}
                         {stage && <p className="task-stage">{stage}</p>}
+                        {childrenByParent.has(t.id) && (
+                          <div className="delegated-tasks" aria-label="跨专家子任务">
+                            {childrenByParent.get(t.id).map((child) => (
+                              <button key={child.id} onClick={() => openTask(child)}>
+                                <strong>{agentName(agents.find((a) => agentID(a) === child.target_agent_id) || { id: child.target_agent_id })}</strong>
+                                <span>{statusName(child.status)}</span><span aria-hidden="true">›</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {reviewing && !d.review && (
                           <details className="review-note">
                             <summary>添加验收备注</summary>
@@ -1353,6 +1426,12 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         </div>
       </div>
       <footer className="compose-area">
+        {!following && <button className="back-to-bottom" type="button" onClick={() => {
+          scrollTo.current = ''
+          setFollow(true)
+          const box = conversation.current
+          if (box) box.scrollTop = box.scrollHeight
+        }}>↓ 回到底部</button>}
         <form
           className="compose"
           onSubmit={(e) => {
@@ -1467,7 +1546,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   <small>
                     {agentName(agents.find((a) => agentID(a) === t.target_agent_id))} · {statusName(t.status)}
                   </small>
-                  <strong>{t.content.split(inherited)[0]}</strong>
+                  <strong>{t.summary || t.content?.split(inherited)[0]}</strong>
                 </button>
               ))}
             </div>

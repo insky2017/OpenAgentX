@@ -28,7 +28,7 @@ type State interface {
 	ListAgents(context.Context, int) ([]domain.AgentIdentity, error)
 	ListWorkers(context.Context, int) ([]domain.WorkerInstance, error)
 	ListTasks(context.Context, string, int) ([]domain.Task, error)
-	QueryTasks(context.Context, string, domain.TaskStatus, time.Time, time.Time, string, string, string, int) ([]domain.Task, error)
+	QueryTasks(context.Context, string, string, domain.TaskStatus, time.Time, time.Time, string, string, string, int) ([]domain.Task, error)
 	ListJournal(context.Context, int64, int) ([]domain.JournalEvent, error)
 	ListTaskJournal(context.Context, string, int64, int) ([]domain.JournalEvent, error)
 	ListTaskJournalBefore(context.Context, string, int64, int) ([]domain.JournalEvent, error)
@@ -41,7 +41,7 @@ type State interface {
 	GetRunAttempt(context.Context, string) (*domain.RunAttempt, error)
 	GetWorkerInstance(context.Context, string) (*domain.WorkerInstance, error)
 	ListRunAttemptsForTask(context.Context, string, int) ([]domain.RunAttempt, error)
-	ListPendingApprovals(context.Context, int) ([]domain.ApprovalRequest, error)
+	ListPendingApprovals(context.Context) ([]domain.ApprovalRequest, error)
 	GetApprovalRequest(context.Context, string) (*domain.ApprovalRequest, error)
 	LatestJournalSequence(context.Context) (int64, error)
 	JournalSequenceBounds(context.Context) (domain.JournalSequenceBounds, error)
@@ -215,7 +215,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	approvals, err := h.state.ListPendingApprovals(r.Context(), 100)
+	approvals, err := h.state.ListPendingApprovals(r.Context())
 	if err != nil {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
@@ -257,7 +257,7 @@ func (h *Handler) tasks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	tasks, err := h.state.QueryTasks(r.Context(), query.AgentID, query.Status, query.UpdatedAfter, query.UpdatedBefore, query.Text, query.CursorUpdatedAt, query.CursorTaskID, query.Limit+1)
+	tasks, err := h.state.QueryTasks(r.Context(), query.AgentID, query.DelegatedFrom, query.Status, query.UpdatedAfter, query.UpdatedBefore, query.Text, query.CursorUpdatedAt, query.CursorTaskID, query.Limit+1)
 	if err != nil {
 		http.Error(w, "failed to load tasks", http.StatusInternalServerError)
 		return
@@ -433,10 +433,10 @@ func observeCursor(r *http.Request) (observationCursor, error) {
 }
 
 type taskQuery struct {
-	AgentID, Text, CursorUpdatedAt, CursorTaskID, Filter string
-	Status                                               domain.TaskStatus
-	UpdatedAfter, UpdatedBefore                          time.Time
-	Limit                                                int
+	AgentID, DelegatedFrom, Text, CursorUpdatedAt, CursorTaskID, Filter string
+	Status                                                              domain.TaskStatus
+	UpdatedAfter, UpdatedBefore                                         time.Time
+	Limit                                                               int
 }
 
 type taskCursor struct {
@@ -447,7 +447,7 @@ type taskCursor struct {
 
 func parseTaskQuery(r *http.Request) (taskQuery, error) {
 	values := r.URL.Query()
-	query := taskQuery{AgentID: strings.TrimSpace(values.Get("agent_id")), Text: strings.TrimSpace(values.Get("query")), Limit: 50}
+	query := taskQuery{DelegatedFrom: strings.TrimSpace(values.Get("delegated_from_agent_id")), AgentID: strings.TrimSpace(values.Get("agent_id")), Text: strings.TrimSpace(values.Get("query")), Limit: 50}
 	if utf8.RuneCountInString(query.Text) > 200 {
 		return taskQuery{}, fmt.Errorf("query is too long")
 	}
@@ -479,7 +479,11 @@ func parseTaskQuery(r *http.Request) (taskQuery, error) {
 			return taskQuery{}, fmt.Errorf("invalid limit")
 		}
 	}
-	filterBytes := sha256.Sum256([]byte(strings.Join([]string{query.AgentID, string(query.Status), query.UpdatedAfter.UTC().Format(time.RFC3339Nano), query.UpdatedBefore.UTC().Format(time.RFC3339Nano), query.Text}, "\x00")))
+	filters := []string{query.AgentID, string(query.Status), query.UpdatedAfter.UTC().Format(time.RFC3339Nano), query.UpdatedBefore.UTC().Format(time.RFC3339Nano), query.Text}
+	if query.DelegatedFrom != "" {
+		filters = append(filters, query.DelegatedFrom)
+	}
+	filterBytes := sha256.Sum256([]byte(strings.Join(filters, "\x00")))
 	query.Filter = base64.RawURLEncoding.EncodeToString(filterBytes[:])
 	if value := values.Get("cursor"); value != "" {
 		cursor, decodeErr := decodeTaskCursor(value)
@@ -520,7 +524,7 @@ func taskListItem(task domain.Task) openapi.TaskListItem {
 	if len(runes) > 160 {
 		summary = string(runes[:159]) + "…"
 	}
-	return openapi.TaskListItem{ID: task.ID, TargetAgentID: task.TargetAgentID, Intent: task.Intent, Status: task.Status, Summary: summary, CreatedAt: task.CreatedAt, UpdatedAt: task.UpdatedAt}
+	return openapi.TaskListItem{ID: task.ID, ParentTaskID: task.ParentTaskID, TargetAgentID: task.TargetAgentID, Intent: task.Intent, Status: task.Status, Summary: summary, CreatedAt: task.CreatedAt, UpdatedAt: task.UpdatedAt}
 }
 
 func projectEvents(events []domain.JournalEvent) ([]openapi.JournalEventReadModel, error) {
@@ -639,7 +643,7 @@ func turnResultReadModel(resultJSON string) (*openapi.TurnResultReadModel, strin
 
 func taskReadModel(task domain.Task) openapi.TaskReadModelTask {
 	outcome := safeoutput.ProjectOutcome(task.IsTerminal(), task.Result, task.Error)
-	return openapi.TaskReadModelTask{ID: task.ID, Version: task.Version, TargetAgentID: task.TargetAgentID,
+	return openapi.TaskReadModelTask{ID: task.ID, ParentTaskID: task.ParentTaskID, Version: task.Version, TargetAgentID: task.TargetAgentID,
 		CompletionBasis: task.CompletionBasis,
 		OrganizationID:  task.OrganizationID, DispatchMode: task.DispatchMode, Intent: task.Intent,
 		Content: safeoutput.RedactText(task.Content), Status: task.Status,

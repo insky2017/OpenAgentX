@@ -15,7 +15,7 @@ const taskUpdatedTimeValue = sqliteTimeKeyFunction + "(updated_at)"
 // The task ID tie-breaker keeps pagination deterministic when timestamps match.
 func (r *Repository) QueryTasks(
 	ctx context.Context,
-	targetAgentID string,
+	targetAgentID, delegatedFrom string,
 	status domain.TaskStatus,
 	updatedAfter, updatedBefore time.Time,
 	text, cursorUpdatedAt, cursorTaskID string,
@@ -35,6 +35,10 @@ func (r *Repository) QueryTasks(
 	if targetAgentID != "" {
 		where = append(where, "target_agent_id = ?")
 		args = append(args, targetAgentID)
+	}
+	if delegatedFrom != "" {
+		where = append(where, "target_agent_id <> ? AND parent_task_id IN (SELECT task_id FROM tasks WHERE target_agent_id = ?)")
+		args = append(args, delegatedFrom, delegatedFrom)
 	}
 	if status != "" {
 		where = append(where, "status = ?")

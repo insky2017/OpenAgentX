@@ -867,3 +867,80 @@ svg {
     min-width: 44px;
   }
 }
+
+.channel-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 12px;
+  background: #ad4028;
+  color: white;
+  font-size: 12px;
+  text-align: center;
+}
+.pinned-todo,
+.delegated-tasks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.pinned-todo {
+  margin: 6px 0;
+  padding: 3px 10px;
+  background: #fbf3df;
+  color: #694c1d;
+}
+.pinned-todo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pinned-todo button {
+  color: var(--teal);
+  font-weight: 600;
+  flex: none;
+  min-height: 40px;
+}
+.delegated-tasks {
+  display: grid;
+  margin: 6px 0;
+  gap: 4px;
+}
+.delegated-tasks button {
+  min-height: 40px;
+  padding: 4px 10px;
+  color: var(--teal);
+  background: #edf4ef;
+}
+.delegated-tasks strong {
+  margin-right: auto;
+}
+.compose-area, .code-block {
+  position: relative;
+}
+.back-to-bottom {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  padding: 8px 16px;
+  min-height: 40px;
+  background: var(--teal);
+  color: white;
+  box-shadow: 0 2px 8px #16362a33;
+}
+.code-block button {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--teal);
+  font-size: 12px;
+}
+.code-block .markdown-pre {
+  padding-top: 38px;
+}

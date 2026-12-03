@@ -20,19 +20,64 @@ func TestQueryTasksUsesStableKeysetAndServerFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, err := repository.QueryTasks(context.Background(), fixture.agentID, domain.TaskStatusRunning, repositoryTestTime.Add(-time.Minute), repositoryTestTime.Add(time.Minute), "task", "", "", 2)
+	first, err := repository.QueryTasks(context.Background(), fixture.agentID, "", domain.TaskStatusRunning, repositoryTestTime.Add(-time.Minute), repositoryTestTime.Add(time.Minute), "task", "", "", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(first) != 2 || first[0].ID != "task-c" || first[1].ID != "task-b" {
 		t.Fatalf("first page=%+v", first)
 	}
-	second, err := repository.QueryTasks(context.Background(), fixture.agentID, domain.TaskStatusRunning, repositoryTestTime.Add(-time.Minute), repositoryTestTime.Add(time.Minute), "task", first[1].UpdatedAt, first[1].ID, 2)
+	second, err := repository.QueryTasks(context.Background(), fixture.agentID, "", domain.TaskStatusRunning, repositoryTestTime.Add(-time.Minute), repositoryTestTime.Add(time.Minute), "task", first[1].UpdatedAt, first[1].ID, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(second) != 1 || second[0].ID != "task-a" {
 		t.Fatalf("second page=%+v", second)
+	}
+}
+
+func TestQueryDelegatedTasksExcludesSameAgentContinuations(t *testing.T) {
+	ctx := context.Background()
+	repository, _ := openTestRepository(t, nil)
+	fixture := seedRepository(t, repository)
+	parent := createTask(t, repository, fixture, "parent").Task
+	principal := &domain.Principal{ID: "agent-pay", Kind: domain.PrincipalAgent, DisplayName: "Pay", Status: domain.IdentityActive}
+	if err := repository.CreatePrincipal(ctx, principal, journalEvent("pay-principal", "principal.created", fixture.ownerPrincipal, "")); err != nil {
+		t.Fatal(err)
+	}
+	agent := &domain.AgentIdentity{ID: "pay", PrincipalID: principal.ID, OrganizationID: fixture.organizationID, DisplayName: "Pay", Status: domain.AgentIdentityActive, Version: 1}
+	profile := &domain.AgentProfileRecord{AgentID: agent.ID, Version: 1, InstructionsPath: "/roles/pay.md", WorkspaceRoot: "/workspace/pay"}
+	if err := repository.CreateAgent(ctx, agent, profile, journalEvent("pay-agent", "agent.created", fixture.ownerPrincipal, fixture.organizationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{fixture.agentID, agent.ID} {
+		task, message, mailbox, event := newTaskDelivery(fixture, target)
+		task.ParentTaskID, task.TargetAgentID = &parent.ID, target
+		if _, err := repository.CreateTask(ctx, task, message, mailbox, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := repository.QueryTasks(ctx, "", fixture.agentID, "", time.Time{}, time.Time{}, "", "", "", 101)
+	if err != nil || len(result) != 1 || result[0].ID != "task-pay" || result[0].ParentTaskID == nil || *result[0].ParentTaskID != parent.ID {
+		t.Fatalf("delegation filter returned %+v, err=%v", result, err)
+	}
+}
+
+func TestInboxIncludesPendingApprovalsBeyondFirstHundred(t *testing.T) {
+	repository, _ := openTestRepository(t, nil)
+	fixture := seedRepository(t, repository)
+	task := createTask(t, repository, fixture, "pending").Task
+	// One statement seeds the isolated inbox with 101 pending requests and one resolved request.
+	_, err := repository.db.Exec(`WITH RECURSIVE batch(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM batch WHERE n<102)
+        INSERT INTO approval_requests(approval_request_id,task_id,mode,scope_digest,state,expires_at,created_at)
+        SELECT printf('approval-%03d',n),?,'preflight','test',CASE WHEN n=102 THEN 'approved' ELSE 'pending' END,?,? FROM batch`,
+		task.ID, formatTime(repositoryTestTime.Add(time.Hour)), formatTime(repositoryTestTime))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := repository.ListPendingApprovals(context.Background())
+	if err != nil || len(pending) != 101 || pending[len(pending)-1].ID != "approval-101" {
+		t.Fatalf("pending inbox count=%d err=%v", len(pending), err)
 	}
 }
 
@@ -62,7 +107,7 @@ func TestQueryTasksNormalizesRFC3339PrecisionAndTimezoneForRangeAndCursor(t *tes
 	cursorUpdatedAt, cursorTaskID := "", ""
 	var gotOrder []string
 	for range wantOrder {
-		page, err := repository.QueryTasks(context.Background(), fixture.agentID, "", time.Time{}, time.Time{}, "", cursorUpdatedAt, cursorTaskID, 1)
+		page, err := repository.QueryTasks(context.Background(), fixture.agentID, "", "", time.Time{}, time.Time{}, "", cursorUpdatedAt, cursorTaskID, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +131,7 @@ func TestQueryTasksNormalizesRFC3339PrecisionAndTimezoneForRangeAndCursor(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	inRange, err := repository.QueryTasks(context.Background(), fixture.agentID, "", after, before, "", "", "", 10)
+	inRange, err := repository.QueryTasks(context.Background(), fixture.agentID, "", "", after, before, "", "", "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +226,7 @@ func TestQueryTasksRejectsMalformedStoredTimestamp(t *testing.T) {
 	if _, err := repository.db.Exec(`UPDATE tasks SET updated_at = 'not-a-time' WHERE task_id = 'task-malformed-time'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repository.QueryTasks(context.Background(), fixture.agentID, "", time.Time{}, time.Time{}, "", "", "", 10); err == nil {
+	if _, err := repository.QueryTasks(context.Background(), fixture.agentID, "", "", time.Time{}, time.Time{}, "", "", "", 10); err == nil {
 		t.Fatal("QueryTasks accepted a malformed stored timestamp")
 	}
 }

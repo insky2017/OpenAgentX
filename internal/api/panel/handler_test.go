@@ -202,11 +202,20 @@ func (s *testPanelState) ListTasks(context.Context, string, int) ([]domain.Task,
 	return s.tasks, nil
 }
 
-func (s *testPanelState) QueryTasks(_ context.Context, agentID string, status domain.TaskStatus, _ time.Time, _ time.Time, text, cursorUpdatedAt, cursorTaskID string, limit int) ([]domain.Task, error) {
+func (s *testPanelState) QueryTasks(_ context.Context, agentID, delegatedFrom string, status domain.TaskStatus, _ time.Time, _ time.Time, text, cursorUpdatedAt, cursorTaskID string, limit int) ([]domain.Task, error) {
 	result := make([]domain.Task, 0, limit)
 	for _, task := range s.tasks {
 		if agentID != "" && task.TargetAgentID != agentID || status != "" && task.Status != status {
 			continue
+		}
+		if delegatedFrom != "" {
+			if task.ParentTaskID == nil || task.TargetAgentID == delegatedFrom {
+				continue
+			}
+			parent, err := s.GetTask(context.Background(), *task.ParentTaskID)
+			if err != nil || parent.TargetAgentID != delegatedFrom {
+				continue
+			}
 		}
 		if text != "" && !strings.Contains(strings.ToLower(task.ID+" "+task.TargetAgentID+" "+task.Content), strings.ToLower(text)) {
 			continue
@@ -344,7 +353,7 @@ func (s *testPanelState) ListRunAttemptsForTask(_ context.Context, taskID string
 	return runs, nil
 }
 
-func (s *testPanelState) ListPendingApprovals(context.Context, int) ([]domain.ApprovalRequest, error) {
+func (s *testPanelState) ListPendingApprovals(context.Context) ([]domain.ApprovalRequest, error) {
 	return s.approvals, nil
 }
 
@@ -504,8 +513,9 @@ func TestOverviewRequiresSessionAndExposesLatestSequence(t *testing.T) {
 }
 
 func TestTasksUsesBoundStableCursorAndSafeSummaryProjection(t *testing.T) {
+	parentID := "task-parent"
 	state := &testPanelState{tasks: []domain.Task{
-		{ID: "task-c", TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "third\nprivate body", UpdatedAt: "2026-09-05T12:00:00Z"},
+		{ID: "task-c", ParentTaskID: &parentID, TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "third\nprivate body", UpdatedAt: "2026-09-05T12:00:00Z"},
 		{ID: "task-b", TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "second", UpdatedAt: "2026-09-05T12:00:00Z"},
 		{ID: "task-a", TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "first", UpdatedAt: "2026-09-05T11:00:00Z"},
 	}}
@@ -521,11 +531,24 @@ func TestTasksUsesBoundStableCursorAndSafeSummaryProjection(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &first); err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Tasks) != 2 || first.Tasks[0].ID != "task-c" || first.Tasks[0].Summary != "third" || !first.HasMore || first.NextCursor == "" {
+	if len(first.Tasks) != 2 || first.Tasks[0].ID != "task-c" || first.Tasks[0].Summary != "third" || first.Tasks[0].ParentTaskID == nil || *first.Tasks[0].ParentTaskID != parentID || !first.HasMore || first.NextCursor == "" {
 		t.Fatalf("first task page=%+v", first)
 	}
 	if strings.Contains(response.Body.String(), "private body") || strings.Contains(response.Body.String(), "content") {
 		t.Fatalf("task list leaked full content: %s", response.Body.String())
+	}
+
+	delegatedRequest := httptest.NewRequest(http.MethodGet, request.URL.String()+"&delegated_from_agent_id=pay&cursor="+first.NextCursor, nil)
+	denied := httptest.NewRecorder()
+	panel.handler.ServeHTTP(denied, delegatedRequest)
+	if denied.Code != http.StatusUnauthorized {
+		t.Fatalf("delegated filter without session status=%d", denied.Code)
+	}
+	delegatedRequest.AddCookie(panel.cookie)
+	mismatched := httptest.NewRecorder()
+	panel.handler.ServeHTTP(mismatched, delegatedRequest)
+	if mismatched.Code != http.StatusBadRequest {
+		t.Fatalf("delegated filter reused cursor status=%d", mismatched.Code)
 	}
 
 	badCursorRequest := httptest.NewRequest(http.MethodGet, "/api/observe/v1/tasks?agent_id=other&status=running&query=t&limit=2&cursor="+first.NextCursor, nil)
@@ -566,7 +589,8 @@ func TestExecutionOptionsRemovesWorkerConfigPath(t *testing.T) {
 }
 
 func TestTaskDetailSeparatesHistoryAndLiveCursors(t *testing.T) {
-	task := domain.Task{ID: "task-observe", TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "observe", UpdatedAt: "2026-09-05T12:00:00Z"}
+	parentID := "task-parent"
+	task := domain.Task{ID: "task-observe", ParentTaskID: &parentID, TargetAgentID: "quote", Status: domain.TaskStatusRunning, Content: "observe", UpdatedAt: "2026-09-05T12:00:00Z"}
 	state := &testPanelState{tasks: []domain.Task{task}}
 	for sequence := int64(1); sequence <= 5; sequence++ {
 		state.journal = append(state.journal, domain.JournalEvent{Sequence: sequence, ID: fmt.Sprintf("event-%d", sequence), AggregateType: "task", AggregateID: task.ID, EventType: "task.updated"})
@@ -582,6 +606,9 @@ func TestTaskDetailSeparatesHistoryAndLiveCursors(t *testing.T) {
 	var detail openapi.TaskReadModel
 	if err := json.Unmarshal(response.Body.Bytes(), &detail); err != nil {
 		t.Fatal(err)
+	}
+	if detail.Task.ParentTaskID == nil || *detail.Task.ParentTaskID != parentID {
+		t.Fatalf("missing parent task in detail: %+v", detail.Task)
 	}
 	if len(detail.Events) != 2 || detail.Events[0].Sequence != 4 || detail.Events[1].Sequence != 5 || !detail.HasOlderEvents || detail.HistoryBeforeSequence != 4 || detail.LiveAfterSequence != 5 {
 		t.Fatalf("initial detail cursors=%+v", detail)

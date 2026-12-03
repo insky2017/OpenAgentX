@@ -60,6 +60,7 @@ type TaskReadModel struct {
 // TaskListItem contains only the fields needed to browse and select a Task.
 // Full content and result data remain on the authenticated detail endpoint.
 type TaskListItem struct {
+	ParentTaskID  *string           `json:"parent_task_id,omitempty"`
 	ID            string            `json:"id"`
 	TargetAgentID string            `json:"target_agent_id"`
 	Intent        domain.TaskIntent `json:"intent"`
@@ -78,6 +79,7 @@ type TaskListPage struct {
 // TaskReadModelTask is the browser-safe subset of a Task. Idempotency keys,
 // sender principals and cancellation actors remain control-plane data.
 type TaskReadModelTask struct {
+	ParentTaskID    *string                    `json:"parent_task_id,omitempty"`
 	CompletionBasis domain.TaskCompletionBasis `json:"completion_basis"`
 	ID              string                     `json:"id"`
 	Version         int64                      `json:"version"`
