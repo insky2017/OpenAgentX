@@ -1,0 +1,5 @@
+{
+  "/home/sky/.local/state/openagentx/validation/2026-12-03-oaxops-self-cutover/control.py": "30945a28d7c2fc227272156db6348735eebf5d5425fee8fa7e1352ae783efdd2",
+  "/home/sky/.local/state/openagentx/validation/2026-12-03-oaxops-self-cutover/drain.py": "276a0814b6e3aa26550ae427a768a7b8887e3fb50e2a5887d2cde339f3aafa6b",
+  "/home/sky/.local/state/openagentx/validation/2026-12-03-oaxops-self-cutover/scene.py": "e5eafe8ff772e0500d4b108e97d62286ae16e8efca6c851954911d3d6fda7678"
+}

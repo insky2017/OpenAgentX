@@ -1,0 +1,129 @@
+{
+  "status": "verified",
+  "at": "2026-12-03T21:09:37+08:00",
+  "candidate_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+  "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+  "pane": "@8/%83",
+  "worker": {
+    "MainPID": "178872",
+    "InvocationID": "bfbaf7ef6ded4e089641420b407e4038",
+    "ActiveState": "active",
+    "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+  },
+  "generation": 24,
+  "daemon": {
+    "MainPID": "83751",
+    "InvocationID": "282806fb71d4473c8f8cc85787c99861",
+    "ActiveState": "active",
+    "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+  },
+  "readiness": {
+    "orchestrator": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "identity-service": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "oneaxe-voice": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "rhythm": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "pay-service": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "openagentx": {
+      "ready": true,
+      "reason": "可开始工作"
+    },
+    "quote-service": {
+      "ready": false,
+      "reason": "后台未运行"
+    }
+  },
+  "ledger_preserved": true,
+  "protected_domains_preserved": true,
+  "workers": {
+    "orchestrator": {
+      "unit": {
+        "MainPID": "110170",
+        "InvocationID": "b856f6b358b94ccc9292eb85f72b9457",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "generation": 41
+    },
+    "identity-service": {
+      "unit": {
+        "MainPID": "86861",
+        "InvocationID": "e5763b0ede6148a79565ecc60136253a",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "generation": 26
+    },
+    "oneaxe-voice": {
+      "unit": {
+        "MainPID": "96359",
+        "InvocationID": "bedb779a16894cefbf5d264d66c213be",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "generation": 26
+    },
+    "rhythm": {
+      "unit": {
+        "MainPID": "99634",
+        "InvocationID": "5d9387679d904e17ae49d60a9775eb3c",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "generation": 24
+    },
+    "pay-service": {
+      "unit": {
+        "MainPID": "102706",
+        "InvocationID": "82e4a542b89745f494d8bf11439391c3",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "generation": 28
+    },
+    "openagentx": {
+      "unit": {
+        "MainPID": "178872",
+        "InvocationID": "bfbaf7ef6ded4e089641420b407e4038",
+        "ActiveState": "active",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+      "generation": 24
+    },
+    "quote-service": {
+      "unit": {
+        "MainPID": "0",
+        "InvocationID": "",
+        "ActiveState": "inactive",
+        "sha256": null
+      },
+      "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+      "generation": 55
+    }
+  },
+  "readiness_gate_sha256": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+  "readiness_output_sha256": "09908325d0dc962ce2e18aedff1c9f4965910436d88f3996e572b8db701c89fa",
+  "failed_user_units": [],
+  "event": "oax-self-v7-20261203-01a23bb4-e3278ed7",
+  "source_anchor_sha256": "e78586af866dec56e700b5e130ee2f627a5e40b7440dccba4a71601e0ae5c50a"
+}

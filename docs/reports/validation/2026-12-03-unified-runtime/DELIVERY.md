@@ -30,3 +30,5 @@
 ## 母体原会话交接
 
 上述五域验收期间，母体旧 Worker G23 已排空；操作者继续在原 `@8/%83` 完成当前 turn。独立宿主维护程序以该 turn 正常结束、原 thread 空闲和队列为空作为接管条件。Quote 继续保持原有离线状态。[交接前进程实况](evidence/corrected/pre-self-snapshot.json)
+
+- 独立维护已于 2026-12-03T21:09:37+08:00 完成原 `@8/%83` 接管，母体 G24；六个在线域均“可开始工作”、Quote 保持离线且 failed 为空；[实际交付与双回执](../2026-12-03-oaxops-self-cutover/DELIVERY.md)。前文交接前现场保留。

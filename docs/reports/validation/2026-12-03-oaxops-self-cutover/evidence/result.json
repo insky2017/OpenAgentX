@@ -1,0 +1,8 @@
+{
+  "status": "verified",
+  "at": "2026-12-03T21:09:53+08:00",
+  "event": "oax-self-v7-20261203-01a23bb4-e3278ed7",
+  "receipt_sha256": "522810bd85210ee039febc81b4be628ab8a15e63b5e8d1ea6d8ca980759d7e11",
+  "maintenance_sha256": "ac285910f6008c543c5dc154ec49fcfb61f2be6e442d9bbe060da11e36be60dc",
+  "candidate_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+}

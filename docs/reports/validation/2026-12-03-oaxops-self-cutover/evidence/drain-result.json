@@ -1,0 +1,27 @@
+{
+  "status": "verified",
+  "at": "2026-12-03T20:27:35+08:00",
+  "stop_command": [
+    "worker-command-1796300852764455183",
+    "stop",
+    "applied",
+    1,
+    23
+  ],
+  "worker_inactive": true,
+  "owned_backend_exited": true,
+  "original_foreground_preserved": true,
+  "foreground_turn": {
+    "status": "active",
+    "turn": "01a23bb4-c48f-7130-ae8b-c83a44714cae",
+    "turn_status": "inProgress",
+    "path": "/home/sky/.codex/sessions/2026/09/22/rollout-2026-09-22T22-35-08-01a0c98a-bef8-7730-9b2b-cbc2f3594559.jsonl"
+  },
+  "original_panes": [
+    "@8/%83",
+    "@8/%162",
+    "@8/%184"
+  ],
+  "old_ledger_preserved": true,
+  "other_domains_preserved": true
+}
