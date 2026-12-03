@@ -1,0 +1,493 @@
+{
+  "resumes": {
+    "orchestrator": {
+      "agent": "orchestrator",
+      "time": "2026-12-03T19:54:24.366425+08:00",
+      "exit": 0,
+      "before": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "after": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "diagnostic_codes": [],
+      "binding": {
+        "applied_generation": 37,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-d8bd3f5a-d9d1-4691-88ee-e12ae3509972",
+        "desired_status": "applied",
+        "applied_policy_version": 3,
+        "policy_version": 3
+      }
+    },
+    "identity-service": {
+      "agent": "identity-service",
+      "time": "2026-12-03T19:54:41.822892+08:00",
+      "exit": 0,
+      "before": {
+        "can_start_now": false,
+        "next_action": "openagentx agent resume identity-service",
+        "ready": false,
+        "reason": "运行环境或网络尚未就绪"
+      },
+      "after": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "diagnostic_codes": [],
+      "binding": {
+        "applied_generation": 24,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-c995742f-8c26-42bc-87ba-461408694e03",
+        "desired_status": "applied",
+        "applied_policy_version": 5,
+        "policy_version": 5
+      }
+    },
+    "oneaxe-voice": {
+      "agent": "oneaxe-voice",
+      "time": "2026-12-03T19:54:56.262852+08:00",
+      "exit": 0,
+      "before": {
+        "can_start_now": false,
+        "next_action": "openagentx agent resume oneaxe-voice",
+        "ready": false,
+        "reason": "运行环境或网络尚未就绪"
+      },
+      "after": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "diagnostic_codes": [],
+      "binding": {
+        "applied_generation": 24,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-a52a1fea-b102-4492-a9f2-3cd086bf57ea",
+        "desired_status": "applied",
+        "applied_policy_version": 5,
+        "policy_version": 5
+      }
+    },
+    "rhythm": {
+      "agent": "rhythm",
+      "time": "2026-12-03T19:55:14.759969+08:00",
+      "exit": 0,
+      "before": {
+        "can_start_now": false,
+        "next_action": "openagentx agent resume rhythm",
+        "ready": false,
+        "reason": "运行环境或网络尚未就绪"
+      },
+      "after": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "diagnostic_codes": [],
+      "binding": {
+        "applied_generation": 22,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-ce375543-354e-4730-bb88-61e1300a999c",
+        "desired_status": "applied",
+        "applied_policy_version": 6,
+        "policy_version": 6
+      }
+    },
+    "pay-service": {
+      "agent": "pay-service",
+      "time": "2026-12-03T19:58:04.287460+08:00",
+      "exit": 0,
+      "before": {
+        "can_start_now": false,
+        "next_action": "openagentx agent resume pay-service",
+        "ready": false,
+        "reason": "运行环境或网络尚未就绪"
+      },
+      "after": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "diagnostic_codes": [],
+      "binding": {
+        "applied_generation": 26,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-44ca2889-8e98-481e-b680-81d2e1a3019d",
+        "desired_status": "applied",
+        "applied_policy_version": 6,
+        "policy_version": 6
+      }
+    }
+  },
+  "pay": {
+    "env": {
+      "time": "2026-12-03T19:57:13+08:00",
+      "same_as_old_pay_and_rhythm": true,
+      "mode": "0o600",
+      "allowed_keys": [
+        "ALL_PROXY",
+        "CODEX_HOME",
+        "HTTPS_PROXY",
+        "HTTP_PROXY",
+        "NO_PROXY",
+        "all_proxy",
+        "http_proxy",
+        "https_proxy",
+        "no_proxy"
+      ],
+      "old_pay_and_rhythm_inputs_equal": true
+    },
+    "stopped": {
+      "time": "2026-12-03T19:57:14+08:00",
+      "worker_command_id": "worker-command-1796299033657648915",
+      "state": "applied",
+      "attempts": 1,
+      "generation": 25
+    },
+    "released": {
+      "time": "2026-12-03T19:57:19+08:00",
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "old_pane": "%154",
+      "old_writer": 4023969,
+      "status": "notLoaded"
+    },
+    "unpinned": {
+      "time": "2026-12-03T19:57:19+08:00",
+      "prior_hash": "a363f3d6899f8da38c239aa69ecb9ef6951a88ce68cae12e9549e08523d8dd39",
+      "other_units_not_restarted": true
+    },
+    "started": {
+      "time": "2026-12-03T19:57:23+08:00",
+      "worker": "3746302",
+      "instance": "worker-44ca2889-8e98-481e-b680-81d2e1a3019d",
+      "generation": 26,
+      "writer": [
+        3746520
+      ],
+      "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534"
+    },
+    "pane-opened": {
+      "time": "2026-12-03T19:57:24+08:00",
+      "window": "@27",
+      "pane": "%154",
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c"
+    }
+  },
+  "reset_failed": {
+    "units": [
+      "openagentx-orchestrator-ask@1-4000897-1000.service",
+      "openagentx-orchestrator-ask@2-4052418-1000.service"
+    ],
+    "before": {
+      "openagentx-orchestrator-ask@1-4000897-1000.service": [
+        "exit-code",
+        "failed",
+        "failed"
+      ],
+      "openagentx-orchestrator-ask@2-4052418-1000.service": [
+        "exit-code",
+        "failed",
+        "failed"
+      ]
+    },
+    "after": {
+      "openagentx-orchestrator-ask@1-4000897-1000.service": [
+        "success",
+        "inactive",
+        "dead"
+      ],
+      "openagentx-orchestrator-ask@2-4052418-1000.service": [
+        "success",
+        "inactive",
+        "dead"
+      ]
+    }
+  },
+  "samples": [
+    {
+      "time": "2026-12-03T19:59:57+08:00",
+      "daemon_pid": "989491",
+      "schema": 6,
+      "agents": {
+        "orchestrator": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-d8bd3f5a-d9d1-4691-88ee-e12ae3509972",
+          "generation": 37,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4142509",
+          "appserver": 4142667,
+          "writer": [
+            4142667
+          ],
+          "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": []
+        },
+        "identity-service": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-c995742f-8c26-42bc-87ba-461408694e03",
+          "generation": 24,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4083747",
+          "appserver": 4083852,
+          "writer": [
+            4083852
+          ],
+          "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@30",
+              "%103",
+              4096552
+            ],
+            [
+              "@30",
+              "%170",
+              1221105
+            ]
+          ],
+          "direct_client": 4097465,
+          "terminal_lock_owner": [
+            4096552
+          ]
+        },
+        "oneaxe-voice": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-a52a1fea-b102-4492-a9f2-3cd086bf57ea",
+          "generation": 24,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4107566",
+          "appserver": 4107693,
+          "writer": [
+            4107693
+          ],
+          "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@52",
+              "%172",
+              4109664
+            ],
+            [
+              "@52",
+              "%173",
+              3595845
+            ]
+          ],
+          "direct_client": 4110195,
+          "terminal_lock_owner": [
+            4109664
+          ]
+        },
+        "rhythm": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-ce375543-354e-4730-bb88-61e1300a999c",
+          "generation": 22,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4124674",
+          "appserver": 4124797,
+          "writer": [
+            4124797
+          ],
+          "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@28",
+              "%164",
+              4126059
+            ]
+          ],
+          "direct_client": 4126931,
+          "terminal_lock_owner": [
+            4126059
+          ]
+        },
+        "pay-service": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-44ca2889-8e98-481e-b680-81d2e1a3019d",
+          "generation": 26,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "3746302",
+          "appserver": 3746520,
+          "writer": [
+            3746520
+          ],
+          "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@27",
+              "%154",
+              3748737
+            ]
+          ],
+          "direct_client": 3750257,
+          "terminal_lock_owner": [
+            3748737
+          ]
+        }
+      }
+    },
+    {
+      "time": "2026-12-03T20:01:20+08:00",
+      "daemon_pid": "989491",
+      "schema": 6,
+      "agents": {
+        "orchestrator": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-d8bd3f5a-d9d1-4691-88ee-e12ae3509972",
+          "generation": 37,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4142509",
+          "appserver": 4142667,
+          "writer": [
+            4142667
+          ],
+          "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": []
+        },
+        "identity-service": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-c995742f-8c26-42bc-87ba-461408694e03",
+          "generation": 24,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4083747",
+          "appserver": 4083852,
+          "writer": [
+            4083852
+          ],
+          "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@30",
+              "%103",
+              4096552
+            ],
+            [
+              "@30",
+              "%170",
+              1221105
+            ]
+          ],
+          "direct_client": 4097465,
+          "terminal_lock_owner": [
+            4096552
+          ]
+        },
+        "oneaxe-voice": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-a52a1fea-b102-4492-a9f2-3cd086bf57ea",
+          "generation": 24,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4107566",
+          "appserver": 4107693,
+          "writer": [
+            4107693
+          ],
+          "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@52",
+              "%172",
+              4109664
+            ],
+            [
+              "@52",
+              "%173",
+              3595845
+            ]
+          ],
+          "direct_client": 4110195,
+          "terminal_lock_owner": [
+            4109664
+          ]
+        },
+        "rhythm": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-ce375543-354e-4730-bb88-61e1300a999c",
+          "generation": 22,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "4124674",
+          "appserver": 4124797,
+          "writer": [
+            4124797
+          ],
+          "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@28",
+              "%164",
+              4126059
+            ]
+          ],
+          "direct_client": 4126931,
+          "terminal_lock_owner": [
+            4126059
+          ]
+        },
+        "pay-service": {
+          "ready": true,
+          "worker_status": "online",
+          "instance": "worker-44ca2889-8e98-481e-b680-81d2e1a3019d",
+          "generation": 26,
+          "sha256": "15e651355fc8ce970f655aa5e5540781b549ca3944d3b4696a9b7fd0c785e534",
+          "pid": "3746302",
+          "appserver": 3746520,
+          "writer": [
+            3746520
+          ],
+          "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+          "same_thread": true,
+          "same_panes": true,
+          "pane_windows": [
+            [
+              "@27",
+              "%154",
+              3748737
+            ]
+          ],
+          "direct_client": 3750257,
+          "terminal_lock_owner": [
+            3748737
+          ]
+        }
+      }
+    }
+  ]
+}

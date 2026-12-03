@@ -1,0 +1,171 @@
+{
+  "independent_source": {
+    "pay-service": {
+      "file": "oneaxe-pay-service/internal/storage/paydb/models.go",
+      "sha256": "1cb31aeaa771cdffc8b2604397742850c6cc1231951f5ee0970326249c1940d2",
+      "source_revision": "01675906c62c04e20c24680ee34ca2f4bff0c7b7",
+      "type": "InboxEvent",
+      "fields": [
+        "ID",
+        "RequestHash",
+        "ReceivedAt"
+      ]
+    },
+    "rhythm": {
+      "file": "rhythm/backend/app/service334.py",
+      "sha256": "7f8d13e8f9474237ed8698fb4d45f5afdb0aabeb2ed38a4677be888c0eb999a4",
+      "source_revision": "dfa020cbfd9f917f3712854a013328b2faf5e826",
+      "table": "service334_events",
+      "lookup_key": "event_id",
+      "compared_column": "payload_hash"
+    }
+  },
+  "direct_ask": {
+    "time": "2026-12-03T19:58:31.487711+08:00",
+    "exit": 0,
+    "question_sha256": "58f0e23ce066d01f3baa84f96901a53a4b664919abf31895866b3df3b5e97290",
+    "stdout_bytes": 195,
+    "request_id": "ec155939-3aa9-42a2-b306-ecc82daeda29",
+    "target": "pay-service",
+    "answer_sha256": "ed2db1a80cbb5aaef0b3d9ce776f85fa9dcbafe5cc9477898e764da39dd2b80c",
+    "source_checks": {
+      "ID": true,
+      "RequestHash": true,
+      "ReceivedAt": true,
+      "internal/storage/paydb/models.go": true
+    }
+  },
+  "orchestrator": {
+    "time": "2026-12-03T20:01:37+08:00",
+    "task_id": "task-a1ff8bbf-5867-48c8-afa4-99f417ab3ac1",
+    "run_id": "run-075acbbf-3ec2-4b91-8604-6564832f528f",
+    "run_count": 1,
+    "task_status": "succeeded",
+    "run_status": "succeeded",
+    "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+    "turn": "01a23bc5-2eb4-7cc0-8c9a-8543e01d0af8",
+    "started_at": "2026-12-03T11:58:26.350605573Z",
+    "finished_at": "2026-12-03T11:59:46.211071357Z",
+    "source_checks": {
+      "pay-service": {
+        "InboxEvent": true,
+        "ID": true,
+        "RequestHash": true,
+        "ReceivedAt": true,
+        "internal/storage/paydb/models.go": true
+      },
+      "rhythm": {
+        "service334_events": true,
+        "event_id": true,
+        "payload_hash": true,
+        "backend/app/service334.py": true
+      }
+    },
+    "answer_sha256": "a7a9e81e2330eff665b61a7bf61a7aae91a5bded4083e22c642d03ceb6fb7a26",
+    "native_final_sha256": "a7a9e81e2330eff665b61a7bf61a7aae91a5bded4083e22c642d03ceb6fb7a26",
+    "same_native_final": true,
+    "calls": {
+      "call_5e39705cab2d4b8f95a3f7cab9d4c3dc": {
+        "time": "2026-12-03T11:58:35.902Z",
+        "name": "exec",
+        "input_sha": "0003863eacc6007afd269e98586007f7b31376c4d7c0b9b8e26ff1bd4eaa6237",
+        "ask_targets": [],
+        "is_poll": false
+      },
+      "call_d32568071a914661bbf6b893c32c60a2": {
+        "time": "2026-12-03T11:58:56.704Z",
+        "name": "exec",
+        "input_sha": "1efe8395281c7511e0379d8d4812db066b3b1c1f13882947a42fcdc46ad118ae",
+        "ask_targets": [
+          "pay-service",
+          "rhythm"
+        ],
+        "is_poll": false
+      },
+      "call_6b8d7747106d4906bb0f8528a954d670": {
+        "time": "2026-12-03T11:59:07.327Z",
+        "name": "exec",
+        "input_sha": "7ca33ebd7f385bf20d604839af10882796c4ae4208b2f07a7d69dbe41809368b",
+        "ask_targets": [],
+        "is_poll": true
+      }
+    },
+    "outputs": [
+      {
+        "time": "2026-12-03T11:58:36.104Z",
+        "call_id": "call_5e39705cab2d4b8f95a3f7cab9d4c3dc",
+        "sha256": "3d804987d75f6206f6799a9957d8288d5286d2492c6623f73d583f1a7766671d",
+        "bytes": 1220,
+        "facts": {
+          "pay-service": [
+            "ID"
+          ],
+          "rhythm": [
+            "service334_events",
+            "event_id"
+          ]
+        },
+        "has_answer_key": true,
+        "ask_ids": []
+      },
+      {
+        "time": "2026-12-03T11:58:57.911Z",
+        "call_id": "call_d32568071a914661bbf6b893c32c60a2",
+        "sha256": "07bc0f141c2d3fb5859c3b4982730f1d20e097034d36b551111dd3538aec6695",
+        "bytes": 524,
+        "facts": {
+          "pay-service": [],
+          "rhythm": []
+        },
+        "has_answer_key": false,
+        "ask_ids": []
+      },
+      {
+        "time": "2026-12-03T11:59:14.583Z",
+        "call_id": "call_6b8d7747106d4906bb0f8528a954d670",
+        "sha256": "b0736cb7cb564beeec7b152b5f2e9095bd8644546e605e7af471102965e129e9",
+        "bytes": 5416,
+        "facts": {
+          "pay-service": [
+            "InboxEvent",
+            "ID",
+            "RequestHash",
+            "ReceivedAt",
+            "internal/storage/paydb/models.go"
+          ],
+          "rhythm": [
+            "service334_events",
+            "event_id",
+            "payload_hash",
+            "backend/app/service334.py"
+          ]
+        },
+        "has_answer_key": true,
+        "ask_ids": [
+          "676ad651-7fb7-4e46-9af3-4d4ad9b1a65f",
+          "651328e7-5451-4f5a-a6b0-202ed8042620"
+        ]
+      }
+    ],
+    "ask_audits": [
+      {
+        "request_id": "651328e7-5451-4f5a-a6b0-202ed8042620",
+        "source": "orchestrator",
+        "target": "rhythm",
+        "state": "succeeded",
+        "duration_ms": 15506,
+        "started_at": "2026-12-03T11:58:56.916501009Z",
+        "finished_at": "2026-12-03T11:59:12.422978155Z"
+      },
+      {
+        "request_id": "676ad651-7fb7-4e46-9af3-4d4ad9b1a65f",
+        "source": "orchestrator",
+        "target": "pay-service",
+        "state": "succeeded",
+        "duration_ms": 17642,
+        "started_at": "2026-12-03T11:58:56.904702431Z",
+        "finished_at": "2026-12-03T11:59:14.5469366Z"
+      }
+    ]
+  }
+}
