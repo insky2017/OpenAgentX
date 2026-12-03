@@ -1,0 +1,199 @@
+{
+  "time": "2026-12-03T14:38:28.405646+00:00",
+  "verdict": "PASS",
+  "schema": 7,
+  "runtime": "正式 Worker runner 及 HTTP/SQLite 协议；隔离可控 Runtime，未执行业务模型",
+  "browser": "153.0.8010.12",
+  "viewports": [
+    [
+      390,
+      844
+    ],
+    [
+      1440,
+      900
+    ]
+  ],
+  "assets": {
+    "assets/app.css": "b3c577b90264b20759adfb35373128e6899c576e8e6b3e99724bdd66d7422b60",
+    "assets/app.js": "46df814d22f63942572f021454d1ea7d9d341871950e6b9abc0d87674ad490b6"
+  },
+  "context": {
+    "head": "ad6d5bac23342b7a4d61030a4ac66da222aa6e08",
+    "baseline": "876b06c",
+    "guide_bytes": 4982,
+    "rules": 23,
+    "release_history_text_equal_modulo_relative_links": true,
+    "guide_navigation": true,
+    "paths": {
+      "archive": 88,
+      "identities": 9,
+      "systemd": 6
+    },
+    "links_checked": 2020,
+    "broken": []
+  },
+  "scenarios": {
+    "b1-approval": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "置顶卡在首屏且控件可触达",
+        "滚动不改变置顶卡位置",
+        "批准在途按钮禁用",
+        "批准提交200",
+        "批准仅一轮",
+        "拒绝在途按钮禁用",
+        "拒绝提交200",
+        "拒绝仅一轮",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "8924ee0a4b418c798f53bba6ca37d2907bb45aff1245078761f75fb160ba964d"
+    },
+    "b1-stale": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "独立竞争请求实际提交并令旧请求409",
+        "批准仅一轮",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "07f47ae6d1afa449cbdf10258f7138ff45d95866ed1464073db8eaf33b346554"
+    },
+    "b1-offline": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "离线发送和审批禁用",
+        "草稿保留",
+        "恢复后无自动写重放",
+        "SSE使用最后已确认游标",
+        "真实断网期间事件经SSE重投并撤掉过期审批",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "64b51239f21ba2cc1db2db0d47ba36432ed7aeddbf8703a74995474d51ed6bbd"
+    },
+    "b1-input": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "等待补充有可读提示",
+        "补充收到200",
+        "补充提交同一任务且产生第二轮",
+        "停止返回200",
+        "取消后的任务无结果验收操作",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "3722593806e8267f29013eb22f6bd9c1f6a7c54d5d51ca54d357b82146dac214"
+    },
+    "b1-draft": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "刷新保留支付独立草稿",
+        "刷新保留行情独立草稿",
+        "刷新切换无业务写入",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "3143d650d19b5687fc592d38436a417ba248ceb4481ad3236b7822653e1e419f"
+    },
+    "b1-desktop": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "批准提交200",
+        "批准仅一轮",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "88d84d38cc4a90fcdb867d7cae380ef996e19d90a71493f4dd80c03c7471b136"
+    },
+    "b3-stage": {
+      "result": "PASS",
+      "checks": [
+        "登录期限336小时",
+        "在途时频道入口禁用",
+        "迟到回执不切回或清空另一频道",
+        "已提交原频道草稿清空",
+        "运行输出和停止两阶段真实对应",
+        "所有浏览器业务写携带CSRF及幂等键",
+        "无浏览器未捕获异常"
+      ],
+      "journey_sha256": "87003570ad8079b5fcf7a3cecec0c9c99612f39645c840123cc4d5233db7ff93"
+    }
+  },
+  "stale": {
+    "competing": 200,
+    "stale": 409,
+    "message": "approval request is stale"
+  },
+  "reconnect": {
+    "lastBeforeDisconnect": 326,
+    "confirmedCursor": 326,
+    "actualAfter": 326,
+    "replayed_task_events": [
+      {
+        "seq": 331,
+        "type": "task.running"
+      },
+      {
+        "seq": 333,
+        "type": "run_attempt.finished"
+      },
+      {
+        "seq": 334,
+        "type": "task.settled"
+      }
+    ]
+  },
+  "real_approval_decisions": 5,
+  "original_runtime_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/independent/evidence",
+  "cleanup": [
+    {
+      "pid": 857268,
+      "stop_sent": true,
+      "alive_after": false
+    },
+    {
+      "pid": 848632,
+      "already_stopped": true
+    },
+    {
+      "pid": 813280,
+      "already_stopped": true
+    },
+    {
+      "pid": 722605,
+      "stop_sent": true,
+      "alive_after": false
+    },
+    {
+      "pid": 721936,
+      "stop_sent": true,
+      "alive_after": false
+    },
+    {
+      "pid": 721811,
+      "stop_sent": true,
+      "alive_after": false
+    }
+  ],
+  "ledger_sha256": "c107bd56563039d7639f8f8fdb62ea8fd719c91cdebf4bcb9a11c8f35568c4cd",
+  "first_attempts": [
+    "a1 系统 Chrome 在首次导航返回 ERR_ACCESS_DENIED，改由 Chromium for Testing 回环直连",
+    "a2-stale 将真实409的纯文本按JSON解码；a3 用文本回读",
+    "a2-offline 在首个SSE数据前断网，复验先等到真实业务SSE后断网",
+    "a2-input 已取消的 waiting_input 仍出现验收按钮，候选2已修复并重测",
+    "b1-stage 直接切换频道受在途禁用，改从历史入口切换；b2-stage 旧夹具把 canceled 标为 final reply，协议拒绝并真实转 uncertain；重新登记同一专用 Worker 标识失败，新隔离身份使用符合协议的结果后通过"
+  ],
+  "bounds": [
+    "实体手机、系统软键盘和公网正式登录未在本次独立验收内",
+    "正式进程及发布由主代理单独记录",
+    "HTTPS续期边界沿用既有独立证据，本轮真实登录实测336小时"
+  ]
+}

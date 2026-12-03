@@ -665,6 +665,48 @@ svg {
 .todo-list strong {
   font-size: 14px;
 }
+.channel-approvals {
+  width: min(100%, var(--width));
+  max-height: 32dvh;
+  overflow-y: auto;
+  flex: none;
+  margin-inline: auto;
+  padding: 0 14px;
+}
+.channel-approvals .approval {
+  margin: 6px 0;
+  padding: 9px 12px;
+}
+.approval-task {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.approval-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.channel-approvals .approval-feedback {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.approval-feedback button {
+  min-width: 42px;
+  min-height: 42px;
+}
+.task-stage {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .approval {
   margin: 12px 0;
   background: #fbf3df;

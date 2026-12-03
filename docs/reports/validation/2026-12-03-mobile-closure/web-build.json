@@ -1,0 +1,34 @@
+{
+  "toolchain": {
+    "node": "v22.23.0",
+    "vite": "8.2.2",
+    "installation": "npm ci --prefix web --offline --no-audit --no-fund"
+  },
+  "test": {
+    "command": "npm --prefix web test",
+    "passed": 23,
+    "failed": 0,
+    "pwa_install_source_check": "passed"
+  },
+  "build": {
+    "command": "npm --prefix web run build",
+    "outputs": {
+      "assets/app.css": "b3c577b90264b20759adfb35373128e6899c576e8e6b3e99724bdd66d7422b60",
+      "assets/app.js": "46df814d22f63942572f021454d1ea7d9d341871950e6b9abc0d87674ad490b6",
+      "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+      "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+      "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+      "index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+      "manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+      "sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+    }
+  },
+  "local_log_dir": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/batch-b",
+  "log_sha256": {
+    "npm-ci.log": "7e76d400dae42e71097489eee8f928e2e541a6e56beec008e172f544b03241a0",
+    "web-build-first.log": "3bd9018d71a887cb2a622803b3a44558b30bfcef5de9ff7445177bb6c876eb0d",
+    "web-build.log": "6ab149dcc16dc6623890bb0f8fd2334fcd1b96df346b4ad85cc652433a8e8c1a",
+    "web-test-first.log": "b1ca9b625c46722474888856baf889e2bf6bc8f9cd2877eb21b7a3fd3fc5f21f",
+    "web-test.log": "f89e539fb1832491e347b91b228719bb0c6f0985e5e3d40ea77c5a403ac98916"
+  }
+}

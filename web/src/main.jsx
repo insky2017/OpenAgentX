@@ -449,6 +449,7 @@ const eventNames = {
   'runtime.agy.init': '启动执行环境',
   'runtime.agy.step_update': '执行步骤',
   'runtime.agy.result': '生成回复',
+  'runtime.turn.output': '收到执行输出',
   'message.created': '收到补充',
   'approval.decided': '审批已处理',
   'runtime.approval.requested': '请求执行许可',
@@ -499,27 +500,51 @@ function Steps({ detail, load, disabled }) {
     </details>
   )
 }
-function Approve({ request, canWrite, decide }) {
+function taskStage(detail, run) {
+  if (detail.task.status === 'queued') return '指令已入队，等待专家领取。'
+  if (detail.task.status === 'dispatching') return '正在将指令交给专家。'
+  if (detail.task.status !== 'running') return ''
+  const latest = detail.events?.findLast((e) =>
+    e.aggregate_id === run?.run_id && ['init', 'step_update', 'output', 'result'].includes(e.output?.stage),
+  )
+  return ({
+    init: '执行环境已启动。',
+    step_update: '执行步骤已更新，可展开查看。',
+    output: '收到新的执行输出，可展开查看。',
+    result: '专家已返回回复，正在确认结果。',
+  })[latest?.output?.stage] || (run?.status === 'starting' ? '专家已领取，正在启动执行环境。' : '专家已开始处理。')
+}
+
+function Approve({ request, task, canWrite, decide, feedback }) {
+  const locked = feedback?.id === request.approval_request_id && feedback.locked
   return (
     <section className="approval">
       <strong>批准本次执行？</strong>
-      <p>
-        {request.description ||
-          (request.mode === 'native' ? '专家需要执行许可后才能继续。' : '此任务需要启动许可。')}
-      </p>
+      <p className="approval-task">{task?.content?.split(inherited)[0] || '正在读取相关任务…'}</p>
       <details>
         <summary>查看审批范围</summary>
+        <p>{request.mode === 'native' ? '执行中请求许可' : '启动前请求许可'}</p>
         <code>{request.scope_digest}</code>
       </details>
       <div className="actions">
-        <button disabled={!canWrite} onClick={() => decide(request, 'approve')}>
+        <button disabled={!canWrite || locked} onClick={() => decide(request, 'approve')}>
           批准
         </button>
-        <button disabled={!canWrite} onClick={() => decide(request, 'reject')}>
+        <button disabled={!canWrite || locked} onClick={() => decide(request, 'reject')}>
           拒绝
         </button>
       </div>
     </section>
+  )
+}
+
+function ApprovalFeedback({ feedback, clear }) {
+  if (!feedback) return null
+  return (
+    <aside className="approval-feedback" role="status">
+      <span>{feedback.text}</span>
+      {!feedback.submitting && <button aria-label="关闭审批提示" onClick={clear}>×</button>}
+    </aside>
   )
 }
 function chatRows(details) {
@@ -670,6 +695,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   }, [storageKey, drafts])
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
+  const [approvalFeedback, setApprovalFeedback] = useState(null)
   const [reviewNotes, setReviewNotes] = useState({})
   const [network, setNetwork] = useState({
     profiles: [],
@@ -689,9 +715,25 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     follow = useRef(true),
     scrollTo = useRef(focusID)
   const overviewRequest = useRef(0)
+  const approvalTaskCache = useRef(new Map())
   const refresh = useCallback(async () => {
     const request = ++overviewRequest.current
     const result = await api('/api/observe/v1/overview')
+    // Pending approvals can outlive the overview's 100 most recent tasks.
+    const recentIDs = new Set(result.tasks?.map(taskID))
+    const missing = new Set(result.approvals?.map((a) => a.task_id).filter((id) => !recentIDs.has(id)))
+    for (const id of approvalTaskCache.current.keys()) {
+      if (!missing.has(id)) approvalTaskCache.current.delete(id)
+    }
+    await Promise.all([...missing].map(async (id) => {
+      if (approvalTaskCache.current.has(id)) return
+      try {
+        const detail = await api(`/api/observe/v1/tasks/${encodeURIComponent(id)}?limit=1`)
+        if (request === overviewRequest.current) approvalTaskCache.current.set(id, detail.task)
+      } catch {
+        // The global inbox still lists the request; the next refresh retries attribution.
+      }
+    }))
     if (request === overviewRequest.current) setData(result)
     return result
   }, [])
@@ -738,7 +780,20 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           if (!Number.isSafeInteger(seq) || seq <= cursor.current) return
           cursor.current = seq
           try {
-            if (JSON.parse(e.data).aggregate_type !== 'worker_instance') chatDirty = true
+            const event = JSON.parse(e.data)
+            if (event.aggregate_type !== 'worker_instance') chatDirty = true
+            if (event.event_type === 'approval.decided' && event.task && event.approval) {
+              setApprovalFeedback((current) =>
+                current?.submitting || current?.id === event.approval.approval_request_id
+                  ? current
+                  : {
+                      id: event.approval.approval_request_id,
+                      channel: event.task.agent_id,
+                      locked: true,
+                      text: '这项审批已处理。',
+                    },
+              )
+            }
           } catch {
             chatDirty = true
           }
@@ -827,6 +882,10 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     setDrafts((current) => ({ ...current, [id]: { ...(current[id] || initialDraft), ...change } }))
   const taskFor = (id) =>
     feed.details.find((d) => d.task.id === id)?.task || overviewTasks.find((t) => taskID(t) === id)
+  const approvalTask = (request) => taskFor(request.task_id) || approvalTaskCache.current.get(request.task_id)
+  const channelApprovals = approvals.filter((a) => approvalTask(a)?.target_agent_id === channel)
+  const activeChannel = useRef(channel)
+  activeChannel.current = channel
   const context = draft.context
   const currentTask = context && taskFor(context.id)
   const currentLive = [...feed.details]
@@ -877,7 +936,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     editDraft({ context: { id: task.id, mode }, intent: task.intent || 'mutation' })
     textBox.current?.focus()
   }
-  const write = async (path, body) => {
+  const write = async (path, body, reportError = (message) => setError(message)) => {
     if (!navigator.onLine || !canWrite || locked.current) return null
     locked.current = true
     setWriting(true)
@@ -901,12 +960,13 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         bump()
         refresh().catch(() => {})
       }
-      setError(
+      reportError(
         err.status === 409
           ? '任务状态已变化，请核对最新对话后重试。'
           : err.status === 403
             ? '当前账号没有执行此操作的权限。'
             : '提交未获确认，请查看最新记录后重试。',
+        err,
       )
       throw err
     } finally {
@@ -938,24 +998,52 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         if (!receipt) return
         const id = createdTaskID(receipt)
         if (!id) setError('服务已接受指令。请在历史记录中核对任务。')
-        else {
+        else if (activeChannel.current === channel) {
           setFocusID(id)
           scrollTo.current = ''
           follow.current = true
         }
       }
-      editDraft({ text: '', context: null })
+      // A late receipt belongs to the submitted draft, even after a channel switch.
+      setDrafts((current) => current[channel] === draft
+        ? { ...current, [channel]: { ...draft, text: '', context: null } }
+        : current)
     } catch {
       /* The draft and stable retry key stay with the channel. */
     }
   }
   const cancel = (t) =>
     write(`/api/control/v1/tasks/${t.id}/cancel`, { meta: { expected_version: t.version } }).catch(() => {})
-  const decide = (a, decision) =>
-    write(`/api/control/v1/approvals/${a.approval_request_id}/decisions`, {
-      meta: { expected_version: Math.max(1, a.expected_run_version || 0) },
-      decision,
-    }).catch(() => {})
+  const decide = async (a, decision) => {
+    if (!navigator.onLine || !canWrite || locked.current) return
+    const id = a.approval_request_id
+    const label = decision === 'approve' ? '批准' : '拒绝'
+    const targetChannel = approvalTask(a)?.target_agent_id
+    const feedback = (text, locked, submitting = false) =>
+      setApprovalFeedback({ id, channel: targetChannel, text, locked, submitting })
+    feedback(`正在提交${label}…`, true, true)
+    try {
+      const result = await write(`/api/control/v1/approvals/${encodeURIComponent(id)}/decisions`, {
+        meta: { expected_version: Math.max(1, a.expected_run_version || 0) },
+        decision,
+      }, (message, err) => {
+        if (err.status === 409 && err.message.trim() === 'approval request is stale') {
+          feedback('这项审批已处理或已失效，请核对最新对话。', true)
+        } else if (err.status === 409) {
+          feedback('审批提交冲突，请核对最新版本后重试。', false)
+        } else {
+          feedback(message, false)
+        }
+      })
+      if (result?.decision?.approval_request_id === id && result.decision.decision === decision) {
+        feedback(`已${label}本次执行。`, true)
+      } else {
+        feedback('审批结果尚未确认，请核对最新对话。', false)
+      }
+    } catch {
+      // write reported the specific error in the same channel or inbox as the action.
+    }
+  }
   const review = (d, decision, note = '') => {
     const r = latestTaskRun(d.run_attempts)
     write(`/api/control/v1/tasks/${d.task.id}/review`, {
@@ -1100,6 +1188,16 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             : '暂无可用频道'}
         </span>
       </section>
+      {(channelApprovals.length > 0 || (approvalFeedback && approvalFeedback.channel === channel)) && (
+        <div className="channel-approvals" aria-label="频道审批">
+          <ApprovalFeedback feedback={approvalFeedback?.channel === channel ? approvalFeedback : null}
+            clear={() => setApprovalFeedback(null)} />
+          {channelApprovals.map((a) => (
+            <Approve key={a.approval_request_id} request={a} task={approvalTask(a)}
+              feedback={approvalFeedback} canWrite={canWrite} decide={decide} />
+          ))}
+        </div>
+      )}
       <div
         className="conversation"
         aria-label="对话记录"
@@ -1144,7 +1242,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             const d = row.detail,
               t = d.task,
               r = latestTaskRun(d.run_attempts)
-            const reviewing = row.last && terminalTask(t.status) && r?.status === 'succeeded'
+            const reviewing = row.last && terminalTask(t.status) && t.status !== 'canceled' && r?.status === 'succeeded'
+            const stage = row.last && taskStage(d, r)
             const state =
               t.status === 'uncertain' && r?.status === 'succeeded'
                 ? '执行已返回，效果待核对'
@@ -1183,16 +1282,16 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                             {d.review.note && ' · ' + d.review.note}
                           </p>
                         )}
-                        {approvals
-                          .filter((a) => a.task_id === t.id)
-                          .map((a) => (
-                            <Approve
-                              key={a.approval_request_id}
-                              request={a}
-                              canWrite={canWrite}
-                              decide={decide}
-                            />
-                          ))}
+                        {t.status === 'waiting_input' && (
+                          <p className="outcome-note">专家需要你补充信息。点「补充信息」回复这项任务。</p>
+                        )}
+                        {t.status === 'cancel_requested' && (
+                          <p className="outcome-note">停止请求已收到，正在等待执行进程确认。</p>
+                        )}
+                        {t.status === 'canceled' && (
+                          <p className="outcome-note">任务已停止。此前产生的输出和修改会保留。</p>
+                        )}
+                        {stage && <p className="task-stage">{stage}</p>}
                         {reviewing && !d.review && (
                           <details className="review-note">
                             <summary>添加验收备注</summary>
@@ -1342,12 +1441,13 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} />}
           {drawer === 'todo' && (
             <div className="todo-list">
+              <ApprovalFeedback feedback={approvalFeedback} clear={() => setApprovalFeedback(null)} />
               {!todoCount && <p>暂时没有需要处理的任务。</p>}
               {approvals.map((a) => (
                 <div key={a.approval_request_id}>
                   <button
                     onClick={() => {
-                      const t = overviewTasks.find((t) => taskID(t) === a.task_id)
+                      const t = approvalTask(a)
                       if (t) openTask(t)
                       else {
                         setFocusID(a.task_id)
@@ -1358,7 +1458,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   >
                     查看相关对话
                   </button>
-                  <Approve request={a} decide={decide} canWrite={canWrite} />
+                  <Approve request={a} task={approvalTask(a)} feedback={approvalFeedback}
+                    decide={decide} canWrite={canWrite} />
                 </div>
               ))}
               {todo.map((t) => (
