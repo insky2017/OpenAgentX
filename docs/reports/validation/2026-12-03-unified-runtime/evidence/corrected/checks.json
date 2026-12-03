@@ -1,0 +1,8 @@
+{
+  "vcs_revision": "b71803e12651497f63d3f2181c6cc8f9642cdc1a",
+  "vcs_modified": false,
+  "go_vet_exit": 0,
+  "go_vet_stdout_stderr_bytes": 0,
+  "release_gate_exit": 0,
+  "targeted_packages_exit": 0
+}

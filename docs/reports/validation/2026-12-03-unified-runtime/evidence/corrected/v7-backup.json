@@ -1,0 +1,9 @@
+{
+  "schema": 7,
+  "size": 1192140800,
+  "sha256": "d876a79f320fbbfa6c6c7a415a26c7f32d7172d0d2294cc34617fb17b142a106",
+  "quick_check": "ok",
+  "foreign_key_violations": 0,
+  "ledger_matches": true,
+  "old_binary_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c"
+}

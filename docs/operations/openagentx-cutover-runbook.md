@@ -60,6 +60,8 @@ python3 scripts/validation/verify_agent_readiness.py openagentx orchestrator ide
 
 门禁逐域核对 `openagentx agent status` 和正式 `attach` 的“可开始工作”、Worker 代次和后端健康。任一预期在线域缺席或任一在线域无法派单即返回非零。发布回执同时记录 schema、各服务实际运行的二进制 SHA-256 及原 thread/pane。
 
+如果修改了 Worker 重启后的网络校验或任务准入，用一个新的只读问题验证普通重启后的派单，并核对最终答复、对应的 Task、Run 和 Journal。
+
 - Go test、race、vet 和目标 schema 检查通过；
 - daemon/Worker service 状态 active，Worker heartbeat 和 mailbox ready gate 正常；
 - Nginx HTTPS、SSE `proxy_buffering off`、安全响应头和多入口 Session 共享通过；

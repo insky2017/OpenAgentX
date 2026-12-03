@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-03T12:53:05.886190+00:00",
+  "candidate_sha": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+  "codex": "codex-cli 0.173.0",
+  "tmux": "tmux 3.4",
+  "stage": "passed",
+  "shell": "zsh",
+  "root_preserved": true,
+  "interactive_input": true,
+  "cwd_matches": true,
+  "lock_released": true,
+  "worker_still_online": true,
+  "model_turns_sent": 0
+}

@@ -1,0 +1,104 @@
+{
+  "at": "2026-12-03T21:03:39.259080+08:00",
+  "daemon": {
+    "MainPID": "83751",
+    "ActiveState": "active",
+    "InvocationID": "282806fb71d4473c8f8cc85787c99861",
+    "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+  },
+  "installed_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+  "workers": {
+    "identity-service": {
+      "service": {
+        "MainPID": "86861",
+        "ActiveState": "active",
+        "InvocationID": "e5763b0ede6148a79565ecc60136253a",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "oneaxe-voice": {
+      "service": {
+        "MainPID": "96359",
+        "ActiveState": "active",
+        "InvocationID": "bedb779a16894cefbf5d264d66c213be",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "openagentx": {
+      "service": {
+        "MainPID": "0",
+        "ActiveState": "inactive",
+        "InvocationID": "",
+        "sha256": null
+      },
+      "readiness": {
+        "ready": false,
+        "can_start_now": false,
+        "reason": "后台未运行"
+      }
+    },
+    "orchestrator": {
+      "service": {
+        "MainPID": "110170",
+        "ActiveState": "active",
+        "InvocationID": "b856f6b358b94ccc9292eb85f72b9457",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "pay-service": {
+      "service": {
+        "MainPID": "102706",
+        "ActiveState": "active",
+        "InvocationID": "82e4a542b89745f494d8bf11439391c3",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "quote-service": {
+      "service": {
+        "MainPID": "0",
+        "ActiveState": "inactive",
+        "InvocationID": "",
+        "sha256": null
+      },
+      "readiness": {
+        "ready": false,
+        "can_start_now": false,
+        "reason": "后台未运行"
+      }
+    },
+    "rhythm": {
+      "service": {
+        "MainPID": "99634",
+        "ActiveState": "active",
+        "InvocationID": "5d9387679d904e17ae49d60a9775eb3c",
+        "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452"
+      },
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    }
+  },
+  "failed_user_units": []
+}

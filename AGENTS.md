@@ -12,7 +12,7 @@
 
 ## 当前实施约定（2026-10-03）
 
-- **2026-12-03 统一发布**　CLI、daemon 和在线 Worker 从同一干净的 `main` 提交构建。正式库已迁至 schema v7，Codex 前台使用官方直连。每次滚动切换用 `scripts/validation/verify_agent_readiness.py` 核对预期在线名单、CLI 与 attach 就绪投影。原 thread/pane、实际进程和安装 SHA 以[本批部署记录](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)为准。
+- **2026-12-03 统一发布**　本机发布工件从 `main` 产品提交 `b71803e` 构建，SHA-256 `5c086066…`。正式库为 schema v7，Codex 前台使用官方直连。每次滚动切换用 `scripts/validation/verify_agent_readiness.py` 核对预期在线名单、CLI 与 attach 就绪投影。原 thread/pane、实际进程和安装 SHA 以[本批部署记录](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)为准。
 
 - **2026-12-03 总指挥与原生直连**　总指挥已常驻，手机端默认选择它，Identity 与 Rhythm 的跨仓源码问答已读回。正式 v6 CLI 为 `15e65135…`，daemon 仍为 `ba9f0b6f…`。Worker、前台及当前操作者的实际切换状态分别见[逐域记录](docs/reports/validation/2026-12-03-native-direct/DELIVERY.md)与[总指挥交付](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md)。
 

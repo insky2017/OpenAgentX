@@ -1,0 +1,15 @@
+{
+  "selected": {
+    "@30": {
+      "index": 1,
+      "agent": "identity-service",
+      "selected_has_index_and_name": true
+    },
+    "@28": {
+      "index": 5,
+      "agent": "rhythm",
+      "selected_has_index_and_name": true
+    }
+  },
+  "ordinary_windows_matched": 6
+}

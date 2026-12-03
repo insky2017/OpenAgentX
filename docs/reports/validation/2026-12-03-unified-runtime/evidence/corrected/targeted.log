@@ -1,0 +1,8 @@
+ok  	openagentx/internal/runtime/codex	5.356s
+ok  	openagentx/internal/runtime/network	(cached)
+ok  	openagentx/internal/nativeterminal	0.033s
+ok  	openagentx/internal/cli/fleet	23.205s
+ok  	openagentx/internal/cli/worker	0.810s
+ok  	openagentx/internal/persistence/sqlite	38.567s
+ok  	openagentx/internal/api/panel	(cached)
+ok  	openagentx/cmd/openagentx	0.530s
