@@ -1,0 +1,37 @@
+{
+  "schema_before": 6,
+  "schema_after": 7,
+  "original_ledger_copy": {
+    "tasks": {
+      "sha256": "47202555063654a65dbe47f60859980f53b9466193c0794efda715e6e2558e40",
+      "rows": 161
+    },
+    "run_attempts": {
+      "sha256": "6aa73f3e483be89ee122f693e25aea0b642a3833174b8b4c8132173d6235bcea",
+      "rows": 161
+    },
+    "mailbox_items": {
+      "sha256": "5e61dfc7e8533200d7e02c21b43cb4e4f00083610af375b4cec29b472f620f9a",
+      "rows": 228
+    }
+  },
+  "migrated_ledger": {
+    "tasks": {
+      "sha256": "47202555063654a65dbe47f60859980f53b9466193c0794efda715e6e2558e40",
+      "rows": 161
+    },
+    "run_attempts": {
+      "sha256": "6aa73f3e483be89ee122f693e25aea0b642a3833174b8b4c8132173d6235bcea",
+      "rows": 161
+    },
+    "mailbox_items": {
+      "sha256": "5e61dfc7e8533200d7e02c21b43cb4e4f00083610af375b4cec29b472f620f9a",
+      "rows": 228
+    }
+  },
+  "quick_check": [
+    "ok"
+  ],
+  "foreign_key_violations": 0,
+  "file_bytes": 1191469056
+}

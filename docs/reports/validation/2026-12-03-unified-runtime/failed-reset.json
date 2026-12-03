@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-03T20:12:46.488829+08:00",
+  "requested": [
+    "antigravity-cli-daemon.service",
+    "oax-native-model-rollout-20261007.service",
+    "org.freedesktop.IBus.session.GNOME.service",
+    "ubuntu-report.path",
+    "update-notifier-release.path"
+  ],
+  "before": [
+    "antigravity-cli-daemon.service",
+    "oax-native-model-rollout-20261007.service",
+    "org.freedesktop.IBus.session.GNOME.service",
+    "ubuntu-report.path",
+    "update-notifier-release.path"
+  ],
+  "after": [],
+  "restarted": false
+}

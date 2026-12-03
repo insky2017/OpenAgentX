@@ -52,6 +52,14 @@ OPENAGENTX_ARCHIVE_DIR=/srv/archive/openagentx-$(date +%Y%m%d%H%M%S) \
 
 ## Go/No-Go
 
+正式机每次滚动切换都从同一干净的 `main` 提交构建一份 CLI、daemon 和 Worker 工件。排空前记录在线名单、thread 和 pane。恢复各域后，从实际安装入口运行以下门禁，参数填写排空前约定的全部在线域。
+
+```sh
+python3 scripts/validation/verify_agent_readiness.py openagentx orchestrator identity-service oneaxe-voice rhythm pay-service
+```
+
+门禁逐域核对 `openagentx agent status` 和正式 `attach` 的“可开始工作”、Worker 代次和后端健康。任一预期在线域缺席或任一在线域无法派单即返回非零。发布回执同时记录 schema、各服务实际运行的二进制 SHA-256 及原 thread/pane。
+
 - Go test、race、vet 和目标 schema 检查通过；
 - daemon/Worker service 状态 active，Worker heartbeat 和 mailbox ready gate 正常；
 - Nginx HTTPS、SSE `proxy_buffering off`、安全响应头和多入口 Session 共享通过；

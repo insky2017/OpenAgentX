@@ -1,0 +1,37 @@
+{
+  "identity-service": {
+    "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+    "matched": true,
+    "pending": false
+  },
+  "oneaxe-voice": {
+    "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+    "matched": true,
+    "pending": false
+  },
+  "openagentx": {
+    "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+    "matched": true,
+    "pending": false
+  },
+  "orchestrator": {
+    "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+    "matched": true,
+    "pending": false
+  },
+  "pay-service": {
+    "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+    "matched": true,
+    "pending": false
+  },
+  "quote-service": {
+    "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+    "matched": true,
+    "pending": false
+  },
+  "rhythm": {
+    "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+    "matched": true,
+    "pending": false
+  }
+}
