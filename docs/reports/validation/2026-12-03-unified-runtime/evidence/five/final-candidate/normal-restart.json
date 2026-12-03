@@ -1,0 +1,90 @@
+{
+  "previous": {
+    "time": "2026-12-03T20:59:28+08:00",
+    "cmd": "systemctl --user restart openagentx-worker@orchestrator.service",
+    "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+    "status": {
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "generation": 40,
+      "worker_instance_id": "worker-57cb0e29-d099-4ed1-81cc-2c8997e54256",
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      }
+    },
+    "invocation": "c239f27aa1094af4a1ed34e24ad078ed",
+    "old_pid": "105744",
+    "old_runtime_pid": 105786,
+    "existing_network_baseline": true,
+    "pre_audit_head": 3089111
+  },
+  "automatic": {
+    "time": "2026-12-03T20:59:35+08:00",
+    "worker": "110170",
+    "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+    "generation": 41,
+    "invocation": "b856f6b358b94ccc9292eb85f72b9457",
+    "worker_instance": "worker-e43eb5aa-35e0-4bd9-a74d-a1e0e74f0cac",
+    "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+    "writer": {
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "status": "idle",
+      "pid": 110254,
+      "queued": 0,
+      "terminals": 0
+    },
+    "pane": null,
+    "baseline_evidence_present": true,
+    "ledger_unchanged": true,
+    "owner_resume_used": false,
+    "evidence": [
+      {
+        "sequence": 3089115,
+        "event_id": "event-network-binding-498d41eb-903f-4d58-ace3-4099a3e3da39",
+        "created_at": "2026-12-03T12:59:32.823991461Z",
+        "event_type": "network_binding.inherit_revalidated.applied",
+        "agent_id": "orchestrator",
+        "backend_id": "codex",
+        "source_worker_id": "worker-57cb0e29-d099-4ed1-81cc-2c8997e54256",
+        "source_generation": 40,
+        "worker_instance_id": "worker-e43eb5aa-35e0-4bd9-a74d-a1e0e74f0cac",
+        "worker_generation": 41,
+        "state": "applied",
+        "diagnostic": ""
+      }
+    ],
+    "status": {
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "generation": 41,
+      "worker_instance_id": "worker-e43eb5aa-35e0-4bd9-a74d-a1e0e74f0cac",
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      }
+    },
+    "readbacks": [
+      {
+        "generation": 40,
+        "ready": false,
+        "status_ready": false,
+        "events": 0
+      },
+      {
+        "generation": 41,
+        "ready": true,
+        "status_ready": true,
+        "events": 1
+      }
+    ]
+  }
+}

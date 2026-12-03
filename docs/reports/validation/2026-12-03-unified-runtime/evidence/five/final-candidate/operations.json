@@ -1,0 +1,517 @@
+{
+  "identity-service": {
+    "before": {
+      "time": "2026-12-03T20:55:10+08:00",
+      "worker_pid": "4079058",
+      "invocation": "fab7f56d8cf440908d5fefe5c182abca",
+      "worker_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "instance": "worker-34f098de-fca5-458f-bba1-8a1230e948d5",
+      "generation": 25,
+      "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "real_upstream": {
+        "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+        "status": "idle",
+        "pid": 4079091,
+        "queued": 0,
+        "terminals": 0
+      },
+      "original_pane": {
+        "window": "@30",
+        "pane": "%103",
+        "root": 4082991,
+        "client": 4083373,
+        "siblings": [
+          [
+            "@30",
+            "%170",
+            1221105
+          ]
+        ]
+      },
+      "history_counts": {
+        "Task": 6,
+        "Run": 6
+      }
+    },
+    "stop": {
+      "time": "2026-12-03T20:55:15+08:00",
+      "worker_command_id": "worker-command-1796302512373622276",
+      "state": "applied",
+      "generation": 25,
+      "attempts": 1
+    },
+    "drain": {
+      "time": "2026-12-03T20:55:18+08:00",
+      "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "candidate": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "original_pane": "%103",
+      "writer": []
+    },
+    "initial_restored_worker": {
+      "time": "2026-12-03T20:58:20+08:00",
+      "worker": "86861",
+      "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "instance": "worker-bd74d9b8-534f-4598-b215-4537b1486a19",
+      "generation": 26,
+      "appserver": 86957
+    },
+    "official_resume": {
+      "time": "2026-12-03T20:58:22+08:00",
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "network": {
+        "applied_generation": 26,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-bd74d9b8-534f-4598-b215-4537b1486a19",
+        "desired_status": "applied",
+        "applied_policy_version": 6,
+        "policy_version": 6
+      }
+    },
+    "initial_checked": {
+      "time": "2026-12-03T20:58:29+08:00",
+      "history_counts": {
+        "Task": 6,
+        "Run": 6
+      },
+      "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "upstream": {
+        "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+        "status": "idle",
+        "pid": 86957,
+        "queued": 0,
+        "terminals": 0
+      },
+      "new_pane": {
+        "window": "@30",
+        "pane": "%103",
+        "root": 95417,
+        "client": 95883,
+        "native_cli": 95417,
+        "lock_owners": [
+          95417
+        ],
+        "publication_ofd_read_lock": true,
+        "siblings": [
+          [
+            "@30",
+            "%170",
+            1221105
+          ]
+        ]
+      }
+    },
+    "first_observer_failures": [
+      {
+        "stage": "read-only first startup sample",
+        "initial_predicate": "healthy native upstream seen before all identity/online checks settled",
+        "next_observation": "same desired generation 26 online/healthy; retained instance, no repeated start",
+        "change": "wait explicitly for ledger online plus exact binding"
+      }
+    ]
+  },
+  "oneaxe-voice": {
+    "before": {
+      "time": "2026-12-03T20:55:19+08:00",
+      "worker_pid": "4091357",
+      "invocation": "345018ac534144d8bd766ede55801e6a",
+      "worker_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "instance": "worker-bdb3c898-c09b-4575-8125-8f25cee28600",
+      "generation": 25,
+      "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "real_upstream": {
+        "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+        "status": "idle",
+        "pid": 4091446,
+        "queued": 0,
+        "terminals": 0
+      },
+      "original_pane": {
+        "window": "@52",
+        "pane": "%172",
+        "root": 4095630,
+        "client": 4096073,
+        "siblings": [
+          [
+            "@52",
+            "%173",
+            3595845
+          ]
+        ]
+      },
+      "history_counts": {
+        "Task": 40,
+        "Run": 40
+      }
+    },
+    "stop": {
+      "time": "2026-12-03T20:55:24+08:00",
+      "worker_command_id": "worker-command-1796302521670215816",
+      "state": "applied",
+      "generation": 25,
+      "attempts": 1
+    },
+    "drain": {
+      "time": "2026-12-03T20:55:27+08:00",
+      "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "candidate": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "original_pane": "%172",
+      "writer": []
+    },
+    "initial_restored_worker": {
+      "time": "2026-12-03T20:58:33+08:00",
+      "worker": "96359",
+      "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "instance": "worker-6443c65b-8c68-41f9-812e-f054af269c36",
+      "generation": 26,
+      "appserver": 96435
+    },
+    "official_resume": {
+      "time": "2026-12-03T20:58:34+08:00",
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "network": {
+        "applied_generation": 26,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-6443c65b-8c68-41f9-812e-f054af269c36",
+        "desired_status": "applied",
+        "applied_policy_version": 6,
+        "policy_version": 6
+      }
+    },
+    "initial_checked": {
+      "time": "2026-12-03T20:58:42+08:00",
+      "history_counts": {
+        "Task": 40,
+        "Run": 40
+      },
+      "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "upstream": {
+        "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+        "status": "idle",
+        "pid": 96435,
+        "queued": 0,
+        "terminals": 0
+      },
+      "new_pane": {
+        "window": "@52",
+        "pane": "%172",
+        "root": 98601,
+        "client": 98930,
+        "native_cli": 98601,
+        "lock_owners": [
+          98601
+        ],
+        "publication_ofd_read_lock": true,
+        "siblings": [
+          [
+            "@52",
+            "%173",
+            3595845
+          ]
+        ]
+      }
+    }
+  },
+  "rhythm": {
+    "before": {
+      "time": "2026-12-03T20:55:28+08:00",
+      "worker_pid": "4096653",
+      "invocation": "93fdb0df48ab429d84e830e0dd0d8aed",
+      "worker_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "instance": "worker-860d9a48-6249-4437-972f-7fe7ec5fe593",
+      "generation": 23,
+      "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "real_upstream": {
+        "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+        "status": "idle",
+        "pid": 4096817,
+        "queued": 0,
+        "terminals": 0
+      },
+      "original_pane": {
+        "window": "@28",
+        "pane": "%164",
+        "root": 4100848,
+        "client": 4101332,
+        "siblings": []
+      },
+      "history_counts": {
+        "Task": 14,
+        "Run": 14
+      }
+    },
+    "stop": {
+      "time": "2026-12-03T20:55:33+08:00",
+      "worker_command_id": "worker-command-1796302529988214975",
+      "state": "applied",
+      "generation": 23,
+      "attempts": 1
+    },
+    "drain": {
+      "time": "2026-12-03T20:55:34+08:00",
+      "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "candidate": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "original_pane": "%164",
+      "writer": []
+    },
+    "initial_restored_worker": {
+      "time": "2026-12-03T20:58:45+08:00",
+      "worker": "99634",
+      "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "instance": "worker-121427da-51b1-432d-9662-c7d821d4a8a7",
+      "generation": 24,
+      "appserver": 99804
+    },
+    "official_resume": {
+      "time": "2026-12-03T20:58:46+08:00",
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "network": {
+        "applied_generation": 24,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-121427da-51b1-432d-9662-c7d821d4a8a7",
+        "desired_status": "applied",
+        "applied_policy_version": 7,
+        "policy_version": 7
+      }
+    },
+    "initial_checked": {
+      "time": "2026-12-03T20:58:52+08:00",
+      "history_counts": {
+        "Task": 14,
+        "Run": 14
+      },
+      "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "upstream": {
+        "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+        "status": "idle",
+        "pid": 99804,
+        "queued": 0,
+        "terminals": 0
+      },
+      "new_pane": {
+        "window": "@28",
+        "pane": "%164",
+        "root": 101804,
+        "client": 102161,
+        "native_cli": 101804,
+        "lock_owners": [
+          101804
+        ],
+        "publication_ofd_read_lock": true,
+        "siblings": []
+      }
+    }
+  },
+  "pay-service": {
+    "before": {
+      "time": "2026-12-03T20:55:35+08:00",
+      "worker_pid": "4101941",
+      "invocation": "e87e15c56ac34eb6b16716e2f03639a5",
+      "worker_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "instance": "worker-c0dd6b0f-f579-4f6d-8820-71f9935dfee4",
+      "generation": 27,
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "real_upstream": {
+        "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+        "status": "idle",
+        "pid": 4102003,
+        "queued": 0,
+        "terminals": 0
+      },
+      "original_pane": {
+        "window": "@27",
+        "pane": "%154",
+        "root": 4106435,
+        "client": 4106994,
+        "siblings": []
+      },
+      "history_counts": {
+        "Task": 5,
+        "Run": 5
+      }
+    },
+    "stop": {
+      "time": "2026-12-03T20:55:39+08:00",
+      "worker_command_id": "worker-command-1796302536548363843",
+      "state": "applied",
+      "generation": 27,
+      "attempts": 1
+    },
+    "drain": {
+      "time": "2026-12-03T20:55:40+08:00",
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "candidate": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "original_pane": "%154",
+      "writer": []
+    },
+    "initial_restored_worker": {
+      "time": "2026-12-03T20:58:56+08:00",
+      "worker": "102706",
+      "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "instance": "worker-07fd13de-a3d6-44ac-bb99-f9cb7bf69418",
+      "generation": 28,
+      "appserver": 102791
+    },
+    "official_resume": {
+      "time": "2026-12-03T20:58:57+08:00",
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "network": {
+        "applied_generation": 28,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-07fd13de-a3d6-44ac-bb99-f9cb7bf69418",
+        "desired_status": "applied",
+        "applied_policy_version": 7,
+        "policy_version": 7
+      }
+    },
+    "initial_checked": {
+      "time": "2026-12-03T20:59:03+08:00",
+      "history_counts": {
+        "Task": 5,
+        "Run": 5
+      },
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "upstream": {
+        "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+        "status": "idle",
+        "pid": 102791,
+        "queued": 0,
+        "terminals": 0
+      },
+      "new_pane": {
+        "window": "@27",
+        "pane": "%154",
+        "root": 104877,
+        "client": 105232,
+        "native_cli": 104877,
+        "lock_owners": [
+          104877
+        ],
+        "publication_ofd_read_lock": true,
+        "siblings": []
+      }
+    }
+  },
+  "orchestrator": {
+    "before": {
+      "time": "2026-12-03T20:55:41+08:00",
+      "worker_pid": "4113574",
+      "invocation": "dd8bb2ea94d144199af5179da2d0e526",
+      "worker_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "instance": "worker-f676acaa-0cdb-4210-8ed8-e39a5f223cb7",
+      "generation": 39,
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "real_upstream": {
+        "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+        "status": "idle",
+        "pid": 4113675,
+        "queued": 0,
+        "terminals": 0
+      },
+      "original_pane": null,
+      "history_counts": {
+        "Task": 5,
+        "Run": 4
+      }
+    },
+    "stop": {
+      "time": "2026-12-03T20:55:46+08:00",
+      "worker_command_id": "worker-command-1796302542977886494",
+      "state": "applied",
+      "generation": 39,
+      "attempts": 1
+    },
+    "drain": {
+      "time": "2026-12-03T20:55:46+08:00",
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "candidate": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "original_pane": null,
+      "writer": []
+    },
+    "initial_restored_worker": {
+      "time": "2026-12-03T20:59:07+08:00",
+      "worker": "105744",
+      "sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+      "instance": "worker-57cb0e29-d099-4ed1-81cc-2c8997e54256",
+      "generation": 40,
+      "appserver": 105786
+    },
+    "official_resume": {
+      "time": "2026-12-03T20:59:08+08:00",
+      "attach": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "status": {
+        "can_start_now": true,
+        "ready": true,
+        "reason": "可开始工作"
+      },
+      "network": {
+        "applied_generation": 40,
+        "applied_mode": "inherit",
+        "mode": "inherit",
+        "applied_worker_id": "worker-57cb0e29-d099-4ed1-81cc-2c8997e54256",
+        "desired_status": "applied",
+        "applied_policy_version": 4,
+        "policy_version": 4
+      }
+    },
+    "initial_checked": {
+      "time": "2026-12-03T20:59:10+08:00",
+      "history_counts": {
+        "Task": 5,
+        "Run": 4
+      },
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "upstream": {
+        "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+        "status": "idle",
+        "pid": 105786,
+        "queued": 0,
+        "terminals": 0
+      },
+      "new_pane": null
+    }
+  }
+}
