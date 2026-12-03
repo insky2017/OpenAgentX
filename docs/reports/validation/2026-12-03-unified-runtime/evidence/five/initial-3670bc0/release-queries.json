@@ -1,0 +1,91 @@
+{
+  "pay_standalone_passed": {
+    "time": "2026-12-03T20:36:22.338586+08:00",
+    "exit": 0,
+    "question_sha256": "b73007a157184f00862b17c201dd51564adf2c6f6d0740f7840060763ec30023",
+    "stdout_bytes": 178,
+    "request_id": "5e50d3ca-a28b-4c6c-9661-1ea8eb35ccb8",
+    "target": "pay-service",
+    "answer_sha256": "eaa010cb6d967fa3801f2e79a95737b2938a46a3bc5954ca8faf3e00caa2ef19",
+    "source_checks": {
+      "ID": true,
+      "RequestHash": true,
+      "ReceivedAt": true,
+      "internal/storage/paydb/models.go": true
+    },
+    "schema": 7,
+    "approved_sha": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c"
+  },
+  "orchestrator_first_attempt": {
+    "time": "2026-12-03T20:38:59+08:00",
+    "task_id": "task-519689a7-c1da-4e6c-bcca-4c44788ebde8",
+    "run_id": "run-bdbf0340-1f2f-4c5b-815d-34e519cf05e4",
+    "generation": 39,
+    "result": {
+      "task": "uncertain",
+      "run": "uncertain",
+      "error": "Runtime Backend could not establish a controlled turn"
+    },
+    "turn_start_trace_in_entire_run_seconds": {
+      "turn/start": 0,
+      "thread/queue/add": 0,
+      "turn/steer": 0
+    },
+    "runtime": {
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "pid": 4113675,
+      "actual_thread": {
+        "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+        "status": "idle",
+        "pid": 4113675,
+        "queued": 0,
+        "terminals": 0
+      },
+      "no_task_runtime_state_file": true,
+      "persisted_previous_run": "run-075acbbf-3ec2-4b91-8604-6564832f528f",
+      "persisted_previous_turn": "01a23bc5-2eb4-7cc0-8c9a-8543e01d0af8"
+    },
+    "recovery": {
+      "generation": 39,
+      "busy": false,
+      "unresolved": false,
+      "eligible": false,
+      "process": "alive",
+      "thread": "idle"
+    },
+    "network_diff_fields": [
+      "inherit_evidence"
+    ],
+    "network_other_fields_equal": true,
+    "candidate_g39_local_baseline_length": 64,
+    "run_baseline_length": 0,
+    "journal": [
+      {
+        "sequence": 3088459,
+        "event_type": "task.created",
+        "created_at": "2026-12-03T12:36:10.072907879Z"
+      },
+      {
+        "sequence": 3088461,
+        "event_type": "task.running",
+        "created_at": "2026-12-03T12:36:10.081289988Z"
+      },
+      {
+        "sequence": 3088462,
+        "event_type": "run_attempt.started",
+        "created_at": "2026-12-03T12:36:10.081294423Z"
+      },
+      {
+        "sequence": 3088465,
+        "event_type": "run_attempt.finished",
+        "created_at": "2026-12-03T12:36:11.573194793Z"
+      },
+      {
+        "sequence": 3088466,
+        "event_type": "task.settled",
+        "created_at": "2026-12-03T12:36:11.573199148Z"
+      }
+    ],
+    "task_run_count": 1
+  }
+}
