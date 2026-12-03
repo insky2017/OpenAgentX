@@ -1,0 +1,157 @@
+{
+  "product_status": "verified",
+  "deployment_status": "CLI installed; controlled full rollout authorized, not yet executed",
+  "source_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
+  "implementation_commits": [
+    "5eea854",
+    "ef71cc7"
+  ],
+  "candidate": {
+    "source_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
+    "source_manifest_sha256": "73e58156da7b36d316a93b2bd8b9c306cece197c38116dc6107cdb2c0f2fcc0d",
+    "binary_sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f",
+    "build_vcs": false,
+    "web_sha256": {
+      "manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+      "index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+      "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+      "sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+      "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+      "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+      "assets/app.js": "5cf84276b67f47438089cb65b98f7050d41d1ad807b94fb62f3082b2d7403417",
+      "assets/app.css": "1797b740a8b985071a476e41fc2b6dda486e80faba31252e8383551b5f09b359"
+    }
+  },
+  "checks": {
+    "go-test": {
+      "name": "go-test",
+      "argv": [
+        "go",
+        "test",
+        "./cmd/openagentx",
+        "./internal/cli/fleet",
+        "./internal/cli/worker",
+        "./internal/api/...",
+        "./internal/persistence/sqlite"
+      ],
+      "exit_code": 0,
+      "seconds": 44.635,
+      "umask": "022",
+      "log_sha256": "907a854994877f2c25b268aeea17af25bc0e9d72cf3d332d65f48b73691c50f4"
+    },
+    "go-vet": {
+      "name": "go-vet",
+      "argv": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit_code": 0,
+      "seconds": 3.945,
+      "umask": "022",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "release-gate": {
+      "name": "release-gate",
+      "argv": [
+        "./scripts/check-legacy-control-paths.sh",
+        "--release"
+      ],
+      "exit_code": 0,
+      "seconds": 0.216,
+      "umask": "022",
+      "log_sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    "web-test": {
+      "name": "web-test",
+      "argv": [
+        "npm",
+        "--prefix",
+        "web",
+        "test"
+      ],
+      "exit_code": 0,
+      "seconds": 2.086,
+      "umask": "022",
+      "log_sha256": "64e8178fe0fd8ebb01dfda2dacc12573182c8df19f478fe5bc4c9f051e715037"
+    },
+    "web-build": {
+      "name": "web-build",
+      "argv": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 1.772,
+      "umask": "022",
+      "log_sha256": "337abdaee4f02180c75ee9af6032cdce7652923c4e31aef71a78a83cac3229f9"
+    },
+    "adr-verification": {
+      "frozen_files": 9,
+      "unchanged": true,
+      "baseline_commit": "5f41ddb2e180bd0eb37c1f3f2ef3ed37ffe9a02a",
+      "current_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b"
+    }
+  },
+  "cli_install": {
+    "status": "verified",
+    "source_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
+    "installed_sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f",
+    "previous_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+    "backup": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq-experience/run01/openagentx.before",
+    "running_services_and_panes_preserved": true,
+    "web_preserved": true,
+    "help": 0,
+    "unknown_command": 1,
+    "logs_matches_journalctl": true
+  },
+  "native_views": {
+    "status": "verified",
+    "restored": {
+      "identity-service": {
+        "pane": "%103",
+        "lock_owner": 1258382,
+        "publication_read_guard": true,
+        "native_client_pid": 1258854,
+        "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69"
+      },
+      "rhythm": {
+        "pane": "%164",
+        "lock_owner": 1262236,
+        "publication_read_guard": true,
+        "native_client_pid": 1262651,
+        "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9"
+      },
+      "pay-service": {
+        "pane": "%154",
+        "lock_owner": 1284014,
+        "publication_read_guard": true,
+        "native_client_pid": 1284410,
+        "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c"
+      }
+    },
+    "old_ledger_preserved": true,
+    "concurrent_new_task_ids": [
+      "task-4d8daf58-d3a9-4e23-8ced-238b0240923c",
+      "task-b437224c-309a-4fc0-b4a0-c0d77ef78d70"
+    ],
+    "evidence": "view-final-readonly.json",
+    "failures_preserved": [
+      "view-first-failure.json",
+      "view-shell-transition.json"
+    ],
+    "verification_boundary": "official native launcher, retained live clients and exact terminal lock/thread/socket; no model task submitted"
+  },
+  "readiness": {
+    "exit_code": 0,
+    "at": "2026-12-03T23:37:58.447479+08:00",
+    "output": "identity-service\tonline\tG27\t可开始工作\noneaxe-voice\tonline\tG27\t可开始工作\nopenagentx\tonline\tG25\t可开始工作\norchestrator\tonline\tG42\t可开始工作\npay-service\tonline\tG29\t可开始工作\nquote-service\toffline\nrhythm\tonline\tG25\t可开始工作\n",
+    "stderr": ""
+  },
+  "raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq-experience/run01",
+  "independent_raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq/independent",
+  "independent_summary_sha256": "3c2fd50b84936c02effd521fb84a4c4e0494d86b927d05da5a00382ea9720dcc"
+}

@@ -1,0 +1,101 @@
+{
+  "time": "2026-12-03T15:33:33.838121+00:00",
+  "web_source": "6f947a0",
+  "cli_source": "7782b72",
+  "consolidated_main": [
+    "5eea854",
+    "ef71cc7"
+  ],
+  "schema": 7,
+  "feature_validation": "PASS",
+  "deployment_gate_daemon_only_restart": "FAIL",
+  "browser": {
+    "version": "153.0.8010.12",
+    "mobile_css_pixels": [
+      390,
+      844
+    ],
+    "cases": 21,
+    "source_sha256": "5cf84276b67f47438089cb65b98f7050d41d1ad807b94fb62f3082b2d7403417",
+    "evidence_sha256": "081555a203185a7143727a8f0e9a706e9b2b62580dd9812bdce1bcffc98b0ee8"
+  },
+  "cli": {
+    "cases": 14,
+    "sha256": "4dbe84d8c82968996cf829ce0226df0d62b2fb0e4d954e0767a2d46522689c8b",
+    "evidence_sha256": "27983842c523c397c09da8b51238bc39bc24de685d66bd0f1e6b943f98805e54"
+  },
+  "api": {
+    "truncated_overview_max": 100,
+    "official_background_tasks": 103,
+    "checked_tasks": 6,
+    "real_control_writes": 2,
+    "decision": {
+      "decision": "approve",
+      "decision_state": "applied",
+      "mail_state": "accepted",
+      "attempts": 1
+    },
+    "ledger_sha256": "031675380f9f8a4adecd3102733c36dda6cffcb10bd0294d17fccea98dbece6d"
+  },
+  "daemon_restart": {
+    "worker_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+    "worker_pid": 1243135,
+    "worker_pid_alive_after": false,
+    "heartbeat_advanced": false,
+    "generation_persisted": true,
+    "session_bindings_persisted": true,
+    "immediate_readiness": true,
+    "expired_lease_readiness": false,
+    "diagnostic": "connection refused",
+    "evidence_sha256": "eba2cec29beee53ddae78c1433808f2770c1fabc37daf68cb78a041f6148a697"
+  },
+  "raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq/independent",
+  "cleanup": {
+    "all_owned_stopped": true,
+    "workers_checked": 3
+  },
+  "first_attempts": [
+    "重启夹具的 query 运行成功但未提供可信最终答复，正式任务为 uncertain；随后用无业务副作用的夹具 mutation 得到正常成功终态、真实绑定与 ready，才做唯一一次 daemon-only 重启。",
+    "最初按最近任务在前构造样本；回读发现有界 overview 使用 created_at ASC，改为先建103条普通任务、再建4项业务夹具，验证这4项确实都在 overview 外。",
+    "首候选浏览器19项通过；最终静态JS字节变化后，在新隔离 profile 重跑，增加2项真实新事件滚动验证，合计21项。",
+    "最终工件附加烟测首次通过 Unix local-peer 请求 Web observe 返回403；改用全新隔离 profile 的正式 Web owner 登录和相同读接口完成。"
+  ],
+  "bounds": [
+    "三个真实Worker与HTTP/SQLite/SSE，Runtime为可控夹具。未调用业务模型；无生产服务、tmux pane或登记数据写入。",
+    "浏览器为触屏模拟的 Chromium 390×844，不含实体设备、系统软键盘及公网HTTPS。",
+    "daemon-only使用复制的旧正式工件与含读模型改动的预提交候选daemon；旧Worker连接拒绝退出，未手动重启。",
+    "已知 Console review detail 刷新与本批四项无关，未作为验收项。"
+  ],
+  "main_artifact_smoke": {
+    "result": "PASS",
+    "go_sha256": "960b38f1d22db381df6692d3c82466abc61e0bf2d51a7d864c163edbff557dc7",
+    "main_head": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
+    "js_http_sha256": "5cf84276b67f47438089cb65b98f7050d41d1ad807b94fb62f3082b2d7403417",
+    "list_count": 2,
+    "sha256": "a85b742937908297106e6df98da50294656f9f86a162c65168176b314f18be21",
+    "artifact_role": "ef71cc7 功能验收工件，Go 嵌入外层仓库 VCS 元数据；最终安装工件由主交付记录归档，其发布构建仅调整 VCS 元数据。"
+  },
+  "installed_commander_parent_journey": {
+    "result": "PASS",
+    "scenario": "默认总指挥父任务，触屏点击行情子任务条，URL与DOM匹配同一真实子任务；点击只读。",
+    "official_binary_sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f",
+    "http_js_sha256": "5cf84276b67f47438089cb65b98f7050d41d1ad807b94fb62f3082b2d7403417",
+    "schema_version": 7,
+    "parent_agent": "orchestrator",
+    "child_agent": "quote-service",
+    "child_status": "waiting_input",
+    "worker_generations": [
+      1,
+      1
+    ],
+    "browser": "153.0.8010.12",
+    "evidence": "commander/evidence/journey.json",
+    "sha256": "d8f3fa9731af5044c8c13f22fa7eea3791e2103c7c1bdeafd9e630b67ab6f658",
+    "ledger_sha256": "f4682a2d7dae78a213df7d29132061f3d0a48d764a5f70af986d60e5ce73dc76",
+    "screenshots": [
+      "default-commander.png",
+      "target-quote-task.png"
+    ],
+    "isolated_processes_stopped": 3
+  }
+}
