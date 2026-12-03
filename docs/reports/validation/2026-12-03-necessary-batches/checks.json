@@ -1,0 +1,100 @@
+{
+  "baseline": "876b06c",
+  "batch_a_main": "914362e",
+  "batch_b_main": "73ada17",
+  "commands": {
+    "go-test": {
+      "command": [
+        "/home/sky/tools/go/bin/go",
+        "test",
+        "./..."
+      ],
+      "exit_code": 1,
+      "started": "2026-12-03T14:31:01.968550+00:00",
+      "finished": "2026-12-03T14:32:20.989581+00:00",
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/run-xwjcfeln/go-test.log"
+    },
+    "go-vet": {
+      "command": [
+        "/home/sky/tools/go/bin/go",
+        "vet",
+        "./..."
+      ],
+      "exit_code": 0,
+      "started": "2026-12-03T14:31:01.965364+00:00",
+      "finished": "2026-12-03T14:31:03.956307+00:00",
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/run-xwjcfeln/go-vet.log"
+    },
+    "go-permission-fixtures-022": {
+      "command": [
+        "/home/sky/tools/go/bin/go",
+        "test",
+        "./internal/cli/fleet",
+        "./internal/fleet",
+        "./internal/runtime/network"
+      ],
+      "umask": "0022 (test child only)",
+      "exit_code": 0,
+      "started": "2026-12-03T14:34:58.924424+00:00",
+      "finished": "2026-12-03T14:35:29.732468+00:00"
+    },
+    "release-gate": {
+      "command": [
+        "./scripts/check-legacy-control-paths.sh",
+        "--release"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-03T14:31:01.961206+00:00",
+      "finished": "2026-12-03T14:31:02.176804+00:00",
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/run-xwjcfeln/release-gate.log"
+    },
+    "web-test": {
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "test"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-03T14:40:20.347413+00:00",
+      "finished": "2026-12-03T14:40:22.019789+00:00"
+    },
+    "web-build": {
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "build"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-03T14:40:20.348609+00:00",
+      "finished": "2026-12-03T14:40:22.019801+00:00"
+    }
+  },
+  "protected_files": {
+    "count": 6716,
+    "changed": []
+  },
+  "links": {
+    "checked": 2187,
+    "missing": []
+  },
+  "go_test_remaining_issue": "既有 Console review detail did not refresh；本批不修改 Console 路径",
+  "permission_fixture_environment": "初轮 umask077 使预期0644夹具实际0600；三个相关包仅在测试子进程用umask022后复验通过",
+  "independent_browser_summary": "../2026-12-03-mobile-closure/independent-summary.json",
+  "raw_root": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/run-xwjcfeln",
+  "raw_sha256": {
+    "baseline.json": "842b505a42f2da2bed569345153148afc480c6637e8b7cbd69707223a6f93f35",
+    "identity-before.json": "8d8760077328627ac224d129a3acdf21eb7819d7132ae5aad83de9398547863e",
+    "final-verification.json": "5050ff790834dc389c7f7c0d1b26188dbe7ec777bac9b369a2be4e03b3a5970e",
+    "web-install.json": "fe400be1fe6b044d49496a343264a5150dd516b54afbd37610f98fae7861c80f",
+    "go-test.log": "37e62a0d3e94dd17b72907cc57801b66c60c18ab01423a02254db87096d22d63",
+    "go-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "go-permission-fixtures-022.log": "2a1e5880a1f57a3375e501c60dfc00cdcd903fae919dd40f926e319757fb67a0",
+    "release-gate.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "web-test.log": "78870e9580944500cf2593cf64781f6ee0a2c02ae0a7fd47f6a5e94ee59940ec",
+    "web-build.log": "08e7fe3f9e476d36988588402a15c42dc5a88493ba58df3ac128fd6b8f01c1de",
+    "readiness.log": "09908325d0dc962ce2e18aedff1c9f4965910436d88f3996e572b8db701c89fa"
+  }
+}

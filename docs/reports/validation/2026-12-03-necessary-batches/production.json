@@ -1,0 +1,182 @@
+{
+  "source_commit": "73ada179648be563404995a830b72f76e44a6891",
+  "installed_at": "2026-12-03T14:41:23.884591+00:00",
+  "static_install_status": "verified",
+  "assets": {
+    "manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+    "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "assets/app.js": "46df814d22f63942572f021454d1ea7d9d341871950e6b9abc0d87674ad490b6",
+    "assets/app.css": "b3c577b90264b20759adfb35373128e6899c576e8e6b3e99724bdd66d7422b60"
+  },
+  "http_readback": {
+    "assets/app.css": {
+      "status": 200,
+      "sha256": "b3c577b90264b20759adfb35373128e6899c576e8e6b3e99724bdd66d7422b60"
+    },
+    "assets/app.js": {
+      "status": 200,
+      "sha256": "46df814d22f63942572f021454d1ea7d9d341871950e6b9abc0d87674ad490b6"
+    },
+    "icon-192.png": {
+      "status": 200,
+      "sha256": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309"
+    },
+    "icon-512.png": {
+      "status": 200,
+      "sha256": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3"
+    },
+    "icon.svg": {
+      "status": 200,
+      "sha256": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175"
+    },
+    "index.html": {
+      "status": 200,
+      "sha256": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871"
+    },
+    "manifest.webmanifest": {
+      "status": 200,
+      "sha256": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc"
+    },
+    "sw.js": {
+      "status": 200,
+      "sha256": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+    }
+  },
+  "anonymous_api_status": 401,
+  "cli_unchanged": true,
+  "cli_sha256": "5c086066c89f4104357bd7b9b784625f0bcf493472e40f404f67df5d30b77452",
+  "units": {
+    "openagentx.service": {
+      "current": {
+        "MainPID": "83751",
+        "ExecMainStartTimestampMonotonic": "5521020189357",
+        "ActiveState": "active",
+        "InvocationID": "282806fb71d4473c8f8cc85787c99861"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@openagentx.service": {
+      "current": {
+        "MainPID": "178872",
+        "ExecMainStartTimestampMonotonic": "5521768119322",
+        "ActiveState": "active",
+        "InvocationID": "bfbaf7ef6ded4e089641420b407e4038"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@orchestrator.service": {
+      "current": {
+        "MainPID": "110170",
+        "ExecMainStartTimestampMonotonic": "5521198445277",
+        "ActiveState": "active",
+        "InvocationID": "b856f6b358b94ccc9292eb85f72b9457"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@identity-service.service": {
+      "current": {
+        "MainPID": "86861",
+        "ExecMainStartTimestampMonotonic": "5521057170257",
+        "ActiveState": "active",
+        "InvocationID": "e5763b0ede6148a79565ecc60136253a"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "current": {
+        "MainPID": "96359",
+        "ExecMainStartTimestampMonotonic": "5521138366403",
+        "ActiveState": "active",
+        "InvocationID": "bedb779a16894cefbf5d264d66c213be"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@rhythm.service": {
+      "current": {
+        "MainPID": "99634",
+        "ExecMainStartTimestampMonotonic": "5521150845224",
+        "ActiveState": "active",
+        "InvocationID": "5d9387679d904e17ae49d60a9775eb3c"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@pay-service.service": {
+      "current": {
+        "MainPID": "102706",
+        "ExecMainStartTimestampMonotonic": "5521161632357",
+        "ActiveState": "active",
+        "InvocationID": "82e4a542b89745f494d8bf11439391c3"
+      },
+      "unchanged": true
+    },
+    "openagentx-worker@quote-service.service": {
+      "current": {
+        "MainPID": "0",
+        "ExecMainStartTimestampMonotonic": "0",
+        "ActiveState": "inactive",
+        "InvocationID": ""
+      },
+      "unchanged": true
+    }
+  },
+  "agents": {
+    "orchestrator": {
+      "unchanged": true,
+      "thread_id": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+      "config_sha256": "2cc04e4a07f14bfdd6b6e6fe0fa62fecab64fc5783d3fc276510afd9a8c7aa79"
+    },
+    "identity-service": {
+      "unchanged": true,
+      "thread_id": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+      "config_sha256": "36cb228018e74303c94e81f5e9e4dab5763331848f311c1835a559bc1a730d2f"
+    },
+    "oneaxe-voice": {
+      "unchanged": true,
+      "thread_id": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+      "config_sha256": "6564316e0fb2181326f8ea983ef565142e57d9ddd99e241ea06f547ba2615320"
+    },
+    "rhythm": {
+      "unchanged": true,
+      "thread_id": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+      "config_sha256": "ad70077aaa160b33556cb3a94795bd7f156585ef7c3dcb5bb88db697c35e0034"
+    },
+    "pay-service": {
+      "unchanged": true,
+      "thread_id": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+      "config_sha256": "9d845eb21cfd54b0a887ab816a3e8ab561345e034557e95bcbae3e6422dd12d0"
+    },
+    "openagentx": {
+      "unchanged": true,
+      "thread_id": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+      "config_sha256": "f1ec0ec3368b391e5cce975069e6914a2af4466f901ad925627d29be7502f195"
+    },
+    "quote-service": {
+      "unchanged": true,
+      "thread_id": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+      "config_sha256": "f9d8cc574af2c6c06e5dd27cd0ff6ee18875efd7b2957640486efe53cef12e51"
+    }
+  },
+  "managed_panes": {
+    "count": 11,
+    "unchanged": true
+  },
+  "schema_version": 7,
+  "readiness": {
+    "exit_code": 0,
+    "lines": [
+      "identity-service\tonline\tG26\t可开始工作",
+      "oneaxe-voice\tonline\tG26\t可开始工作",
+      "openagentx\tonline\tG24\t可开始工作",
+      "orchestrator\tonline\tG41\t可开始工作",
+      "pay-service\tonline\tG28\t可开始工作",
+      "quote-service\toffline",
+      "rhythm\tonline\tG24\t可开始工作"
+    ]
+  },
+  "process_exe_readback": "本轮内核权限拒绝；比较 PID、InvocationID 和启动单调时间以核对连续性",
+  "static_backup": "/home/sky/.local/state/openagentx/validation/2026-12-03-necessary-batches/run-xwjcfeln/web-before"
+}
