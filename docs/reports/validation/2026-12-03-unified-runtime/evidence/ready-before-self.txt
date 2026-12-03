@@ -1,0 +1,7 @@
+identity-service	online	G25	可开始工作
+oneaxe-voice	online	G25	可开始工作
+openagentx	offline
+orchestrator	online	G39	可开始工作
+pay-service	online	G27	可开始工作
+quote-service	offline
+rhythm	online	G23	可开始工作

@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-03T20:29:41.442952+08:00",
+  "new": {
+    "MainPID": "4075426",
+    "ActiveState": "active",
+    "InvocationID": "875b1a056e0e4401a09c4190631ae080",
+    "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c"
+  },
+  "schema": 7,
+  "threads": {
+    "openagentx": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+    "orchestrator": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+    "identity-service": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+    "oneaxe-voice": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+    "rhythm": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+    "pay-service": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+    "quote-service": "01a1010a-c521-78b2-98f0-eaafa642c5fa"
+  },
+  "http": {
+    "root": 200,
+    "anonymous": 401
+  },
+  "cli_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+  "ledger_unchanged": true
+}

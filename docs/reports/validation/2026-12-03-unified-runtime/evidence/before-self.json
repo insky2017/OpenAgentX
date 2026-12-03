@@ -1,0 +1,97 @@
+{
+  "at": "2026-12-03T20:35:14.768661+08:00",
+  "running": {
+    "openagentx.service": {
+      "MainPID": "4075426",
+      "ActiveState": "active",
+      "InvocationID": "875b1a056e0e4401a09c4190631ae080",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c"
+    },
+    "openagentx-worker@identity-service.service": {
+      "MainPID": "4079058",
+      "ActiveState": "active",
+      "InvocationID": "fab7f56d8cf440908d5fefe5c182abca",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69"
+    },
+    "openagentx-worker@oneaxe-voice.service": {
+      "MainPID": "4091357",
+      "ActiveState": "active",
+      "InvocationID": "345018ac534144d8bd766ede55801e6a",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181"
+    },
+    "openagentx-worker@openagentx.service": {
+      "MainPID": "0",
+      "ActiveState": "inactive",
+      "InvocationID": "",
+      "sha256": null,
+      "readiness": {
+        "ready": false,
+        "can_start_now": false,
+        "reason": "后台未运行"
+      },
+      "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559"
+    },
+    "openagentx-worker@orchestrator.service": {
+      "MainPID": "4113574",
+      "ActiveState": "active",
+      "InvocationID": "dd8bb2ea94d144199af5179da2d0e526",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c"
+    },
+    "openagentx-worker@pay-service.service": {
+      "MainPID": "4101941",
+      "ActiveState": "active",
+      "InvocationID": "e87e15c56ac34eb6b16716e2f03639a5",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c"
+    },
+    "openagentx-worker@quote-service.service": {
+      "MainPID": "0",
+      "ActiveState": "inactive",
+      "InvocationID": "",
+      "sha256": null,
+      "readiness": {
+        "ready": false,
+        "can_start_now": false,
+        "reason": "后台未运行"
+      },
+      "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa"
+    },
+    "openagentx-worker@rhythm.service": {
+      "MainPID": "4096653",
+      "ActiveState": "active",
+      "InvocationID": "93fdb0df48ab429d84e830e0dd0d8aed",
+      "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      },
+      "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9"
+    }
+  },
+  "failed_units": [],
+  "original_operator_turn_pending": true
+}

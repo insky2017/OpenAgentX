@@ -1,0 +1,8 @@
+{
+  "pay_env_mode": "0o600",
+  "matches_peer_environment": true,
+  "expected_config_present": true,
+  "old_pay_override_exists": false,
+  "ops_install_matches_source": true,
+  "ops_sha256": "949e64804471ea1b042d4e4bea67e49925eaf2a84aa68df04763fc9fd43fe8a2"
+}

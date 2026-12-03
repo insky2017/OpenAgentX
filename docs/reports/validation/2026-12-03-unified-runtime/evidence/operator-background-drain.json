@@ -1,0 +1,21 @@
+{
+  "status": "verified",
+  "at": "2026-12-03T20:27:35+08:00",
+  "stop_command": [
+    "worker-command-1796300852764455183",
+    "stop",
+    "applied",
+    1,
+    23
+  ],
+  "worker_inactive": true,
+  "owned_backend_exited": true,
+  "original_foreground_preserved": true,
+  "original_panes": [
+    "@8/%83",
+    "@8/%162",
+    "@8/%184"
+  ],
+  "old_ledger_preserved": true,
+  "other_domains_preserved": true
+}

@@ -1,0 +1,10 @@
+{
+  "commit": "4bbaf8bc4a8c6c3e5367439eee2a67511cfc0d5c",
+  "sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+  "tree": "9740f1e67d8fa4a04344971538e9d49ae1ca7f2e",
+  "build": "go build -trimpath -buildvcs=true ./cmd/openagentx",
+  "go": "go version go1.22.4 linux/amd64",
+  "repeat_identical": true,
+  "vcs_modified": false,
+  "at": "2026-12-03T20:25:56.485863+08:00"
+}

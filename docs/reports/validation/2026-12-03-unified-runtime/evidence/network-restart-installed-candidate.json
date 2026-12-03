@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "schema": 7,
+  "generations": [
+    1,
+    2,
+    3
+  ],
+  "changed_generation": 4,
+  "binary_sha256": "3670bc0eb34213363fa71f788d062000d1a4ab873150e0199073b76dccdc568c",
+  "tasks": 0,
+  "audit_types": [
+    "network_binding.inherit_revalidated.applied",
+    "network_binding.inherit_revalidated.applied",
+    "network_binding.inherit_revalidated.failed"
+  ]
+}
