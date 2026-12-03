@@ -1,6 +1,6 @@
 # 四项高频体验打磨
 
-- 产品实现与独立验收通过；CLI 已安装。Web/daemon 尚未切换，用户已追加授权安全排空后受控重启六个 Worker，原 thread/pane 保留；自身重启由独立 oaxops 在本轮结束后接管。不能把准备完成写成整批已上线。
+- 已完成受控上线。daemon 和六个在线 Worker 的实际运行工件均为下列 SHA；五个原生前台已接回原 thread，HTTP 实际返回的 8 个静态资源与候选逐项一致。
 - 源码：`5eea854`（CLI）、`ef71cc7`（Web/只读投影）；schema 仍为 v7。最终工件 SHA-256：`03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f`。
 - 六个在线域为 orchestrator、identity-service、oneaxe-voice、rhythm、pay-service、openagentx，切换前均“可开始工作”；quote-service 仅离线，不启动。
 
@@ -27,7 +27,20 @@
 
 用户据此明确授权受控重启。CLI 已原子安装，Web 候选已固定哈希；正式 daemon/Worker 在交接前仍为旧工件 `5c086066…`。独立维护须等待本轮正常完成和六域无在途任务，备份数据库、切换静态资源、重启 daemon、经正式 pause/resume 恢复六域，准确恢复五个原生 pane，核对真实运行 SHA、generation、原 thread、兄弟 pane、旧账本及全域 readiness。任何未完成项必须据实列出。
 
-最终回执预定位置：`~/.local/state/openagentx/validation/2026-12-03-highfreq-experience/run01/deployment-result.json`。此文件尚未生成时不得宣称服务切换完成；实际结论在独立维护结束后补入本文。
+2026-12-03 23:59:40（UTC+8），独立 oaxops 会话完成唯一一次部署，回执为 `verified`。原发送在 thread/resume 遇到 writer 冲突，历史 uncertain 回执保留。本次由结构化队列交付，等指定操作者 turn 正常结束后开始。
+
+| 在线域 | Worker 代次 | 验收 | 原生 pane |
+|---|---|---|---|
+| orchestrator | 42 → 43 | 可开始工作 | 仅后台 |
+| identity-service | 27 → 28 | 可开始工作 | @30/%103 |
+| oneaxe-voice | 27 → 28 | 可开始工作 | @52/%172 |
+| rhythm | 25 → 26 | 可开始工作 | @28/%164 |
+| pay-service | 29 → 30 | 可开始工作 | @27/%154 |
+| openagentx | 25 → 26 | 可开始工作 | @8/%83 |
+
+Quote 保持离线 G55。七个原 thread、五个前台对应的 socket、兄弟 pane、ask socket、配置、schema v7 和冻结 ADR 均已核对。切换前后逐个读取 daemon 与六个 Worker 的 `/proc/PID/exe`，均从旧 SHA 切换到候选 SHA。数据库备份通过 quick_check 和外键检查。发送验收通知前，167 个 Task、167 个 Run 和 234 项 Mailbox 的状态摘要与交接基线一致。私有 UDS 健康和 Web 首页返回 200，匿名总览返回 401，未发现失败的 OAX unit。
+
+原始回执为本批私有目录的 `deployment-result.json`，8 个 HTTP 资源的响应哈希见 `deployment-http.json`。部署检查未向业务域注入测试任务；真实浏览器覆盖范围见上节。
 
 ## 首次失败及证据
 

@@ -1,6 +1,6 @@
 {
   "product_status": "verified",
-  "deployment_status": "CLI installed; controlled full rollout authorized, not yet executed",
+  "deployment_status": "verified",
   "source_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
   "implementation_commits": [
     "5eea854",
@@ -153,5 +153,203 @@
   },
   "raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq-experience/run01",
   "independent_raw_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-03-highfreq/independent",
-  "independent_summary_sha256": "3c2fd50b84936c02effd521fb84a4c4e0494d86b927d05da5a00382ea9720dcc"
+  "independent_summary_sha256": "3c2fd50b84936c02effd521fb84a4c4e0494d86b927d05da5a00382ea9720dcc",
+  "deployment": {
+    "verified_at": "2026-12-03T23:59:40.337093+08:00",
+    "event_key": "oax-highfreq-v7-20261203-01a23c7a",
+    "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f",
+    "schema": 7,
+    "source_commit": "ef71cc7444114e9a49455f484a9af9ddfbf16d2b",
+    "units": {
+      "openagentx.service": {
+        "MainPID": "1508136",
+        "InvocationID": "ac19496b80574bd39bcff17fa934ad6f",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@orchestrator.service": {
+        "MainPID": "1508318",
+        "InvocationID": "7fca5d5d754d4c738db63878c6fce5f6",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@identity-service.service": {
+        "MainPID": "1512299",
+        "InvocationID": "b79c17fcb572491591685b7dec78c365",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@oneaxe-voice.service": {
+        "MainPID": "1516498",
+        "InvocationID": "40cd458a1924486cb4ec9dba8f4ca7aa",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@rhythm.service": {
+        "MainPID": "1520783",
+        "InvocationID": "7606b8429dff41ec81bd2f8c02d05415",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@pay-service.service": {
+        "MainPID": "1525401",
+        "InvocationID": "66989a6e8f13404abae7129d7bacc835",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      },
+      "openagentx-worker@openagentx.service": {
+        "MainPID": "1530338",
+        "InvocationID": "946c58141afe4c8997912df6746e04e8",
+        "sha256": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f"
+      }
+    },
+    "domains": {
+      "orchestrator": {
+        "thread": "01a237a2-bf8e-76c2-9ae4-16e9df530c0c",
+        "generation_before": 42,
+        "registration": {
+          "worker_instance_id": "worker-702a4d0a-b3d3-4866-80b9-e2e478766401",
+          "generation": 43,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "identity-service": {
+        "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+        "generation_before": 27,
+        "registration": {
+          "worker_instance_id": "worker-966769f0-0238-471a-b530-a125b7bfe635",
+          "generation": 28,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "oneaxe-voice": {
+        "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+        "generation_before": 27,
+        "registration": {
+          "worker_instance_id": "worker-439a0bc1-19a6-4e41-bbad-2210165faf37",
+          "generation": 28,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "rhythm": {
+        "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+        "generation_before": 25,
+        "registration": {
+          "worker_instance_id": "worker-ad5cc27d-c016-4a6b-b31c-1a1d28edc027",
+          "generation": 26,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "pay-service": {
+        "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+        "generation_before": 29,
+        "registration": {
+          "worker_instance_id": "worker-7d0139a0-6d75-4bf5-b197-744ce2f1de30",
+          "generation": 30,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "openagentx": {
+        "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+        "generation_before": 25,
+        "registration": {
+          "worker_instance_id": "worker-83e5ed54-e0a1-43f5-bf8f-42655e091794",
+          "generation": 26,
+          "status": "online"
+        },
+        "ready": true
+      },
+      "quote-service": {
+        "thread": "01a1010a-c521-78b2-98f0-eaafa642c5fa",
+        "generation_before": 55,
+        "registration": {
+          "worker_instance_id": "worker-8d2d4066-ba7b-410f-85ba-b7bac19b7917",
+          "generation": 55,
+          "status": "offline"
+        },
+        "ready": false
+      }
+    },
+    "readiness": "identity-service\tonline\tG28\t可开始工作\noneaxe-voice\tonline\tG28\t可开始工作\nopenagentx\tonline\tG26\t可开始工作\norchestrator\tonline\tG43\t可开始工作\npay-service\tonline\tG30\t可开始工作\nquote-service\toffline\nrhythm\tonline\tG26\t可开始工作",
+    "native_panes": {
+      "identity-service": {
+        "window": "@30",
+        "pane": "%103",
+        "clients": [
+          {
+            "pid": 1538317,
+            "thread": "01a0e344-8d5f-7f30-a2a7-f5e217bf3f69",
+            "remote": "unix:///run/user/1000/oax-codex/b20808d1572a2440cd1de55667a2d70f.sock"
+          }
+        ]
+      },
+      "openagentx": {
+        "window": "@8",
+        "pane": "%83",
+        "clients": [
+          {
+            "pid": 1541362,
+            "thread": "01a0c98a-bef8-7730-9b2b-cbc2f3594559",
+            "remote": "unix:///run/user/1000/oax-codex/d9cf1733cf5635f31ac7aa9def2814d1.sock"
+          }
+        ]
+      },
+      "oneaxe-voice": {
+        "window": "@52",
+        "pane": "%172",
+        "clients": [
+          {
+            "pid": 1544324,
+            "thread": "01a0ddcc-248f-7dd0-a263-67f1d53e0181",
+            "remote": "unix:///run/user/1000/oax-codex/64472f5778c5f758fbbee823f1e3d022.sock"
+          }
+        ]
+      },
+      "rhythm": {
+        "window": "@28",
+        "pane": "%164",
+        "clients": [
+          {
+            "pid": 1547432,
+            "thread": "01a0b4e3-7b2e-7822-8ae1-9f0e812115a9",
+            "remote": "unix:///run/user/1000/oax-codex/91cd966e22070af583b593f5070a1041.sock"
+          }
+        ]
+      },
+      "pay-service": {
+        "window": "@27",
+        "pane": "%154",
+        "clients": [
+          {
+            "pid": 1550391,
+            "thread": "01a0e016-d951-77d1-bc7e-d13662f4823c",
+            "remote": "unix:///run/user/1000/oax-codex/d1d90c1a87c3b98a28989089b5a35e20.sock"
+          }
+        ]
+      }
+    },
+    "ledger": {
+      "tasks": {
+        "count": 167,
+        "sha256": "1e82d80e81268b7229660732fce6608c3b6e1f3048e298634d436a48f6d01af6"
+      },
+      "run_attempts": {
+        "count": 167,
+        "sha256": "efbff9e753fc7d47221fa9d90856538c1132ba008dee56908595d6233bb32113"
+      },
+      "mailbox_items": {
+        "count": 234,
+        "sha256": "f90a49b5e8fd4e68e6578bce30dab3e9a7d63b0417d3df55c2a857a571fa2910"
+      }
+    },
+    "http_files_matched": 8,
+    "http_anonymous_overview_status": 401,
+    "failed_oax_units": [],
+    "evidence_sha256": {
+      "deployment-result.json": "201b85d1ecbf3b52f7b8768f92874381528e446836fe0ff7508c07527869b0d5",
+      "deployment-http.json": "d9139013c99a910a51b2575fb4c8783acf613600749a5e66883706488aaeec67",
+      "deployment-after.json": "9c28c2a4e3b085e2b776d0fdfceebd18c89108be00e57ce5bf28dcf83fd33734",
+      "deployment-before.json": "7749bbfc4b0d7ee825a82eb066302dc3d3cac3794420c38fb42748e5893a46a4",
+      "maintenance-runtime-preflight.json": "1ebe2060a9ddb33a7adfce7b1bcc3da2530b010a522319cbb66c3e6627db9973"
+    }
+  }
 }
