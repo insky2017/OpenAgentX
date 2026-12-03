@@ -59,6 +59,9 @@ func TestFleetLegacyManifestSelectsNativeCodexAndExplicitConsoleWithoutReplacing
 			if !strings.Contains(out.String(), "尚未适配") {
 				t.Fatalf("missing capability boundary: %s", out.String())
 			}
+			if !strings.Contains(out.String(), "官方 Codex 终端直连") {
+				t.Fatalf("missing direct terminal description: %s", out.String())
+			}
 			if !strings.Contains(calls, "pane-border-format OAX 状态 Console · 原生交互终端尚未适配") {
 				t.Fatalf("fallback pane has no visible capability label: %s", calls)
 			}

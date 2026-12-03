@@ -26,7 +26,7 @@ func terminalStartupModes(prepared []preparedAgent, consoleOnly bool) map[string
 		mode := terminalStartup{Mode: "console", NativeSupported: agent.nativeSupported,
 			Note: "OAX 状态 Console；此 Runtime 的受管原生交互终端尚未适配（包括 AGY），不能在此使用原生提示词交互"}
 		if agent.nativeSupported {
-			mode.Note = "已配置 Codex 原生终端桥接；后台须就绪，现有活 pane 保持原样"
+			mode.Note = "后台就绪后，官方 Codex 终端直连该 Worker 的 app-server"
 			if !consoleOnly {
 				mode.Mode = "native"
 			}

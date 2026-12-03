@@ -98,7 +98,7 @@ check_forbidden_path integrations/agy/hooks.json.example
 
 print_matches \
     native_request_proxy \
-    'bridge-legacy|LegacyBridge|nativebridge|NativeBridge|bridge\.sock|inputClientIDs|queueStartNotifications' \
+    'bridge-legacy|LegacyBridge|nativebridge|NativeBridge|bridge\.sock|inputClientIDs|queueStartNotifications|Codex 原生终端桥接' \
     "${runtime_paths[@]}" "${current_docs[@]}" docs/operations/codex-agent-entry.md docs/operations/agent-new-session.md
 
 print_matches \
