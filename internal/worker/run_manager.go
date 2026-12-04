@@ -50,6 +50,7 @@ type ActiveRunManager struct {
 	stateMu     sync.Mutex
 	capacity    chan struct{}
 	draining    *atomic.Bool
+	lease       *workerLease
 	shutdown    time.Duration
 	observeWork func(bool)
 }
@@ -149,18 +150,21 @@ func (m *ActiveRunManager) Run(ctx context.Context) error {
 }
 
 func (m *ActiveRunManager) startWork(ctx context.Context, active *activeTurn, item domain.MailboxItem) (*activeTurn, error) {
-	if m.draining.Load() {
-		return active, nil
-	}
-	if active != nil || !m.beginActive() {
+	if active != nil && !m.draining.Load() {
 		return active, fmt.Errorf("Run Manager received work without capacity")
+	}
+	admitted, err := m.beginActive(ctx)
+	if !admitted {
+		return active, err
 	}
 	request := api.BeginAttemptRequest{
 		WorkerInstanceID: m.session.Worker.ID, AgentID: m.session.Worker.AgentID,
 		Generation: m.session.Worker.Generation, FencingToken: m.session.Worker.FencingToken,
 		ExpectedItemState: domain.MailboxStateClaimed,
 	}
-	begin, err := m.client.BeginAttempt(ctx, item.ID, request)
+	beginCtx, cancel := m.lease.request(ctx)
+	begin, err := m.client.BeginAttempt(beginCtx, item.ID, request)
+	cancel()
 	if err != nil {
 		m.releaseCapacity()
 		if errors.Is(err, domain.ErrManagedCollaborationPaused) {
@@ -196,6 +200,8 @@ func (m *ActiveRunManager) startWork(ctx context.Context, active *activeTurn, it
 	}
 	activity := startWorkActivity(m.observeWork)
 	sink := openruntime.EventSinkFunc(func(eventContext context.Context, event openruntime.RuntimeEvent) error {
+		eventContext, cancel := m.lease.request(eventContext)
+		defer cancel()
 		err := m.client.AppendRunEvents(eventContext, begin.Turn.RunAttempt.ID, api.EventBatch{
 			WorkerInstanceID: m.session.Worker.ID, Generation: m.session.Worker.Generation,
 			FencingToken:       m.session.Worker.FencingToken,
@@ -225,6 +231,8 @@ func (m *ActiveRunManager) failStartedRun(ctx context.Context, request openrunti
 		Status: openruntime.TurnResultUncertain, Error: "Runtime Backend could not establish a controlled turn",
 		SideEffectsKnown: false,
 	}
+	ctx, cancel := m.lease.request(ctx)
+	defer cancel()
 	finishErr := m.client.FinishRun(ctx, request.RunAttempt.ID, api.FinishRunRequest{
 		WorkerInstanceID: m.session.Worker.ID, Generation: m.session.Worker.Generation,
 		FencingToken: m.session.Worker.FencingToken, ExpectedTaskVersion: request.Task.Version,
@@ -247,17 +255,44 @@ func (m *ActiveRunManager) releaseCapacity() {
 	}
 }
 
-func (m *ActiveRunManager) beginActive() bool {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
-	if m.draining.Load() || m.active.Load() {
-		return false
+// Retain a known claim through a disconnect. The admission decision is atomic
+// with pause and drain; a new pause after wait must be waited out as well.
+func (m *ActiveRunManager) beginActive(ctx context.Context) (bool, error) {
+	for {
+		if m.lease != nil {
+			if err := m.lease.wait(ctx); err != nil {
+				return false, err
+			}
+		}
+		m.stateMu.Lock()
+		if m.lease != nil {
+			m.lease.mu.Lock()
+			if m.lease.paused != nil {
+				m.lease.mu.Unlock()
+				m.stateMu.Unlock()
+				continue
+			}
+			defer m.lease.mu.Unlock()
+			if !time.Now().Before(m.lease.until) {
+				m.stateMu.Unlock()
+				return false, domain.ErrLeaseExpired
+			}
+		}
+		defer m.stateMu.Unlock()
+		if m.draining.Load() {
+			return false, nil
+		}
+		if m.active.Load() {
+			return false, fmt.Errorf("Run Manager already has an active turn")
+		}
+		m.active.Store(true)
+		return true, nil
 	}
-	m.active.Store(true)
-	return true
 }
 
 func (m *ActiveRunManager) applyControl(ctx context.Context, active *activeTurn, item domain.MailboxItem) error {
+	ctx, cancel := m.lease.request(ctx)
+	defer cancel()
 	outcome := domain.MailboxStateAccepted
 	result := "applied"
 	if active == nil || item.TargetRunID != active.request.RunAttempt.ID ||
@@ -310,6 +345,8 @@ func (m *ActiveRunManager) applyControl(ctx context.Context, active *activeTurn,
 }
 
 func (m *ActiveRunManager) finish(ctx context.Context, active *activeTurn, completion waitResult) error {
+	ctx, cancel := m.lease.request(ctx)
+	defer cancel()
 	result := completion.result
 	if completion.err != nil {
 		result.Status = openruntime.TurnResultUncertain
