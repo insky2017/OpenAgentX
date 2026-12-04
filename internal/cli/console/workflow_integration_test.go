@@ -354,8 +354,9 @@ runtime_backends:
 		return
 	}
 
+	dispatchOffset := len(terminal.String())
 	writeWorkflowConsoleCommand(t, stdin, terminal, stopAttach, "/dispatch first isolated workflow task")
-	if !waitForRenderedTerminalText(terminal, "dispatch succeeded", 15*time.Second) {
+	if !revealWorkflowTimelineTextAfter(stdin, terminal, dispatchOffset, "dispatch succeeded") {
 		stopAttach()
 		t.Fatalf("dispatch outcome not visible: %s", ansi.Strip(terminal.String()))
 	}
@@ -374,7 +375,7 @@ runtime_backends:
 
 	terminalOffset := len(terminal.String())
 	writeWorkflowConsoleCommand(t, stdin, terminal, stopAttach, "/steer continue with the final reply")
-	if !waitForRenderedTerminalText(terminal, "steer succeeded", 15*time.Second) {
+	if !revealWorkflowTimelineTextAfter(stdin, terminal, terminalOffset, "steer succeeded") {
 		stopAttach()
 		t.Fatalf("focused steer outcome not visible: %s", ansi.Strip(terminal.String()))
 	}
@@ -393,23 +394,31 @@ runtime_backends:
 	// the new result workflow so its multi-line receipts are directly reviewable.
 	tmux("resize-pane", "-Z", "-t", "=OAX:=quote-service.0")
 	// The completed dispatch is already the focused Task; review it directly.
-	for _, review := range []struct{ command, decision, label string }{{"/accept PTY checked result", "accepted", "用户已验收"}, {"/result-reject PTY report needs more detail", "rejected", "用户标记结果有问题"}} {
+	for _, review := range []struct{ command, decision, receipt, label string }{
+		{"/accept PTY checked result", "accepted", "accept-result succeeded", "用户已验收"},
+		{"/result-reject PTY report needs more detail", "rejected", "reject-result succeeded", "用户标记结果有问题"},
+	} {
 		offset := len(terminal.String())
 		writeWorkflowConsoleCommand(t, stdin, terminal, stopAttach, review.command)
-		if !waitForRenderedTerminalTextAfter(terminal, offset, review.label, 15*time.Second) {
+		if !waitForRenderedTerminalTextAfter(terminal, offset, review.receipt+" | "+review.label, 15*time.Second) {
 			t.Fatalf("review receipt missing: %s", ansi.Strip(terminal.String()))
 		}
 		snapshot, err := client.TaskSnapshot(context.Background(), "quote-service", firstTask.TaskID)
-		if err != nil || snapshot.Task.Review == nil || snapshot.Task.Review.Decision != review.decision || snapshot.Task.Status != domain.TaskStatusSucceeded {
+		_, note, _ := strings.Cut(review.command, " ")
+		if err != nil || snapshot.Task.Review == nil || snapshot.Task.Review.Decision != review.decision ||
+			snapshot.Task.Review.Note != note || snapshot.Task.Status != domain.TaskStatusSucceeded {
 			t.Fatalf("review snapshot=%+v err=%v", snapshot, err)
 		}
 		if evidenceDir != "" {
 			body, _ := json.MarshalIndent(snapshot, "", "  ")
 			_ = os.WriteFile(filepath.Join(evidenceDir, "review-"+review.decision+".json"), body, 0600)
 		}
-		// A receipt triggers authoritative reload; wait for its focused summary.
-		if !revealWorkflowTimelineTextAfter(stdin, terminal, offset, "Focused Task") {
-			t.Fatal("review detail did not refresh")
+		header := fmt.Sprintf("Focused Task | status succeeded | %s v%d", shortID(firstTask.TaskID), snapshot.Task.Version)
+		pane := waitForWorkflowReviewPane(t, tmux, header, review.label, note)
+		if evidenceDir != "" {
+			if err := os.WriteFile(filepath.Join(evidenceDir, "pane-"+review.decision+".txt"), []byte(pane), 0600); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	writeWorkflowConsoleCommand(t, stdin, terminal, stopAttach, "/continue --intent mutation refine the prior result")
@@ -825,6 +834,26 @@ func revealWorkflowTimelineTextAfter(stdin io.Writer, terminal *synchronizedTerm
 		}
 	}
 	return waitForRenderedTerminalTextAfter(terminal, offset, expected, 100*time.Millisecond)
+}
+
+// Match the review below this version's header. The receipt or a previous
+// review may still be visible elsewhere on the same screen.
+func waitForWorkflowReviewPane(t *testing.T, tmux func(...string) string, header, label, note string) string {
+	t.Helper()
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		pane := tmux("capture-pane", "-p", "-t", "=OAX:=quote-service.0")
+		screen := strings.Join(strings.Fields(pane), " ")
+		_, detail, focused := strings.Cut(screen, header)
+		if focused && strings.Contains(detail, label) && strings.Contains(detail, note) &&
+			strings.Contains(detail, "Task outcome result: final fixture reply") && strings.Contains(detail, "Runtime reply: final fixture reply") {
+			return pane
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("review detail did not refresh: expected %s and %s in pane:\n%s", header, label, pane)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func startWorkflowOutputObserver(t *testing.T, client *consoleclient.Client, agentID string) (<-chan openapi.JournalEventReadModel, func()) {
