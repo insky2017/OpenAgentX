@@ -1,6 +1,6 @@
 {
   "implementation": "verified",
-  "deployment": "not_started",
+  "deployment": "blocked",
   "account": "caller",
   "role": "caller",
   "disabled_after_verification": "gemini-ro",
@@ -9,7 +9,7 @@
   "base_commit": "2d15afc8f3ceab31a458a0ac71641bb6308aa1f2",
   "private_evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-04-caller-role/run01",
   "evidence_sha256": {
-    "candidate.json": "83656b4cc5ef4aaba645f26f88f59943766917a40f26e41081cc39b21e504377",
+    "candidate.json": "503d10da59fc5e275437ccf983f7085fdc1a8ab8a125a7cfc610a3b498351c07",
     "source-manifest.json": "0ea3d9aa9d9b7c56499f0c6efd328019fe1c2806317691c7d1fb1eba2603d30a",
     "https-caller01/result.json": "e9ced1ea5fccd3dab8a843a8d64274a4bb37a78666d60f0c684e18218cf8ae86",
     "https-caller02/result.json": "166c1506c509128832f2c76ea43ff80bd249bbbecccc5901ee611db5404eba90",
@@ -22,7 +22,9 @@
     "release-gate.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
     "live-preflight-external.json": "13b4470fdc9d104a82b0cd948196253aaad0aaa1edcb172cc77023f5f7df35c4",
     "runtime-preflight.json": "e0f850c92cf4d38063c3bf2daed14f9fc774954844587921df4348d194332845",
-    "readiness-before.log": "70bed361696080fbd797ba4b257ad78e95c762766acbf5fa118e6fd0a00f18d7"
+    "readiness-before.log": "70bed361696080fbd797ba4b257ad78e95c762766acbf5fa118e6fd0a00f18d7",
+    "deploy-baseline.json": "90da906f3c044908994278630147979628a0723c9be27c3e7d1b9b02bcf5c3c9",
+    "deployment-result.json": "9eee2af91a1ea2c4e21290de7f3806fadd54434d6df777a2967929847b3792dd"
   },
   "isolated_cases": {
     "caller": 77,
@@ -39,5 +41,19 @@
     "docs/decisions/ADR-005-interactive-worker-console-and-developer-experience.md": "70164f591997051c26947b08ca2de1c7946b7dfa3389763ecb5ab79998187b7a",
     "docs/decisions/ADR-006-task-intent-and-verifiable-terminal-semantics.md": "b5b10ba96bd6db7e9092dbeb259d5be30e988fd4523f2775b31812ed7832c688",
     "docs/decisions/ADR-003-command-center-task-observation-and-content.md": "a538850fdf884a4d7a00ab92646c6a6c9e5374eb91ef35a0c7ffabf7e80ec99c"
+  },
+  "source_commit": "d0ad30c215d81cd395e0cacadb86b557fcdf79a0",
+  "production_result": {
+    "status": "blocked",
+    "phase": "service",
+    "at": "2026-12-04T12:07:55.573924+08:00",
+    "source_commit": "d0ad30c215d81cd395e0cacadb86b557fcdf79a0",
+    "sha256": "6bb7dfd1e0a68f08f124183b64812734a79380dd2251bbfd8f91e9d9f3c17710",
+    "schema": 7,
+    "service": {},
+    "account": {},
+    "recovery": {
+      "status": "finished"
+    }
   }
 }
