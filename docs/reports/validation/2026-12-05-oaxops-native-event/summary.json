@@ -1,0 +1,62 @@
+{
+  "baseline": "e53f73a8cea8eb6364baa1fdd39e5853d4fa69f7",
+  "status": "verified",
+  "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-04-oaxops-native-event",
+  "oaxops_sha256": "e122fe9393e800773386ba141430100e88793fa88c524b0a273148cc9b926fab",
+  "unit_integration_tests": {
+    "count": 8,
+    "exit_code": 0,
+    "log": "tests01.log"
+  },
+  "isolated_e2e": {
+    "path": "e2e03",
+    "status": "passed",
+    "thread_id": "01a241d8-1a7b-76a0-9f31-f26295ed4ef5",
+    "direct_turn_id": "01a241d8-1ea4-73e2-8dc5-c15f85cca633",
+    "busy_turn_id": "01a241d8-1f89-7b10-827d-1503c542d0ff",
+    "queued_turn_id": "01a241d8-3f52-7393-bc13-07dc80fd91c3",
+    "no_duplicate_turn": true,
+    "same_writer_and_frontend": true,
+    "boundary": "real Codex 0.174.0 app-server, tools, PTY and systemd send; deterministic loopback model only"
+  },
+  "live_readonly_event": {
+    "event": "oax-native-check-20261205-15da2b9a9a78",
+    "thread_id": "01a115e8-e528-75f3-9e30-612d617cfb84",
+    "turn_id": "01a241d9-440c-7f31-8c4b-eb68f3f5ae10",
+    "queued_submission_id": "01a241d9-4406-7252-9be3-df6f85a84366",
+    "transport": "native-app-server",
+    "status": "completed",
+    "exit_code": 0
+  },
+  "live_rollout": {
+    "thread_id": "01a115e8-e528-75f3-9e30-612d617cfb84",
+    "turn_id": "01a241d9-440c-7f31-8c4b-eb68f3f5ae10",
+    "has_turn_context": true,
+    "started": true,
+    "completed": true,
+    "tool_calls": [],
+    "final_matches": true,
+    "model": "gpt-6.2-astra",
+    "effort": "xhigh",
+    "cwd": "/home/sky/docs",
+    "approval_policy": "never"
+  },
+  "formal_runtime_unchanged": {
+    "service_identities_unchanged": true,
+    "cli_unchanged": true,
+    "old_uncertain_event_unchanged": true,
+    "original_pane_pids_unchanged": true,
+    "guardian_frontend": "OAX:3.0 @33/%111 2678883 zsh"
+  },
+  "checks": [
+    {
+      "name": "release-final",
+      "exit_code": 0
+    },
+    {
+      "name": "diffcheck-final",
+      "exit_code": 0
+    }
+  ],
+  "frozen_adr_unchanged": true
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Independent, single-writer native Codex host operator. Each event runs one turn."""
+"""Guardian events in the existing native Codex conversation, one queued turn per event."""
 import argparse
+from collections import deque
 import datetime
 import fcntl
 import hashlib
@@ -10,13 +11,176 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
+import time
+import uuid
 
 WORKSPACE = Path('/home/sky/docs')
 CODEX = '/home/sky/.local/bin/codex'
 PROXY_NAMES = ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
                'http_proxy', 'https_proxy', 'all_proxy')
 BYPASS_NAMES = ('NO_PROXY', 'no_proxy')
+
+
+def codex_home():
+    return Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').expanduser().resolve()
+
+
+def socket_path():
+    return codex_home() / 'app-server-control' / 'app-server-control.sock'
+
+
+def lock_busy(path):
+    try:
+        with path.open('r') as probe:
+            try:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return False
+            except BlockingIOError:
+                return True
+    except FileNotFoundError:
+        return False
+
+
+def thread_id(state):
+    value = state.get('thread_id', '')
+    if str(uuid.UUID(value)) != value:
+        raise ValueError('Invalid Guardian thread ID.')
+    return value
+
+
+class CodexConnection:
+    """Use the official Unix WebSocket API; never spawn a second app-server."""
+    def __init__(self):
+        from websockets.sync.client import unix_connect
+        self.messages = deque()
+        self.counter = 0
+        self.socket = unix_connect(str(socket_path()), uri='ws://localhost',
+                                   open_timeout=5, close_timeout=2, max_size=64 * 1024 * 1024)
+        try:
+            self.call('initialize', {'clientInfo': {'name': 'oaxops', 'version': '1'},
+                                    'capabilities': {'experimentalApi': True}})
+            self.socket.send(json.dumps({'method': 'initialized', 'params': {}}))
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self.socket.close()
+
+    def call(self, method, params):
+        self.counter += 1
+        ident = self.counter
+        self.socket.send(json.dumps({'id': ident, 'method': method, 'params': params}))
+        deadline = time.monotonic() + 10
+        while True:
+            value = json.loads(self.socket.recv(timeout=max(0, deadline - time.monotonic())))
+            if value.get('id') == ident:
+                if 'error' in value:
+                    # Do not copy remote error data or historical prompts into receipts.
+                    raise RuntimeError(f'{method} rejected ({value["error"].get("code")})')
+                if 'result' not in value:
+                    raise RuntimeError(f'{method} returned no result')
+                return value['result']
+            if value.get('method'):
+                if len(self.messages) >= 10000:
+                    raise RuntimeError('Codex notification buffer exceeded; inspect before retrying.')
+                self.messages.append(value)
+
+    def receive(self):
+        if self.messages:
+            return self.messages.popleft()
+        return json.loads(self.socket.recv(timeout=30))
+
+    def inspect(self, state):
+        tid = thread_id(state)
+        thread = self.call('thread/read', {'threadId': tid, 'includeTurns': False})['thread']
+        workspace = Path(state.get('workspace') or WORKSPACE).resolve()
+        if thread.get('id') != tid or Path(thread.get('cwd') or '/').resolve() != workspace:
+            raise RuntimeError('Guardian thread/workspace identity mismatch; refusing to send.')
+        status = thread.get('status', {}).get('type')
+        if status not in ('idle', 'active', 'notLoaded'):
+            raise RuntimeError('Guardian runtime is unavailable; inspect before sending.')
+        native_busy = lock_busy(codex_home() / 'thread-writer-locks' / (tid + '.lock'))
+        if status == 'notLoaded' and native_busy:
+            raise RuntimeError('Guardian writer belongs to another server; no takeover attempted.')
+        return status, native_busy
+
+
+def remote_event(state, event, prompt, started):
+    tid = thread_id(state)
+    connection = CodexConnection()
+    result = dict(started, thread_id=tid, turn_completed=False, exit_code=2,
+                  status='uncertain', transport='native-app-server',
+                  endpoint='unix://' + str(socket_path()), client_message_id='oaxops:' + started['event'])
+    try:
+        connection.inspect(state)
+        resumed = connection.call('thread/resume', {'threadId': tid, 'excludeTurns': True})
+        if resumed.get('thread', {}).get('id') != tid:
+            raise RuntimeError('Codex resumed a different Guardian thread.')
+        event.mkdir(parents=True, mode=0o700)
+        (event / 'prompt.md').write_text(prompt)
+        save(event / 'started.json', result)
+        # Add once. Lost acknowledgement is uncertain, never a reason to resend.
+        submission = connection.call('thread/queue/add', {
+            'threadId': tid, 'input': [{'type': 'text', 'text': prompt}],
+            'clientUserMessageId': result['client_message_id']})['queuedSubmission']
+        content = submission.get('input', [])
+        if (not submission.get('id') or submission.get('clientUserMessageId') != result['client_message_id']
+                or len(content) != 1 or content[0].get('type') != 'text' or content[0].get('text') != prompt):
+            raise RuntimeError('Codex queue receipt did not match the event.')
+        result['queued_submission_id'] = submission['id']
+        save(event / 'started.json', result)
+        candidate, own_turn, final = '', '', ''
+        with (event / 'events.jsonl').open('w') as output:
+            def record(kind, **values):
+                output.write(json.dumps(dict(type=kind, at=now(), thread_id=tid, **values)) + '\n')
+                output.flush()
+            record('message.queued', queued_submission_id=submission['id'])
+            while True:
+                try:
+                    message = connection.receive()
+                except TimeoutError:
+                    # Transport ping detects loss; quiet tools do not impose a turn deadline.
+                    continue
+                params = message.get('params', {})
+                if params.get('threadId') != tid:
+                    continue
+                method = message.get('method')
+                turn = params.get('turn', {})
+                current_turn = params.get('turnId') or turn.get('id')
+                item = params.get('item', {})
+                if method == 'turn/started':
+                    candidate = turn.get('id', '')
+                elif method in ('item/started', 'item/completed') and item.get('type') == 'userMessage':
+                    if not own_turn and candidate and candidate == current_turn:
+                        candidate = ''
+                        content = item.get('content', [])
+                        if (item.get('clientId') == result['client_message_id'] and len(content) == 1
+                                and content[0].get('type') == 'text' and content[0].get('text') == prompt):
+                            own_turn = current_turn
+                            result['turn_id'] = own_turn
+                            save(event / 'started.json', result)
+                            record('turn.started', turn_id=own_turn)
+                elif own_turn and current_turn == own_turn:
+                    if method == 'item/completed' and item.get('type') == 'agentMessage' and item.get('phase') != 'commentary':
+                        final = item.get('text', '')
+                    elif method == 'turn/completed':
+                        record('turn.completed', turn_id=own_turn, status=turn.get('status'))
+                        if turn.get('status') != 'completed' or turn.get('error') or not final.strip():
+                            raise RuntimeError('Guardian turn failed or produced no final answer.')
+                        (event / 'final.md').write_text(final)
+                        result.update(turn_completed=True, exit_code=0, status='completed')
+                        break
+    except Exception as error:
+        if not event.exists():
+            raise
+        result['error'] = f'{type(error).__name__}: {error}'
+        (event / 'stderr.log').write_text(result['error'] + '\n')
+    finally:
+        connection.close()
+    result.update(finished_at=now(), final_exists=(event / 'final.md').exists())
+    save(event / 'result.json', result)
+    return result
 
 
 def codex_environment():
@@ -45,24 +209,6 @@ def codex_environment():
     for key in BYPASS_NAMES:
         env.setdefault(key, bypass)
     return env, source
-
-
-def proxy_environment_file(root):
-    # systemd-run does not inherit the caller's proxy environment. Use a private
-    # EnvironmentFile so credentials never become command arguments or journal text.
-    values = {k: os.environ[k] for k in PROXY_NAMES + BYPASS_NAMES if k in os.environ}
-    if not values:
-        return None
-    if any('\0' in v or '\n' in v or '\r' in v for v in values.values()):
-        raise SystemExit('Proxy environment must contain single-line values.')
-    directory = root / 'dispatch'
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix='proxy-', suffix='.env', dir=directory)
-    with os.fdopen(fd, 'w') as output:
-        for key, value in values.items():
-            value = value.replace('\\', '\\\\').replace('"', '\\"')
-            output.write(key + '="' + value + '"\n')
-    return Path(name)
 
 
 def state_root():
@@ -108,38 +254,68 @@ def main():
     if args.action == 'status':
         visible = json.loads(state_file.read_text()) if state_file.exists() else {'state': 'not_started'}
         visible = dict(visible)
-        visible['writer_busy'] = False
-        if lock_file.exists():
-            with lock_file.open('r') as probe:
-                try:
-                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    visible['writer_busy'] = True
+        visible.update(event_busy=lock_busy(lock_file), native_writer_busy=None,
+                       writer_busy=None, can_send=False, thread_status='not_started',
+                       endpoint='unix://' + str(socket_path()))
+        code = 0
+        if visible.get('thread_id'):
+            connection = None
+            try:
+                tid = thread_id(visible)
+                visible['native_writer_busy'] = lock_busy(codex_home() / 'thread-writer-locks' / (tid + '.lock'))
+                connection = CodexConnection()
+                visible['thread_status'], _ = connection.inspect(visible)
+                visible['can_send'] = not visible['event_busy']
+            except Exception as error:
+                visible.update(thread_status='unavailable', error=f'{type(error).__name__}: {error}')
+                code = 2
+            finally:
+                if connection:
+                    connection.close()
+        if visible['native_writer_busy'] is not None:
+            visible['writer_busy'] = visible['event_busy'] or visible['native_writer_busy']
+        elif visible['event_busy']:
+            visible['writer_busy'] = True
         print(json.dumps(visible, ensure_ascii=False, indent=2))
-        return 0
+        return code
+
+    if args.action == 'open':
+        state = json.loads(state_file.read_text()) if state_file.exists() else {}
+        if not state.get('thread_id'):
+            raise SystemExit('No verified host operator thread exists.')
+        connection = CodexConnection()
+        try:
+            connection.inspect(state)
+        finally:
+            connection.close()
+        env, _ = codex_environment()
+        return subprocess.call([CODEX, 'resume', '--remote', 'unix://' + str(socket_path()),
+                                '--no-alt-screen', thread_id(state)],
+                               cwd=Path(state.get('workspace') or WORKSPACE), env=env)
 
     if args.action == 'send':
         event_args(parser, args)
+        if not (root / 'events' / args.key).exists():
+            if lock_busy(lock_file):
+                raise SystemExit('Guardian event is already running; no new event submitted.')
+            state = json.loads(state_file.read_text()) if state_file.exists() else {}
+            connection = CodexConnection()
+            try:
+                connection.inspect(state)
+            finally:
+                connection.close()
         os.umask(0o077)
-        proxy_file = proxy_environment_file(root)
         cmd = ['systemd-run', '--user', '--collect',
             '--unit=oaxops-event-' + args.key,
             '--setenv=XDG_STATE_HOME=' + str(root.parent),
+            '--setenv=CODEX_HOME=' + str(codex_home()),
             '--property=Type=exec', '--property=UMask=0077',
             '--property=WorkingDirectory=' + str(WORKSPACE)]
-        if proxy_file:
-            cmd += ['--property=EnvironmentFile=' + str(proxy_file)]
         cmd += ([
             '/usr/bin/python3', str(Path(__file__).resolve()), 'event',
             '--key', args.key, '--prompt', str(args.prompt.resolve())] +
             (['--maintenance'] if args.maintenance else []))
-        try:
-            return subprocess.call(cmd)
-        finally:
-            # Type=exec has consumed EnvironmentFile once systemd-run returns success.
-            # On rejection it is also unused. No secret copy needs to persist.
-            if proxy_file:
-                proxy_file.unlink(missing_ok=True)
+        return subprocess.call(cmd)
 
     os.umask(0o077)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -151,14 +327,6 @@ def main():
             raise SystemExit('Host operator writer is already active; this event was not submitted.')
         state = json.loads(state_file.read_text()) if state_file.exists() else {}
         base = [CODEX, '-c', 'model_reasoning_effort="high"', '-c', 'approval_policy="never"']
-        if args.action == 'open':
-            if not state.get('thread_id'):
-                raise SystemExit('No verified host operator thread exists.')
-            env, _ = codex_environment()
-            return subprocess.call(base + ['resume', '-m', 'gpt-6-astra', '-s', 'danger-full-access',
-                '-C', str(WORKSPACE), '--no-alt-screen', state['thread_id']],
-                cwd=WORKSPACE, env=env, pass_fds=(lock.fileno(),))
-
         event_args(parser, args)
         # Keep this scope text stable: migrated event receipts hash the full prompt.
         scope = ('本次是显式授权的维护交接事件。仅执行本事件正文指定的受控脚本和范围；'
@@ -186,6 +354,16 @@ def main():
             raise SystemExit('Host operator already initialized; use event to resume its exact thread.')
         if args.action == 'event' and not state.get('thread_id'):
             raise SystemExit('No verified host operator thread exists.')
+        if args.action == 'event':
+            started = {'at': now(), 'event': args.key, 'prompt_sha256': prompt_hash,
+                       'workspace': str(Path(state.get('workspace') or WORKSPACE).resolve()),
+                       'task_scope': 'authorized-maintenance' if args.maintenance else 'read-only',
+                       'thread_before': thread_id(state), 'operator_pid': os.getpid()}
+            result = remote_event(state, event, prompt, started)
+            state.update(last_event=args.key, last_result=result['status'])
+            save(state_file, state)
+            print(json.dumps(result, ensure_ascii=False))
+            return receipt_code(result)
         env, proxy_source = codex_environment()
         event.mkdir(parents=True, mode=0o700)
         (event / 'prompt.md').write_text(prompt)
@@ -196,12 +374,8 @@ def main():
         started['proxy_source'] = proxy_source
         save(event / 'started.json', started)
         cmd = base + ['-c', 'sandbox_mode="danger-full-access"', 'exec']
-        if args.action == 'event':
-            cmd += ['resume', '--json', '--skip-git-repo-check', '-m', 'gpt-6-astra',
-                    '-o', str(event / 'final.md'), state['thread_id'], '-']
-        else:
-            cmd += ['--json', '--skip-git-repo-check', '-m', 'gpt-6-astra',
-                    '-C', str(WORKSPACE), '-o', str(event / 'final.md'), '-']
+        cmd += ['--json', '--skip-git-repo-check', '-m', 'gpt-6-astra',
+                '-C', str(WORKSPACE), '-o', str(event / 'final.md'), '-']
         turn_completed = False
         with (event / 'events.jsonl').open('w') as output, (event / 'stderr.log').open('w') as err:
             proc = subprocess.Popen(cmd, cwd=WORKSPACE, env=env, stdin=subprocess.PIPE,
@@ -239,4 +413,8 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:
+        print(f'Guardian 请求失败，请核对事件回执后再处理：{type(error).__name__}: {error}', file=sys.stderr)
+        sys.exit(2)
