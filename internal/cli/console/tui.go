@@ -990,7 +990,13 @@ func (m tuiModel) updateOverlay(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m tuiModel) updateAttach(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
-	case "pgup", "pgdown", "home", "end":
+	case "home":
+		m.viewport.GotoTop()
+		return m, nil
+	case "end":
+		m.viewport.GotoBottom()
+		return m, nil
+	case "pgup", "pgdown":
 		var cmd tea.Cmd
 		m.viewport, cmd = m.viewport.Update(key)
 		return m, cmd
@@ -1450,8 +1456,10 @@ func (m *tuiModel) resize(width, height int) {
 	}
 	m.input.SetWidth(contentWidth)
 	m.input.SetHeight(inputHeight)
+	wasBottom := m.viewport.AtBottom()
 	m.viewport.Width = contentWidth
 	m.viewport.Height = max(1, m.height-2-inputHeight)
+	m.syncTimeline(wasBottom)
 	if m.screen == screenSelector {
 		m.agents.SetSize(m.width, m.height)
 	}
@@ -1462,7 +1470,10 @@ func (m *tuiModel) resize(width, height int) {
 
 func (m *tuiModel) syncTimeline(forceBottom bool) {
 	wasBottom := m.viewport.AtBottom()
-	m.viewport.SetContent(m.timeline.StringForMode(m.displayMode()))
+	// The viewport scrolls newline-delimited rows. Wrap before it counts them
+	// so multi-line receipts cannot hide the focused result below the last page.
+	content := m.timeline.StringForMode(m.displayMode())
+	m.viewport.SetContent(ansi.Wrap(content, m.viewport.Width, ""))
 	if forceBottom || wasBottom {
 		m.viewport.GotoBottom()
 	}
