@@ -55,6 +55,8 @@ func execute(args []string) int {
 		return 0
 	case "init":
 		return admincli.ExecuteInit(args[1:], admincli.DefaultDependencies())
+	case "user":
+		return admincli.ExecuteUser(args[1:], admincli.DefaultDependencies())
 	case "agent":
 		if len(args) > 1 {
 			switch args[1] {
@@ -126,6 +128,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx external --help                    管理外部宿主绑定与消息
 
 服务与底层
+  openagentx user <create|disable> --help       本机 owner 管理只读 viewer 账号
   openagentx console [login|logout|attach]
   openagentx init [--db PATH]
   openagentx agent apply --file IDENTITY.yaml
@@ -142,7 +145,7 @@ func suggestCommand(input string) string {
 		return ""
 	}
 	var suggested string
-	for _, name := range strings.Fields("agent ask collaborate console dispatch external fleet help init overview schema serve status task worker") {
+	for _, name := range strings.Fields("agent ask collaborate console dispatch external fleet help init overview schema serve status task user worker") {
 		if isCommandTypo(input, name) {
 			if suggested != "" {
 				return ""

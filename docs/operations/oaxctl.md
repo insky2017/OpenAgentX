@@ -22,6 +22,16 @@ OAXCTL_USER=owner oaxctl login
 
 首次登录或续期后，会话有效 14 天。用户主动操作且剩余不足 12 天时自动续期。仅打开后台页面或等待任务完成不会延长期限，登出立即撤销会话。
 
+### 给远程读者开通与收回访问
+
+在安装 OpenAgentX 的主机上，由本机 owner 运行下列命令，按隐藏提示输入 owner 密码和两次新账号密码。
+
+```sh
+openagentx user create --username report-reader --role viewer
+```
+
+读者以自己的用户名运行 `oaxctl login`，可用 `whoami`、`agents`、`tasks`、`show` 核对身份和读取结果。用完后，owner 运行 `openagentx user disable --username report-reader` 撤销该账号的会话。验证旧 Cookie 时，直接请求 `GET /api/auth/v1/session` 并检查 HTTP 401；`oaxctl whoami` 遇到 401 会尝试重新登录。
+
 ## 常用命令
 
 ```sh
