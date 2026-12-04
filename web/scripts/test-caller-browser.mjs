@@ -35,6 +35,8 @@ for (const { id } of agents) {
 const approvals = tasks.filter(t => t.status === 'waiting_approval').map(t => ({
   approval_request_id: 'approval-' + t.id, task_id: t.id, scope_digest: 'fixture', expected_run_version: 1,
 }))
+// A pending task can appear in the inbox before its approval request is available.
+for (const { id } of agents) addTask(id, 'waiting_approval', id + ' pending review')
 const sessions = new Map()
 const streams = new Map()
 const writes = []
@@ -150,7 +152,14 @@ try {
       for (const channel of ['总指挥', '行情']) {
         await switchTo(channel)
         check(channel + ' caller review and task controls hidden', !(await button(matchedControl).count()) && !(await page.getByText('添加验收备注', { exact: true }).count()))
+        check(channel + ' caller pending bubble and pinned task use neutral wording',
+          await page.locator('.task-state.waiting_approval').first().innerText() === '等待审批' &&
+          (await page.locator('.pinned-todo').allTextContents()).some(text => text.includes('等待审批 ·')) &&
+          !(await page.locator('body').textContent()).includes('等待你审批'))
         await activate(button('待办'))
+        check(channel + ' caller inbox uses neutral wording',
+          (await page.locator('.todo-list').innerText()).includes(' · 等待审批') &&
+          !(await page.locator('.todo-list').textContent()).includes('等待你审批'))
         check(channel + ' caller inbox preserves read access', await button('查看相关对话').first().isVisible() && !(await button(matchedControl).count()))
         await activate(button('关闭抽屉'))
         await activate(button('网络设置'))
@@ -161,6 +170,13 @@ try {
       check('other channel denies compose, supplement, continuation', await compose.isDisabled() && await button('发送').isDisabled() && !(await button('补充信息').count()) && !(await button('继续追问').count()))
       await page.getByText('当前账号仅可向总指挥派单', { exact: true }).waitFor()
       await page.screenshot({ path: path.join(output, 'caller-other-mobile.png') })
+      await activate(button('历史记录'))
+      await page.locator('.history-list button').first().waitFor()
+      check('caller history list and filter use neutral approval wording',
+        (await page.locator('.history-list').innerText()).includes(' · 等待审批') &&
+        await page.locator('[aria-label="状态筛选"] option[value="waiting_approval"]').textContent() === '等待审批' &&
+        !(await page.locator('dialog').textContent()).includes('等待你审批'))
+      await activate(button('关闭抽屉'))
       await switchTo('总指挥')
       await compose.fill('fixture retained draft')
       await switchTo('行情')
@@ -197,6 +213,7 @@ try {
       if (role === 'viewer') {
         check('viewer has read-only compose and controls', await compose.isDisabled() && await button('批准').isDisabled() && await button('停止').isDisabled() && await button('接受结果').isDisabled())
       } else {
+        check(role + ' retains approval prompt', await page.locator('.task-state.waiting_approval').first().innerText() === '等待你审批')
         check(role + ' can control other-channel tasks', await compose.isEnabled() && await button('批准').isEnabled() &&
           await button('接受结果').isEnabled() && await button('停止').isEnabled())
         await compose.fill(role + ' fixture task')

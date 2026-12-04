@@ -236,7 +236,7 @@ const statuses = {
   canceled: '已停止',
   uncertain: '结果待核对',
 }
-const statusName = (s) => statuses[s] || '状态待确认'
+const callerStatuses = { ...statuses, waiting_approval: '等待审批' }
 const channelStatus = (target) =>
   target.ready
     ? target.canStartNow
@@ -345,7 +345,7 @@ function Drawer({ title, onClose, children }) {
     </dialog>
   )
 }
-function History({ agents, api, online, open }) {
+function History({ agents, api, online, open, statusName }) {
   const [filters, setFilters] = useState({ query: '', agent_id: '', status: '', period: '' })
   const [anchor, setAnchor] = useState(Date.now())
   const [list, setList] = useState({ tasks: [] })
@@ -415,11 +415,11 @@ function History({ agents, api, online, open }) {
         </select>
         <select aria-label="状态筛选" value={filters.status} onChange={(e) => set('status', e.target.value)}>
           <option value="">全部状态</option>
-          {Object.entries(statuses)
-            .filter(([k]) => k !== 'starting')
-            .map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+          {Object.keys(statuses)
+            .filter((key) => key !== 'starting')
+            .map((key) => (
+              <option key={key} value={key}>
+                {statusName(key)}
               </option>
             ))}
         </select>
@@ -866,6 +866,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const roles = session.principal.roles || []
   const canControlTasks = roles.includes('owner') || roles.includes('operator')
   const caller = !canControlTasks && roles.includes('caller')
+  const statusLabels = caller ? callerStatuses : statuses
+  const statusName = (status) => statusLabels[status] || '状态待确认'
   const canCompose = Boolean(channel) && (canControlTasks || (caller && channel === 'orchestrator'))
   const connected = online && connection === 'online'
   const index = useTaskIndex({ api, connected, channel, capped: overviewTasks.length >= 100, onTask })
@@ -1524,7 +1526,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           title={{ history: '历史记录', todo: '待办', network: '网络设置' }[drawer]}
           onClose={() => setDrawer('')}
         >
-          {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} />}
+          {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} statusName={statusName} />}
           {drawer === 'todo' && (
             <div className="todo-list">
               <ApprovalFeedback feedback={approvalFeedback} clear={() => setApprovalFeedback(null)} />
