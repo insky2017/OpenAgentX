@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	openapi "openagentx/internal/api"
@@ -72,6 +74,47 @@ func TestBeginAttemptPreservesDomainErrorsAcrossHTTP(t *testing.T) {
 				if errors.Is(beginErr, target) != want {
 					t.Fatalf("errors.Is(%v)=%v want=%v", target, errors.Is(beginErr, target), want)
 				}
+			}
+		})
+	}
+}
+
+func TestWorkerRecoveryRequiresProtocolReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"redirect", http.StatusTemporaryRedirect, ""},
+		{"unexpected_acknowledgement", http.StatusOK, "{}"},
+		{"missing_claim_body", http.StatusOK, ""},
+		{"null_claim_body", http.StatusOK, "null"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var redirected atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/elsewhere" {
+					redirected.Add(1)
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+				w.Header().Set("Location", "/elsewhere")
+				w.WriteHeader(tc.status)
+				w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			client, err := NewHTTPWorkerClient(server.URL, server.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			client.sessionToken = "fixture"
+			if strings.Contains(tc.name, "claim") {
+				_, err = client.ClaimMailbox(context.Background(), openapi.ClaimRequest{WorkerInstanceID: "worker"})
+			} else {
+				err = client.Heartbeat(context.Background(), openapi.HeartbeatRequest{WorkerInstanceID: "worker"})
+			}
+			if err == nil || CanReconnect(err) || redirected.Load() != 0 {
+				t.Fatalf("invalid receipt=%v redirected=%d", err, redirected.Load())
 			}
 		})
 	}

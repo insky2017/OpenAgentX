@@ -1,0 +1,103 @@
+{
+  "baseline": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "branch": "ux4/worker-reconnect",
+  "result": "passed",
+  "runtime": "go1.22.4 linux/amd64",
+  "raw_root": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/worker",
+  "verified": {
+    "recovering_registrations": 1,
+    "claims_before_verified": 0,
+    "health_checks_acknowledged": 1,
+    "committed_claims_per_ambiguous_request": 1,
+    "ambiguous_request_replays": 0,
+    "held_mailbox_claim_requests": 1,
+    "premature_begin_requests": 0,
+    "post_recovery_begin_requests": 1
+  },
+  "targeted_tests": [
+    "TestWorkerReconnectRestoresAdmissionAfterVerifiedHeartbeat",
+    "TestWorkerReconnectExpiresWithoutRegistrationReplay",
+    "TestWorkerReconnectDoesNotReplayCommittedClaim/{EOF,reset,timeout}",
+    "TestWorkerReconnectRejectsChangedCredential/{generation,fencing,credential}",
+    "TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss",
+    "TestWorkerLeaseUsesRequestStartAndRejectsLateOrStaleConfirmation",
+    "TestWorkerRecoveryRequiresProtocolReceipt"
+  ],
+  "skipped_opt_in": [
+    "TestInheritBindingRealCodexRejectsLocalModeChange"
+  ],
+  "evidence": [
+    {
+      "file": "baseline.log",
+      "sha256": "ad8dff7f7d9ac80a7d36b34794c16c551a11d3c900c74a1e4cdd3d375e7c0b0e",
+      "command": "/home/sky/tools/go/bin/go test ./internal/worker -run '^TestWorkerReconnectRestoresAdmissionAfterVerifiedHeartbeat$' -count=1 -v",
+      "exit_code": 1
+    },
+    {
+      "file": "implementation-first.log",
+      "sha256": "95a0b26045a524e402eac5762021dc781aff3a84aaaea2a118178f650fdb95ac",
+      "command": "/home/sky/tools/go/bin/go test ./internal/worker -run '^TestWorkerReconnect' -count=1 -v",
+      "exit_code": 0
+    },
+    {
+      "file": "race-first.log",
+      "sha256": "7287c3ed9dc1df302cc2b76d22ef63ba7a5848b4e6449ddb142825b2e73a64ad",
+      "command": "/home/sky/tools/go/bin/go test -race ./internal/worker ./internal/client/worker -count=1",
+      "exit_code": 0
+    },
+    {
+      "file": "guard-regression.log",
+      "sha256": "3bea746b4990b627c47968d987b37bedce67cdacd220d6b88c2bcf4ca40a33ec",
+      "command": "/home/sky/tools/go/bin/go test ./internal/controlplane -run 'TestUnixHTTPWorkerAPIEndToEnd|TestHeartbeatSecurityErrorsPrecedeAckOwnershipAndRollbackUnknownBackend|TestHeartbeatSlidesTokenAndRenewsActiveRunLease|TestWorkerControlLongPollHonorsContextCancellation' -v -count=1",
+      "exit_code": 0
+    },
+    {
+      "file": "reconnect-race.log",
+      "sha256": "aa7981e3cf2be137c291ca8a77b3a7e1c715397b06531fa2e037dadf2832cb41",
+      "command": "/home/sky/tools/go/bin/go test -race ./internal/worker -run '^TestWorkerReconnect' -count=1 -v",
+      "exit_code": 0
+    },
+    {
+      "file": "reconnect-expanded.log",
+      "sha256": "dc5c98e3be7f61913afeebc1736954da3fcf800f815f715754832e48365e643f",
+      "command": "/home/sky/tools/go/bin/go test -race ./internal/worker -run '^TestWorkerReconnect' -v -count=1",
+      "exit_code": 0
+    },
+    {
+      "file": "all-race.log",
+      "sha256": "6f38bbe5e27ef60a638e63d87488bf6423e1357cfcdb20711880f71515ec2182",
+      "command": "/home/sky/tools/go/bin/go test -race ./internal/worker ./internal/client/worker -count=1 -v",
+      "exit_code": 1
+    },
+    {
+      "file": "mailbox-race.log",
+      "sha256": "28747190ce4dae0a2e8d44f7ea6016c24225aa51b6b3431bd93034e7452ce507",
+      "command": "/home/sky/tools/go/bin/go test -race ./internal/worker -run '^TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss$' -count=3 -v",
+      "exit_code": 0
+    },
+    {
+      "file": "final-race.log",
+      "sha256": "17f70b8ec1d4bda7bde1647c083644d958b912e23f76f9761e1d883d105e9490",
+      "command": "/home/sky/tools/go/bin/go test -timeout=2m -race ./internal/worker ./internal/client/worker -count=1 -v",
+      "exit_code": 0
+    },
+    {
+      "file": "final-guard.log",
+      "sha256": "a2cc2fc7313baacb0b3da8f2f1ee80a31fb3c358fa390887231b261136ccbdd0",
+      "command": "/home/sky/tools/go/bin/go test -timeout=1m ./internal/controlplane -run 'TestUnixHTTPWorkerAPIEndToEnd|TestHeartbeatSecurityErrorsPrecedeAckOwnershipAndRollbackUnknownBackend|TestHeartbeatSlidesTokenAndRenewsActiveRunLease|TestWorkerControlLongPollHonorsContextCancellation' -v -count=1",
+      "exit_code": 0
+    },
+    {
+      "file": "vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "command": "/home/sky/tools/go/bin/go vet ./internal/worker ./internal/client/worker",
+      "exit_code": 0
+    },
+    {
+      "file": "frozen-adr.log",
+      "sha256": "f23714fe2480f6afbf7e43f4acea25aa6b1edba8ed779264d7ebbe2c0d9c3542",
+      "command": "git diff --exit-code 5b42ab9e60a21f5649165ad4c7ba417829c25b17 -- docs/decisions && git rev-parse 5b42ab9e60a21f5649165ad4c7ba417829c25b17:docs/decisions && sha256sum docs/decisions/ADR-*.md",
+      "exit_code": 0
+    }
+  ]
+}
