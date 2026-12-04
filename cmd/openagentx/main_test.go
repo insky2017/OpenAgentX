@@ -124,6 +124,9 @@ func TestLoadAuthManagerUsesPersistentWebUsersAndFailsClosedWhenEmpty(t *testing
 	manager, err := loadAuthManager(context.Background(), staticWebUsers{SessionStore: store, users: []domain.WebUserRecord{{
 		ID: "web-owner", PrincipalID: "human-owner", Username: "owner", PasswordDigest: digest,
 		Roles: []domain.WebRole{domain.WebRoleOwner}, Status: domain.IdentityActive,
+	}, {
+		ID: "web-caller", PrincipalID: "human-caller", Username: "caller", PasswordDigest: digest,
+		Roles: []domain.WebRole{domain.WebRoleCaller}, Status: domain.IdentityActive,
 	}}})
 	if err != nil {
 		t.Fatal(err)
@@ -131,5 +134,9 @@ func TestLoadAuthManagerUsesPersistentWebUsersAndFailsClosedWhenEmpty(t *testing
 	session, err := manager.Login("owner", "correct horse battery staple")
 	if err != nil || session.User.ID != "human-owner" {
 		t.Fatalf("persistent owner login session=%+v err=%v", session, err)
+	}
+	caller, err := manager.Login("caller", "correct horse battery staple")
+	if err != nil || len(caller.User.Roles) != 1 || caller.User.Roles[0] != webAuth.RoleCaller {
+		t.Fatalf("persistent caller role not loaded: %v", err)
 	}
 }

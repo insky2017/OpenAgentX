@@ -32,6 +32,17 @@ openagentx user create --username report-reader --role viewer
 
 读者以自己的用户名运行 `oaxctl login`，可用 `whoami`、`agents`、`tasks`、`show` 核对身份和读取结果。用完后，owner 运行 `openagentx user disable --username report-reader` 撤销该账号的会话。验证旧 Cookie 时，直接请求 `GET /api/auth/v1/session` 并检查 HTTP 401；`oaxctl whoami` 遇到 401 会尝试重新登录。
 
+需要向总指挥发指令时，创建专用 `caller` 账号：
+
+```sh
+openagentx user create --username command-caller --role caller
+OAXCTL_USER=command-caller oaxctl login
+oaxctl dispatch orchestrator '请汇总各领域当前状态' --intent query
+oaxctl say TASK_ID '补充问题'
+```
+
+`caller` 具有 viewer 的读取权限，只能向 `orchestrator` 派单或给它的任务追加消息，不能指定 `new_session`。向其他 Agent 写入，或执行取消、审批、结果验收、模型/网络设置及管理操作，服务端均返回 403。`user disable --username command-caller` 会立即撤销该账号全部有效 Web 会话，保留其他账号会话。
+
 ## 常用命令
 
 ```sh

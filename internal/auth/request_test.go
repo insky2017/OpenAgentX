@@ -14,6 +14,13 @@ import (
 )
 
 func TestRoleHierarchy(t *testing.T) {
+	caller := Principal{Roles: []domain.WebRole{domain.WebRoleCaller}}
+	if !caller.HasRole(domain.WebRoleViewer) || !caller.HasRole(domain.WebRoleCaller) || caller.HasRole(domain.WebRoleOperator) || caller.HasRole(domain.WebRoleOwner) {
+		t.Fatal("caller escaped its restricted role")
+	}
+	if (Principal{Roles: []domain.WebRole{domain.WebRoleViewer}}).HasRole(domain.WebRoleCaller) {
+		t.Fatal("viewer obtained caller write access")
+	}
 	operator := Principal{Roles: []domain.WebRole{domain.WebRoleOperator}}
 	if !operator.HasRole(domain.WebRoleViewer) || !operator.HasRole(domain.WebRoleOperator) || operator.HasRole(domain.WebRoleOwner) {
 		t.Fatalf("operator hierarchy mismatch")

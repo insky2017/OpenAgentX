@@ -85,16 +85,16 @@ func validAdministrationDigest(digest string) bool {
 	return saltErr == nil && sumErr == nil && len(salt) == 16 && len(sum) == 32
 }
 
-func (r *Repository) CreateWebUser(ctx context.Context, authenticatedOwner *domain.WebUserRecord, username, displayName, digest string) (*domain.WebUserRecord, error) {
-	if username == "" || username != strings.TrimSpace(username) || !utf8.ValidString(username) || strings.IndexFunc(username, unicode.IsControl) >= 0 ||
+func (r *Repository) CreateWebUser(ctx context.Context, authenticatedOwner *domain.WebUserRecord, username, displayName, digest string, role domain.WebRole) (*domain.WebUserRecord, error) {
+	if (role != domain.WebRoleViewer && role != domain.WebRoleCaller) || username == "" || username != strings.TrimSpace(username) || !utf8.ValidString(username) || strings.IndexFunc(username, unicode.IsControl) >= 0 ||
 		!utf8.ValidString(displayName) || strings.IndexFunc(displayName, unicode.IsControl) >= 0 || !validAdministrationDigest(digest) {
-		return nil, domain.ErrInvalidInput("viewer 用户名、显示名称或 Argon2id 哈希无效")
+		return nil, domain.ErrInvalidInput("账号角色、用户名、显示名称或 Argon2id 哈希无效")
 	}
 	now := r.now().UTC()
 	principal := domain.Principal{ID: "human-" + uuid.NewString(), Kind: domain.PrincipalHuman, DisplayName: displayName,
 		Status: domain.IdentityActive, CreatedAt: now, UpdatedAt: now}
 	user := domain.WebUserRecord{ID: "web-user-" + uuid.NewString(), PrincipalID: principal.ID, Username: username,
-		PasswordDigest: digest, Roles: []domain.WebRole{domain.WebRoleViewer}, Status: domain.IdentityActive,
+		PasswordDigest: digest, Roles: []domain.WebRole{role}, Status: domain.IdentityActive,
 		PasswordSetAt: now, CreatedAt: now, UpdatedAt: now}
 	if err := principal.Validate(); err != nil {
 		return nil, err
@@ -119,8 +119,9 @@ func (r *Repository) CreateWebUser(ctx context.Context, authenticatedOwner *doma
 		VALUES(?, 'human', ?, 'active', ?, ?)`, principal.ID, principal.DisplayName, formatTime(now), formatTime(now)); err != nil {
 		return nil, err
 	}
+	rolesJSON, _ := json.Marshal(user.Roles)
 	if _, err = tx.ExecContext(ctx, `INSERT INTO web_users(web_user_id,principal_id,username,password_hash,roles_json,status,password_changed_at,created_at,updated_at)
-		VALUES(?,?,?,?, '["viewer"]', 'active', ?,?,?)`, user.ID, user.PrincipalID, user.Username, user.PasswordDigest,
+		VALUES(?,?,?,?,?, 'active', ?,?,?)`, user.ID, user.PrincipalID, user.Username, user.PasswordDigest, string(rolesJSON),
 		formatTime(now), formatTime(now), formatTime(now)); err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func (r *Repository) CreateWebUser(ctx context.Context, authenticatedOwner *doma
 	return &user, nil
 }
 
-// DisableWebUser accepts any human with only the viewer role, including existing
+// DisableWebUser accepts a human with only viewer or caller, including existing
 // users. Owner protection and current state are checked before the idempotent no-op.
 func (r *Repository) DisableWebUser(ctx context.Context, authenticatedOwner *domain.WebUserRecord, username string) (bool, error) {
 	tx, err := r.begin(ctx)
@@ -159,8 +160,8 @@ func (r *Repository) DisableWebUser(ctx context.Context, authenticatedOwner *dom
 	if err != nil {
 		return false, err
 	}
-	if user.Validate() != nil || len(user.Roles) != 1 || user.Roles[0] != domain.WebRoleViewer {
-		return false, domain.ErrForbidden("仅能禁用 human viewer；所有 owner 及其他角色均受保护")
+	if user.Validate() != nil || len(user.Roles) != 1 || (user.Roles[0] != domain.WebRoleViewer && user.Roles[0] != domain.WebRoleCaller) {
+		return false, domain.ErrForbidden("仅能禁用单一 viewer/caller 角色的 human 账号；所有 owner 及其他角色均受保护")
 	}
 	var kind domain.PrincipalKind
 	var status domain.IdentityStatus

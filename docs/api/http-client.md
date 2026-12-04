@@ -33,6 +33,8 @@ Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双�
 
 写入时带会话 Cookie、`X-CSRF-Token`、`Origin` 和 `Idempotency-Key`。Header `Idempotency-Key` 必须与请求 JSON 的 `meta.idempotency_key` 完全一致。`GET /api/auth/v1/session` 会轮换 CSRF，写入前应保存最新响应。
 
+`caller` 角色的读权限等同 `viewer`，不满足通用 `operator` 要求。它仅可调用以下两个写入口：创建任务时 `target_agent_id` 必须为 `orchestrator`，且 `new_session` 缺省或为 `null`；追加消息时服务端读取真实 Task，确认其目标为 `orchestrator`。越界目标、非空 `new_session`、取消、审批、验收、模型/网络设置、管理性会话撤销及 owner 接口均返回 403。原有 `operator`/`owner` 权限不变。
+
 创建任务：
 
 ```http

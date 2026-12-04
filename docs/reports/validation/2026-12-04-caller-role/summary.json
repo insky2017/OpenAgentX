@@ -1,0 +1,43 @@
+{
+  "implementation": "verified",
+  "deployment": "not_started",
+  "account": "caller",
+  "role": "caller",
+  "disabled_after_verification": "gemini-ro",
+  "schema": 7,
+  "candidate_sha256": "6bb7dfd1e0a68f08f124183b64812734a79380dd2251bbfd8f91e9d9f3c17710",
+  "base_commit": "2d15afc8f3ceab31a458a0ac71641bb6308aa1f2",
+  "private_evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-04-caller-role/run01",
+  "evidence_sha256": {
+    "candidate.json": "83656b4cc5ef4aaba645f26f88f59943766917a40f26e41081cc39b21e504377",
+    "source-manifest.json": "0ea3d9aa9d9b7c56499f0c6efd328019fe1c2806317691c7d1fb1eba2603d30a",
+    "https-caller01/result.json": "e9ced1ea5fccd3dab8a843a8d64274a4bb37a78666d60f0c684e18218cf8ae86",
+    "https-caller02/result.json": "166c1506c509128832f2c76ea43ff80bd249bbbecccc5901ee611db5404eba90",
+    "https-caller03/result.json": "f6cba9dd6df50db07fb10166dd889d87e20781bb61019fc7fecff5772c1ae990",
+    "https-viewer01/result.json": "90fb4b63f8581bebc7249e06d21bec2f54ebdb38b6066e66d369788679b91160",
+    "caller-effects.json": "d566d14077d61097f6612fd2f113c9dc6e0e92daefa8614d99d6f6d05f7d6c65",
+    "go-test.log": "92b1bd8b4e367d99a0cc20ae7b80c62eedd19b67fd68348548c9404b99e6d193",
+    "go-test-final.log": "bcdd914997d99a373e43070faa96cf848e8241c4a704a973f0abdd525087d557",
+    "go-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release-gate.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "live-preflight-external.json": "13b4470fdc9d104a82b0cd948196253aaad0aaa1edcb172cc77023f5f7df35c4",
+    "runtime-preflight.json": "e0f850c92cf4d38063c3bf2daed14f9fc774954844587921df4348d194332845",
+    "readiness-before.log": "70bed361696080fbd797ba4b257ad78e95c762766acbf5fa118e6fd0a00f18d7"
+  },
+  "isolated_cases": {
+    "caller": 77,
+    "viewer": 47
+  },
+  "production_business_tasks_submitted": 0,
+  "frozen_adr": {
+    "docs/decisions/ADR-002-agent-cli-proxy-environment.md": "e1e4cb8b2368be2ea17f66fb1ce33c0185c8d4be9484bc63a245494b0d547f1d",
+    "docs/decisions/ADR-004-streamlined-command-center-network-ux.md": "317e0d0017e2e5685d4112b010b1c5a0370bf6316495cc905014715446589ce3",
+    "docs/decisions/ADR-008-oax-workspace-console-tui-and-cli-session.md": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d",
+    "docs/decisions/ADR-001-resident-agent-worker-runtime-observability.md": "587e9b8f27ddeb68aae8e5a507fefc10973739c8dd2c3def86e2c0bbc51db403",
+    "docs/decisions/ADR-007-worker-network-binding-generation-continuity.md": "98ed16da6ccecc9958e335f7a446ea04aafebf30923fc1e5568a12ff09d0f37a",
+    "docs/decisions/ADR-009-pane-zero-task-console-observability.md": "afb7473b6eb353dd06551bb3126fbe3300005e4a1d782b863a9cb1d0f2a32c69",
+    "docs/decisions/ADR-005-interactive-worker-console-and-developer-experience.md": "70164f591997051c26947b08ca2de1c7946b7dfa3389763ecb5ab79998187b7a",
+    "docs/decisions/ADR-006-task-intent-and-verifiable-terminal-semantics.md": "b5b10ba96bd6db7e9092dbeb259d5be30e988fd4523f2775b31812ed7832c688",
+    "docs/decisions/ADR-003-command-center-task-observation-and-content.md": "a538850fdf884a4d7a00ab92646c6a6c9e5374eb91ef35a0c7ffabf7e80ec99c"
+  }
+}

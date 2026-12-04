@@ -128,7 +128,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx external --help                    管理外部宿主绑定与消息
 
 服务与底层
-  openagentx user <create|disable> --help       本机 owner 管理只读 viewer 账号
+  openagentx user <create|disable> --help       本机 owner 管理 viewer/caller 账号
   openagentx console [login|logout|attach]
   openagentx init [--db PATH]
   openagentx agent apply --file IDENTITY.yaml
@@ -514,6 +514,8 @@ func loadAuthManager(ctx context.Context, source webUserSource) (*webAuth.Manage
 				roles = append(roles, webAuth.RoleOperator)
 			case domain.WebRoleViewer:
 				roles = append(roles, webAuth.RoleViewer)
+			case domain.WebRoleCaller:
+				roles = append(roles, webAuth.RoleCaller)
 			default:
 				return nil, fmt.Errorf("web user %q has unsupported role %q", record.Username, role)
 			}

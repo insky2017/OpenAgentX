@@ -79,10 +79,11 @@ const (
 	WebRoleOwner    WebRole = "owner"
 	WebRoleOperator WebRole = "operator"
 	WebRoleViewer   WebRole = "viewer"
+	WebRoleCaller   WebRole = "caller"
 )
 
 func (r WebRole) Valid() bool {
-	return r == WebRoleOwner || r == WebRoleOperator || r == WebRoleViewer
+	return r == WebRoleOwner || r == WebRoleOperator || r == WebRoleViewer || r == WebRoleCaller
 }
 
 type WebUserRecord struct {

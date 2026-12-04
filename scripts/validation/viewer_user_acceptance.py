@@ -38,9 +38,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--evidence', required=True, type=Path)
+    parser.add_argument('--role', choices=('viewer', 'caller'), default='viewer')
     args = parser.parse_args()
     os.umask(0o077)
     binary = args.binary.resolve(strict=True)
+    account = 'acceptance-' + args.role
     evidence = args.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=False, mode=0o700)
     private = Path(tempfile.mkdtemp(prefix='oax-viewer-'))
@@ -56,7 +58,7 @@ def main():
     report = {'started_at': dt.datetime.now(dt.timezone.utc).isoformat(),
               'binary': str(binary), 'binary_sha256': sha(binary), 'harness_sha256': sha(Path(__file__)),
               'private_fixture': str(private), 'transport': 'real HTTPS proxy to isolated real HTTP daemon',
-              'scope': 'CLI, PTY, HTTP, HTTPS, oaxctl; no Worker/model/browser',
+              'scope': 'CLI, PTY, HTTP, HTTPS, oaxctl; no Worker/model/browser', 'role': args.role,
               'cases': [], 'commands': [], 'http': []}
     daemon = proxy = None
     success = False
@@ -146,6 +148,8 @@ def main():
             headers['X-CSRF-Token'] = csrf
         if body is not None:
             headers['Content-Type'] = 'application/json'
+            if body.get('meta', {}).get('idempotency_key'):
+                headers['Idempotency-Key'] = body['meta']['idempotency_key']
         try:
             connection.request(method, path, body=None if body is None else json.dumps(body), headers=headers)
             response = connection.getresponse()
@@ -212,7 +216,7 @@ def main():
                 finally:
                     connection.close()
 
-            do_GET = do_POST = forward
+            do_GET = do_POST = do_PUT = forward
 
         proxy = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Proxy)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -238,12 +242,12 @@ def main():
         check('known_task_created_via_owner_api', created.returncode == 0)
         task_id = json.loads(created.stdout)['task_id']
         report['known_task_id'] = task_id
-        create = [binary, 'user', 'create', '--db', db, '--username', 'acceptance-viewer', '--role', 'viewer']
+        create = [binary, 'user', 'create', '--db', db, '--username', account, '--role', args.role]
         viewer_create = pty_run(create, [owner_password, viewer_password, viewer_password])
         check('viewer_created_hidden_pty', viewer_create['exit_code'] == 0 and viewer_create['password_prompts_answered'] == 3)
         states = []
         for number in (1, 2):
-            state, child = client('viewer'+str(number), 'acceptance-viewer', viewer_password)
+            state, child = client('viewer'+str(number), account, viewer_password)
             check('viewer_login_'+str(number), run([ROOT/'clients/oaxctl', 'login'], child).returncode == 0)
             token = cookie(state)
             states.append((state, child, token))
@@ -254,9 +258,100 @@ def main():
             check('viewer_'+argv[0], result.returncode == 0)
             data = json.loads(result.stdout)
             if argv[0] == 'whoami':
-                check('viewer_role_is_exact', data['principal']['roles'] == ['viewer'])
+                check('viewer_role_is_exact', data['principal']['roles'] == [args.role])
             elif argv[0] == 'show':
                 check('viewer_show_known_task', data['task']['id'] == task_id)
+
+        if args.role == 'caller':
+            for agent_id in ('orchestrator', 'pay-service', 'openagentx'):
+                definition = json.loads((private/'agent.yaml').read_text())
+                definition.update(agent_id=agent_id, principal_id='agent-'+agent_id, display_name=agent_id)
+                definition_path = private/(agent_id+'.yaml')
+                definition_path.write_text(json.dumps(definition))
+                check('register_'+agent_id, pty_run([binary, 'agent', 'apply', '--db', db, '--file', definition_path], [owner_password])['exit_code'] == 0)
+            created = run([ROOT/'clients/oaxctl', 'dispatch', 'orchestrator', 'Isolated caller request.', '--key', 'caller-orchestrator'], viewer_env)
+            check('caller_dispatch_orchestrator', created.returncode == 0)
+            orchestrator_task = json.loads(created.stdout)['task_id']
+            duplicate_dispatch = run([ROOT/'clients/oaxctl', 'dispatch', 'orchestrator', 'Isolated caller request.', '--key', 'caller-orchestrator'], viewer_env)
+            check('caller_dispatch_idempotency', duplicate_dispatch.returncode == 0 and json.loads(duplicate_dispatch.stdout)['task_id'] == orchestrator_task)
+            # A queued follow-up requires an advertised live backend. Exercise
+            # the real Worker registration/heartbeat API without consuming work
+            # or starting a model; this is explicitly a protocol fixture.
+            def worker_request(path, body, token=None):
+                connection = http.client.HTTPConnection('localhost', timeout=5)
+                connection.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                connection.sock.settimeout(5)
+                connection.sock.connect(str(uds))
+                headers = {'Content-Type': 'application/json'}
+                if token:
+                    headers['Authorization'] = 'Bearer '+token
+                try:
+                    connection.request('POST', path, json.dumps(body), headers)
+                    response = connection.getresponse()
+                    payload = response.read()
+                    if response.status >= 300:
+                        raise RuntimeError('isolated_worker_protocol_'+str(response.status))
+                    return json.loads(payload) if payload else {}
+                finally:
+                    connection.close()
+            descriptor = {'adapter_id':'codex-acp','backend_type':'codex','version':'1','launch_protocol':'acp',
+                'models':['default'],'reasoning_modes':['backend_default'],'session_modes':['new','resume'],
+                'steer':'native','approval':'native','cancel':'native','network_modes':['inherit','direct'],
+                'streams':True,'max_concurrency':1}
+            session = worker_request('/api/v1/workers/register', {'contract_version':'v1', 'agent_id':'orchestrator',
+                'worker_instance_id':'caller-fixture-worker','transport':'unix','capabilities':['coding'],
+                'backends':[{'backend_id':'local','descriptor':descriptor,'health':'healthy'}]})
+            worker = session['worker']
+            worker_request('/api/v1/workers/caller-fixture-worker/heartbeat', {'worker_instance_id':'caller-fixture-worker',
+                'generation':worker['generation'],'fencing_token':worker['fencing_token'], 'status':'online',
+                'backend_health':{'local':'healthy'}}, session['session_token'])
+            report['followup_backend'] = 'isolated registration/heartbeat protocol fixture; no mailbox consumption or model'
+            check('caller_say_orchestrator', run([ROOT/'clients/oaxctl', 'say', orchestrator_task, 'Additional isolated instruction.'], viewer_env).returncode == 0)
+            wait = run([ROOT/'clients/oaxctl', 'wait', orchestrator_task, '--timeout', '1', '--interval', '1'], viewer_env)
+            check('caller_wait_reads_queued_task', wait.returncode == 3 and 'client wait expired' in wait.stderr)
+            non_orchestrator = {}
+            for target in ('pay-service', 'openagentx'):
+                seeded = run([ROOT/'clients/oaxctl', 'dispatch', target, 'Owner-only fixture task.'], owner_env)
+                check('owner_dispatch_'+target, seeded.returncode == 0)
+                non_orchestrator[target] = json.loads(seeded.stdout)['task_id']
+            def ledger_snapshot():
+                with sqlite3.connect(db.as_uri()+'?mode=ro', uri=True) as c:
+                    return {table: sha_bytes(json.dumps(c.execute('SELECT * FROM '+table+' ORDER BY 1').fetchall()).encode())
+                            for table in ('tasks','messages','mailbox_items','event_journal')}
+            def sha_bytes(value):
+                return hashlib.sha256(value).hexdigest()
+            before_denials = ledger_snapshot()
+            for target, other_task in non_orchestrator.items():
+                for argv in (['dispatch', target, 'Forbidden.'], ['say', other_task, 'Forbidden.']):
+                    rejected = run([ROOT/'clients/oaxctl', *argv], viewer_env)
+                    check('caller_forbidden_'+argv[0]+'_'+target, rejected.returncode != 0 and 'HTTP 403' in rejected.stderr)
+            csrf = json.loads((state/'oaxctl/session.json').read_text())['csrf_token']
+            for path, method in (
+                ('/api/control/v1/tasks/'+orchestrator_task+'/cancel', 'POST'),
+                ('/api/control/v1/tasks/'+orchestrator_task+'/review', 'POST'),
+                ('/api/control/v1/approvals/missing/decisions', 'POST'),
+                ('/api/console/v1/agents/orchestrator/model-settings', 'PUT'),
+                ('/api/control/v1/network-profiles', 'POST'),
+                ('/api/control/v1/network-bindings/mode/publish', 'POST'),
+                ('/api/console/v1/web-sessions/revoke', 'POST'),
+                ('/api/admin/v1/workers/missing/stop', 'POST'),
+                ('/api/control/v1/tasks/missing/messages', 'POST')):
+                status, _ = request(path, viewer_cookie, method, {}, csrf)
+                check('caller_403_'+path, status == 403, status=status)
+            status, _ = request('/api/control/v1/tasks', viewer_cookie, 'POST',
+                {'target_agent_id':'orchestrator', 'new_session':{}, 'meta':{'idempotency_key':'caller-new-session'}}, csrf)
+            check('caller_new_session_forbidden', status == 403)
+            status, _ = request('/api/control/v1/tasks', viewer_cookie, 'POST', {'target_agent_id':'orchestrator'})
+            check('caller_csrf_required', status == 403)
+            check('forbidden_writes_leave_ledger_unchanged', before_denials == ledger_snapshot())
+            stream = http.client.HTTPConnection('127.0.0.1', http_port, timeout=5)
+            stream.request('GET', '/api/observe/v1/events/stream?after_sequence=0', headers={'Cookie':'openagentx_session='+viewer_cookie})
+            response = stream.getresponse()
+            check('caller_normal_sse', response.status == 200 and 'text/event-stream' in response.getheader('Content-Type','') and bool(response.fp.readline()))
+            stream.close()
+            status, _ = request('/api/observe/v1/events/stream?mode=diagnostic', viewer_cookie)
+            check('caller_diagnostic_sse_forbidden', status == 403)
+
         before_dispatch = len(report['http'])
         rejected = run([ROOT/'clients/oaxctl', 'dispatch', 'viewer-fixture', 'Viewer forbidden command.',
                         '--key', 'viewer-denied'], viewer_env)
@@ -270,13 +365,15 @@ def main():
         check('owner_username_collision_rejected', owner_collision['exit_code'] != 0)
         forbidden_owner = pty_run([binary, 'user', 'disable', '--db', db, '--username', 'owner'], [owner_password])
         check('owner_disable_rejected', forbidden_owner['exit_code'] != 0)
-        disable = [binary, 'user', 'disable', '--db', db, '--username', 'acceptance-viewer']
+        disable = [binary, 'user', 'disable', '--db', db, '--username', account]
         check('viewer_disable', pty_run(disable, [owner_password])['exit_code'] == 0)
         for number, (_, _, token) in enumerate(states, 1):
             for path in ('/api/auth/v1/session', '/api/observe/v1/overview', '/api/observe/v1/tasks/'+task_id):
                 status, _ = request(path, token)
                 check('disabled_cookie_'+str(number)+'_'+path.rsplit('/', 1)[-1], status == 401, http_status=status)
-        status, _ = request('/api/auth/v1/login', method='POST', body={'username': 'acceptance-viewer', 'password': viewer_password})
+        status, _ = request('/api/control/v1/tasks', states[0][2], 'POST', {'target_agent_id':'orchestrator'})
+        check('disabled_cookie_write_401', status == 401)
+        status, _ = request('/api/auth/v1/login', method='POST', body={'username': account, 'password': viewer_password})
         check('disabled_viewer_new_login_rejected', status == 401, http_status=status)
         def administration_snapshot():
             with sqlite3.connect(db.as_uri()+'?mode=ro', uri=True) as connection:
@@ -289,13 +386,13 @@ def main():
         status, owner_after = request('/api/auth/v1/session', owner_cookie)
         check('owner_original_cookie_still_valid', status == 200 and owner_before['principal'] == owner_after['principal'] and cookie(owner_state) == owner_cookie)
         status, tasks = request('/api/observe/v1/tasks?limit=100', owner_cookie)
-        check('denied_dispatch_has_no_task_effect', status == 200 and len(tasks['tasks']) == 1 and tasks['tasks'][0]['id'] == task_id)
+        check('denied_dispatch_has_no_task_effect', status == 200 and len(tasks['tasks']) == (4 if args.role == 'caller' else 1) and task_id in [t['id'] for t in tasks['tasks']])
         with sqlite3.connect(db.as_uri()+'?mode=ro', uri=True) as connection:
             report['schema_version'] = connection.execute('SELECT version FROM schema_meta WHERE singleton=1').fetchone()[0]
             statuses = connection.execute('SELECT u.username,u.status,p.status FROM web_users u JOIN principals p ON u.principal_id=p.principal_id ORDER BY u.username').fetchall()
-            check('web_user_and_principal_status_agree', statuses == [('acceptance-viewer', 'disabled', 'disabled'), ('owner', 'active', 'active')], statuses=statuses)
+            check('web_user_and_principal_status_agree', statuses == [(account, 'disabled', 'disabled'), ('owner', 'active', 'active')], statuses=statuses)
             session_counts = connection.execute('SELECT u.username,count(*),sum(s.revoked_at IS NOT NULL) FROM web_sessions s JOIN web_users u ON s.web_user_id=u.web_user_id GROUP BY u.username ORDER BY u.username').fetchall()
-            check('viewer_sessions_revoked_owner_session_unchanged', session_counts == [('acceptance-viewer', 2, 2), ('owner', 1, 0)], counts=session_counts)
+            check('viewer_sessions_revoked_owner_session_unchanged', session_counts == [(account, 2, 2), ('owner', 1, 0)], counts=session_counts)
             journal_counts = dict(connection.execute('SELECT event_type,count(*) FROM event_journal GROUP BY event_type'))
             check('one_viewer_create_and_disable_event', journal_counts.get('web_user.created') == 2 and journal_counts.get('web_user.disabled') == 1, counts=journal_counts)
             tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}

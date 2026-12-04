@@ -25,6 +25,7 @@ const (
 	RoleOwner    Role = "owner"
 	RoleOperator Role = "operator"
 	RoleViewer   Role = "viewer"
+	RoleCaller   Role = "caller"
 )
 
 type User struct {

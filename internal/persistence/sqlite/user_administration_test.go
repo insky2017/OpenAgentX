@@ -38,7 +38,7 @@ func userAdministrationFixture(t *testing.T) (*Repository, *domain.WebUserRecord
 
 func createTestViewer(t *testing.T, r *Repository, owner *domain.WebUserRecord, name string) *domain.WebUserRecord {
 	t.Helper()
-	u, err := r.CreateWebUser(context.Background(), owner, name, name, owner.PasswordDigest)
+	u, err := r.CreateWebUser(context.Background(), owner, name, name, owner.PasswordDigest, domain.WebRoleViewer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestUserAdministrationRejectsStaleOwnerAndProtectedTargets(t *testing.T) {
 				t.Fatal("unsafe disable accepted")
 			}
 			if strings.HasPrefix(tc.name, "owner ") {
-				if _, err := r.CreateWebUser(context.Background(), owner, "new", "New", owner.PasswordDigest); err == nil {
+				if _, err := r.CreateWebUser(context.Background(), owner, "new", "New", owner.PasswordDigest, domain.WebRoleViewer); err == nil {
 					t.Fatal("stale owner created a user")
 				}
 			}
@@ -240,7 +240,7 @@ func TestUserAdministrationRejectsStaleOwnerAndProtectedTargets(t *testing.T) {
 	r, owner := userAdministrationFixture(t)
 	createTestViewer(t, r, owner, "reader")
 	before := userAdministrationState(t, r)
-	if _, err := r.CreateWebUser(context.Background(), owner, "reader", "Replacement", owner.PasswordDigest); err == nil {
+	if _, err := r.CreateWebUser(context.Background(), owner, "reader", "Replacement", owner.PasswordDigest, domain.WebRoleViewer); err == nil {
 		t.Fatal("duplicate username accepted")
 	}
 	for _, username := range []string{"owner", "missing"} {
@@ -267,6 +267,34 @@ func TestUserAdministrationDisablesExistingViewerWithoutCreationMarker(t *testin
 	}
 }
 
+func TestUserAdministrationCallerAndRoleRestrictions(t *testing.T) {
+	r, owner := userAdministrationFixture(t)
+	ctx := context.Background()
+	before := userAdministrationState(t, r)
+	for _, role := range []domain.WebRole{domain.WebRoleOwner, domain.WebRoleOperator, "", "unknown"} {
+		if _, err := r.CreateWebUser(ctx, owner, "denied", "Denied", owner.PasswordDigest, role); err == nil {
+			t.Fatalf("accepted privileged or unknown role %q", role)
+		}
+	}
+	if !reflect.DeepEqual(before, userAdministrationState(t, r)) {
+		t.Fatal("invalid role wrote account or audit state")
+	}
+	u, err := r.CreateWebUser(ctx, owner, "caller", "Caller", owner.PasswordDigest, domain.WebRoleCaller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := r.GetWebUserByID(ctx, u.ID)
+	if err != nil || !reflect.DeepEqual(stored.Roles, []domain.WebRole{domain.WebRoleCaller}) {
+		t.Fatalf("caller role not persisted: %v", err)
+	}
+	if changed, err := r.DisableWebUser(ctx, owner, "caller"); err != nil || !changed {
+		t.Fatalf("caller disable changed=%v err=%v", changed, err)
+	}
+	if changed, err := r.DisableWebUser(ctx, owner, "caller"); err != nil || changed {
+		t.Fatalf("caller disable not idempotent: %v", err)
+	}
+}
+
 func TestUserAdministrationRollsBackAllWrites(t *testing.T) {
 	for _, point := range []FaultPoint{FaultAfterStateWrite, FaultBeforeCommit} {
 		for _, action := range []string{"create", "disable"} {
@@ -287,7 +315,7 @@ func TestUserAdministrationRollsBackAllWrites(t *testing.T) {
 				}})
 				var err error
 				if action == "create" {
-					_, err = failing.CreateWebUser(context.Background(), owner, "rollback", "Rollback", owner.PasswordDigest)
+					_, err = failing.CreateWebUser(context.Background(), owner, "rollback", "Rollback", owner.PasswordDigest, domain.WebRoleViewer)
 				} else {
 					_, err = failing.DisableWebUser(context.Background(), owner, "reader")
 				}
@@ -307,7 +335,7 @@ func TestUserAdministrationConcurrentCreateAndDisable(t *testing.T) {
 	results := make(chan bool, 2)
 	for i := 0; i < 2; i++ {
 		go func() {
-			_, err := r.CreateWebUser(context.Background(), owner, "racing", "Racing", owner.PasswordDigest)
+			_, err := r.CreateWebUser(context.Background(), owner, "racing", "Racing", owner.PasswordDigest, domain.WebRoleViewer)
 			results <- err == nil
 		}()
 	}

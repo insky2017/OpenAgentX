@@ -223,6 +223,11 @@ func TestFrozenRoleScopeMatrix(t *testing.T) {
 	}{
 		{name: "viewer read", role: domain.WebRoleViewer, require: domain.WebRoleViewer, scope: domain.CLIScopeConsoleRead, allowed: true},
 		{name: "viewer control", role: domain.WebRoleViewer, require: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
+		{name: "caller read", role: domain.WebRoleCaller, require: domain.WebRoleViewer, scope: domain.CLIScopeConsoleRead, allowed: true},
+		{name: "caller no generic control", role: domain.WebRoleCaller, require: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
+		{name: "caller no diagnostic", role: domain.WebRoleCaller, require: domain.WebRoleOwner, scope: domain.CLIScopeConsoleDiagnostic},
+		{name: "operator allowed at caller entry", role: domain.WebRoleOperator, require: domain.WebRoleCaller, scope: domain.CLIScopeConsoleControl, allowed: true},
+		{name: "owner allowed at caller entry", role: domain.WebRoleOwner, require: domain.WebRoleCaller, scope: domain.CLIScopeConsoleControl, allowed: true},
 		{name: "operator read", role: domain.WebRoleOperator, require: domain.WebRoleViewer, scope: domain.CLIScopeConsoleRead, allowed: true},
 		{name: "operator control", role: domain.WebRoleOperator, require: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl, allowed: true},
 		{name: "operator diagnostic", role: domain.WebRoleOperator, require: domain.WebRoleOwner, scope: domain.CLIScopeConsoleDiagnostic},

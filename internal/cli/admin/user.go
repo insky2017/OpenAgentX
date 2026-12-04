@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	webauth "openagentx/internal/auth/web"
+	"openagentx/internal/domain"
 	"openagentx/internal/localprofile"
 	"openagentx/internal/persistence/sqlite"
 )
@@ -36,7 +37,7 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 	var displayName, role string
 	if command == "create" {
 		flags.StringVar(&displayName, "display-name", "", "Human display name")
-		flags.StringVar(&role, "role", "", "Only viewer is supported")
+		flags.StringVar(&role, "role", "", "viewer or caller")
 	}
 	var databaseFlag localprofile.PathFlag
 	flags.Var(&databaseFlag, "db", "Existing initialized SQLite database")
@@ -55,8 +56,8 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 		return 2
 	}
 	if command == "create" {
-		if role != "viewer" {
-			fmt.Fprintln(deps.Err, "仅支持 --role viewer。")
+		if role != "viewer" && role != "caller" {
+			fmt.Fprintln(deps.Err, "仅支持 --role viewer 或 --role caller。")
 			return 2
 		}
 		displayName = strings.TrimSpace(displayName)
@@ -97,18 +98,18 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 			return 1
 		}
 		if changed {
-			fmt.Fprintf(deps.Out, "已禁用 viewer %q，并撤销该账号的有效 Web 会话。\n", *username)
+			fmt.Fprintf(deps.Out, "已禁用账号 %q，并撤销该账号的有效 Web 会话。\n", *username)
 		} else {
-			fmt.Fprintf(deps.Out, "viewer %q 已禁用；未重复修改或追加事件。\n", *username)
+			fmt.Fprintf(deps.Out, "账号 %q 已禁用；未重复修改或追加事件。\n", *username)
 		}
 		return 0
 	}
-	password, err = deps.ReadPassword("新 viewer 密码（至少 12 个字符）：")
+	password, err = deps.ReadPassword("新账号密码（至少 12 个字符）：")
 	if err != nil {
 		fmt.Fprintln(deps.Err, "读取新密码失败；需要交互终端隐藏输入。")
 		return 1
 	}
-	confirmation, err := deps.ReadPassword("再次输入新 viewer 密码：")
+	confirmation, err := deps.ReadPassword("再次输入新账号密码：")
 	if err != nil || password != confirmation {
 		fmt.Fprintln(deps.Err, "密码确认失败，两次输入必须一致。")
 		return 1
@@ -122,12 +123,12 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 		fmt.Fprintln(deps.Err, "密码哈希失败；未创建账号。")
 		return 1
 	}
-	user, err := repository.CreateWebUser(ctx, owner, *username, displayName, digest)
+	user, err := repository.CreateWebUser(ctx, owner, *username, displayName, digest, domain.WebRole(role))
 	if err != nil {
 		fmt.Fprintf(deps.Err, "创建账号失败：%v\n", err)
 		return 1
 	}
-	fmt.Fprintf(deps.Out, "已创建 viewer %q。\n", user.Username)
+	fmt.Fprintf(deps.Out, "已创建 %s 账号 %q。\n", role, user.Username)
 	return 0
 }
 
@@ -136,7 +137,7 @@ func validUserText(value string) bool {
 }
 
 func userUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: openagentx user create --username NAME [--display-name NAME] --role viewer [--owner-username owner] [--db PATH]")
+	fmt.Fprintln(w, "Usage: openagentx user create --username NAME [--display-name NAME] --role viewer|caller [--owner-username owner] [--db PATH]")
 	fmt.Fprintln(w, "       openagentx user disable --username NAME [--owner-username owner] [--db PATH]")
-	fmt.Fprintln(w, "需要现有 human owner 的密码；新密码隐藏输入两次，至少 12 个字符。仅能禁用 human viewer（包括已有账号），不修改 owner。")
+	fmt.Fprintln(w, "需要现有 human owner 的密码；新密码隐藏输入两次，至少 12 个字符。仅能禁用单一 viewer/caller 角色的 human 账号（包括已有账号），不修改 owner。")
 }

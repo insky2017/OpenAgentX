@@ -155,8 +155,12 @@ func panelRequirement(r *http.Request, write bool) requestauth.Requirement {
 		case r.URL.Path == openapi.ControlNetworkModeTestPath, r.URL.Path == openapi.ControlNetworkModePublishPath:
 			requirement.Role = domain.WebRoleOwner
 			requirement.Scope = domain.CLIScopeFleetLifecycle
-		case r.URL.Path == "/api/control/v1/tasks",
-			strings.HasPrefix(r.URL.Path, "/api/control/v1/tasks/"),
+		case r.URL.Path == "/api/control/v1/tasks", (r.PathValue("taskID") != "" && r.URL.Path == "/api/control/v1/tasks/"+r.PathValue("taskID")+"/messages"):
+			// Caller is accepted only by these two handlers, which additionally
+			// enforce the orchestrator target before invoking CommandService.
+			requirement.Role = domain.WebRoleCaller
+			requirement.Scope = domain.CLIScopeConsoleControl
+		case strings.HasPrefix(r.URL.Path, "/api/control/v1/tasks/"),
 			strings.HasPrefix(r.URL.Path, "/api/control/v1/approvals/"):
 			requirement.Role = domain.WebRoleOperator
 			requirement.Scope = domain.CLIScopeConsoleControl
@@ -1579,6 +1583,10 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	if !s.HasRole(domain.WebRoleOperator) && (req.TargetAgentID != "orchestrator" || req.NewSession != nil) {
+		http.Error(w, "caller may only dispatch to orchestrator without new_session", http.StatusForbidden)
+		return
+	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
 		return
 	}
@@ -1600,6 +1608,13 @@ func (h *Handler) createMessage(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.session(w, r, true)
 	if !ok {
 		return
+	}
+	if !s.HasRole(domain.WebRoleOperator) {
+		task, err := h.state.GetTask(r.Context(), r.PathValue("taskID"))
+		if err != nil || task == nil || task.TargetAgentID != "orchestrator" {
+			http.Error(w, "caller may only send messages to orchestrator tasks", http.StatusForbidden)
+			return
+		}
 	}
 	var req openapi.CreateMessageRequest
 	if openapi.DecodeStrictJSON(r.Body, &req) != nil {

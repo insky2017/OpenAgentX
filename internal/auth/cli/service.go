@@ -371,8 +371,10 @@ func hasRole(roles []domain.WebRole, required domain.WebRole) bool {
 func cliRoleRank(role domain.WebRole) int {
 	switch role {
 	case domain.WebRoleOwner:
-		return 3
+		return 4
 	case domain.WebRoleOperator:
+		return 3
+	case domain.WebRoleCaller:
 		return 2
 	case domain.WebRoleViewer:
 		return 1

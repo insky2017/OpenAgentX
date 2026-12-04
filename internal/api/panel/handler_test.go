@@ -1436,8 +1436,8 @@ func TestCLIRouteScopeRequirementsFailClosed(t *testing.T) {
 		"run":                      {method: http.MethodGet, path: "/api/observe/v1/run-attempts/run-1", role: domain.WebRoleViewer, scope: ""},
 		"execution options":        {method: http.MethodGet, path: openapi.ObserveExecutionOptionsPath, role: domain.WebRoleViewer, scope: ""},
 		"network profiles":         {method: http.MethodGet, path: openapi.ObserveNetworkProfilesPath, role: domain.WebRoleViewer, scope: domain.CLIScopeConsoleRead},
-		"dispatch":                 {method: http.MethodPost, path: "/api/control/v1/tasks", write: true, role: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
-		"steer":                    {method: http.MethodPost, path: "/api/control/v1/tasks/task-1/messages", write: true, role: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
+		"dispatch":                 {method: http.MethodPost, path: "/api/control/v1/tasks", write: true, role: domain.WebRoleCaller, scope: domain.CLIScopeConsoleControl},
+		"steer":                    {method: http.MethodPost, path: "/api/control/v1/tasks/task-1/messages", write: true, role: domain.WebRoleCaller, scope: domain.CLIScopeConsoleControl},
 		"cancel":                   {method: http.MethodPost, path: "/api/control/v1/tasks/task-1/cancel", write: true, role: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
 		"approval":                 {method: http.MethodPost, path: "/api/control/v1/approvals/approval-1/decisions", write: true, role: domain.WebRoleOperator, scope: domain.CLIScopeConsoleControl},
 		"network mode test":        {method: http.MethodPost, path: openapi.ControlNetworkModeTestPath, write: true, role: domain.WebRoleOwner, scope: domain.CLIScopeFleetLifecycle},
@@ -1445,7 +1445,11 @@ func TestCLIRouteScopeRequirementsFailClosed(t *testing.T) {
 		"unfrozen network control": {method: http.MethodPost, path: "/api/control/v1/network/profiles", write: true, role: domain.WebRoleOwner, scope: ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			requirement := panelRequirement(httptest.NewRequest(testCase.method, testCase.path, nil), testCase.write)
+			request := httptest.NewRequest(testCase.method, testCase.path, nil)
+			if name == "steer" {
+				request.SetPathValue("taskID", "task-1")
+			}
+			requirement := panelRequirement(request, testCase.write)
 			if requirement.Role != testCase.role || requirement.Scope != testCase.scope || requirement.Write != testCase.write {
 				t.Fatalf("requirement=%+v", requirement)
 			}
