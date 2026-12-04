@@ -192,6 +192,7 @@ export default function NetworkSettings({
   networkState = {},
   runtimeOptions = [],
   canWrite = false,
+  showWriteControls = true,
   canManageSecrets = false,
   offline = false,
   loading = false,
@@ -618,7 +619,7 @@ export default function NetworkSettings({
               </div>
             )}
 
-            <div className="mode-selection-group">
+            {showWriteControls && <div className="mode-selection-group">
               <span className="field-label">出网方式:</span>
               <div className="mode-pill-row" role="radiogroup">
                 {availableTargetModes.map((mode) => (
@@ -637,9 +638,9 @@ export default function NetworkSettings({
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
 
-            {modeDraft === 'named_profile' && (
+            {showWriteControls && modeDraft === 'named_profile' && (
               <div className="proxy-select-wrap">
                 <label htmlFor="select-proxy-node">选择代理节点:</label>
                 <select
@@ -661,7 +662,7 @@ export default function NetworkSettings({
             )}
 
             {/* 操作按钮组 */}
-            <div className="actions-row">
+            {showWriteControls && <div className="actions-row">
               <button
                 type="button"
                 className="outline test-button"
@@ -680,7 +681,7 @@ export default function NetworkSettings({
               >
                 保存并应用
               </button>
-            </div>
+            </div>}
 
             {/* 状态简报行 */}
             <div className="status-brief-row">
@@ -730,17 +731,17 @@ export default function NetworkSettings({
             <h3>代理池管理 ({profiles.length})</h3>
             <p>可供任何 Runtime 选用的 HTTP / SOCKS5 代理服务器</p>
           </div>
-          <button
+          {showWriteControls && <button
             type="button"
             className="outline add-proxy-btn"
             onClick={() => setShowCreate((v) => !v)}
             disabled={writeDisabled}
           >
             {showCreate ? '收起表单' : '+ 添加新代理'}
-          </button>
+          </button>}
         </div>
 
-        {showCreate && (
+        {showWriteControls && showCreate && (
           <form className="simple-create-form" onSubmit={handleCreateProxy}>
             <h4>添加代理服务器</h4>
             <div className="form-grid">
