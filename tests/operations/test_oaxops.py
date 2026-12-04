@@ -1,13 +1,17 @@
 """Isolated host-operator checks; no Codex model turn is started."""
 import fcntl
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import struct
 import unittest
+from unittest import mock
 import uuid
 from websockets.sync.server import unix_serve
 
@@ -31,6 +35,18 @@ class HostOperatorTest(unittest.TestCase):
         return subprocess.run([str(SCRIPT), *args], env=self.env, text=True,
                               capture_output=True, check=False, timeout=15)
 
+    def test_kernel_peer_uid_mismatch_is_rejected_before_websocket_handshake(self):
+        loader = importlib.machinery.SourceFileLoader('oaxops_peer_check', str(SCRIPT))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        raw = mock.Mock()
+        raw.getsockopt.return_value = struct.pack('3i', 123, os.geteuid() + 1, 123)
+        with mock.patch.object(module.socket, 'socket', return_value=raw), mock.patch('websockets.sync.client.unix_connect') as connect:
+            with self.assertRaisesRegex(RuntimeError, 'peer UID'):
+                module.CodexConnection(self.base / 'socket')
+        connect.assert_not_called()
+        raw.close.assert_called_once()
+
     def remote(self, scenario='normal', runtime_status='idle'):
         self.root.mkdir(exist_ok=True)
         tid = '01900000-0000-7000-8000-000000000001'
@@ -45,6 +61,7 @@ class HostOperatorTest(unittest.TestCase):
         self.added = threading.Event()
 
         def handle(ws):
+            resumed = False
             for raw in ws:
                 request = json.loads(raw)
                 method, params = request['method'], request.get('params', {})
@@ -52,8 +69,14 @@ class HostOperatorTest(unittest.TestCase):
                 if 'id' not in request:
                     continue
                 answer = {}
+                if method == 'initialize':
+                    answer = {'codexHome': str(self.home)}
                 if method in ('thread/read', 'thread/resume'):
                     answer = {'thread': {'id': tid, 'cwd': str(workspace), 'status': {'type': runtime_status}}}
+                    if method == 'thread/resume':
+                        resumed = True
+                    if scenario == 'busy-after-resume' and resumed:
+                        answer['thread']['status']['type'] = 'active'
                     if scenario == 'wrong-workspace':
                         answer['thread']['cwd'] = str(self.base / 'other')
                 elif method == 'thread/queue/add':
@@ -119,8 +142,8 @@ class HostOperatorTest(unittest.TestCase):
             self.assertNotEqual(blocked.returncode, 0)
             self.assertIn('No verified host operator thread', blocked.stderr)
 
-    def test_native_writer_and_frontend_do_not_block_same_server_event(self):
-        tid, prompt = self.remote(runtime_status='active')
+    def test_native_writer_and_frontend_do_not_block_idle_same_server_event(self):
+        tid, prompt = self.remote(runtime_status='idle')
         locks = self.home / 'thread-writer-locks'
         locks.mkdir()
         with (locks / (tid + '.lock')).open('w') as native:
@@ -171,7 +194,7 @@ class HostOperatorTest(unittest.TestCase):
             fcntl.flock(native, fcntl.LOCK_EX | fcntl.LOCK_NB)
             result = self.run_oaxops('event', '--key', 'blocked', '--prompt', str(prompt))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('another server', result.stderr)
+        self.assertIn('not verified', result.stderr)
         self.assertFalse((self.root / 'events/blocked').exists())
         self.assertFalse(self.added.is_set())
 
@@ -182,12 +205,40 @@ class HostOperatorTest(unittest.TestCase):
         self.assertFalse((self.root / 'events/blocked').exists())
         self.assertFalse(self.added.is_set())
 
-    def test_status_without_server_does_not_report_sendable(self):
+    def test_busy_after_subscribe_is_rejected_before_any_event_is_sent(self):
+        _, prompt = self.remote('busy-after-resume')
+        result = self.run_oaxops('event', '--key', 'race', '--prompt', str(prompt))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Guardian 正忙', result.stderr)
+        self.assertFalse((self.root / 'events/race').exists())
+        self.assertFalse(self.added.is_set())
+
+    def test_status_without_server_reports_bootstrap_without_starting_it(self):
         self.root.mkdir()
         (self.root / 'session.json').write_text(json.dumps({'thread_id': str(uuid.uuid4())}))
         result = self.run_oaxops('status')
-        self.assertEqual(result.returncode, 2)
-        self.assertFalse(json.loads(result.stdout)['can_send'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        status = json.loads(result.stdout)
+        self.assertFalse(status['can_send'])
+        self.assertTrue(status['can_bootstrap'])
+        self.assertFalse((self.root / 'runtime').exists())
+
+    def test_busy_rejects_send_and_event_before_resuming_or_submitting(self):
+        tid, prompt = self.remote(runtime_status='active')
+        locks = self.home / 'thread-writer-locks'; locks.mkdir()
+        with (locks / (tid + '.lock')).open('w') as native:
+            fcntl.flock(native, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status = json.loads(self.run_oaxops('status').stdout)
+            self.assertTrue(status['native_writer_busy'])
+            self.assertFalse(status['event_busy'])
+            self.assertFalse(status['can_send'])
+            self.assertEqual(status['thread_status'], 'active')
+            for action in ['send', 'event']:
+                result = self.run_oaxops(action, '--key', 'busy', '--prompt', str(prompt))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Guardian 正忙', result.stderr)
+        self.assertFalse((self.root / 'events/busy').exists())
+        self.assertFalse(any(r['method'] in ['thread/resume', 'turn/start', 'thread/queue/add'] for r in self.requests))
 
     def test_existing_event_is_never_replayed(self):
         prompt = self.fixture('completed')
