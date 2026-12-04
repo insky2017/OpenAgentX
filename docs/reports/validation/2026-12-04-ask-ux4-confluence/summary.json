@@ -1,0 +1,440 @@
+{
+  "status": "isolated_integration_pass_not_deployed",
+  "ask_commit": "060569a0082550d759769530dade0c22cf2941d2",
+  "ux4_head": "3cc792005cecfc0302d87f1c45463ca3c331efb7",
+  "integrated_product_commit": "a366f2df1510175ad978d009007a2bfa3f6d6e4c",
+  "integrated_product_tree": "849094bf498c69fbc6af2e7679430c7ea8ff11d0",
+  "branch": "integrate/ask-ux4-20261204",
+  "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+  "candidate": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate01",
+    "sha256": "9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3",
+    "compiled_inputs": 207,
+    "manifest": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/build-manifest.json"
+  },
+  "web_assets": {
+    "assets/app.css": "1797b740a8b985071a476e41fc2b6dda486e80faba31252e8383551b5f09b359",
+    "assets/app.js": "c0dc8b55a68baf85e76d1289e852651bef0fcb6b70435d6f37d02f69e6b6ca70",
+    "icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+  },
+  "checks": {
+    "ask-build": {
+      "command": [
+        "go",
+        "build",
+        "-trimpath",
+        "-buildvcs=false",
+        "-o",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-candidate-r2",
+        "./cmd/openagentx"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX",
+      "started": "2026-12-04T14:11:59.814977+00:00",
+      "seconds": 5.688,
+      "timeout_seconds": 180.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-build.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ask-e2e": {
+      "command": [
+        "python3",
+        "scripts/validation/resident_ask_e2e.py",
+        "--model-fixture",
+        "--root",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask03",
+        "--binary",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-candidate-r2",
+        "--web",
+        "web/dist",
+        "--success-wait",
+        "60"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX",
+      "started": "2026-12-04T14:12:26.682814+00:00",
+      "seconds": 118.245,
+      "timeout_seconds": 600.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-e2e.log",
+      "log_sha256": "fc573f46cec03a2a055885b70ce62e3cef4b1326a3df05716df2a224060281a0"
+    },
+    "go-full": {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-json",
+        "./..."
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:16:51.048043+00:00",
+      "seconds": 72.766,
+      "timeout_seconds": 1800.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/go-full.log",
+      "log_sha256": "2d0dcad92ad22457e6006836b2cd1d1531226155fab3e8525415c4a09287c4da"
+    },
+    "go-vet": {
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:17:21.845871+00:00",
+      "seconds": 2.285,
+      "timeout_seconds": 600.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/go-vet.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "release-gate": {
+      "command": [
+        "./scripts/check-legacy-control-paths.sh",
+        "--release"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:17:23.118937+00:00",
+      "seconds": 0.276,
+      "timeout_seconds": 120.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/release-gate.log",
+      "log_sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    "npm-ci": {
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:16:51.043666+00:00",
+      "seconds": 2.794,
+      "timeout_seconds": 180.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/npm-ci.log",
+      "log_sha256": "970052b74f191304eefd8bc896d00e7fad1f2ddf4bb8afcccfe535866f303c3b"
+    },
+    "npm-test": {
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "test"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:17:20.659243+00:00",
+      "seconds": 1.519,
+      "timeout_seconds": 180.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/npm-test.log",
+      "log_sha256": "76b360e4109809f0118508c173ee35c33445bc1c35a1dfc0a87a965f959e10ac"
+    },
+    "npm-build": {
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "build"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:17:38.925464+00:00",
+      "seconds": 1.218,
+      "timeout_seconds": 180.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/npm-build.log",
+      "log_sha256": "99184cee6996c980f49bf1219bb7324c32f562a800877f638b6008a0ae4e8012"
+    },
+    "candidate-build": {
+      "command": [
+        "go",
+        "build",
+        "-trimpath",
+        "-buildvcs=false",
+        "-o",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate01",
+        "./cmd/openagentx"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:17:58.540898+00:00",
+      "seconds": 5.231,
+      "timeout_seconds": 180.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate-build.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "web-browser": {
+      "command": [
+        "env",
+        "-u",
+        "http_proxy",
+        "-u",
+        "https_proxy",
+        "-u",
+        "all_proxy",
+        "-u",
+        "HTTP_PROXY",
+        "-u",
+        "HTTPS_PROXY",
+        "-u",
+        "ALL_PROXY",
+        "PLAYWRIGHT_MODULE_ROOT=/home/sky/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE=/home/sky/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+        "NO_PROXY=127.0.0.1,localhost",
+        "no_proxy=127.0.0.1,localhost",
+        "node",
+        "web/scripts/test-caller-browser.mjs",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/browser"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:18:12.227741+00:00",
+      "seconds": 8.243,
+      "timeout_seconds": 240.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/web-browser.log",
+      "log_sha256": "e8cf921e5c383df00c818a2e28ae8a37f82d67c8701b96f3c2c680b569ff7dc1"
+    },
+    "native-pty": {
+      "command": [
+        "python3",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/native/pty_e2e.py",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate01"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:18:29.955515+00:00",
+      "seconds": 13.357,
+      "timeout_seconds": 120.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/native-pty.log",
+      "log_sha256": "8e5a41ddc466cd2f88227b2201a3d63fcbfd6b8144e6b6b87b378f309649ef1c"
+    },
+    "caller-api": {
+      "command": [
+        "python3",
+        "scripts/validation/viewer_user_acceptance.py",
+        "--binary",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate01",
+        "--evidence",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/caller-api",
+        "--role",
+        "caller"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:19:00.642098+00:00",
+      "seconds": 11.25,
+      "timeout_seconds": 300.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/caller-api.log",
+      "log_sha256": "5a99189b39e496775bf88cd49431a03124b24642ffb8c8702af4701364c4a9f1"
+    },
+    "integrated-ask-e2e": {
+      "command": [
+        "python3",
+        "scripts/validation/resident_ask_e2e.py",
+        "--model-fixture",
+        "--root",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/integrated01",
+        "--binary",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/candidate01",
+        "--web",
+        "web/dist",
+        "--success-wait",
+        "60"
+      ],
+      "cwd": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/confluence",
+      "started": "2026-12-04T14:18:29.962873+00:00",
+      "seconds": 120.088,
+      "timeout_seconds": 600.0,
+      "timeout": false,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/integrated-ask-e2e.log",
+      "log_sha256": "d3e8862ca91ab133d8b485fd18f13b3da849a4ecd74ab6e09f8be6a3ae0796d2"
+    }
+  },
+  "go_results": {
+    "counts": {
+      "skip_package": 6,
+      "pass_test": 1506,
+      "pass_package": 40,
+      "skip_test": 6
+    },
+    "skipped_tests": [
+      {
+        "package": "openagentx/internal/cli/overview",
+        "test": "TestReadOnlyNativeProfileProbe",
+        "details": "=== RUN   TestReadOnlyNativeProfileProbe\n    integration_test.go:269: explicit native probe not requested\n--- SKIP: TestReadOnlyNativeProfileProbe (0.00s)\n"
+      },
+      {
+        "package": "openagentx/internal/worker",
+        "test": "TestInheritBindingRealCodexRejectsLocalModeChange",
+        "details": "=== RUN   TestInheritBindingRealCodexRejectsLocalModeChange\n    inherit_binding_integration_test.go:22: set OAX_INHERIT_REAL_CODEX=1 for real app-server health without model turns\n--- SKIP: TestInheritBindingRealCodexRejectsLocalModeChange (0.00s)\n"
+      },
+      {
+        "package": "openagentx/internal/runtime/codex",
+        "test": "TestRealCodexAdapter",
+        "details": "=== RUN   TestRealCodexAdapter\n    real_test.go:22: set OAX_CODEX_REAL_ROOT to a private evidence directory with isolated home/\n--- SKIP: TestRealCodexAdapter (0.00s)\n"
+      },
+      {
+        "package": "openagentx/internal/runtime/codex",
+        "test": "TestRealCodexCancellation",
+        "details": "=== RUN   TestRealCodexCancellation\n    real_test.go:102: set OAX_CODEX_REAL_ROOT to isolated evidence root\n--- SKIP: TestRealCodexCancellation (0.00s)\n"
+      },
+      {
+        "package": "openagentx/internal/runtime/agy",
+        "test": "TestRealAgyHelpContract",
+        "details": "=== RUN   TestRealAgyHelpContract\n    adapter_test.go:539: set OPENAGENTX_AGY_HELP_CONTRACT=1 to run the local, no-model AGY help contract guard\n--- SKIP: TestRealAgyHelpContract (0.00s)\n"
+      },
+      {
+        "package": "openagentx/internal/persistence/sqlite",
+        "test": "TestWebSessionBrowserHarness",
+        "details": "=== RUN   TestWebSessionBrowserHarness\n    web_session_browser_test.go:27: opt-in isolated HTTPS browser harness\n--- SKIP: TestWebSessionBrowserHarness (0.00s)\n"
+      }
+    ],
+    "key_tests": [
+      {
+        "Time": "2026-12-04T22:17:04.389674549+08:00",
+        "Action": "pass",
+        "Package": "openagentx/internal/worker",
+        "Test": "TestWorkerReconnectDoesNotReplayCommittedClaim",
+        "Elapsed": 0.73
+      },
+      {
+        "Time": "2026-12-04T22:17:25.895296213+08:00",
+        "Action": "pass",
+        "Package": "openagentx/internal/persistence/sqlite",
+        "Test": "TestInquiryHTTPRejectsSelfAndFullActiveCyclesWithoutWrites",
+        "Elapsed": 0.48
+      },
+      {
+        "Time": "2026-12-04T22:17:29.72574415+08:00",
+        "Action": "pass",
+        "Package": "openagentx/internal/persistence/sqlite",
+        "Test": "TestInquiryClaimedTimeoutLeavesResidentWorkerAcceptingWork",
+        "Elapsed": 1.13
+      },
+      {
+        "Time": "2026-12-04T22:17:31.716883553+08:00",
+        "Action": "pass",
+        "Package": "openagentx/internal/cli/console",
+        "Test": "TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident",
+        "Elapsed": 31.22
+      },
+      {
+        "Time": "2026-12-04T22:18:03.740949627+08:00",
+        "Action": "pass",
+        "Package": "openagentx/internal/cli/console",
+        "Test": "TestLocalPeerDailyCLIAndConsoleWorkflow",
+        "Elapsed": 32.02
+      }
+    ]
+  },
+  "ask_e2e": {
+    "status": "passed",
+    "production_touched": false,
+    "checks": {
+      "resident_answer_and_native_pty": true,
+      "nested_tool_parent": true,
+      "busy_queue_and_queued_timeout": true,
+      "running_timeout_no_kill": true,
+      "unknown_self_no_enqueue": true,
+      "same_threads_workspace_and_resident_workers": true
+    },
+    "boundary": "real CLI/daemon/Worker/official Codex app-server/tools/PTY; loopback deterministic Responses model; no live model or production",
+    "initial_threads": {
+      "inquiry-a": "01a2416c-8c89-7de2-960d-981a2662bc5e",
+      "inquiry-b": "01a2416c-edf5-7940-9a69-a7e67ef9705b"
+    },
+    "agent_sessions_rows": 0,
+    "candidate_sha256": "9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3",
+    "codex_version": "codex-cli 0.174.0"
+  },
+  "queue": {
+    "task_id": "task-69d12145-8e06-48c4-a70e-f4649d8d7cb5",
+    "runs": [
+      [
+        "run-7468ff98-8956-4723-a07a-833bbb248a6f",
+        "succeeded"
+      ]
+    ],
+    "cancel_events": []
+  },
+  "running_timeout_runtime": {
+    "thread_id": "01a2416c-edf5-7940-9a69-a7e67ef9705b",
+    "task_id": "task-2e29227c-fd8d-4b65-8f48-a70da178827e",
+    "run_id": "run-601d7d30-0e0d-4186-976a-4417aed84777",
+    "turn_id": "01a2416d-5b91-7051-9992-90a1c57bd3e1",
+    "state": "running"
+  },
+  "nested": {
+    "parent": "task-e4b50aa9-b15f-402e-aa5d-e49db9c5723a",
+    "children": [
+      [
+        "task-1ff554b2-5dab-46b3-8e99-d5b32bd63e24",
+        "inquiry-b",
+        "succeeded"
+      ]
+    ]
+  },
+  "browser": {
+    "version": "153.0.8010.12",
+    "cases": 36,
+    "errors": [],
+    "boundary": "real Chromium, built UI, loopback API fixture; 412x915 touch and 1280x900 desktop"
+  },
+  "caller_api": {
+    "result": "PASS",
+    "cases": 77,
+    "schema_version": 7,
+    "binary_sha256": "9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3",
+    "cleanup": {
+      "daemon_stopped": true,
+      "exit_code": 0
+    }
+  },
+  "production_preservation": {
+    "services": true,
+    "threads": true,
+    "tmux": true
+  },
+  "fixture_cleanup": {
+    "ask01": {
+      "owned_processes_remaining": [],
+      "copied_auth_absent": true
+    },
+    "ask02": {
+      "owned_processes_remaining": [],
+      "copied_auth_absent": true
+    },
+    "ask03": {
+      "owned_processes_remaining": [],
+      "copied_auth_absent": true
+    },
+    "integrated01": {
+      "owned_processes_remaining": [],
+      "copied_auth_absent": true
+    }
+  },
+  "git_delivery": "本报告后只新增文档提交，随后快进 main 并推送；最终远端回读见本机 git-delivery.json 与交付答复"
+}
