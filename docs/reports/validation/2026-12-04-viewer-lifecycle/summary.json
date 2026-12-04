@@ -1,0 +1,76 @@
+{
+  "product_commit": "e6070a7346f4460cc24774b110a515b912705844",
+  "source_file_digests": [
+    "47a00cbe0e866e7ca499cfabc905cdb477eb87f714331f7556ec2fa5d011bab0  cmd/openagentx/main.go",
+    "85b41863280ea89b864f67997a0dca12f83c384e70b6dfb574ab6bfdb6a441e7  internal/cli/admin/user.go",
+    "e1189094b3f36f48027e7f1240806b24b1858819177908b1be82d99fbbe893b7  internal/persistence/sqlite/user_administration.go"
+  ],
+  "build_command": "go build -trimpath -buildvcs=false ./cmd/openagentx",
+  "private_evidence": "/home/sky/.local/state/openagentx/validation/2026-12-04-viewer-lifecycle/run01",
+  "previous_cli": "03825f7de99f85056467d493d7680f1df582b9f0ddfb6877c70459ccc4ba1c8f",
+  "installed_cli": "b0c10dc67d5f06883887420bf93ba28efccfc9b58b3e2a3c2e1c6f7605d71138",
+  "untouched_running_units": 7,
+  "schema_version": 7,
+  "implementation_task": {
+    "task_id": "task-e91c4255-c469-47ea-af46-e8d44daed9ed",
+    "status": "uncertain",
+    "version": 5,
+    "completion_basis": "",
+    "run": {
+      "run_id": "run-5e518345-5349-434e-80e2-a7c4a3a9bda2",
+      "status": "succeeded",
+      "model": "gpt-6-astra"
+    }
+  },
+  "https_e2e": {
+    "result": "PASS",
+    "assertions": 46,
+    "http_requests": 23
+  },
+  "production_https_from_local_host": {
+    "origin": "https://agentx.oneaxe.cn",
+    "roles": [
+      "viewer"
+    ],
+    "login": true,
+    "whoami": true,
+    "agent_count": 7,
+    "tasks_count_limited_to_one": 1,
+    "own_verification_session_logout_status": 204,
+    "client": "installed oaxctl",
+    "vantage": "local host via public HTTPS"
+  },
+  "live_user_role": [
+    "viewer"
+  ],
+  "owner_attributed_creation_events": {
+    "principal.created": 1,
+    "web_user.created": 1
+  },
+  "go_test_exit": 1,
+  "go_test_failures": [
+    "TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident"
+  ],
+  "go_vet_exit": 0,
+  "release_gate_exit": 0,
+  "account_tests_exit": 0,
+  "evidence_sha256": {
+    "before.json": "7a98805f1c0dd22439f423b44db8c271b7baa1fa973794f035e4d9205450aded",
+    "after.json": "ab1e04adb7931a3ada8084eaa5177a3181fc70d0000c1ae742a37a7fa444c67b",
+    "install.json": "3f824476139b4776c0671b9e13d144837b8252daf57e0701b8f30a5c8551d0e9",
+    "account-audit.json": "7fa02a8eb11c075b451a2462fbff15fb65b1450c1a44a2cdde304e10dd4a8431",
+    "public-readback.json": "401cd74631670d4a940ee28d77ed62a019b038af2c54ec47454fb0d5b8961455",
+    "go-test.log": "55dfedba6644597dd0fb7877e702c0994979a4f2d13fc379f82f5cc34c41a3a0",
+    "focused-root.log": "f71dca9456cfd93f8c6744bb23916a12d619644f8ae4b45c846a76dfa9a52dc3",
+    "final-go-test.log": "2be06c35c97c9a7fa93df57b7c9bcf94a6b186dbeb9bf0393d92b06773ce42cc",
+    "go-vet-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release-final.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "baseline-console.log": "7fc4050a7fcaa6af970d9edec12204c98c7cc2f4602e049b7022c683c8894fd4",
+    "baseline-console-localpeer.log": "d93d3633cf16b047cf4b925ab4de069a2e225b97fb16d9e286f79f6c45691082",
+    "https-e2e/result.json": "f685fca48549616d5152f67fe2deb1e4af81c4971fcc8eb21a5fc820f6207058",
+    "implementation-task.json": "a02313715697aaf0c1da587654b059a984b3290934bef0fca5ffd70f5671c894",
+    "build-source.sha256": "52e26d2dfe75c28a6a2bc83df48eda998454c5cb168c16e90b2892cd75dec349"
+  },
+  "cloud_sandbox_verified": false,
+  "production_account_disabled": false
+}
