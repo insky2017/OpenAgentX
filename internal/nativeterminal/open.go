@@ -27,6 +27,9 @@ type Options struct {
 	AgentID, WorkerConfig, Socket, Credentials string
 	In                                         io.Reader
 	Out, Err                                   io.Writer
+	// StartInPane binds the caller's pane around exec.Start after all native checks.
+	// Wait happens outside it: a child that exits has already used the binding.
+	StartInPane func(start func() error) error
 }
 type engineState struct {
 	JoinedThreadID string `json:"joined_thread_id,omitempty"`

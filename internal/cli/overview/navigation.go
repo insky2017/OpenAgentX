@@ -3,6 +3,7 @@ package overview
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,22 +26,38 @@ type paneProof struct {
 	record       string
 }
 
-func (n *navigator) target(ctx context.Context, agentID string) (paneProof, error) {
+var errNoAgentWindow = errors.New("Agent 终端不存在")
+
+func (n *navigator) findWindow(ctx context.Context, agentID string) (fleetmodel.Window, error) {
 	windows, err := (fleetmodel.Workspace{Runner: n.runner}).Inspect(ctx)
 	if err != nil {
-		return paneProof{}, fmt.Errorf("无法读取 OAX 终端布局")
+		return fleetmodel.Window{}, fmt.Errorf("无法读取 OAX 终端布局：%w", err)
 	}
-	matches := 0
 	var target fleetmodel.Window
 	for _, w := range windows {
-		if w.Name == agentID || w.AgentID.Value == agentID {
-			matches++
-			target = w
+		if w.Name != agentID && w.AgentID.Value != agentID {
+			continue
 		}
+		if target.ID != "" {
+			return fleetmodel.Window{}, fmt.Errorf("Agent 终端身份不唯一；未跳转")
+		}
+		target = w
 	}
-	if matches != 1 {
-		return paneProof{}, fmt.Errorf("Agent 终端不存在或身份不唯一；未跳转")
+	if target.ID == "" {
+		return target, errNoAgentWindow
 	}
+	return target, nil
+}
+
+func (n *navigator) target(ctx context.Context, agentID string) (paneProof, error) {
+	target, err := n.findWindow(ctx, agentID)
+	if err != nil {
+		return paneProof{}, err
+	}
+	return n.proveTarget(ctx, target, agentID)
+}
+
+func (n *navigator) proveTarget(ctx context.Context, target fleetmodel.Window, agentID string) (paneProof, error) {
 	if target.Name != agentID || target.Managed != (fleetmodel.OptionValue{Set: true, Value: "1"}) || target.AgentID != (fleetmodel.OptionValue{Set: true, Value: agentID}) || !target.PaneZeroSeen || target.PaneZeroDead {
 		return paneProof{}, fmt.Errorf("缺少受管身份标记或活 pane 0；未跳转")
 	}
@@ -79,7 +96,40 @@ func (n *navigator) jump(ctx context.Context, agentID string) error {
 	if err != nil {
 		return err
 	}
-	proofs, err := n.verifyProfile(ctx, target.pid, agentID)
+	return n.selectTarget(ctx, agentID, target, false)
+}
+
+// JumpToExistingNative only switches the caller's attached client. An empty
+// destination or this pane itself leaves the normal, locked native open path in charge.
+func JumpToExistingNative(ctx context.Context, runner fleetmodel.CommandRunner, pane, agentID, socket, credentials, workerDir string) (bool, error) {
+	if !validHandle(pane, '%') || domain.ValidateIdentifier("agent_id", agentID) != nil || agentID == fleetmodel.OverviewWindow {
+		return false, fmt.Errorf("无效的调用 pane 或 Agent 身份")
+	}
+	n := navigator{runner: runner, sourcePane: pane, socket: socket, credentials: credentials, workerDir: workerDir}
+	w, err := n.findWindow(ctx, agentID)
+	if errors.Is(err, errNoAgentWindow) || errors.Is(err, fleetmodel.ErrSessionMissing) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	current, err := runner.Run(ctx, "display-message", "-p", "-t", pane, "-F", "#{window_id}.#{pane_index}")
+	if err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(current) == w.ID+".0" {
+		return false, nil
+	}
+	target, err := n.proveTarget(ctx, w, agentID)
+	if err != nil {
+		return false, err
+	}
+	err = n.selectTarget(ctx, agentID, target, true)
+	return err == nil, err
+}
+
+func (n *navigator) selectTarget(ctx context.Context, agentID string, target paneProof, nativeOnly bool) error {
+	proofs, err := n.profileProcesses(ctx, target.pid, agentID, nativeOnly)
 	if err != nil {
 		return err
 	}
@@ -94,12 +144,33 @@ func (n *navigator) jump(ctx context.Context, agentID string) error {
 	}
 	for _, p := range proofs {
 		current, e := readProcess(p.pid)
-		if e != nil || current.stamp != p.stamp || strings.Join(current.args, "\x00") != strings.Join(p.args, "\x00") {
+		if e != nil || current.stamp != p.stamp || current.tty != p.tty || current.pgrp != p.pgrp || current.foreground != p.foreground || strings.Join(current.args, "\x00") != strings.Join(p.args, "\x00") {
 			return fmt.Errorf("目标前台进程已变化，请刷新后重试")
 		}
 	}
 	// Target an immutable pane handle, never a window index or bare Agent name.
-	if _, err = n.runner.Run(ctx, "switch-client", "-t", target.pane); err != nil {
+	args := []string{"switch-client", "-t", target.pane}
+	if nativeOnly {
+		output, err := n.runner.Run(ctx, "list-clients", "-F", "#{pane_id}\t#{client_name}")
+		if err != nil {
+			return err
+		}
+		client := ""
+		for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+			source, name, ok := strings.Cut(line, "\t")
+			if ok && source == n.sourcePane && name != "" {
+				if client != "" {
+					return fmt.Errorf("当前 pane 有多个 tmux 客户端，无法唯一定位调用者")
+				}
+				client = name
+			}
+		}
+		if client == "" {
+			return fmt.Errorf("当前 pane 没有可核验的 tmux 客户端，未切换已有窗口")
+		}
+		args = append(args, "-c", client)
+	}
+	if _, err = n.runner.Run(ctx, args...); err != nil {
 		return fmt.Errorf("无法切换当前 tmux 客户端；目标未启动或重建")
 	}
 	return nil
@@ -178,6 +249,10 @@ func descendants(ctx context.Context, pid int) ([]process, error) {
 }
 
 func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) ([]process, error) {
+	return n.profileProcesses(ctx, pid, agentID, false)
+}
+
+func (n *navigator) profileProcesses(ctx context.Context, pid int, agentID string, nativeOnly bool) ([]process, error) {
 	procs, err := descendants(ctx, pid)
 	if err != nil {
 		return nil, err
@@ -187,8 +262,8 @@ func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) 
 		if len(args) < 4 {
 			continue
 		}
-		console := args[1] == "console" && args[2] == "attach" && flagValue(args[3:], "--agent") == agentID
-		native := args[1] == "agent" && args[2] == "open" && args[3] == agentID && has(args[4:], "--native")
+		console := !nativeOnly && args[1] == "console" && args[2] == "attach" && flagValue(args[3:], "--agent") == agentID
+		native := args[1] == "agent" && (args[2] == "open" || args[2] == "resume") && args[3] == agentID && has(args[4:], "--native")
 		if !console && !native {
 			continue
 		}
@@ -213,7 +288,7 @@ func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) 
 		// sessions still have independent identity evidence: canonical Worker
 		// config -> daemon socket -> persisted thread -> foreground Codex resume.
 		if native {
-			thread, binary, e := n.nativeThread(agentID)
+			thread, binary, endpoint, e := n.nativeThread(agentID)
 			if e != nil {
 				continue
 			}
@@ -227,7 +302,7 @@ func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) 
 					continue
 				}
 				remote := flagValue(a[2:], "--remote")
-				if !strings.HasPrefix(remote, "unix://") || !has(a[2:], thread) {
+				if remote != endpoint || !strings.HasPrefix(remote, "unix://") || !has(a[2:], thread) || p.tty != child.tty {
 					continue
 				}
 				info, e := os.Stat(strings.TrimPrefix(remote, "unix://"))
@@ -241,14 +316,14 @@ func (n *navigator) verifyProfile(ctx context.Context, pid int, agentID string) 
 	return nil, fmt.Errorf("无法确认前台终端属于此 profile；未跳转（需匹配受管 CLI 与原生会话）")
 }
 
-func (n *navigator) nativeThread(agentID string) (string, string, error) {
+func (n *navigator) nativeThread(agentID string) (string, string, string, error) {
 	configPath := filepath.Join(n.workerDir, agentID+".yaml")
 	cfg, err := worker.LoadProcessConfig(configPath)
 	if err != nil {
-		return "", "", fmt.Errorf("无法读取目标 Worker 配置")
+		return "", "", "", fmt.Errorf("无法读取目标 Worker 配置")
 	}
-	if cfg.AgentID != agentID || !samePath(cfg.UnixSocket, n.socket) {
-		return "", "", fmt.Errorf("Worker 配置与当前 profile 不一致")
+	if cfg.AgentID != agentID || cfg.Transport != domain.WorkerTransportUnix || !samePath(cfg.UnixSocket, n.socket) {
+		return "", "", "", fmt.Errorf("Worker 配置与当前 profile 不一致")
 	}
 	for _, backend := range cfg.RuntimeBackendConfig {
 		if backend.AdapterID != "codex-app-server" {
@@ -261,23 +336,28 @@ func (n *navigator) nativeThread(agentID string) (string, string, error) {
 		if !filepath.IsAbs(stateDir) {
 			stateDir = filepath.Join(n.workerDir, stateDir)
 		}
-		raw, e := fleetmodel.ReadSecureFile(filepath.Join(stateDir, "state.json"), fleetmodel.SecureFileOptions{MaximumBytes: 1 << 20})
+		raw, e := fleetmodel.ReadSecureFile(filepath.Join(stateDir, "state.json"), fleetmodel.SecureFileOptions{MaximumBytes: 1 << 20, RequirePrivate: true})
 		if e != nil {
-			return "", "", e
+			return "", "", "", e
 		}
 		var state struct {
-			ThreadID string `json:"thread_id"`
+			ThreadID       string `json:"thread_id"`
+			JoinedThreadID string `json:"joined_thread_id"`
+			Endpoint       string `json:"endpoint"`
 		}
-		if json.Unmarshal(raw, &state) != nil || state.ThreadID == "" {
-			return "", "", fmt.Errorf("原生会话身份不可用")
+		if json.Unmarshal(raw, &state) != nil || state.Endpoint == "" || (state.ThreadID == "" && state.JoinedThreadID == "") {
+			return "", "", "", fmt.Errorf("原生会话身份不可用")
 		}
 		binary, _ := backend.Options["binary"].(string)
 		if binary == "" {
 			binary = "codex"
 		}
-		return state.ThreadID, binary, nil
+		if state.JoinedThreadID != "" {
+			state.ThreadID = state.JoinedThreadID
+		}
+		return state.ThreadID, binary, state.Endpoint, nil
 	}
-	return "", "", fmt.Errorf("目标没有原生会话配置")
+	return "", "", "", fmt.Errorf("目标没有原生会话配置")
 }
 func samePath(a, b string) bool {
 	if !filepath.IsAbs(a) || !filepath.IsAbs(b) {

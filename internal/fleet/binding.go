@@ -30,6 +30,7 @@ type BindingResult struct {
 	OriginalName string
 	CurrentName  string
 	Mutated      bool
+	original     *Window // Rollback snapshot for a native exec.Start failure.
 }
 
 type ConfirmationRequiredError struct {
@@ -83,6 +84,10 @@ func (w Workspace) preflightAttach(ctx context.Context) (AttachLocation, []Windo
 // current window. confirm is intentionally not exposed by the Task 05 CLI;
 // Task 06 may present the frozen confirmation UI around this service method.
 func (w Workspace) BindCurrent(ctx context.Context, expected AttachLocation, agentID string, confirm bool) (BindingResult, error) {
+	return w.bindCurrent(ctx, expected, agentID, confirm, "")
+}
+
+func (w Workspace) bindCurrent(ctx context.Context, expected AttachLocation, agentID string, confirm bool, nativePane string) (BindingResult, error) {
 	if err := validateAgentWindowName(agentID); err != nil {
 		return BindingResult{}, err
 	}
@@ -90,7 +95,7 @@ func (w Workspace) BindCurrent(ctx context.Context, expected AttachLocation, age
 	if err != nil {
 		return BindingResult{}, err
 	}
-	if location.windowID != expected.windowID || expected.windowID == "" {
+	if location != expected || expected.windowID == "" {
 		return BindingResult{}, fmt.Errorf("current tmux window changed after authorization; no binding was performed")
 	}
 	if err := validateBindingTarget(windows, location.windowID, agentID); err != nil {
@@ -105,18 +110,22 @@ func (w Workspace) BindCurrent(ctx context.Context, expected AttachLocation, age
 			&ConfirmationRequiredError{CurrentAgentID: current.AgentID.Value, TargetAgentID: agentID}
 	}
 
-	mutated, err := w.stabilizeBinding(ctx, current, agentID, func() error { return w.verifyBinding(ctx, current.ID, agentID) })
+	result := BindingResult{Status: BindingCreated, AgentID: agentID, OriginalName: current.Name, CurrentName: agentID}
+	if current.Managed.Set && current.AgentID.Value == agentID && current.Name == agentID {
+		result.Status = BindingReused
+	}
+	if nativePane != "" {
+		result.original = &current
+		return w.publishNativeBinding(ctx, nativePane, result)
+	}
+	result.Mutated, err = w.stabilizeBinding(ctx, current, agentID, func() error { return w.verifyBinding(ctx, current.ID, agentID) })
 	if err != nil {
 		return BindingResult{}, err
-	}
-	status := BindingCreated
-	if current.Managed.Set && current.AgentID.Value == agentID && current.Name == agentID {
-		status = BindingReused
 	}
 	if err := w.setPaneLabel(ctx, current.ID, agentID); err != nil {
 		return BindingResult{}, err
 	}
-	return BindingResult{Status: status, AgentID: agentID, OriginalName: current.Name, CurrentName: agentID, Mutated: mutated}, nil
+	return result, nil
 }
 
 // stabilizeBinding is shared by in-place Attach and reconciliation. It never
