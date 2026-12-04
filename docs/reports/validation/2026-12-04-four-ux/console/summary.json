@@ -1,0 +1,111 @@
+{
+  "baseline": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "fix_commit": "473782ae74dcdaf15223d859c60ca50b497e48d5",
+  "result": "passed",
+  "toolchain": {
+    "go": "go1.22.4 linux/amd64",
+    "tmux": "3.4",
+    "script": "util-linux 2.39.3",
+    "go_bin": "/home/sky/tools/go/bin/go"
+  },
+  "runtime": {
+    "adapter": "fake",
+    "model": "fake-workflow-model",
+    "reasoning": "fixture default",
+    "service_manager": "isolated fixture",
+    "transport": "Unix socket; loopback HTTP for network fixtures; real tmux and PTY"
+  },
+  "checks": [
+    {
+      "name": "preflight",
+      "command": "timeout 180s go test -count=1 -v ./internal/cli/console -run '^TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident$'",
+      "exit": 127,
+      "log": "toolchain-path.log"
+    },
+    {
+      "name": "baseline",
+      "command": "timeout 180s go test -count=1 -v ./internal/cli/console -run '^TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident$'",
+      "exit": 1,
+      "log": "baseline.log"
+    },
+    {
+      "name": "baseline with current pane captured",
+      "command": "timeout 180s go test -count=1 -v ./internal/cli/console -run '^TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident$'",
+      "exit": 1,
+      "log": "pane-before.log"
+    },
+    {
+      "name": "physical rows with original compact receipt observation",
+      "command": "timeout 180s go test -count=1 -v ./internal/cli/console -run '^Test(IsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident|TimelineScrollAndHeartbeatBurstPreserveDraft|CompactAttachFitsActualWindowAndKeepsReducerResponsive)$'",
+      "exit": 1,
+      "log": "candidate.log"
+    },
+    {
+      "name": "compact receipt scroll and actual review pane",
+      "command": "timeout 180s go test -count=1 -v ./internal/cli/console -run '^TestIsolatedDefaultProfileWorkflowShowsTaskProgressAndKeepsWorkerResident$'",
+      "exit": 0,
+      "log": "screen.log"
+    },
+    {
+      "name": "package regression",
+      "command": "timeout 300s go test -count=1 -v ./internal/cli/console ./internal/client/console ./internal/consolemodel -skip '^TestLocalPeerDailyCLIAndConsoleWorkflow$'",
+      "exit": 0,
+      "log": "packages.log"
+    }
+  ],
+  "reviews": [
+    {
+      "decision": "accepted",
+      "note": "PTY checked result",
+      "task_version": 7,
+      "run_id": "run-3dc6df74-3484-49ff-a03b-823b6721b0a4",
+      "run_version": 2,
+      "journal_sequence": 95,
+      "snapshot_sequence": 95,
+      "pane": "final/pane-accepted.txt"
+    },
+    {
+      "decision": "rejected",
+      "note": "PTY report needs more detail",
+      "task_version": 8,
+      "run_id": "run-3dc6df74-3484-49ff-a03b-823b6721b0a4",
+      "run_version": 2,
+      "journal_sequence": 101,
+      "snapshot_sequence": 101,
+      "pane": "final/pane-rejected.txt"
+    }
+  ],
+  "worker_residency": {
+    "pid": 1619017,
+    "instance": "worker-496c62d4-edbc-4349-acba-73e338541ec3",
+    "generation": 1,
+    "tasks": 3,
+    "runs": 4,
+    "checks": "After /quit Console pane exited 0; same live PID, online Attach instance and generation after the next Task; fixture cleanup stopped the Worker."
+  },
+  "raw_dir": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/console",
+  "raw_manifest_sha256": "3027be00a41e99a310897ba0a6b9b1dbf83fe14351e3092cd3b5d01a982c4d98",
+  "evidence": {
+    "toolchain-path.log": "1cfd419fea5e63d015261707193a47081fd48f15b4306c7b2fc61935ab47225c",
+    "baseline.log": "92b441b919f47efbcbeaa8c5e02b6688ec87428437a7435c75d9a135c0c10082",
+    "pane-before.log": "e3ebfc82943d7b46cfbaed09dcc2ad6669256a10bbf30894069620096956b5e0",
+    "candidate.log": "9d741c7f9a3318a981fd8b488389c61c4be9d67718831cf814e86c85fad0d437",
+    "screen.log": "15e87846ffc570e60b13505b4af8080dc9c5f583de827de6a4e54feb6a15db92",
+    "packages.log": "99846f6eae32e89ee9fabe1a1ca39f6f668c7ac69e0f6019d1beccdb96d14d41",
+    "baseline/db-readback.json": "c27bc32b91eaaf8a3d4c4b3b47b58fe63aa4862485ac48af677b0f9ba9f2f485",
+    "baseline/console.pty.log": "32c0c1ee3a48c38452c9d1b74cf01ab7e70c09b22c1ba2757f16c8d853a3d9db",
+    "baseline/review-accepted.json": "ab70088548f84a0c39543dd867629f559c31043e69e74bf2c65c8ff36fff639c",
+    "pane-before/console.pty.log": "d71d41528b2d4894427f66b6f9cc7a3455574d5d01213e1c83e10a0870337795",
+    "candidate/console.pty.log": "1c59396134413a5c9a0d6c028120229a0c6ab269ba70b4a0d9caa94751a5601a",
+    "screen/db-readback.json": "25fd890fd9ff919e7594a39f81c5ddac5748b0aca4042848e0c10f116b57165b",
+    "screen/pane-accepted.txt": "603769247fde8e13870ac096555a9393c3f388fad8eaf45c741c8a0fc2c1b55f",
+    "screen/pane-rejected.txt": "99d110345c6961d980b030652405c9c8dd9d050571142faf89570d983c3887bd",
+    "final/console.pty.log": "382856cc9faa57844e24f5318af8c874c0ae9517f881b831e0a082436d893fc0",
+    "final/pane-accepted.txt": "1a7021b10494e643590b575edec23104cdc1b225368f659540a51ee7ea9fb011",
+    "final/pane-rejected.txt": "cf3c7328b58669f8466a4c65a8ac3d318c98f343ae40dc3eb2d760bc29bb4204",
+    "final/review-accepted.json": "11077121128edc4df8c85688d9d9688020cab49dd8fd682b3826145bc6607d72",
+    "final/review-rejected.json": "2127031144dd8b79dea179cd5d71d9bbb9071f1882f70543749be6de1d107227",
+    "final/continuation.json": "f06a205ce9887fe25f898b3d7c7d8afb5b9d22b27bdf38e9d73f8a11335ef97c",
+    "final/db-readback.json": "7685cfe3b4ade4e7539aad174e9769f80acd33c2ec6c7d7b898a9dcd9b4796da"
+  }
+}
