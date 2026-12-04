@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -27,6 +28,8 @@ const AdapterID = "codex-app-server"
 const DefaultTimeout time.Duration = 0
 
 type Config struct {
+	AgentID         string
+	ControlSocket   string
 	DiscoverModels  bool
 	Binary          string
 	WorkingDir      string
@@ -43,6 +46,7 @@ type Config struct {
 
 // SessionState is private worker-owned handoff metadata, never public output.
 type SessionState struct {
+	AgentID             string            `json:"agent_id,omitempty"`
 	JoinedThreadID      string            `json:"joined_thread_id,omitempty"`
 	Endpoint            string            `json:"endpoint"`
 	ThreadID            string            `json:"thread_id"`
@@ -427,7 +431,21 @@ func (a *Adapter) startServerLocked() error {
 		return err
 	}
 	endpoint := "unix://" + listener.path
-	cmd := exec.Command(a.config.Binary, "app-server", "--listen", endpoint)
+	args := []string{"app-server", "--listen", endpoint}
+	if a.config.AgentID != "" {
+		// The environment carries a live context path, not a startup Task ID.
+		// Explicit shell policy overrides also cover tools launched after Codex
+		// shell snapshots and across later turns of this same app-server.
+		values := map[string]string{"OPENAGENTX_AGENT_ID": a.config.AgentID, "OPENAGENTX_TASK_CONTEXT": a.StatePath(), "OPENAGENTX_ACTIVE_TASK_ID": "", "OPENAGENTX_SOCKET_PATH": a.config.ControlSocket, "OPENAGENTX_ASK_TRANSPORT": ""}
+		if a.config.ControlSocket == "" {
+			values["OPENAGENTX_ASK_TRANSPORT"] = "unavailable"
+		}
+		for key, value := range values {
+			env = append(env, key+"="+value)
+			args = append(args, "-c", "shell_environment_policy.set."+key+"="+strconv.Quote(value))
+		}
+	}
+	cmd := exec.Command(a.config.Binary, args...)
 	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = a.config.WorkingDir, env, log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err = cmd.Start(); err != nil {
@@ -526,6 +544,7 @@ func sameExecutionNetworkPolicy(frozen, installed domain.NetworkPolicy) bool {
 	return reflect.DeepEqual(frozen, installed)
 }
 func (a *Adapter) writeStateLocked() error {
+	a.state.AgentID = a.config.AgentID
 	if !a.unresolved {
 		a.state.JoinedThreadID = a.joinedID
 		a.state.Endpoint = a.endpoint

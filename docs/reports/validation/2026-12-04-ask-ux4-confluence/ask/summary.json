@@ -1,0 +1,71 @@
+{
+  "status": "isolated_ask_pass_not_deployed",
+  "source_base": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "schema": 7,
+  "candidate": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-candidate-r2",
+    "sha256": "d280617e50a37747f29eeb5ee89f60f8f44f6e9670a4a3b3f5053cc34b605a00",
+    "manifest": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask-build-manifest.json"
+  },
+  "e2e": {
+    "status": "passed",
+    "production_touched": false,
+    "checks": {
+      "resident_answer_and_native_pty": true,
+      "nested_tool_parent": true,
+      "busy_queue_and_queued_timeout": true,
+      "running_timeout_no_kill": true,
+      "unknown_self_no_enqueue": true,
+      "same_threads_workspace_and_resident_workers": true
+    },
+    "boundary": "real CLI/daemon/Worker/official Codex app-server/tools/PTY; loopback deterministic Responses model; no live model or production",
+    "initial_threads": {
+      "inquiry-a": "01a24166-fe22-7022-8639-b0e15789416c",
+      "inquiry-b": "01a24167-644b-78e0-b201-b81ca53b1d42"
+    },
+    "agent_sessions_rows": 0,
+    "candidate_sha256": "d280617e50a37747f29eeb5ee89f60f8f44f6e9670a4a3b3f5053cc34b605a00",
+    "codex_version": "codex-cli 0.174.0"
+  },
+  "queue": {
+    "task_id": "task-9005e840-c2ba-4dc9-918b-8787b383a6f6",
+    "runs": [
+      [
+        "run-d1f9eba3-90b4-499f-8cb5-ba055e5c997a",
+        "succeeded"
+      ]
+    ],
+    "cancel_events": []
+  },
+  "running_timeout": {
+    "before": {
+      "task_id": "task-19d14a12-4dcc-415f-b1b9-b999bfed9ed8",
+      "runs": [
+        [
+          "run-102acdb0-2777-425b-8d8b-ac90f2886348",
+          "starting"
+        ]
+      ],
+      "cancel_events": []
+    },
+    "after": {
+      "task_id": "task-19d14a12-4dcc-415f-b1b9-b999bfed9ed8",
+      "runs": [
+        [
+          "run-102acdb0-2777-425b-8d8b-ac90f2886348",
+          "succeeded"
+        ]
+      ],
+      "cancel_events": []
+    }
+  },
+  "runtime_at_timeout": {
+    "thread_id": "01a24167-644b-78e0-b201-b81ca53b1d42",
+    "task_id": "task-19d14a12-4dcc-415f-b1b9-b999bfed9ed8",
+    "run_id": "run-102acdb0-2777-425b-8d8b-ac90f2886348",
+    "turn_id": "01a24167-cb4d-7933-a43a-f3e6962ab2a6",
+    "state": "running"
+  },
+  "evidence": "/home/sky/.local/state/openagentx/validation/2026-12-04-ask-ux4-confluence/ask03/evidence",
+  "remaining": "合流四项 UX、全仓回归、main 推送；正式上线另行授权"
+}

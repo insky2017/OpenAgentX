@@ -26,7 +26,7 @@ func (r *Repository) CreateTask(
 	mailboxItem *domain.MailboxItem,
 	event *domain.JournalEvent,
 ) (*CreateTaskResult, error) {
-	return r.createTask(ctx, task, initialMessage, mailboxItem, event, nil, nil)
+	return r.createTask(ctx, task, initialMessage, mailboxItem, event, nil, nil, nil)
 }
 
 // CreateTaskWithSession commits explicit native continuity with the Task,
@@ -35,15 +35,15 @@ func (r *Repository) CreateTaskWithSession(ctx context.Context, task *domain.Tas
 	if binding == nil {
 		return nil, domain.ErrInvalidInput("native session binding is required")
 	}
-	return r.createTask(ctx, task, initialMessage, mailboxItem, event, binding, nil)
+	return r.createTask(ctx, task, initialMessage, mailboxItem, event, binding, nil, nil)
 }
 func (r *Repository) CreateTaskWithNewSession(ctx context.Context, task *domain.Task, message *domain.Message, item *domain.MailboxItem, event *domain.JournalEvent, request *domain.NewSessionRequest) (*domain.CreateTaskResult, error) {
 	if request == nil {
 		return nil, domain.ErrInvalidInput("new session request is required")
 	}
-	return r.createTask(ctx, task, message, item, event, nil, request)
+	return r.createTask(ctx, task, message, item, event, nil, request, nil)
 }
-func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialMessage *domain.Message, mailboxItem *domain.MailboxItem, event *domain.JournalEvent, binding *domain.SessionBinding, newSession *domain.NewSessionRequest) (*CreateTaskResult, error) {
+func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialMessage *domain.Message, mailboxItem *domain.MailboxItem, event *domain.JournalEvent, binding *domain.SessionBinding, newSession *domain.NewSessionRequest, inquiry *domain.InquiryContext) (*CreateTaskResult, error) {
 	if task == nil || mailboxItem == nil {
 		return nil, domain.ErrInvalidInput("task and mailbox item are required")
 	}
@@ -159,7 +159,9 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 			priorRaw = `{}`
 		}
 		var prior, next struct {
-			Digest string `json:"runtime_session_digest"`
+			Digest        string `json:"runtime_session_digest"`
+			InquiryDigest string `json:"inquiry_digest"`
+			InquiryBusy   bool   `json:"inquiry_queued_behind_work"`
 		}
 		if err := json.Unmarshal([]byte(priorRaw), &prior); err != nil {
 			return nil, err
@@ -167,8 +169,11 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 		if err := json.Unmarshal(event.Payload, &next); err != nil {
 			return nil, err
 		}
-		if prior.Digest != next.Digest {
+		if prior.Digest != next.Digest || prior.InquiryDigest != next.InquiryDigest {
 			return nil, domain.ErrIdempotencyConflict
+		}
+		if inquiry != nil && task.ParentTaskID == nil {
+			task.ParentTaskID = existing.ParentTaskID // derived parent is covered by the inquiry request digest
 		}
 		if !sameTaskCommand(existing, task) {
 			return nil, domain.ErrIdempotencyConflict
@@ -178,10 +183,36 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 		if err != nil {
 			return nil, fmt.Errorf("load idempotent task mailbox: %w", err)
 		}
-		return &CreateTaskResult{Task: *existing, MailboxItem: *existingMailbox, Replay: true}, nil
+		return &CreateTaskResult{Task: *existing, MailboxItem: *existingMailbox, Replay: true, TargetBusy: prior.InquiryBusy}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("check task idempotency: %w", err)
+	}
+
+	busy := false
+	if inquiry != nil {
+		busy, err = admitInquiryTx(ctx, tx, task, inquiry, r.now().UTC(), &binding)
+		if err != nil {
+			return nil, err
+		}
+		var metadata map[string]any
+		if err = json.Unmarshal(event.Payload, &metadata); err != nil {
+			return nil, err
+		}
+		if metadata == nil {
+			metadata = make(map[string]any)
+		}
+		metadata["inquiry_queued_behind_work"] = busy
+		metadata["inquiry_backend_id"] = binding.BackendID
+		metadata["inquiry_thread_id"] = binding.ProviderSessionID
+		metadata["parent_task_id"] = nullableValue(task.ParentTaskID)
+		event.Payload, err = json.Marshal(metadata)
+		if err != nil {
+			return nil, err
+		}
+		if err = checkTaskAncestorsTx(ctx, tx, task); err != nil {
+			return nil, err
+		}
 	}
 
 	var handoff *domain.AgentSession
@@ -262,7 +293,7 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 	if err := commit(tx); err != nil {
 		return nil, err
 	}
-	return &CreateTaskResult{Task: *task, MailboxItem: *mailboxItem, Event: *event}, nil
+	return &CreateTaskResult{Task: *task, MailboxItem: *mailboxItem, Event: *event, TargetBusy: busy}, nil
 }
 
 func normalizeStringTime(value string, fallback time.Time) string {

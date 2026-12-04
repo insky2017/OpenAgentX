@@ -102,6 +102,11 @@ func RunWorkerProcess(ctx context.Context, configPath string) error {
 		if err != nil {
 			return err
 		}
+		if c, ok := adapter.(*codex.Adapter); ok {
+			if err = c.ConfigureInquiryContext(processConfig.AgentID, processConfig.UnixSocket); err != nil {
+				return err
+			}
+		}
 		if closer, ok := adapter.(interface{ Close() error }); ok {
 			defer closer.Close()
 		}

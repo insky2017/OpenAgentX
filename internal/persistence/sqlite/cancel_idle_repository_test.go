@@ -87,7 +87,7 @@ func TestCancelIdleTaskClosesMailboxAndAllowsNextTask(t *testing.T) {
 						Status: domain.RunAttemptStarting, WorkerInstanceID: worker.ID, FencingToken: worker.FencingToken,
 						LeaseUntil: guard.CheckedAt.Add(time.Hour), ExecutionSpecVersion: 1, RequestedExecutionJSON: `{}`, ResolvedExecutionJSON: string(resolved),
 						AdapterID: descriptor.AdapterID, BackendID: "local", Model: descriptor.Models[0], ReasoningMode: domain.ReasoningBackendDefault}
-					if _, _, err := repository.BeginClaimedRunAttempt(ctx, guard, created.MailboxItem.ID, before.Version, lateRun, "", nil,
+					if _, _, err := repository.BeginClaimedRunAttempt(ctx, guard, created.MailboxItem.ID, before.Version, lateRun, nil, "", nil,
 						journalEvent("event-late-task", "task.running", fixture.ownerPrincipal, fixture.organizationID),
 						journalEvent("event-late-run", "run_attempt.started", fixture.ownerPrincipal, fixture.organizationID),
 						journalEvent("event-late-mailbox", "mailbox.accepted", fixture.ownerPrincipal, fixture.organizationID)); err == nil || err.Error() != domain.ErrConflict("work item is not claimed by Worker").Error() {

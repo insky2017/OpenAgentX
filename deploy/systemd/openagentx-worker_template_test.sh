@@ -35,12 +35,4 @@ if grep -Fq '/home/sky' "$USER_UNIT_FILE"; then
   exit 1
 fi
 
-ASK_SOCKET="$SCRIPT_DIR/user/openagentx-orchestrator-ask.socket"
-ASK_SERVICE="$SCRIPT_DIR/user/openagentx-orchestrator-ask@.service"
-grep -Fxq 'ListenStream=%h/.openagentx/run/orchestrator-ask.sock' "$ASK_SOCKET"
-grep -Fxq 'SocketMode=0600' "$ASK_SOCKET"
-grep -Fxq 'Accept=yes' "$ASK_SOCKET"
-grep -Fxq 'ExecStart=%h/.local/bin/openagentx orchestrator-ask-service' "$ASK_SERVICE"
-grep -Fxq 'StandardInput=socket' "$ASK_SERVICE"
-grep -Fxq 'StandardOutput=socket' "$ASK_SERVICE"
 echo "systemd template assertions passed"

@@ -20,6 +20,7 @@ const (
 	ErrorLeaseExpired               = "LEASE_EXPIRED"
 	ErrorFencingRejected            = "FENCING_REJECTED"
 	ErrorUnsupportedCapability      = "UNSUPPORTED_CAPABILITY"
+	ErrorQueuedClaimCanceled        = "QUEUED_CLAIM_CANCELED"
 	ErrorManagedCollaborationPaused = "MANAGED_COLLABORATION_PAUSED"
 	ErrorBackendUnavailable         = "BACKEND_UNAVAILABLE"
 	ErrorEventCursorExpired         = "EVENT_CURSOR_EXPIRED"

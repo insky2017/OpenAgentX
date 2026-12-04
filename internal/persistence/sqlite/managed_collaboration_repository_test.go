@@ -329,7 +329,7 @@ func TestManagedClaimedAdmissionPauseIsAtomicAndDoesNotBlockNextTask(t *testing.
 			}
 			run := &domain.RunAttempt{ID: "never-started-managed", TaskID: m.TaskID, AgentID: af.agentID, Version: 1, Status: domain.RunAttemptStarting, WorkerInstanceID: worker.ID, FencingToken: worker.FencingToken, LeaseUntil: guard.CheckedAt.Add(time.Hour), ExecutionSpecVersion: 1, RequestedExecutionJSON: `{}`, ResolvedExecutionJSON: string(resolved), AdapterID: d.AdapterID, BackendID: "local", Model: d.Models[0], ReasoningMode: domain.ReasoningBackendDefault}
 			begin := func() error {
-				_, _, e := x.r.BeginClaimedRunAttempt(ctx, guard, claimed.ID, 1, run, "", nil, journalEvent("managed-no-run-task", "task.running", af.agentPrincipal, af.organizationID), journalEvent("managed-no-run-run", "run_attempt.started", af.agentPrincipal, af.organizationID), journalEvent("managed-no-run-mailbox", "mailbox.accepted", af.agentPrincipal, af.organizationID))
+				_, _, e := x.r.BeginClaimedRunAttempt(ctx, guard, claimed.ID, 1, run, nil, "", nil, journalEvent("managed-no-run-task", "task.running", af.agentPrincipal, af.organizationID), journalEvent("managed-no-run-run", "run_attempt.started", af.agentPrincipal, af.organizationID), journalEvent("managed-no-run-mailbox", "mailbox.accepted", af.agentPrincipal, af.organizationID))
 				return e
 			}
 			x.r.faultInjector = func(p FaultPoint) error {

@@ -550,7 +550,23 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	if dangerous {
 		request.Header.Set("X-Confirm-Dangerous", "force-stop")
 	}
-	response, err := c.httpClient.Do(request)
+	httpClient := c.httpClient
+	var singleSend bool
+	switch v := body.(type) {
+	case openapi.CreateTaskRequest:
+		singleSend = v.Inquiry != nil
+	case openapi.CancelTaskRequest:
+		singleSend = v.OnlyQueued
+	}
+	if singleSend {
+		// Keep the durable key for the ledger. Prevent net/http treating a
+		// lost first response byte on a reused connection as permission to replay.
+		request.GetBody = nil
+		once := *c.httpClient
+		once.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		httpClient = &once
+	}
+	response, err := httpClient.Do(request)
 	if err != nil {
 		return nil, err
 	}

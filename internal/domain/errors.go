@@ -23,6 +23,7 @@ var (
 	ErrStaleVersion              = errors.New("stale resource version")
 	ErrLeaseExpired              = errors.New("lease expired")
 	ErrFencingRejected           = errors.New("fencing token rejected")
+	ErrQueuedClaimCanceled       = errors.New("queued task canceled after mailbox claim")
 	ErrTaskCancelRequested       = errors.New("task cancellation requested")
 	ErrApprovalStale             = errors.New("approval request is stale")
 )

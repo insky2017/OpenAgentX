@@ -179,6 +179,7 @@ func (r *Repository) BeginClaimedRunAttempt(
 	mailboxItemID string,
 	expectedTaskVersion int64,
 	run *domain.RunAttempt,
+	planned *domain.SessionBinding,
 	preflightScopeDigest string,
 	preflightEvent *domain.JournalEvent,
 	taskEvent *domain.JournalEvent,
@@ -193,6 +194,10 @@ func (r *Repository) BeginClaimedRunAttempt(
 		return nil, nil, err
 	}
 	defer tx.Rollback()
+	// The write lock can wait past a previously valid credential or lease.
+	if checked := r.now().UTC(); checked.After(guard.CheckedAt) {
+		guard.CheckedAt = checked
+	}
 	credential, err := loadGuardedWorker(ctx, tx, guard)
 	if err != nil {
 		return nil, nil, err
@@ -210,6 +215,11 @@ func (r *Repository) BeginClaimedRunAttempt(
 	}
 	if item.Lane != domain.MailboxLaneWork || item.State != domain.MailboxStateClaimed ||
 		item.WorkerInstanceID != guard.WorkerInstanceID || item.FencingToken != guard.FencingToken {
+		if canceled, err := canceledClaimForWorkerTx(ctx, tx, guard, item, run); err != nil {
+			return nil, nil, err
+		} else if canceled {
+			return nil, nil, domain.ErrQueuedClaimCanceled
+		}
 		return nil, nil, domain.ErrConflict("work item is not claimed by Worker")
 	}
 	if item.LeaseUntil == nil || !guard.CheckedAt.Before(*item.LeaseUntil) {
@@ -237,7 +247,7 @@ func (r *Repository) BeginClaimedRunAttempt(
 		}
 		return nil, nil, domain.ErrInvalidTransition
 	}
-	if err := validateSessionRunAdmissionTx(ctx, tx, task, run); err != nil {
+	if err := validateSessionRunAdmissionTx(ctx, tx, task, run, planned); err != nil {
 		return nil, nil, err
 	}
 	if admissionErr := validateManagedTaskAdmissionTx(ctx, tx, task, run, guard.CheckedAt); admissionErr != nil {

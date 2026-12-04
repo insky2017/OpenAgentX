@@ -202,7 +202,7 @@ func settleSessionHandoffTx(ctx context.Context, tx *sql.Tx, task *domain.Task, 
 	return insertJournal(ctx, tx, &domain.JournalEvent{ID: "event-session-" + uuid.NewString(), OrganizationID: task.OrganizationID, AggregateType: "agent", AggregateID: s.AgentID, EventType: eventType, ActorPrincipalID: task.SenderPrincipalID, Payload: payload, CreatedAt: now})
 }
 
-func validateSessionRunAdmissionTx(ctx context.Context, tx *sql.Tx, task *domain.Task, run *domain.RunAttempt) error {
+func validateSessionRunAdmissionTx(ctx context.Context, tx *sql.Tx, task *domain.Task, run *domain.RunAttempt, planned *domain.SessionBinding) error {
 	if err := validateTaskSessionTx(ctx, tx, task); err != nil {
 		return err
 	}
@@ -226,6 +226,8 @@ func validateSessionRunAdmissionTx(ctx context.Context, tx *sql.Tx, task *domain
 		if attempts != 0 {
 			return domain.ErrConflict("session handoff cannot be automatically retried")
 		}
+	} else if err := validateInquiryRunTx(ctx, tx, task, run, execution.Spec.Session, planned); err != nil {
+		return err
 	} else if execution.Spec.Session.ForceNew {
 		return domain.ErrForbidden("force_new requires an authoritative pending handoff")
 	}

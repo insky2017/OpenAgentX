@@ -69,11 +69,6 @@ func execute(args []string) int {
 		return fleetcli.ExecuteAgent(args[1:], fleetcli.DefaultDependencies())
 	case "worker":
 		return workercli.ExecuteOpenAgentX(args, workercli.RunWorkerProcess)
-	case "orchestrator-ask-service":
-		if len(args) != 1 {
-			return 2
-		}
-		return fleetcli.ExecuteAskService()
 	case "dispatch", "task":
 		return fleetcli.ExecuteTask(args[0], args[1:], fleetcli.DefaultDependencies())
 	case "ask":
@@ -112,7 +107,7 @@ func printUsage(w io.Writer) {
 openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标准库），oaxops 用于独立旁路运维。
 
 日常使用
-  openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]  同步只读询问
+  openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]  向常驻 Agent 同步询问
   openagentx dispatch AGENT TEXT                                      派发持久任务
   openagentx agent open AGENT --native                                打开 Agent 原生终端
   openagentx agent logs AGENT [-f] [-n 100]                           查看或跟踪 Worker 日志

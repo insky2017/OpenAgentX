@@ -516,6 +516,8 @@ func classifyError(err error) (int, string, string) {
 		return http.StatusConflict, openapi.ErrorFencingRejected, "fencing token rejected"
 	case errors.Is(err, domain.ErrUnsupportedCapability):
 		return http.StatusUnprocessableEntity, openapi.ErrorUnsupportedCapability, "runtime capability is unavailable"
+	case errors.Is(err, domain.ErrQueuedClaimCanceled):
+		return http.StatusConflict, openapi.ErrorQueuedClaimCanceled, "queued task canceled after this Worker claimed it"
 	case errors.Is(err, domain.ErrManagedCollaborationPaused):
 		return http.StatusConflict, openapi.ErrorManagedCollaborationPaused, "collaboration task retained for review; no runtime started"
 	case errors.Is(err, domain.ErrAgentNotReady), errors.Is(err, domain.ErrWorkerBusy),

@@ -17,6 +17,7 @@ go build -o bin/openagentx ./cmd/openagentx
 
 | 入口 | 验证内容与边界 |
 | --- | --- |
+| `resident_ask_e2e.py` | 隔离正式 CLI/daemon/两个常驻 Codex Worker，验证空 `agent_sessions` 的原 thread 连续性、PTY 可见、工具内嵌套父任务、busy 排队与 queued/running 超时边界。可用 `--model-fixture` 仅替换模型上游（真实 Codex 与工具仍执行，无需凭据），记录 queued、原 Run、恰好一次及 PTY；真实模型模式须显式传入授权环境与认证文件。仅清理自建进程，未改正式单元。 |
 | `local_peer_native_acceptance.py` | 独立目录、正式 daemon/Worker、一个只读 query、两次官方 TUI 打开；核对权威会话、实际客户端 argv、内核 socket peer、二进制 SHA 和单 view 锁。只删除所复制的临时认证文件并停止自建进程，不接触正式服务。 |
 | `agent_session_handoff_e2e.py` | 隔离完整 handoff；预览零写入、忙时拒绝、直连 view 阻止交接、退出后成功、幂等/CAS、nonce、重启与历史保留。真实模型测试须另行选择执行，不以 Go 测试代替。 |
 | `terminal_overview_e2e.py` | 独立 tmux server 的总览和终端入口；通过正式 query 显式初始化，再打开官方 TUI。 |
@@ -24,7 +25,15 @@ go build -o bin/openagentx ./cmd/openagentx
 | `tmux_work_spinner_e2e.py` | 正式后台任务与独立 tmux 状态联动；不证明前台输入生成 OAX Task。 |
 | `codex_protocol_probe.py` | 官方协议探索，独立于产品验收；其结果不自动证明 OAX 权限或任务链路。 |
 
-真实运行示例（所有目录必须为新建的独立路径）：
+确定性模型验收（保留真实 Codex app-server、工具、thread 和 PTY；不会访问模型公网服务）：
+
+```sh
+python3 scripts/validation/resident_ask_e2e.py --model-fixture \
+  --binary "$PWD/bin/openagentx" --web "$PWD/web/dist" \
+  --root /path/to/new-private-ask-fixture --success-wait 60
+```
+
+真实模型运行示例（所有目录必须为新建的独立路径）：
 
 ```sh
 python3 scripts/validation/local_peer_native_acceptance.py \

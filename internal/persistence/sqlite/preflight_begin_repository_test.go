@@ -63,7 +63,7 @@ func TestBeginClaimedRunConsumesPreflightApprovalInSameTransaction(t *testing.T)
 	}
 	begin := func(prefix string) error {
 		_, _, err := repository.BeginClaimedRunAttempt(context.Background(), guard, claimed.ID, created.Task.Version,
-			run, approval.ScopeDigest,
+			run, nil, approval.ScopeDigest,
 			journalEvent("event-approval-consume-"+prefix, "approval.consumed", fixture.agentPrincipal, fixture.organizationID),
 			journalEvent("event-task-running-"+prefix, "task.running", fixture.agentPrincipal, fixture.organizationID),
 			journalEvent("event-run-started-"+prefix, "run_attempt.started", fixture.agentPrincipal, fixture.organizationID),

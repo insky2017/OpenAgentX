@@ -34,6 +34,7 @@ type CreateTaskRequest struct {
 	Intent            domain.TaskIntent               `json:"intent"`
 	ParentTaskID      string                          `json:"parent_task_id,omitempty"`
 	ContinueContext   bool                            `json:"continue_context,omitempty"`
+	Inquiry           *domain.InquiryContext          `json:"inquiry,omitempty"`
 	NewSession        *domain.NewSessionRequest       `json:"new_session,omitempty"`
 	RuntimeSession    *domain.RuntimeSessionReference `json:"runtime_session,omitempty"`
 	Content           string                          `json:"content"`
@@ -294,6 +295,19 @@ type NetworkOverviewResponse struct {
 }
 
 func (r CreateTaskRequest) Validate() error {
+	if r.Inquiry != nil {
+		if r.Intent != domain.TaskIntentQuery || r.NewSession != nil || r.RuntimeSession != nil || r.Execution != nil || r.ContinueContext {
+			return domain.ErrInvalidInput("ask 仅支持常驻会话的 query 任务")
+		}
+		if r.Inquiry.FromAgentID != "" {
+			if err := domain.ValidateIdentifier("from_agent_id", r.Inquiry.FromAgentID); err != nil {
+				return err
+			}
+		}
+		if r.Inquiry.RunID != "" && (r.ParentTaskID == "" || r.Inquiry.FromAgentID == "") {
+			return domain.ErrInvalidInput("询问的 Run 必须关联来源和父任务")
+		}
+	}
 	if r.NewSession != nil {
 		if err := r.NewSession.Validate(); err != nil {
 			return err
@@ -356,6 +370,7 @@ func (r CreateTaskRequest) Validate() error {
 }
 
 type CreateTaskResponse struct {
+	TargetBusy  bool              `json:"target_busy,omitempty"`
 	TaskID      string            `json:"task_id"`
 	TaskVersion int64             `json:"task_version"`
 	TaskStatus  domain.TaskStatus `json:"task_status"`
@@ -391,6 +406,7 @@ type CreateMessageResponse struct {
 }
 
 type CancelTaskRequest struct {
+	OnlyQueued  bool        `json:"only_queued,omitempty"`
 	Meta        CommandMeta `json:"meta"`
 	RequestedBy string      `json:"requested_by"`
 }

@@ -51,7 +51,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
 [双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域专家分工、同步只读询问和原生显示边界。第一步已在本机 schema v6 上线。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [上线与验收记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md)
 
-第二步已在本机上线。运行 `openagentx ask quote-service "分时曲线的数据点有哪些字段？"`，即可在当前会话取得该领域的只读答复。离线或忙碌的 Codex 专家也可回答。[命令与权限](docs/plans/2026-12-02-step2-ask.md) · [实机验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
+`openagentx ask quote-service "分时曲线的数据点有哪些字段？"` 向在线专家的常驻主会话提交 query 任务并同步等待，忙时排队；离线、暂停或排空时拒绝。只读为提示词软约束。超时仅撤销仍 queued 的任务，已运行任务用回执 task_id 继续查询。[当前契约与待上线门禁](docs/plans/2026-12-04-resident-ask.md) · [原独立执行版历史验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
 手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。`openagentx agent open <id> --native` 将官方 Codex 终端直连该 Worker 的 app-server，`/quit` 返回当前 pane 的 shell。`openagentx agent recover <id>` 可预览异常执行。[总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [统一版本与上线验收](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)
 
@@ -160,7 +160,7 @@ openagentx fleet up
 openagentx fleet status
 ```
 
-默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon 并自行重连，daemon stop/restart 不会通过 systemd 依赖关系强停 Worker。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的只读询问由同目录的 `openagentx-orchestrator-ask.socket` 按连接激活 `openagentx-orchestrator-ask@.service`。
+默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon；daemon stop/restart 不会通过 systemd 依赖关系强停 Worker，但当前 Worker 的控制连接断开可能使进程退出，维护须排空并核验恢复。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的询问使用同一控制面和目标常驻 Worker，不再安装旁路 ask 单元。
 
 ```bash
 install -m 0644 deploy/systemd/user/openagentx-worker@.service \

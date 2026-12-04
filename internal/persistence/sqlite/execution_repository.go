@@ -144,7 +144,7 @@ func (r *Repository) BeginRunAttempt(
 	if task.TargetAgentID != run.AgentID {
 		return nil, domain.ErrForbidden("RunAttempt Agent does not own target Task")
 	}
-	if err := validateSessionRunAdmissionTx(ctx, tx, task, run); err != nil {
+	if err := validateSessionRunAdmissionTx(ctx, tx, task, run, nil); err != nil {
 		return nil, err
 	}
 	if err := validateManagedTaskAdmissionTx(ctx, tx, task, run, now); err != nil {

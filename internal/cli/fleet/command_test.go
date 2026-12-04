@@ -787,6 +787,10 @@ func TestFleetPreflightRejectsUnsafeWorkerEnvironmentFile(t *testing.T) {
 	if err := os.WriteFile(environment, []byte("RUNTIME_OPTION=value\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Make the unsafe fixture explicit even under a private (0077) test umask.
+	if err := os.Chmod(environment, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	deps, _, _, stderr := fixtureDeps(f, now, ownerConsole(now))
 	if code := Execute(f.args("status"), deps); code != 1 || !strings.Contains(stderr.String(), "permissions no wider than 0600") {
 		t.Fatalf("code=%d stderr=%s", code, stderr.String())

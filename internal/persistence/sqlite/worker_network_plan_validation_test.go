@@ -102,7 +102,7 @@ func TestLegacyNetworkRegistrationRejectsClaimedBegin(t *testing.T) {
 		ResolvedExecutionJSON: string(resolvedJSON), AdapterID: backends[0].Descriptor.AdapterID, BackendID: "local",
 		Model: backends[0].Descriptor.Models[0], ReasoningMode: domain.ReasoningBackendDefault,
 	}
-	_, _, err = repository.BeginClaimedRunAttempt(context.Background(), guard, created.MailboxItem.ID, created.Task.Version, run, "", nil,
+	_, _, err = repository.BeginClaimedRunAttempt(context.Background(), guard, created.MailboxItem.ID, created.Task.Version, run, nil, "", nil,
 		journalEvent("event-n1-validation-task", "task.running", fixture.agentPrincipal, fixture.organizationID),
 		journalEvent("event-n1-validation-run", "run_attempt.started", fixture.agentPrincipal, fixture.organizationID),
 		journalEvent("event-n1-validation-mailbox", "mailbox.accepted", fixture.agentPrincipal, fixture.organizationID))

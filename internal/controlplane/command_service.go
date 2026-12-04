@@ -56,6 +56,9 @@ func (s *CommandService) CreateTask(ctx context.Context, principal string, req a
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
+	if req.Inquiry != nil {
+		req.Content = domain.InquiryInstructions + req.Content
+	}
 	if req.ContinueContext {
 		parent, err := s.state.GetTask(ctx, req.ParentTaskID)
 		if err != nil {
@@ -89,7 +92,22 @@ func (s *CommandService) CreateTask(ctx context.Context, principal string, req a
 	item := &domain.MailboxItem{ID: itemID, TargetAgentID: req.TargetAgentID, Kind: domain.MailboxKindTask, Lane: domain.MailboxLaneWork, TaskID: taskID, State: domain.MailboxStatePending, CreatedAt: now}
 	payload := map[string]any{"target_agent_id": req.TargetAgentID, "intent": intent}
 	var result *domain.CreateTaskResult
-	if req.NewSession != nil {
+	if req.Inquiry != nil {
+		state, ok := s.state.(interface {
+			CreateInquiry(context.Context, *domain.Task, *domain.Message, *domain.MailboxItem, *domain.JournalEvent, *domain.InquiryContext) (*domain.CreateTaskResult, error)
+		})
+		if !ok {
+			return nil, domain.ErrUnsupportedCapability
+		}
+		raw, _ := json.Marshal(struct {
+			Context *domain.InquiryContext
+			Parent  string
+		}{req.Inquiry, req.ParentTaskID})
+		digest := sha256.Sum256(raw)
+		payload["inquiry_digest"] = hex.EncodeToString(digest[:])
+		payload["from_agent_id"] = req.Inquiry.FromAgentID
+		result, err = state.CreateInquiry(ctx, task, message, item, commandEvent(taskID, "task.created", principal, "task", payload, now), req.Inquiry)
+	} else if req.NewSession != nil {
 		state, ok := s.state.(interface {
 			CreateTaskWithNewSession(context.Context, *domain.Task, *domain.Message, *domain.MailboxItem, *domain.JournalEvent, *domain.NewSessionRequest) (*domain.CreateTaskResult, error)
 		})
@@ -146,7 +164,7 @@ func (s *CommandService) CreateTask(ctx context.Context, principal string, req a
 	}
 	s.broker.Publish(AgentMailboxTopic(req.TargetAgentID))
 	return &api.CreateTaskResponse{TaskID: result.Task.ID, TaskVersion: result.Task.Version,
-		TaskStatus: result.Task.Status, Sequence: result.MailboxItem.Sequence}, nil
+		TaskStatus: result.Task.Status, TargetBusy: result.TargetBusy, Sequence: result.MailboxItem.Sequence}, nil
 }
 
 func (s *CommandService) CreateMessage(ctx context.Context, principal, taskID string, req api.CreateMessageRequest) (*api.CreateMessageResponse, error) {
@@ -179,7 +197,17 @@ func (s *CommandService) CancelTask(ctx context.Context, principal, taskID strin
 		return nil, err
 	}
 	item := &domain.MailboxItem{ID: commandID("mailbox")}
-	updated, createdItem, err := s.state.RequestTaskCancel(ctx, taskID, req.Meta.ExpectedVersion, principal, item, commandEvent(taskID, "task.cancel_requested", principal, "task", nil, s.now()), commandEvent(item.ID, "mailbox.cancel_created", principal, "mailbox_item", nil, s.now()))
+	cancel := s.state.RequestTaskCancel
+	if req.OnlyQueued {
+		state, ok := s.state.(interface {
+			CancelQueuedTask(context.Context, string, int64, string, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error)
+		})
+		if !ok {
+			return nil, domain.ErrUnsupportedCapability
+		}
+		cancel = state.CancelQueuedTask
+	}
+	updated, createdItem, err := cancel(ctx, taskID, req.Meta.ExpectedVersion, principal, item, commandEvent(taskID, "task.cancel_requested", principal, "task", nil, s.now()), commandEvent(item.ID, "mailbox.cancel_created", principal, "mailbox_item", nil, s.now()))
 	if err != nil {
 		return nil, err
 	}

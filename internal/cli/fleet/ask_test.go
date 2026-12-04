@@ -12,183 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"openagentx/internal/api"
 	"openagentx/internal/domain"
-	"openagentx/internal/persistence/sqlite"
-	"openagentx/internal/runtime/codexask"
 )
-
-type askTestClient struct {
-	*testConsole
-	model domain.AgentModelSettings
-}
-
-func (c *askTestClient) GetAgentModelSettings(context.Context, string, string) (domain.AgentModelSettings, error) {
-	return c.model, nil
-}
-
-// Integration boundary: real registered SQLite identity and files, authenticated
-// client/Runtime substitutes. This is not evidence of real model execution.
-func askFixture(t *testing.T) (fleetFixture, Dependencies, askOptions, *askTestClient, *bytes.Buffer, *bytes.Buffer) {
-	t.Helper()
-	f := newFleetFixture(t)
-	now := time.Now()
-	client := ownerConsole(now)
-	deps, store, out, stderr := fixtureDeps(f, now, client)
-	deps = withDefaults(deps)
-	args := append(f.args("join"), "--id", "research", "--name", "Research", "--workspace", f.home, "--role-text", "Research only.", "--runtime", "codex")
-	if code := ExecuteAgent(args, deps); code != 0 {
-		t.Fatalf("join: %d %s", code, stderr)
-	}
-	password := filepath.Join(f.home, "password")
-	if err := os.WriteFile(password, []byte("only-fixture-password-123"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	agent := agentOptions{id: "research", passwordFile: password, username: "owner", organization: "default", paths: fleetPaths{manifest: f.manifest, database: f.database, socket: f.socket, workerDir: f.workerDir, credentials: f.credentials}}
-	if err := registerPreparedAgent(context.Background(), &agent, deps); err != nil {
-		t.Fatal(err)
-	}
-	repo, err := sqlite.OpenMaintenance(context.Background(), f.database, true, sqlite.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	installation, err := repo.InstallationID(context.Background())
-	repo.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client.probe.InstallationID = installation
-	client.session.InstallationID = installation
-	store.credential.InstallationID = installation
-	client.options = []domain.ConsoleAgentOption{{AgentID: "research", OrganizationID: "default", DisplayName: "Research", WorkerStatus: domain.WorkerStatusOffline}}
-	askClient := &askTestClient{testConsole: client, model: domain.AgentModelSettings{AgentID: "research", BackendID: "codex", Model: "gpt-6-astra", Effort: "high", Version: 2}}
-	deps.NewConsole = func(string) (consoleClient, error) { return askClient, nil }
-	paths := agent.paths
-	paths.localPeer = true
-	out.Reset()
-	stderr.Reset()
-	return f, deps, askOptions{paths: paths, target: "research", question: "private test question", timeout: time.Minute}, askClient, out, stderr
-}
-
-func TestAskRegisteredOfflineIdentityAndPrivateAudit(t *testing.T) {
-	f, deps, o, client, out, _ := askFixture(t)
-	// Legacy entries have no identity_file, and an empty environment is valid.
-	raw, err := os.ReadFile(f.manifest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lines []string
-	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.Contains(line, "identity_file:") {
-			lines = append(lines, line)
-		}
-	}
-	if err = os.WriteFile(f.manifest, []byte(strings.Join(lines, "\n")), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(filepath.Join(f.workerDir, "research.env"), nil, 0600); err != nil {
-		t.Fatal(err)
-	}
-	o.from = "research"
-	o.json = true
-	invoked := 0
-	run := func(ctx context.Context, opt codexask.Options, q string) (string, error) {
-		invoked++
-		if opt.Workspace != f.home || opt.Role != "Research only.\n" || opt.Model != "gpt-6-astra" || opt.ReasoningEffort != "high" || q != o.question {
-			t.Fatalf("wrong frozen inputs: %+v", opt)
-		}
-		return "private test answer", nil
-	}
-	if err = runAsk(o, deps, run); err != nil {
-		t.Fatal(err)
-	}
-	if invoked != 1 || len(client.operations) != 0 || len(client.commands) != 0 {
-		t.Fatal("ask touched Worker lifecycle")
-	}
-	var result map[string]string
-	if err = json.Unmarshal(out.Bytes(), &result); err != nil {
-		t.Fatal(err)
-	}
-	if result["target"] != "research" || result["answer"] != "private test answer" || result["request_id"] == "" {
-		t.Fatalf("result: %s", out)
-	}
-	path := filepath.Join(f.database+".ask-audit", result["request_id"]+".jsonl")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "private test") || strings.Contains(string(data), "opaque-test-token") {
-		t.Fatal("audit leaked contents")
-	}
-	records := strings.Split(strings.TrimSpace(string(data)), "\n")
-	if len(records) != 3 {
-		t.Fatalf("audit count %d", len(records))
-	}
-	var final askAuditRecord
-	if err = json.Unmarshal([]byte(records[len(records)-1]), &final); err != nil {
-		t.Fatal(err)
-	}
-	if final.State != "succeeded" || final.PrincipalID != "human-owner" || final.Source != "research" || final.SourceKind != "declared" || final.RoleSHA256 == "" || final.WorkerSHA256 == "" {
-		t.Fatalf("audit: %+v", final)
-	}
-	info, _ := os.Stat(path)
-	dir, _ := os.Stat(filepath.Dir(path))
-	if info.Mode().Perm() != 0600 || dir.Mode().Perm() != 0700 {
-		t.Fatal("audit is not private")
-	}
-}
-
-func TestAskFailsClosedBeforeRuntime(t *testing.T) {
-	for _, kind := range []string{"unauthorized", "installation", "unknown-source", "model-identity", "workdir", "empty-role", "unsafe-audit", "runtime", "empty-final", "timeout"} {
-		t.Run(kind, func(t *testing.T) {
-			f, deps, o, client, out, _ := askFixture(t)
-			invoked := 0
-			switch kind {
-			case "unauthorized":
-				client.session.Principal.Roles = []string{"viewer"}
-				o.paths.database = "/does-not-exist"
-				o.question = "@/does-not-exist"
-			case "installation":
-				client.session.InstallationID = "different"
-				client.probe.InstallationID = "different"
-			case "unknown-source":
-				o.from = "unknown"
-			case "model-identity":
-				client.model.AgentID = "another"
-			case "workdir":
-				p := filepath.Join(f.workerDir, "research.yaml")
-				b, _ := os.ReadFile(p)
-				os.WriteFile(p, bytes.ReplaceAll(b, []byte("working_dir: "+f.home), []byte("working_dir: /tmp")), 0600)
-			case "empty-role":
-				os.WriteFile(filepath.Join(f.workerDir, "identities", "research.md"), nil, 0600)
-			case "unsafe-audit":
-				if err := os.Symlink(t.TempDir(), f.database+".ask-audit"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			err := runAsk(o, deps, func(ctx context.Context, _ codexask.Options, _ string) (string, error) {
-				invoked++
-				switch kind {
-				case "runtime":
-					return "", errors.New("failed")
-				case "empty-final":
-					return " ", nil
-				case "timeout":
-					return "", context.DeadlineExceeded
-				}
-				return "must not succeed", nil
-			})
-			if err == nil || out.Len() != 0 {
-				t.Fatalf("err=%v stdout=%q", err, out)
-			}
-			if kind != "runtime" && kind != "empty-final" && kind != "timeout" && invoked != 0 {
-				t.Fatal("executed on rejected inputs")
-			}
-			if kind == "unauthorized" && !strings.Contains(err.Error(), "local owner identity") {
-				t.Fatalf("read local state before auth: %v", err)
-			}
-		})
-	}
-}
 
 func TestAskInputAndOptionContract(t *testing.T) {
 	t.Setenv("OPENAGENTX_CREDENTIALS_PATH", "")
@@ -231,5 +57,89 @@ func TestAskInputAndOptionContract(t *testing.T) {
 	cancel()
 	if _, err := readAskQuestion(ctx, "-", strings.NewReader("ok")); err != nil && !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+func TestInquiryContextChangesBetweenResidentTurns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	t.Setenv("OPENAGENTX_TASK_CONTEXT", path)
+	t.Setenv("OPENAGENTX_AGENT_ID", "source")
+	t.Setenv("OPENAGENTX_ACTIVE_TASK_ID", "")
+	write := func(task, run, state string) {
+		b, _ := json.Marshal(map[string]string{"agent_id": "source", "task_id": task, "run_id": run, "state": state})
+		if err := os.WriteFile(path, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"first", "second"} {
+		write("task-"+id, "run-"+id, "running")
+		from, parent, run, err := inquirySource("")
+		if err != nil || from != "source" || parent != "task-"+id || run != "run-"+id {
+			t.Fatalf("context %q %q %q %v", from, parent, run, err)
+		}
+	}
+	t.Setenv("OPENAGENTX_ACTIVE_TASK_ID", "task-first")
+	if _, _, _, err := inquirySource(""); err == nil {
+		t.Fatal("stale inherited parent accepted")
+	}
+	t.Setenv("OPENAGENTX_ACTIVE_TASK_ID", "")
+	if _, _, _, err := inquirySource("other"); err == nil {
+		t.Fatal("source identity override accepted")
+	}
+	write("task-second", "run-second", "idle")
+	_, parent, run, err := inquirySource("")
+	if err != nil || parent != "" || run != "" {
+		t.Fatal("completed task leaked into native inquiry")
+	}
+	write("task-second", "run-second", "uncertain")
+	if _, _, _, err := inquirySource(""); err == nil {
+		t.Fatal("unresolved context accepted")
+	}
+}
+
+type inquiryWaitFixture struct {
+	snapshot api.ConsoleTaskSnapshot
+	canceled bool
+}
+
+func (f *inquiryWaitFixture) Dispatch(context.Context, api.CreateTaskRequest) (api.CreateTaskResponse, error) {
+	return api.CreateTaskResponse{}, errors.New("unused")
+}
+func (f *inquiryWaitFixture) TaskSnapshot(context.Context, string, string) (api.ConsoleTaskSnapshot, error) {
+	return f.snapshot, nil
+}
+func (f *inquiryWaitFixture) Cancel(_ context.Context, _ string, req api.CancelTaskRequest) (api.CancelTaskResponse, error) {
+	if !req.OnlyQueued || req.Meta.ExpectedVersion != f.snapshot.Task.Version {
+		return api.CancelTaskResponse{}, errors.New("missing queued CAS")
+	}
+	f.canceled = true
+	return api.CancelTaskResponse{}, nil
+}
+
+func TestInquiryWaitFailsClosedAndNeverInterruptsRunning(t *testing.T) {
+	for _, tc := range []struct {
+		status    domain.TaskStatus
+		answer    string
+		truncated bool
+	}{
+		{domain.TaskStatusSucceeded, "", false}, {domain.TaskStatusFailed, "misleading answer", false}, {domain.TaskStatusUncertain, "partial", false}, {domain.TaskStatusSucceeded, "truncated", true},
+	} {
+		f := &inquiryWaitFixture{snapshot: api.ConsoleTaskSnapshot{Task: api.ConsoleTaskReadModel{TaskID: "task-1", AgentID: "target", Version: 1, Status: tc.status, Result: &tc.answer, ResultTruncated: tc.truncated}}}
+		if answer, err := waitInquiry(context.Background(), f, "target", "task-1"); err == nil || answer != "" {
+			t.Fatalf("accepted invalid terminal: %q %v", answer, err)
+		}
+	}
+	for _, status := range []domain.TaskStatus{domain.TaskStatusQueued, domain.TaskStatusRunning} {
+		f := &inquiryWaitFixture{snapshot: api.ConsoleTaskSnapshot{Task: api.ConsoleTaskReadModel{TaskID: "task-1", AgentID: "target", Version: 2, Status: status}}}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+		_, err := waitInquiry(ctx, f, "target", "task-1")
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+		err = settleInquiryWait(f, "target", "task-1", err)
+		if !strings.Contains(err.Error(), "task-1") || f.canceled != (status == domain.TaskStatusQueued) {
+			t.Fatalf("timeout effect %s: %v", status, err)
+		}
 	}
 }

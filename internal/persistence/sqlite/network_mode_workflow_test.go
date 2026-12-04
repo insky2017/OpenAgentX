@@ -485,7 +485,7 @@ func beginClaimedNetworkRun(t *testing.T, repository *Repository, fixture reposi
 		LeaseUntil: guard.CheckedAt.Add(time.Hour), ExecutionSpecVersion: 1, RequestedExecutionJSON: `{}`,
 		ResolvedExecutionJSON: string(resolved), AdapterID: descriptor.AdapterID, BackendID: "local", Model: descriptor.Models[0],
 		ReasoningMode: domain.ReasoningBackendDefault}
-	if _, _, err := repository.BeginClaimedRunAttempt(context.Background(), guard, claimed.ID, created.Task.Version, run, "", nil,
+	if _, _, err := repository.BeginClaimedRunAttempt(context.Background(), guard, claimed.ID, created.Task.Version, run, nil, "", nil,
 		journalEvent("event-task-mode-"+suffix, "task.running", fixture.agentPrincipal, fixture.organizationID),
 		journalEvent("event-run-mode-"+suffix, "run_attempt.started", fixture.agentPrincipal, fixture.organizationID),
 		journalEvent("event-mailbox-mode-"+suffix, "mailbox.accepted", fixture.agentPrincipal, fixture.organizationID)); err != nil {

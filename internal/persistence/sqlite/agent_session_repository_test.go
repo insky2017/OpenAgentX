@@ -85,7 +85,7 @@ func (x sessionFixture) begin(t *testing.T, taskID, suffix string) *domain.RunAt
 	}
 	resolved, _ := json.Marshal(plan.Execution)
 	run := &domain.RunAttempt{ID: "run-session-" + suffix, TaskID: taskID, AgentID: x.f.agentID, Version: 1, Status: domain.RunAttemptStarting, WorkerInstanceID: x.worker.ID, FencingToken: x.worker.FencingToken, LeaseUntil: x.guard.CheckedAt.Add(time.Hour), ExecutionSpecVersion: 1, RequestedExecutionJSON: `{}`, ResolvedExecutionJSON: string(resolved), AdapterID: x.descriptor.AdapterID, BackendID: "local", Model: plan.Execution.Spec.Model, ReasoningMode: plan.Execution.Spec.Reasoning.Mode}
-	if _, _, e = x.r.BeginClaimedRunAttempt(ctx, x.guard, item.ID, task.Version, run, "", nil, journalEvent("running-session-"+suffix, "task.running", x.f.agentPrincipal, x.f.organizationID), journalEvent("started-session-"+suffix, "run_attempt.started", x.f.agentPrincipal, x.f.organizationID), journalEvent("accepted-session-"+suffix, "mailbox.accepted", x.f.agentPrincipal, x.f.organizationID)); e != nil {
+	if _, _, e = x.r.BeginClaimedRunAttempt(ctx, x.guard, item.ID, task.Version, run, plan.SessionBinding, "", nil, journalEvent("running-session-"+suffix, "task.running", x.f.agentPrincipal, x.f.organizationID), journalEvent("started-session-"+suffix, "run_attempt.started", x.f.agentPrincipal, x.f.organizationID), journalEvent("accepted-session-"+suffix, "mailbox.accepted", x.f.agentPrincipal, x.f.organizationID)); e != nil {
 		t.Fatal(e)
 	}
 	return run

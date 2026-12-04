@@ -41,6 +41,8 @@ func (e *APIError) Is(target error) bool {
 		return target == domain.ErrFencingRejected
 	case openapi.ErrorUnsupportedCapability:
 		return target == domain.ErrUnsupportedCapability
+	case openapi.ErrorQueuedClaimCanceled:
+		return target == domain.ErrQueuedClaimCanceled
 	case openapi.ErrorManagedCollaborationPaused:
 		return target == domain.ErrManagedCollaborationPaused
 	default:

@@ -15,13 +15,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"golang.org/x/sys/unix"
+	api "openagentx/internal/api"
 	consoleclient "openagentx/internal/client/console"
 	"openagentx/internal/domain"
 	"openagentx/internal/localprofile"
-	"openagentx/internal/persistence/sqlite"
-	"openagentx/internal/runtime/codexask"
 )
 
 const askQuestionLimit = 64 << 10
@@ -32,12 +30,9 @@ type askOptions struct {
 	timeout                time.Duration
 	json                   bool
 }
-type askModelClient interface {
-	GetAgentModelSettings(context.Context, string, string) (domain.AgentModelSettings, error)
-}
 
-// ExecuteAsk runs an independent read-only inquiry. It never attaches a Worker,
-// resumes its thread or creates a Task/Run.
+// ExecuteAsk delivers a query Task to the resident Worker and waits for its
+// confirmed final answer. No temporary Runtime or bypass service is started.
 func ExecuteAsk(args []string, deps Dependencies) int {
 	deps = withDefaults(deps)
 	o, err := parseAsk(args, deps.Err)
@@ -49,10 +44,10 @@ func ExecuteAsk(args []string, deps Dependencies) int {
 		return 2
 	}
 	switch os.Getenv("OPENAGENTX_ASK_TRANSPORT") {
-	case "":
-		err = runAsk(o, deps, codexask.Run)
-	case "orchestrator-service":
-		err = runAskViaService(o, deps)
+	case "", "orchestrator-service":
+		// Older Worker environments select this name. It now uses the same
+		// control plane path; the old socket is never contacted.
+		err = runAsk(o, deps)
 	default:
 		err = errors.New("未知的只读询问传输")
 	}
@@ -74,10 +69,10 @@ func parseAsk(args []string, out io.Writer) (askOptions, error) {
 	f.Var(&workers, "worker-dir", "Worker config directory")
 	f.Var(&credentials, "credentials", "Explicit credentials are not supported by local-only ask")
 	f.StringVar(&o.from, "from", "", "已登记的同组织来源标注；不授予身份")
-	f.DurationVar(&o.timeout, "timeout", 3*time.Minute, "本次询问的等待时长，包含输入与模型执行")
+	f.DurationVar(&o.timeout, "timeout", 3*time.Minute, "本次同步等待时长；仅撤销仍排队的超时任务")
 	f.BoolVar(&o.json, "json", false, "输出 request_id、target 和 answer")
 	f.Usage = func() {
-		fmt.Fprintln(out, "用法: openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]\nQUESTION 支持文本、-（stdin）、@文件；参数可放在目标和问题前后。\n只读独立询问；仅支持本机 local_peer owner。成功 stdout 为答复，失败 stdout 为空。")
+		fmt.Fprintln(out, "用法: openagentx ask AGENT QUESTION [--from AGENT] [--timeout 3m] [--json]\nQUESTION 支持文本、-（stdin）、@文件；参数可放在目标和问题前后。\n常驻会话 query 任务；只读为提示词软约束。仅本机 local_peer owner。成功 stdout 为答复，失败 stdout 为空。")
 	}
 	// The standard FlagSet stops at the first positional argument. Collect known
 	// flags separately so the documented trailing options are honored as well.
@@ -137,7 +132,13 @@ func parseAsk(args []string, out io.Writer) (askOptions, error) {
 	return o, nil
 }
 
-func runAsk(o askOptions, deps Dependencies, run func(context.Context, codexask.Options, string) (string, error)) (err error) {
+type inquiryClient interface {
+	Dispatch(context.Context, api.CreateTaskRequest) (api.CreateTaskResponse, error)
+	TaskSnapshot(context.Context, string, string) (api.ConsoleTaskSnapshot, error)
+	Cancel(context.Context, string, api.CancelTaskRequest) (api.CancelTaskResponse, error)
+}
+
+func runAsk(o askOptions, deps Dependencies) error {
 	base := deps.Context
 	if base == nil {
 		base = context.Background()
@@ -146,7 +147,6 @@ func runAsk(o askOptions, deps Dependencies, run func(context.Context, codexask.
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, o.timeout)
 	defer cancel()
-	// Authentication precedes reading the database, role, Worker config or @file.
 	client, err := deps.NewConsole(o.paths.socket)
 	if err != nil {
 		return err
@@ -158,89 +158,164 @@ func runAsk(o askOptions, deps Dependencies, run func(context.Context, codexask.
 	if err = consoleclient.ValidateLocalSession(session, session.InstallationID); err != nil {
 		return err
 	}
-	repo, err := sqlite.OpenMaintenance(ctx, o.paths.database, true, sqlite.Options{Now: deps.Now})
+	targetClient, ok := client.(inquiryClient)
+	if !ok {
+		return errors.New("控制面客户端不支持常驻询问")
+	}
+	options, err := client.ListAgentOptions(ctx)
 	if err != nil {
 		return err
 	}
-	defer repo.Close()
-	installation, err := repo.InstallationID(ctx)
-	if err != nil {
-		return err
-	}
-	if installation != session.InstallationID {
-		return errors.New("local database installation does not match authenticated daemon")
-	}
-	record := askAuditRecord{RequestID: uuid.NewString(), InstallationID: installation, AuthKind: session.AuthKind, ActorUID: os.Geteuid(), PrincipalID: session.Principal.PrincipalID, UserID: session.Principal.UserID, Target: o.target, Source: "human", State: "accepted", StartedAt: time.Now().UTC()}
-	audit, err := newAskAudit(o.paths.database, record)
-	if err != nil {
-		return fmt.Errorf("private ask audit: %w", err)
-	}
-	defer audit.Close()
-	stage := "target_validation"
-	defer func() {
-		record.FinishedAt = time.Now().UTC()
-		record.DurationMS = record.FinishedAt.Sub(record.StartedAt).Milliseconds()
-		record.State = "succeeded"
-		record.Reason = ""
-		if err != nil {
-			record.State = "failed"
-			record.Reason = stage
-			if errors.Is(err, context.Canceled) {
-				record.Reason = "canceled"
-			}
-			if errors.Is(err, context.DeadlineExceeded) {
-				record.Reason = "timeout"
-			}
+	var organization string
+	for _, agent := range options {
+		if agent.AgentID == o.target {
+			organization = agent.OrganizationID
 		}
-		if e := audit.Append(record); e != nil {
-			err = fmt.Errorf("private ask result audit failed; result withheld: %w", e)
-		}
-	}()
-	opt, err := resolveAskTarget(ctx, repo, client, o, &record)
+	}
+	if organization == "" {
+		return fmt.Errorf("未登记的目标 Agent %q", o.target)
+	}
+	source, parent, run, err := inquirySource(o.from)
 	if err != nil {
 		return err
 	}
-	stage = "input"
+	if source == o.target {
+		return errors.New("不能向自身询问：调用链会形成自环")
+	}
 	question, err := readAskQuestion(ctx, o.question, deps.In)
 	if err != nil {
 		return err
 	}
-	record.State = "running"
-	if err = audit.Append(record); err != nil {
-		stage = "audit"
-		return fmt.Errorf("private ask metadata audit failed: %w", err)
+	key := consoleclient.IdempotencyKey("ask")
+	req := api.CreateTaskRequest{Meta: api.CommandMeta{IdempotencyKey: key}, SenderPrincipalID: session.Principal.PrincipalID, TargetAgentID: o.target, OrganizationID: organization, DispatchMode: domain.DispatchModeCoordinated, Intent: domain.TaskIntentQuery, ParentTaskID: parent, Content: question, Inquiry: &domain.InquiryContext{FromAgentID: source, RunID: run}}
+	if err = req.Validate(); err != nil {
+		return err
 	}
-	stage = "runtime"
-	answer, err := run(ctx, opt, question)
+	fmt.Fprintln(deps.Err, "ask request_id:", key)
+	receipt, err := targetClient.Dispatch(ctx, req)
 	if err != nil {
-		return err
+		return fmt.Errorf("询问未取得接收回执（request_id=%s；请核对账本，勿自动重发）: %w", key, err)
 	}
-	if err = ctx.Err(); err != nil {
-		return err
+	if domain.ValidateOpaqueID("task_id", receipt.TaskID) != nil || receipt.TaskVersion <= 0 || !receipt.TaskStatus.Valid() {
+		return errors.New("询问接收回执无效，请核对账本，勿自动重发")
 	}
-	if strings.TrimSpace(answer) == "" || !utf8.ValidString(answer) || len(answer) > 1<<20 {
-		return errors.New("runtime returned invalid or oversized final answer")
+	fmt.Fprintln(deps.Err, "ask task_id:", receipt.TaskID)
+	if receipt.TargetBusy {
+		fmt.Fprintln(deps.Err, "目标正忙，排队等待中")
 	}
-	// Finalize the audit before emitting any answer. The deferred finalizer is
-	// disabled by returning through a separate output closure below.
-	record.State = "succeeded"
-	record.FinishedAt = time.Now().UTC()
-	record.DurationMS = record.FinishedAt.Sub(record.StartedAt).Milliseconds()
-	if err = audit.Append(record); err != nil {
-		stage = "audit"
-		return fmt.Errorf("private ask result audit failed; result withheld: %w", err)
+	busyReported := receipt.TargetBusy
+	answer, err := waitInquiry(ctx, targetClient, o.target, receipt.TaskID, func() {
+		if !busyReported {
+			fmt.Fprintln(deps.Err, "目标正忙，排队等待中")
+			busyReported = true
+		}
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return settleInquiryWait(targetClient, o.target, receipt.TaskID, ctx.Err())
+		}
+		return fmt.Errorf("task_id=%s: %w", receipt.TaskID, err)
 	}
-	audit.finished = true
-	stage = "output"
 	if o.json {
-		return json.NewEncoder(deps.Out).Encode(struct {
-			RequestID string `json:"request_id"`
-			Target    string `json:"target"`
-			Answer    string `json:"answer"`
-		}{record.RequestID, o.target, answer})
+		return json.NewEncoder(deps.Out).Encode(map[string]string{"request_id": key, "task_id": receipt.TaskID, "target": o.target, "answer": answer})
 	}
 	_, err = fmt.Fprintln(deps.Out, strings.TrimRight(answer, "\r\n"))
 	return err
+}
+
+func waitInquiry(ctx context.Context, client inquiryClient, agent, taskID string, queued ...func()) (string, error) {
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+	initial := true
+	for {
+		snapshot, err := client.TaskSnapshot(ctx, agent, taskID)
+		if err != nil {
+			return "", err
+		}
+		t := snapshot.Task
+		if t.TaskID != taskID || t.AgentID != agent || t.Version <= 0 || !t.Status.Valid() {
+			return "", errors.New("询问快照身份或状态无效")
+		}
+		task := domain.Task{Status: t.Status}
+		if task.IsTerminal() {
+			if t.Status != domain.TaskStatusSucceeded {
+				return "", fmt.Errorf("询问终态为 %s", t.Status)
+			}
+			if t.Result == nil || t.ResultTruncated || strings.TrimSpace(*t.Result) == "" || !utf8.ValidString(*t.Result) || len(*t.Result) > 1<<20 {
+				return "", errors.New("询问没有完整有效的最终答复")
+			}
+			return *t.Result, nil
+		}
+		if !initial && t.Status == domain.TaskStatusQueued {
+			for _, notify := range queued {
+				notify()
+			}
+		}
+		initial = false
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+func settleInquiryWait(client inquiryClient, agent, taskID string, cause error) error {
+	// The observation deadline must not preclude the bounded compare-and-cancel.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	snapshot, err := client.TaskSnapshot(ctx, agent, taskID)
+	if err == nil && snapshot.Task.TaskID == taskID && snapshot.Task.AgentID == agent && snapshot.Task.Status == domain.TaskStatusQueued && snapshot.Task.Version > 0 {
+		_, err = client.Cancel(ctx, taskID, api.CancelTaskRequest{Meta: api.CommandMeta{IdempotencyKey: consoleclient.IdempotencyKey("ask-timeout"), ExpectedVersion: snapshot.Task.Version}, OnlyQueued: true})
+		if err == nil {
+			return fmt.Errorf("等待结束，已撤销仍排队的任务 task_id=%s: %w", taskID, cause)
+		}
+	}
+	return fmt.Errorf("已停止等待 task_id=%s；未中断执行，未重发，请查看任务状态: %w", taskID, cause)
+}
+
+// A long-lived app-server inherits a stable path, never a frozen Task ID.
+// Read the Worker-owned atomically replaced context at every invocation; the
+// server independently resolves and checks its active Run inside admission.
+func inquirySource(from string) (string, string, string, error) {
+	source := os.Getenv("OPENAGENTX_AGENT_ID")
+	parent, run := os.Getenv("OPENAGENTX_ACTIVE_TASK_ID"), ""
+	if source != "" && from != "" && source != from {
+		return "", "", "", errors.New("--from 与当前 Worker 身份不符")
+	}
+	if source == "" {
+		source = from
+	}
+	if path := os.Getenv("OPENAGENTX_TASK_CONTEXT"); path != "" {
+		raw, err := readAskQuestionFile(path)
+		if err != nil {
+			return "", "", "", errors.New("无法读取当前 Worker 任务上下文")
+		}
+		var state struct {
+			AgentID string `json:"agent_id"`
+			TaskID  string `json:"task_id"`
+			RunID   string `json:"run_id"`
+			State   string `json:"state"`
+		}
+		if json.Unmarshal(raw, &state) != nil || state.AgentID == "" || (source != "" && source != state.AgentID) {
+			return "", "", "", errors.New("当前 Worker 任务上下文身份无效")
+		}
+		source = state.AgentID
+		if state.State == "starting" || state.State == "running" {
+			if domain.ValidateOpaqueID("task_id", state.TaskID) != nil || domain.ValidateOpaqueID("run_id", state.RunID) != nil {
+				return "", "", "", errors.New("当前 Worker 活跃任务信息不完整")
+			}
+			if parent != "" && parent != state.TaskID {
+				return "", "", "", errors.New("继承的 Task ID 已过期")
+			}
+			parent, run = state.TaskID, state.RunID
+		} else if state.State != "idle" {
+			return "", "", "", errors.New("Worker 会话状态不明确，拒绝发起询问")
+		} else if parent != "" {
+			return "", "", "", errors.New("Worker 已无活跃任务，继承的 Task ID 已过期")
+		}
+	}
+	return source, parent, run, nil
 }
 
 func readAskQuestion(ctx context.Context, source string, stdin io.Reader) (string, error) {

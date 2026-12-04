@@ -14,7 +14,7 @@ Worker 和全屏 Console：
 - tmux workspace：大小写敏感的 `OAX`
 - 管理方式：`systemctl --user`
 
-用户级单元位于 [deploy/systemd/user](../../deploy/systemd/user)。daemon 与 Worker 常驻。总指挥通过 `openagentx-orchestrator-ask.socket` 监听私有 UDS，每个连接激活一个 `openagentx-orchestrator-ask@.service` 处理只读询问。
+用户级单元位于 [deploy/systemd/user](../../deploy/systemd/user)。daemon 与 Worker 常驻。`ask` 经本机正式控制面进入目标常驻 Worker，不需要旁路 socket/service；旧安装的退役步骤见[常驻询问方案](../plans/2026-12-04-resident-ask.md)。
 
 主机必须提供可用的 user-systemd manager；终端 Console 入口另需 `tmux`。从源码构建时还需要仓库声明的 Go、Node.js 与
 npm 版本；使用预构建发布产物时不需要编译工具。安装后确认当前 shell 能找到 canonical binary：
@@ -211,20 +211,18 @@ install -m 0755 /tmp/openagentx-release-agy-graft ~/.local/bin/agy-graft
 cp -a web/dist/. ~/.openagentx/web/
 find ~/.openagentx/web -type d -exec chmod 0755 {} +
 find ~/.openagentx/web -type f -exec chmod 0644 {} +
-install -m 0644 deploy/systemd/user/*.service deploy/systemd/user/*.socket ~/.config/systemd/user/
+install -m 0644 deploy/systemd/user/*.service ~/.config/systemd/user/
 ```
 
-在 reload 或启动服务前，静态校验四个用户级 unit；此命令不会 reload 或启动 unit：
+在 reload 或启动服务前，静态校验两个用户级 unit；此命令不会 reload 或启动 unit：
 
 ```bash
 systemd-analyze --user verify \
   ~/.config/systemd/user/openagentx.service \
-  ~/.config/systemd/user/openagentx-worker@.service \
-  ~/.config/systemd/user/openagentx-orchestrator-ask.socket \
-  ~/.config/systemd/user/openagentx-orchestrator-ask@.service
+  ~/.config/systemd/user/openagentx-worker@.service
 ```
 
-也可直接校验 `deploy/systemd/user/` 内的四个模板。系统级历史模板另存于 `deploy/systemd/historical-system/`。
+也可直接校验 `deploy/systemd/user/` 内的两个模板。系统级历史模板另存于 `deploy/systemd/historical-system/`。
 
 daemon 的非秘密参数保存在 `~/.openagentx/openagentx.env`。只允许本机访问时监听回环地址：
 
@@ -300,7 +298,7 @@ openagentx agent apply --file /absolute/path/to/identity.yaml
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now openagentx.service openagentx-orchestrator-ask.socket
+systemctl --user enable --now openagentx.service
 systemctl --user status openagentx.service --no-pager
 curl --fail --silent --show-error \
   http://127.0.0.1:18100/api/observe/v1/health
@@ -564,11 +562,10 @@ install -m 0755 /tmp/openagentx-release-agy-graft ~/.local/bin/agy-graft
 cp -a web/dist/. ~/.openagentx/web/
 find ~/.openagentx/web -type d -exec chmod 0755 {} +
 find ~/.openagentx/web -type f -exec chmod 0644 {} +
-install -m 0644 deploy/systemd/user/*.service deploy/systemd/user/*.socket ~/.config/systemd/user/
+install -m 0644 deploy/systemd/user/*.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 openagentx schema verify
 systemctl --user start openagentx.service
-systemctl --user enable --now openagentx-orchestrator-ask.socket
 
 openagentx fleet workspace --respawn-dead
 openagentx fleet up

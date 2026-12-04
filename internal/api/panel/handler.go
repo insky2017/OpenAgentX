@@ -1590,6 +1590,10 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 	if !requireIdempotencyHeader(w, r, req.Meta) {
 		return
 	}
+	if req.Inquiry != nil && (s.AuthKind != "local_peer" || !s.HasRole(domain.WebRoleOwner)) {
+		http.Error(w, "ask 仅支持本机同 UID owner", http.StatusForbidden)
+		return
+	}
 	if req.NewSession != nil {
 		if _, err := h.auth.Authorize(r, requestauth.Requirement{Role: domain.WebRoleOwner, Write: true, Scope: domain.CLIScopeConsoleControl}); err != nil {
 			h.auth.WriteFailure(w, err)
@@ -1599,7 +1603,11 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 	req.SenderPrincipalID = s.ID
 	v, e := h.commands.CreateTask(r.Context(), s.ID, req)
 	if e != nil {
-		http.Error(w, e.Error(), 400)
+		if req.Inquiry != nil {
+			writeCommandError(w, e)
+		} else {
+			http.Error(w, e.Error(), 400)
+		}
 		return
 	}
 	writeJSON(w, v)
@@ -1648,11 +1656,13 @@ func (h *Handler) cancelTask(w http.ResponseWriter, r *http.Request) {
 	req.RequestedBy = s.ID
 	v, e := h.commands.CancelTask(r.Context(), s.ID, r.PathValue("taskID"), req)
 	if e != nil {
-		status := 400
-		if errors.Is(e, domain.ErrTerminalState) {
-			status = 409
+		if req.OnlyQueued {
+			writeCommandError(w, e)
+		} else if errors.Is(e, domain.ErrTerminalState) {
+			http.Error(w, e.Error(), 409)
+		} else {
+			http.Error(w, e.Error(), 400)
 		}
-		http.Error(w, e.Error(), status)
 		return
 	}
 	writeJSON(w, v)
@@ -1687,4 +1697,21 @@ func requireIdempotencyHeader(w http.ResponseWriter, r *http.Request, meta opena
 		return false
 	}
 	return true
+}
+
+func writeCommandError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	var de *domain.DomainError
+	if errors.Is(err, domain.ErrStaleVersion) || errors.Is(err, domain.ErrTerminalState) || errors.Is(err, domain.ErrIdempotencyConflict) {
+		status = http.StatusConflict
+	}
+	if errors.As(err, &de) {
+		if de.Code == "CONFLICT" {
+			status = http.StatusConflict
+		}
+		if de.Code == "FORBIDDEN" {
+			status = http.StatusForbidden
+		}
+	}
+	http.Error(w, err.Error(), status)
 }

@@ -1,0 +1,338 @@
+{
+  "status": "blocked_final_full_runtime_verification",
+  "source_base": "9929794fa7a01056d425d76a175d008157a4af3d",
+  "schema_version": 7,
+  "candidate": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/openagentx-candidate",
+    "sha256": "10bbbea841b733b219a8cac2d12cadc915ea0f9584bec819045fa712f7d40787",
+    "source_manifest": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/build-manifest.json",
+    "compiled_inputs": 204
+  },
+  "artifact_verification": [
+    {
+      "sha256": "b6129b6b974c6f1f3bc4c71501e50b5181a8009e78ecf4ca08e9f23d68d9d6ff",
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/openagentx-e2e01",
+      "evidence": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/real01/evidence-recheck/result.json",
+      "checks": [
+        "旧主会话问答与 PTY 读回",
+        "实际工具嵌套与父任务",
+        "忙时排队与 queued 超时撤单",
+        "running 超时仍完成",
+        "未知目标及自问零入队"
+      ]
+    },
+    {
+      "sha256": "10bbbea841b733b219a8cac2d12cadc915ea0f9584bec819045fa712f7d40787",
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/openagentx-candidate",
+      "evidence": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/real01/evidence-final/result.json",
+      "checks": [
+        "新一轮常驻 Runtime 真实嵌套问答",
+        "新父任务关联，未继承上一轮父任务",
+        "stdin / JSON / 旧 orchestrator 环境值",
+        "已打开官方 TUI 实时显示 FINAL_CONTEXT_OK",
+        "两个原 thread 不变，agent_sessions 仍零行"
+      ]
+    }
+  ],
+  "runtime": {
+    "codex_version": "0.174.0",
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "approval": "never",
+    "sandbox": "danger-full-access",
+    "read_only_boundary": "提示词软约束；不是 OS 写入阻断",
+    "agent_sessions_rows": 0,
+    "tasks": [
+      {
+        "task_id": "task-89c43268-e739-48c6-92fa-5e36b10d4cda",
+        "target_agent_id": "inquiry-a",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-10e8329a-dabd-4dcd-9794-c3dc9ba209ed",
+        "thread_id": "01a23ffb-81a8-7311-b495-4b5b57521431",
+        "turn_id": "01a23ffb-8227-7111-a2e5-f8401c6d2751"
+      },
+      {
+        "task_id": "task-526f6310-2c61-4bcb-ac89-19a21330331d",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-b03bd90c-4970-4323-85f6-dfb19abdbfec",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a23ffb-f6f8-7e12-97ec-530d84074f16"
+      },
+      {
+        "task_id": "task-ea4cbb59-d7b1-476f-adb4-c9d6d0902606",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-6584d486-ce1d-424e-8ae7-a191b12560b1",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a23ffc-1155-7830-9a89-9ef24126e790"
+      },
+      {
+        "task_id": "task-27aec90e-3236-4e2a-b178-cc4e1f102312",
+        "target_agent_id": "inquiry-a",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-fbf51756-f606-4ba4-be4e-bf925d27fa19",
+        "thread_id": "01a23ffb-81a8-7311-b495-4b5b57521431",
+        "turn_id": "01a23ffe-bae9-7203-8875-f505326edf5e"
+      },
+      {
+        "task_id": "task-9ef7abb7-b97e-4609-9141-924017a1fda3",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": "task-27aec90e-3236-4e2a-b178-cc4e1f102312",
+        "run_id": "run-a6275b3e-cfec-43f2-bf3c-63a934efca6d",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a23ffe-eaef-7a63-ad71-c39830594c8e"
+      },
+      {
+        "task_id": "task-cafa1c6e-b8df-484c-9752-2d1067bb5a45",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-61bf654f-2f59-4cfd-9678-b828fdfd1be1",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a23fff-38d0-7e32-bce6-be5882eddc39"
+      },
+      {
+        "task_id": "task-08c9480a-bd42-4530-8b48-eff68b047def",
+        "target_agent_id": "inquiry-b",
+        "status": "canceled",
+        "parent_task_id": null
+      },
+      {
+        "task_id": "task-1e0c2b28-8f6a-4a3c-9d45-90479cf6b29a",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-1969fb9d-eda4-4793-8ce5-dda691c97e61",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a24000-80c3-7622-89fe-2963e4c994e6"
+      },
+      {
+        "task_id": "task-1f28e003-6f8e-407e-b4a0-65051e7748e3",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-e4ace09c-363e-4bb3-89a9-40974d3a83e1",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a24000-8f07-7271-ae2c-c3f9ade2baf7"
+      },
+      {
+        "task_id": "task-d021fd80-10a8-4315-bd68-c713b3b74680",
+        "target_agent_id": "inquiry-a",
+        "status": "succeeded",
+        "parent_task_id": null,
+        "run_id": "run-00f8ac79-021c-4e11-912d-76fb0874a56d",
+        "thread_id": "01a23ffb-81a8-7311-b495-4b5b57521431",
+        "turn_id": "01a24009-9a5a-74f2-a5a7-163e1df52c86"
+      },
+      {
+        "task_id": "task-8ee2e6c4-2078-4a1d-a66b-1e5e229899f6",
+        "target_agent_id": "inquiry-b",
+        "status": "succeeded",
+        "parent_task_id": "task-d021fd80-10a8-4315-bd68-c713b3b74680",
+        "run_id": "run-90a77d8e-9a2d-4aee-a5f5-502227995a93",
+        "thread_id": "01a23ffb-f649-73a1-8b78-912fbd8f6cc5",
+        "turn_id": "01a24009-b903-7122-b4da-57dabd5d834d"
+      }
+    ]
+  },
+  "go_checks": {
+    "passed_packages": [
+      "internal/cli/fleet",
+      "internal/persistence/sqlite",
+      "internal/api/panel",
+      "internal/controlplane",
+      "internal/runtime/codex",
+      "internal/cli/worker",
+      "cmd/openagentx"
+    ],
+    "regression_log": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/regression-final.log",
+    "sqlite_recheck": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/sqlite-final02.log",
+    "other_checks": [
+      {
+        "check": "sqlite-final02",
+        "argv": [
+          "go",
+          "test",
+          "./internal/persistence/sqlite",
+          "-count=1"
+        ],
+        "exit": 0,
+        "seconds": 49.275
+      },
+      {
+        "check": "vet-final",
+        "argv": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "exit": 0,
+        "seconds": 1.922
+      },
+      {
+        "check": "release-gate-final",
+        "argv": [
+          "./scripts/check-legacy-control-paths.sh",
+          "--release"
+        ],
+        "exit": 0,
+        "seconds": 0.216
+      },
+      {
+        "check": "systemd-final",
+        "argv": [
+          "bash",
+          "deploy/systemd/openagentx-worker_template_test.sh"
+        ],
+        "exit": 0,
+        "seconds": 0.065
+      }
+    ]
+  },
+  "production": {
+    "deployed": false,
+    "service_mutations": false,
+    "installed_cli_sha256": "6bb7dfd1e0a68f08f124183b64812734a79380dd2251bbfd8f91e9d9f3c17710",
+    "task_observation": {
+      "task": {
+        "task_id": "task-4a92cf78-fe63-4fd9-a033-443bf03ee29c",
+        "parent_task_id": "task-075a00dd-2d4e-4c7b-9b7d-814566d4c72e",
+        "agent_id": "openagentx",
+        "status": "running",
+        "version": 4
+      },
+      "run": {
+        "run_id": "run-9fee7378-7b84-4fbc-bc21-ce9981a4704a",
+        "status": "starting",
+        "worker_instance_id": "worker-5a326d83-5ce8-4582-9b7a-7ae889d77672"
+      },
+      "parent": {
+        "task_id": "task-075a00dd-2d4e-4c7b-9b7d-814566d4c72e",
+        "parent_task_id": null,
+        "agent_id": "orchestrator",
+        "status": "running"
+      }
+    }
+  },
+  "retirement_plan": "../../../plans/2026-12-04-resident-ask.md",
+  "frozen_adrs_unchanged": 9,
+  "raw_evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask",
+  "full_verification_attempts": [
+    {
+      "candidate_sha256": "10bbbea841b733b219a8cac2d12cadc915ea0f9584bec819045fa712f7d40787",
+      "fixture": "real02",
+      "status": "failed",
+      "task_id": "task-2396a72b-02df-49cc-9cc6-f6ea21cf8c96",
+      "run_id": "run-dfd189a6-fcbf-41ba-8307-ea8ecccf1c09",
+      "thread_id": "01a24012-5e0f-7902-a0d8-44ec28ec2183",
+      "turn_id": "01a24013-ae34-7990-8601-0efe8c2bb8b7",
+      "facts": [
+        "busy Run 在 08:02:40.140 UTC 已完成",
+        "独立排队 turn 于 08:02:41.340 UTC 开始",
+        "rollout 只有 userMessage，截止 08:05:16 没有 assistant 或 task_complete",
+        "CLI 3m 超时返回 task_id，未取消 running",
+        "夹具清理时 turn_aborted，OAX 记 uncertain，原记录保留"
+      ],
+      "root_cause": "对应 thread 的官方 Runtime 日志观察到 HTTP 429 和流断开重试；限流来源及全部后续请求状态未知。",
+      "next": "原始尝试已结束，保留失败；参见后续 real04 与 Runtime 脱敏诊断，不重放此 Task。"
+    },
+    {
+      "candidate_sha256": "10bbbea841b733b219a8cac2d12cadc915ea0f9584bec819045fa712f7d40787",
+      "fixture": "real03",
+      "status": "failed",
+      "task_id": "task-72b742ef-674b-4258-94fd-58e31be15e9e",
+      "task_status": "canceled",
+      "run_count": 0,
+      "facts": [
+        "正常问答与嵌套已通过",
+        "busy 主任务未在三分钟内产生终态",
+        "正向队列询问三分钟仍 queued，CLI 按契约撤销；stdout 为空",
+        "夹具清理时 busy 主任务被中断并记 uncertain，未重放"
+      ],
+      "next": "原始尝试已结束，保留失败；参见后续 real04 与 Runtime 脱敏诊断，不重放此 Task。"
+    },
+    {
+      "candidate_sha256": "10bbbea841b733b219a8cac2d12cadc915ea0f9584bec819045fa712f7d40787",
+      "fixture": "real04",
+      "status": "blocked",
+      "positive_wait_seconds": 480,
+      "busy_task": {
+        "task_id": "task-e120f9ba-01b3-4f21-bb42-7e8f7d117d99",
+        "parent_task_id": null,
+        "target_agent_id": "inquiry-b",
+        "status": "uncertain",
+        "created_at": "2026-12-04T08:22:45.82009746Z",
+        "updated_at": "2026-12-04T08:30:48.508615357Z",
+        "runs": [
+          {
+            "run_id": "run-91f3dcb1-e0c9-4167-837b-447cb6420dda",
+            "status": "uncertain",
+            "started_at": "2026-12-04T08:22:45.825717Z",
+            "finished_at": "2026-12-04T08:30:48.508615357Z"
+          }
+        ],
+        "thread_id": "01a24025-6773-7881-884d-ee79de7e515f",
+        "turn_id": "01a24026-13ff-7d31-abe4-10a077deb4cb"
+      },
+      "queued_tasks": [
+        {
+          "task_id": "task-fca27915-3522-4c41-bc82-c6c8c56d5f9e",
+          "parent_task_id": null,
+          "target_agent_id": "inquiry-b",
+          "status": "canceled",
+          "created_at": "2026-12-04T08:22:46.340983748Z",
+          "updated_at": "2026-12-04T08:22:48.337328211Z",
+          "runs": []
+        },
+        {
+          "task_id": "task-2cd25fae-b9e7-415d-be25-3f8020053422",
+          "parent_task_id": null,
+          "target_agent_id": "inquiry-b",
+          "status": "canceled",
+          "created_at": "2026-12-04T08:22:48.357780377Z",
+          "updated_at": "2026-12-04T08:30:48.353203747Z",
+          "runs": []
+        }
+      ],
+      "facts": [
+        "正常原 thread 问答与真实 PTY 可见性通过；工具内 A 到 B 的嵌套 parent 通过。",
+        "忙任务 turn 于 08:22:47 UTC 开始；同 thread 的 Codex responses_retry 当秒记录 HTTP 429 和流断开重试。",
+        "截至 08:30:48 UTC，rollout 没有 assistant、工具调用或任务完成；不能归因为 sleep 命令运行超时。",
+        "2s 负向 queued 询问和 480s 正向 queued 询问均输出忙提示、非零且 stdout 为空、正确撤单、零 Run。",
+        "480s 到期后夹具退出清理才中断 busy turn；原 Task 保留 uncertain，不是 ask 超时主动杀 running。",
+        "本轮未走到独立 running-timeout 用例，不能以旧候选通过记录冒充最终 SHA 完整通过。"
+      ],
+      "next": "停止盲目完整重试，保留候选与失败；待 Runtime 请求恢复或取得明确处置条件后再验，当前禁止进入正式切换。"
+    }
+  ],
+  "deployment_allowed": false,
+  "committed": false,
+  "runtime_diagnostics": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/runtime-upstream-diagnostics.json",
+    "observed": "三个失败 turn 均记录 HTTP 429、流断开重试和等待期内无完成",
+    "limits": "不推断限流来源或全部后续请求状态",
+    "full_attempts_trace": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/runtime-trace-full-attempts.json",
+    "cleanup": "/home/sky/.local/state/openagentx/validation/2026-12-04-resident-ask/fixture-cleanup-final.json"
+  },
+  "missing_final_candidate_acceptance": [
+    "全新完整路径通过",
+    "busy 队列后续询问成功完成",
+    "独立 running-timeout 后原 Run 自然完成"
+  ],
+  "wait_policy": {
+    "candidate_default": "3m",
+    "real04_positive_wait_seconds": 480,
+    "negative_wait_seconds": [
+      2,
+      4
+    ],
+    "product_changed": false,
+    "proposal_only": "日常默认等终态，显式 timeout 限观察；网络请求与测试保留有限预算。"
+  }
+}

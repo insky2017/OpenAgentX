@@ -1,6 +1,7 @@
 package domain
 
 type CreateTaskResult struct {
+	TargetBusy  bool
 	Task        Task
 	MailboxItem MailboxItem
 	Event       JournalEvent

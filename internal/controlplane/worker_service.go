@@ -41,7 +41,7 @@ type WorkerState interface {
 	ListMessages(context.Context, string) ([]domain.Message, error)
 	ListWorkerBackends(context.Context, string) ([]openruntime.BackendRegistration, error)
 	ListWorkerNetworkBindings(context.Context, domain.WorkerWriteGuard) ([]domain.NetworkBinding, error)
-	BeginClaimedRunAttempt(context.Context, domain.WorkerWriteGuard, string, int64, *domain.RunAttempt, string, *domain.JournalEvent, *domain.JournalEvent, *domain.JournalEvent, *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error)
+	BeginClaimedRunAttempt(context.Context, domain.WorkerWriteGuard, string, int64, *domain.RunAttempt, *domain.SessionBinding, string, *domain.JournalEvent, *domain.JournalEvent, *domain.JournalEvent, *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error)
 	AppendRunEvents(context.Context, domain.WorkerWriteGuard, string, int64, []*domain.JournalEvent) error
 	FinishRun(context.Context, domain.WorkerWriteGuard, string, int64, int64, openruntime.TurnResult, *domain.SessionBinding, int64, *domain.JournalEvent, *domain.JournalEvent, *domain.JournalEvent) error
 	ClaimWorkerCommand(context.Context, domain.WorkerWriteGuard, time.Time, *domain.JournalEvent) (*domain.WorkerCommand, error)
@@ -543,7 +543,7 @@ func (s *WorkerService) BeginAttempt(ctx context.Context, principalID string, to
 		})
 	}
 	updatedTask, acceptedItem, err := s.state.BeginClaimedRunAttempt(ctx, guard, itemID,
-		task.Version, run, plan.PreflightScopeDigest, preflightEvent, taskEvent, runEvent, mailboxEvent)
+		task.Version, run, plan.SessionBinding, plan.PreflightScopeDigest, preflightEvent, taskEvent, runEvent, mailboxEvent)
 	if err != nil {
 		return nil, err
 	}

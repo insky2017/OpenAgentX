@@ -132,6 +132,16 @@ func (r *Repository) GetApprovalDecision(ctx context.Context, id string) (*domai
 // optional control item is only a best-effort interrupt for the active run.
 func (r *Repository) RequestTaskCancel(ctx context.Context, taskID string, expectedVersion int64, requestedBy string,
 	item *domain.MailboxItem, taskEvent *domain.JournalEvent, mailboxEvent *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error) {
+	return r.requestTaskCancel(ctx, taskID, expectedVersion, requestedBy, item, taskEvent, mailboxEvent, false)
+}
+
+// CancelQueuedTask is a compare-and-cancel, never an interrupt of a running turn.
+func (r *Repository) CancelQueuedTask(ctx context.Context, taskID string, version int64, actor string, item *domain.MailboxItem, event, mailboxEvent *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error) {
+	return r.requestTaskCancel(ctx, taskID, version, actor, item, event, mailboxEvent, true)
+}
+
+func (r *Repository) requestTaskCancel(ctx context.Context, taskID string, expectedVersion int64, requestedBy string,
+	item *domain.MailboxItem, taskEvent, mailboxEvent *domain.JournalEvent, onlyQueued bool) (*domain.Task, *domain.MailboxItem, error) {
 	if expectedVersion <= 0 {
 		return nil, nil, domain.ErrInvalidInput("expected task version is required")
 	}
@@ -148,6 +158,15 @@ func (r *Repository) RequestTaskCancel(ctx context.Context, taskID string, expec
 	if err != nil {
 		return nil, nil, err
 	}
+	if onlyQueued {
+		var active int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM run_attempts WHERE task_id=? AND status IN ('starting','running','waiting_approval','finishing')`, taskID).Scan(&active); err != nil {
+			return nil, nil, err
+		}
+		if task.Status != domain.TaskStatusQueued || active != 0 {
+			return nil, nil, domain.ErrConflict("任务已开始或已结束；仅撤销排队中的询问")
+		}
+	}
 	if task.Status == domain.TaskStatusCancelRequested || (task.Status == domain.TaskStatusCanceled && task.CancelRequestedBy != nil) {
 		if task.CancelRequestedBy != nil && *task.CancelRequestedBy == requestedBy {
 			return task, nil, nil
@@ -162,6 +181,11 @@ func (r *Repository) RequestTaskCancel(ctx context.Context, taskID string, expec
 	}
 	if taskEvent == nil {
 		return nil, nil, domain.ErrInvalidInput("cancel task event is required")
+	}
+	if onlyQueued {
+		if err := recordCanceledClaimTx(ctx, tx, task, taskEvent); err != nil {
+			return nil, nil, err
+		}
 	}
 	task.Version++
 	task.Status = domain.TaskStatusCancelRequested
