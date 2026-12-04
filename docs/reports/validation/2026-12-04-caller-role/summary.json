@@ -1,6 +1,6 @@
 {
   "implementation": "verified",
-  "deployment": "blocked",
+  "deployment": "verified",
   "account": "caller",
   "role": "caller",
   "disabled_after_verification": "gemini-ro",
@@ -24,7 +24,21 @@
     "runtime-preflight.json": "e0f850c92cf4d38063c3bf2daed14f9fc774954844587921df4348d194332845",
     "readiness-before.log": "70bed361696080fbd797ba4b257ad78e95c762766acbf5fa118e6fd0a00f18d7",
     "deploy-baseline.json": "90da906f3c044908994278630147979628a0723c9be27c3e7d1b9b02bcf5c3c9",
-    "deployment-result.json": "9eee2af91a1ea2c4e21290de7f3806fadd54434d6df777a2967929847b3792dd"
+    "deployment-result.json": "9eee2af91a1ea2c4e21290de7f3806fadd54434d6df777a2967929847b3792dd",
+    "maintenance-failure.json": "5d6839cd11428999f09fb5b760db5bae7b22ef754283a8c135fd14dbb5fe57ee",
+    "account-result.json": "842d10e6411950ef70b5c0eda551e33a54251ae79fa8de6658357f27d423d378",
+    "account-final-result.json": "acf6b2a911b1f88a357d0ba01ec2e60e05dfd5feb0377d227d48418b65a8b3df",
+    "account-live-before.json": "89ea43e125e6b9e860e38a5eecbb2927daba547bcfd7af5d3806141be298037b",
+    "account-live-after.json": "fb95735e4b61eeabddab1ec41b5fadc69e370d0c77c41771141325bb0f480e1c",
+    "four-view-result.json": "fd4268f554d66ef65e050d3754625e1fb787dfbd57d1a91c312eeae64bda9641",
+    "four-view-before.json": "658782bce3406c9461625ea3cb5e548f14cf20019abb2ab861f1f35769cbd747",
+    "four-view-after.json": "6fb319aae1f205ee07f0f8aee50fd8c0d4b0b22693b575b97caaeed9d853e18f",
+    "native-connection-before-recovery.json": "3b40267d8a89436576ecba86ff5db7c68a74442533a0d8de5470a35959ba8266",
+    "native-connection-readback.json": "0986fe43e2c3dfdc38704616ab671fc763446cafddeeef9077b791190612f8af",
+    "final-ledger-check.json": "c459ec0d441b1f1bca4e191f527ffa95be3b59d99fcbbab0757f14c89e614169",
+    "obsolete-notice-cancel.json": "b924d49703bc69948201e9def05bc4cfc8eb9e51bb7c7ae139444e0280a88d72",
+    "final-acceptance.json": "692c3eec959b8b11251ba99d64fdcdff33f7ed86a4655176998f8ecf5e5b1004",
+    "final-readiness.log": "d7addc2809de9aceb6975c5d47a8dc82e670dd2378c5a426b469dca9fb960816"
   },
   "isolated_cases": {
     "caller": 77,
@@ -44,16 +58,47 @@
   },
   "source_commit": "d0ad30c215d81cd395e0cacadb86b557fcdf79a0",
   "production_result": {
-    "status": "blocked",
-    "phase": "service",
-    "at": "2026-12-04T12:07:55.573924+08:00",
+    "status": "verified",
+    "at": "2026-12-04T05:44:21.740141+00:00",
     "source_commit": "d0ad30c215d81cd395e0cacadb86b557fcdf79a0",
     "sha256": "6bb7dfd1e0a68f08f124183b64812734a79380dd2251bbfd8f91e9d9f3c17710",
     "schema": 7,
-    "service": {},
-    "account": {},
-    "recovery": {
-      "status": "finished"
-    }
+    "account": {
+      "status": "verified",
+      "username": "caller",
+      "role": "caller",
+      "old_account_disabled": "gemini-ro",
+      "old_cookie_read_status": 401,
+      "old_cookie_write_status": 401,
+      "new_cookie_status": 200,
+      "non_orchestrator_write_status": 403,
+      "owner_account_and_existing_session_revocations_preserved": true,
+      "production_business_tasks_submitted": 0,
+      "password_mode": "0600",
+      "no_repeated_creation": true
+    },
+    "six_domains_ready": [
+      "orchestrator",
+      "identity-service",
+      "oneaxe-voice",
+      "rhythm",
+      "pay-service",
+      "openagentx"
+    ],
+    "quote_offline": true,
+    "generations": {
+      "orchestrator": 45,
+      "identity-service": 30,
+      "oneaxe-voice": 30,
+      "rhythm": 28,
+      "pay-service": 32,
+      "openagentx": 28
+    },
+    "five_native_frontends_connected": true,
+    "original_threads_and_configs_preserved": true,
+    "original_ledger_rows_preserved": true,
+    "first_cutover_receipt_preserved": "deployment-result.json",
+    "no_additional_service_restarts_in_account_completion": true,
+    "obsolete_internal_notice_canceled": "task-251b2de9-a5c5-4487-9bac-994ec39f2782"
   }
 }
