@@ -2,6 +2,8 @@
 
 简体中文，摘要列要点。“待审核方案”只做方案。main 正式交付，部署核实工件。设计 HTML 与源归 [docs/design](docs/design/README.md)，变更同步输出与外部副本。
 
+对外文档与面向用户的说明优先沿用[术语表](docs/GLOSSARY.md)，保留代码包名、CLI 子命令及协议字段，不作破坏性重命名。
+
 2026-12-04 本机基线 `d0ad30c`、SHA-256 `6bb7dfd1…`、schema v7，Codex 前台官方直连。切换用 `scripts/validation/verify_agent_readiness.py` 核验在线名单、CLI、attach。进程、thread/pane、安装 SHA 见[部署记录](docs/reports/validation/2026-12-04-caller-role/DELIVERY.md)。[使用](README.md) · [发布流水](docs/reports/RELEASE-HISTORY.md) · [冻结 ADR](docs/decisions) · [计划](docs/plans) · [验收](scripts/validation/README.md)。
 
 跨域查源码/接口用 `openagentx ask` 只读核对，留 request_id 与依据；dispatch 派单。程序监听，有事才启动模型。保留原会话，确认 writer 释放；禁删锁、定时空唤醒。

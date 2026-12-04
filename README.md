@@ -1,5 +1,7 @@
 # OpenAgentX
 
+[术语表：角色、组件与权限](docs/GLOSSARY.md)
+
 OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持久化组织、任务、Mailbox、RunAttempt、Worker lease 和 Event Journal；Worker 作为独立进程通过 Unix Socket 或 mTLS HTTPS 长轮询工作；Runtime Adapter 按 Run 驱动具体执行后端：Codex 复用专属 app-server 与 thread，AGY 等后端按各自协议执行。
 
 ## 使用入口
