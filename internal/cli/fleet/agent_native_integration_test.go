@@ -162,7 +162,13 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 			t.Setenv("TMUX_PANE", pane)
 			called := false
 			var stderr bytes.Buffer
-			deps := Dependencies{Tmux: runner, IsInteractive: func() bool { return true }, Err: &stderr, OpenNative: func(context.Context, NativeOpenRequest) error { called = true; return nil }}
+			deps := Dependencies{Tmux: runner, IsInteractive: func() bool { return true }, Err: &stderr, OpenNative: func(_ context.Context, req NativeOpenRequest) error {
+				start := func() error { called = true; return nil }
+				if req.StartInPane != nil {
+					return req.StartInPane(start)
+				}
+				return start()
+			}}
 			err := openAgentNative(ctx, agentOptions{id: "quote"}, deps)
 			success := scenario == "exact-pane" || scenario == "same-identity" || scenario == "non-oax"
 			if success {
@@ -191,6 +197,180 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 				t.Fatalf("rejected/skipped native adoption changed options: %s -> %s", beforeTarget, after)
 			}
 			t.Logf("isolated server=%s scenario=%s exact pane=%s native opener called=%v processes=%q result=%v", runner.SocketName, scenario, pane, called, before, err)
+		})
+	}
+}
+
+func TestNativeStartFailurePreservesPaneOwnership(t *testing.T) {
+	if _, err := exec.LookPath("tmux"); err != nil {
+		t.Skip("tmux unavailable")
+	}
+	for _, scenario := range []string{"preflight-refused", "encoded-name", "exec-failed", "already-bound", "concurrent-rename", "concurrent-option", "concurrent-respawn", "child-exited"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			runner := fleetmodel.ExecRunner{SocketName: fmt.Sprintf("oax-native-undo-%d-%d", os.Getpid(), time.Now().UnixNano())}
+			defer runner.Run(context.Background(), "kill-server")
+			run := func(args ...string) string {
+				t.Helper()
+				out, err := runner.Run(ctx, args...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return strings.TrimSuffix(out, "\n")
+			}
+			name := `scratch 'tab' ; here`
+			if scenario == "encoded-name" {
+				name += " $HOME"
+			}
+			target := run("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", "OAX", "-n", name, "sleep", "60")
+			if scenario == "already-bound" {
+				run("rename-window", "-t", target, "quote")
+				run("set-option", "-w", "-t", target, fleetmodel.ManagedOption, "1")
+				run("set-option", "-w", "-t", target, fleetmodel.AgentIDOption, "quote")
+			}
+			run("set-option", "-w", "-t", target, "automatic-rename", "off")
+			run("set-option", "-w", "-t", target, "pane-border-format", "original label")
+			t.Setenv("TMUX", "isolated")
+			t.Setenv("TMUX_PANE", target)
+			name = run("display-message", "-p", "-t", target, "#{window_name}")
+			before := run("show-options", "-w", "-t", target)
+			start := func() error {
+				if got := run("display-message", "-p", "-t", target, "#{window_name}/#{@openagentx_agent_id}"); got != "quote/quote" {
+					t.Fatalf("bound at start: %q", got)
+				}
+				switch scenario {
+				case "concurrent-rename":
+					run("rename-window", "-t", target, "user-selected")
+				case "concurrent-option":
+					run("set-option", "-w", "-t", target, "remain-on-exit", "off")
+				case "concurrent-respawn":
+					run("respawn-pane", "-k", "-t", target, "sleep", "45")
+				case "child-exited":
+					return nil
+				}
+				return fmt.Errorf("fixture exec.Start failed")
+			}
+			deps := Dependencies{Tmux: runner, Err: os.Stderr, IsInteractive: func() bool { return true }, OpenNative: func(_ context.Context, req NativeOpenRequest) error {
+				if scenario == "preflight-refused" {
+					return fmt.Errorf("fixture refused")
+				}
+				if err := req.StartInPane(start); err != nil {
+					return err
+				}
+				return fmt.Errorf("fixture child exited")
+			}}
+			err := openAgentNative(ctx, agentOptions{id: "quote"}, deps)
+			if err == nil {
+				t.Fatal("native failure reported success")
+			}
+			got := run("display-message", "-p", "-t", target, "#{window_name}/#{@openagentx_agent_id}")
+			switch scenario {
+			case "exec-failed", "encoded-name", "preflight-refused":
+				if got != name+"/" || run("show-options", "-w", "-t", target) != before {
+					t.Fatalf("original state not restored: window=%q error=%v options=%s", got, err, run("show-options", "-w", "-t", target))
+				}
+			case "concurrent-rename":
+				if got != "user-selected/quote" || !strings.Contains(err.Error(), "partial-failure") {
+					t.Fatalf("window=%q error=%v", got, err)
+				}
+			case "concurrent-option", "concurrent-respawn":
+				if got != "quote/quote" || !strings.Contains(err.Error(), "partial-failure") {
+					t.Fatalf("window=%q error=%v", got, err)
+				}
+				if scenario == "concurrent-option" && run("show-options", "-wv", "-t", target, "remain-on-exit") != "off" {
+					t.Fatal("concurrent option overwritten")
+				}
+			default:
+				if got != "quote/quote" {
+					t.Fatalf("existing/used binding removed: %q", got)
+				}
+			}
+		})
+	}
+}
+
+func TestResumeNativeFlag(t *testing.T) {
+	for _, test := range []struct {
+		command string
+		args    []string
+		ok      bool
+	}{
+		{"resume", []string{"quote", "--native"}, true},
+		{"resume", []string{"quote", "--native", "--no-open"}, false},
+		{"resume", []string{"quote", "--native", "--console"}, false},
+		{"pause", []string{"quote", "--native"}, false},
+	} {
+		o, err := parseAgentOptions(test.command, test.args, DefaultDependencies())
+		if (err == nil) != test.ok || (test.ok && (!o.native || o.id != "quote")) {
+			t.Fatalf("%s %v: native=%t id=%q err=%v", test.command, test.args, o.native, o.id, err)
+		}
+	}
+}
+
+// Run a real user edit at the exact boundary after the tmux server acknowledges
+// publication and before BindCurrent verifies it. Only timing is injected.
+type nativePublicationHook struct {
+	fleetmodel.CommandRunner
+	after func()
+}
+
+func (r *nativePublicationHook) Run(ctx context.Context, args ...string) (string, error) {
+	out, err := r.CommandRunner.Run(ctx, args...)
+	if err == nil && args[0] == "if-shell" && r.after != nil {
+		fn := r.after
+		r.after = nil
+		fn()
+	}
+	return out, err
+}
+
+func TestNativeBindingVerificationDoesNotOverwriteUserEdit(t *testing.T) {
+	if _, err := exec.LookPath("tmux"); err != nil {
+		t.Skip("tmux unavailable")
+	}
+	for _, change := range []string{"rename", "marker", "respawn"} {
+		t.Run(change, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			defer cancel()
+			runner := fleetmodel.ExecRunner{SocketName: fmt.Sprintf("oax-native-verify-%d-%d", os.Getpid(), time.Now().UnixNano())}
+			defer runner.Run(context.Background(), "kill-server")
+			run := func(args ...string) string {
+				t.Helper()
+				out, err := runner.Run(ctx, args...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return strings.TrimSpace(out)
+			}
+			pane := run("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", "OAX", "-n", "scratch", "sleep", "30")
+			initialPID := run("display-message", "-p", "-t", pane, "#{pane_pid}")
+			hook := nativePublicationHook{CommandRunner: runner, after: func() {
+				switch change {
+				case "rename":
+					run("rename-window", "-t", pane, "changed")
+				case "marker":
+					run("set-option", "-w", "-t", pane, fleetmodel.AgentIDOption, "other")
+				case "respawn":
+					run("respawn-pane", "-k", "-t", pane, "sleep", "25")
+				}
+			}}
+			start, err := (fleetmodel.Workspace{Runner: &hook, CurrentTarget: pane}).PrepareNativeStart(ctx, "quote")
+			if err != nil {
+				t.Fatal(err)
+			}
+			started := false
+			err = start(func() error { started = true; return nil })
+			if started || err == nil || !strings.Contains(err.Error(), "partial-failure") {
+				t.Fatalf("start=%v err=%v", started, err)
+			}
+			proof := run("display-message", "-p", "-t", pane, "#{window_name}/#{@openagentx_agent_id}")
+			pid := run("display-message", "-p", "-t", pane, "#{pane_pid}")
+			want := map[string]string{"rename": "changed/quote", "marker": "quote/other", "respawn": "quote/quote"}[change]
+			if proof != want || ((pid != initialPID) != (change == "respawn")) {
+				t.Fatalf("proof=%s pids=%s/%s", proof, initialPID, pid)
+			}
+			t.Logf("isolated edit=%s retained=%s pane=%s pid_before=%s pid_after=%s child_started=%v", change, proof, pane, initialPID, pid, started)
 		})
 	}
 }

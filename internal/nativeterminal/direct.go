@@ -57,5 +57,14 @@ func openDirect(ctx context.Context, o Options, backend worker.RuntimeBackendCon
 	// Keep the publication lock alive if the launching CLI exits first.
 	cmd.ExtraFiles = []*os.File{viewLock}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = o.In, o.Out, o.Err
-	return cmd.Run()
+	if o.StartInPane == nil {
+		return cmd.Run()
+	}
+	if cmd.Err != nil {
+		return cmd.Err
+	}
+	if err := o.StartInPane(cmd.Start); err != nil {
+		return err
+	}
+	return cmd.Wait()
 }

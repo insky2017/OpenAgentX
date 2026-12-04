@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "baseline": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "source_tree": "b574f53e885742899d716fec358fc41d9a0fc6e4",
+  "frozen_adr_tree": "45a944a859ddbd403f81de93bcc5e95f8a5d8fcb",
+  "evidence_dir": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/native",
+  "sha256": {
+    "openagentx": "afceb29b937d337aedc9d47f47444475e73ec692a3072591ec7054fcd93684c6",
+    "source-tree": "9ea81800f67e21b0c2f7ed888568b1baad8f4d491cad515f34a47b797632cd6f",
+    "pty_e2e.py": "14db66b03f5903a665f7ac56e813accb3595d7a3a3d281f38ba92d35e37068d2",
+    "pty-delivery.json": "b2edda439aea35906e7f61c1c4aadfb797d3f833d67ee20deeffaead8c359680",
+    "pty-delivery.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages-final.log": "73272067edc8a6e3c1aafb118d585079a3ff69c3cd0e4a2b4b6ab4585b58fa03",
+    "first-test.log": "a46da76991b5209c7e2797f9b2ead2281d118eed5602abdde999184a5d1e9986",
+    "first-go-test.log": "66f75345b38bae0b75126b962c38cb110edeacfe754cd3009775b2e2f67b26f2",
+    "compensation.log": "9661bd2c499217321b2694131d6eaf95903559cc85514e4ed4cfd82e3f2df69d",
+    "packages.log": "b4e842c19876ceecc8cb6353a468944f20c7dd13595b52c8e026c0362b6b502d"
+  },
+  "go_test_exit": 0,
+  "pty_harness_exit": 0,
+  "native_child_exit": 17,
+  "switch_exit": 0,
+  "switched_pane": [
+    "%0",
+    "%1"
+  ],
+  "source_and_destination_pid_stable": true,
+  "termios_equal": {
+    "outside_tmux": true,
+    "failed_exec": true,
+    "locked_outside": true,
+    "wrong_profile": true,
+    "existing_jump": true,
+    "inside_tmux_resume": true,
+    "managed_root_login_shell": true
+  },
+  "rpc": {
+    "initialize": 4,
+    "initialized": 4,
+    "thread/read": 4
+  },
+  "writes": 0
+}
