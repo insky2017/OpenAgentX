@@ -98,9 +98,7 @@ func DefaultDependencies() Dependencies {
 	}
 	return Dependencies{
 		Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
-		OpenNative: func(ctx context.Context, r NativeOpenRequest) error {
-			return nativeterminal.Open(ctx, nativeterminal.Options{LocalPeer: r.LocalPeer, AgentID: r.AgentID, WorkerConfig: r.WorkerConfig, Socket: r.Socket, Credentials: r.Credentials, In: r.In, Out: r.Out, Err: r.Err})
-		},
+		OpenNative:    nativeterminal.Open,
 		IsInteractive: func() bool { return term.IsTerminal(int(os.Stdin.Fd())) },
 		Tmux:          fleetmodel.ExecRunner{CurrentTarget: os.Getenv("TMUX_PANE")}, Now: time.Now, UserHomeDir: os.UserHomeDir,
 		RunSystemctl: func(ctx context.Context, args ...string) (string, error) { return run(ctx, "systemctl", args...) },

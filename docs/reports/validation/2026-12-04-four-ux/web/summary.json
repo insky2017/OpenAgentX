@@ -1,0 +1,39 @@
+{
+  "baseline": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "frozen_adr_tree": "45a944a859ddbd403f81de93bcc5e95f8a5d8fcb",
+  "checked_at": "2026-12-04T18:14:45+08:00",
+  "scope": "Web UI，真实 Chromium，隔离 loopback API 夹具",
+  "checks": {
+    "frontend_tests": 23,
+    "pwa_source_check": "pass",
+    "build": "pass",
+    "browser_assertions": 36,
+    "browser_version": "153.0.8010.12",
+    "caller_http_writes": 3,
+    "other_http_writes": 2,
+    "renderer_errors": []
+  },
+  "raw_path": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/web",
+  "raw_sha256": {
+    "browser-final.log": "54e0d6fbc9e6e3432858919647ea2ab084de8d9fc7a667905c52baf54f74e7c1",
+    "browser-first.log": "6180e8a856ad3c7a0f29776a456c3e86a9f8836a5058b88afe410a1643356207",
+    "browser-second.log": "54e0d6fbc9e6e3432858919647ea2ab084de8d9fc7a667905c52baf54f74e7c1",
+    "browser.json": "7390bf5b2c055f072ad81b079adf3a7c1e4a8b2df60152835ddf7da6d1903d9e",
+    "build.log": "9bdd2cad7e5842867dd5f8dfd3032704e6e9014c2f2f2a9fac7eabd2772981cc",
+    "caller-orchestrator-mobile.png": "73c08539c8a23bc9303e86ac2aca22f99317ce7c22d214038a906035e7a6c913",
+    "caller-other-mobile.png": "7e657c60cd7a3689eb6d261ea207801d59871f10abd4721d2ed2343d4332c116",
+    "npm-ci.log": "7e76d400dae42e71097489eee8f928e2e541a6e56beec008e172f544b03241a0",
+    "test.log": "fa185824b69a583684dcad9627144b914033a185a468a8955e5c0ab8ed512f83",
+    "approval-copy/browser.json": "22dd983255280c37d00731cec3f87491e66ca6275ddb4a24f16afeda0635f181",
+    "approval-copy/browser.log": "e8cf921e5c383df00c818a2e28ae8a37f82d67c8701b96f3c2c680b569ff7dc1",
+    "approval-copy/build.log": "c8043e515f338e8cf56c402e4b46080db328011c3de6659fc7855985dd518f93",
+    "approval-copy/caller-orchestrator-mobile.png": "6c5f992526541aa2f6b796abccd9f0c77ad2f769a8c2bc30b80f812a56803c59",
+    "approval-copy/caller-other-mobile.png": "404d197c90a532f889b0554d336d2e6f2daf99d62545366528166d4069bfddca",
+    "approval-copy/test.log": "8e3e96d97d5e855313e1eee890fc3185c517c188378a82a5789d27a0b9ac2ad3"
+  },
+  "build_sha256": {
+    "web/dist/assets/app.css": "1797b740a8b985071a476e41fc2b6dda486e80faba31252e8383551b5f09b359",
+    "web/dist/assets/app.js": "c0dc8b55a68baf85e76d1289e852651bef0fcb6b70435d6f37d02f69e6b6ca70"
+  },
+  "latest_run": "approval-copy"
+}

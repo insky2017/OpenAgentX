@@ -70,7 +70,7 @@ func NewUnixHTTPWorkerClient(socketPath string) (*UnixHTTPWorkerClient, error) {
 		},
 	}
 	return &UnixHTTPWorkerClient{
-		httpClient: &http.Client{Transport: transport, Timeout: 40 * time.Second}, transport: transport, baseURL: "http://unix",
+		httpClient: &http.Client{Transport: transport, Timeout: 40 * time.Second, CheckRedirect: rejectRedirect}, transport: transport, baseURL: "http://unix",
 	}, nil
 }
 
@@ -80,8 +80,14 @@ func NewHTTPWorkerClient(baseURL string, httpClient *http.Client) (*UnixHTTPWork
 	if strings.TrimSpace(baseURL) == "" || httpClient == nil {
 		return nil, fmt.Errorf("Worker base URL and HTTP client are required")
 	}
-	return &UnixHTTPWorkerClient{httpClient: httpClient, baseURL: strings.TrimRight(baseURL, "/")}, nil
+	copy := *httpClient
+	copy.CheckRedirect = rejectRedirect
+	return &UnixHTTPWorkerClient{httpClient: &copy, baseURL: strings.TrimRight(baseURL, "/")}, nil
 }
+
+// Worker protocol operations target one authenticated origin. Redirects can
+// replay a state-changing request or turn its acknowledgement into a GET.
+func rejectRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func (c *UnixHTTPWorkerClient) Close() error {
 	if c.transport != nil {
@@ -268,12 +274,15 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path strin
 	}
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("call Worker API: %w", err)
+		return fmt.Errorf("call Worker API: %w", classifyTransportFailure(err, requestBody, true))
 	}
 	defer response.Body.Close()
 	responseBytes, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 	if err != nil {
-		return fmt.Errorf("read Worker API response: %w", err)
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			return &APIError{StatusCode: response.StatusCode, Code: openapi.ErrorInternal, Message: "incomplete error response"}
+		}
+		return fmt.Errorf("read Worker API response: %w", classifyTransportFailure(err, requestBody, false))
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		var apiError openapi.ErrorResponse
@@ -282,7 +291,13 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path strin
 		}
 		return &APIError{StatusCode: response.StatusCode, Code: apiError.Code, Message: apiError.Message}
 	}
-	if responseBody != nil && len(responseBytes) != 0 {
+	if responseBody == nil && response.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("unexpected Worker API acknowledgement status %d", response.StatusCode)
+	}
+	if responseBody != nil {
+		if bytes.Equal(bytes.TrimSpace(responseBytes), []byte("null")) {
+			return errors.New("Worker API returned a null response")
+		}
 		if err := json.Unmarshal(responseBytes, responseBody); err != nil {
 			return fmt.Errorf("decode Worker API response: %w", err)
 		}

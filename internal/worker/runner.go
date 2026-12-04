@@ -23,10 +23,12 @@ type Runner struct {
 	client   api.WorkerControlClient
 	backends *BackendPool
 	resolver ControlPayloadResolver
+	lease    *workerLease
 
-	draining atomic.Bool
-	statusMu sync.RWMutex
-	health   map[string]openruntime.BackendHealth
+	heartbeatMu sync.Mutex
+	draining    atomic.Bool
+	statusMu    sync.RWMutex
+	health      map[string]openruntime.BackendHealth
 }
 
 type controlledStop struct {
@@ -55,6 +57,7 @@ func (r *Runner) Run(ctx context.Context) error {
 		return fmt.Errorf("Worker Runtime self-check: %w", err)
 	}
 	r.setHealth(health)
+	registerStarted := time.Now()
 	session, err := r.client.RegisterWorker(ctx, api.RegisterRequest{
 		ContractVersion: api.ContractVersion, AgentID: r.config.AgentID,
 		WorkerInstanceID: r.config.WorkerInstanceID, Transport: r.config.Transport,
@@ -62,6 +65,13 @@ func (r *Runner) Run(ctx context.Context) error {
 	})
 	if err != nil {
 		return fmt.Errorf("register Worker: %w", err)
+	}
+	if session == nil || session.Worker.ID != r.config.WorkerInstanceID || session.Worker.AgentID != r.config.AgentID || session.Worker.Generation <= 0 || session.Worker.FencingToken <= 0 {
+		return errors.New("Worker registration returned an invalid instance identity")
+	}
+	r.lease, err = newWorkerLease(session.Worker, registerStarted)
+	if err != nil {
+		return err
 	}
 	for _, published := range session.PublishedSessions {
 		if published.AgentID != session.Worker.AgentID {
@@ -77,19 +87,16 @@ func (r *Runner) Run(ctx context.Context) error {
 		r.draining.Store(true)
 		initialStatus = domain.WorkerStatusDraining
 	}
-	if err := r.heartbeat(ctx, session, initialStatus, networkAcks); err != nil {
+	if err := r.renew(ctx, session, initialStatus, networkAcks); err != nil {
 		return fmt.Errorf("initial Worker heartbeat: %w", err)
 	}
-	// The acknowledgement is a one-shot state transition. Subsequent
-	// heartbeats omit it; a still-pending binding will be returned by pull and
-	// retried explicitly.
-	networkAcks = nil
 	manager, err := NewActiveRunManager(r.client, r.backends, r.resolver, *session,
 		&r.draining, r.config.ShutdownTimeout)
 	if err != nil {
 		return err
 	}
 
+	manager.lease = r.lease
 	manager.observeWork = r.config.ObserveWork
 
 	runContext, cancelRun := context.WithCancel(ctx)
@@ -99,14 +106,20 @@ func (r *Runner) Run(ctx context.Context) error {
 	if recovery := r.recoveryServer(session, manager); recovery != nil {
 		group.Go(func() error { return recovery.Start(groupContext) })
 	}
-	group.Go(func() error { return r.heartbeatLoop(groupContext, session, networkAcks) })
+	group.Go(func() error { return r.heartbeatLoop(groupContext, session) })
 	group.Go(func() error { return r.healthLoop(groupContext) })
+	if puller, ok := r.client.(networkBindingPullClient); ok {
+		group.Go(func() error { return r.networkBindingLoop(groupContext, session, puller) })
+	}
 	group.Go(func() error { return r.networkWorkLoop(groupContext, session) })
 	group.Go(func() error { return r.mailboxPump(groupContext, session, manager) })
 	group.Go(func() error { return manager.Run(groupContext) })
 	group.Go(func() error { return r.workerControlLoop(groupContext, session, manager, stopCommands) })
 
 	err = group.Wait()
+	if ctx.Err() != nil && err == ctx.Err() {
+		err = nil
+	}
 	if errors.Is(err, errControlledStop) {
 		select {
 		case stop := <-stopCommands:
@@ -145,6 +158,8 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 func (r *Runner) releaseWorker(ctx context.Context, session *api.WorkerSession) error {
+	ctx, cancel := r.lease.request(ctx)
+	defer cancel()
 	if err := r.client.ReleaseWorker(ctx, api.WorkerReleaseRequest{
 		WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 		FencingToken: session.Worker.FencingToken,
@@ -157,43 +172,67 @@ func (r *Runner) releaseWorker(ctx context.Context, session *api.WorkerSession) 
 	return nil
 }
 
-func (r *Runner) heartbeatLoop(ctx context.Context, session *api.WorkerSession, networkAcks map[string]api.NetworkBindingAck) error {
-	ticker := time.NewTicker(r.config.HeartbeatInterval)
+func (r *Runner) status() domain.WorkerStatus {
+	if r.draining.Load() {
+		return domain.WorkerStatusDraining
+	}
+	return workerStatusForHealth(r.getHealth())
+}
+
+// A new bare heartbeat under the registered credential verifies identity,
+// generation, fence and the still-live lease in the server's transaction.
+func (r *Runner) renew(ctx context.Context, session *api.WorkerSession, status domain.WorkerStatus, acks map[string]api.NetworkBindingAck) error {
+	backoff := min(100*time.Millisecond, r.lease.ttl/8)
+	for {
+		until, _, epoch := r.lease.snapshot()
+		started := time.Now()
+		if !started.Before(until) {
+			return domain.ErrLeaseExpired
+		}
+		err := r.heartbeat(ctx, session, status, acks)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err == nil {
+			return r.lease.confirm(started, epoch)
+		}
+		if err = r.lease.connectionError(err); err != nil {
+			return err
+		}
+		timer := time.NewTimer(min(backoff, time.Until(until)))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+		backoff = min(backoff*2, 2*time.Second)
+		status = r.status()
+	}
+}
+
+func (r *Runner) heartbeatLoop(ctx context.Context, session *api.WorkerSession) error {
+	ticker := time.NewTicker(min(r.config.HeartbeatInterval, r.lease.ttl/3))
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-			if puller, ok := r.client.(networkBindingPullClient); ok {
-				bindings, pullErr := puller.PullNetworkBindings(ctx, api.NetworkBindingPullRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken})
-				if pullErr != nil {
-					if ctx.Err() != nil {
-						return nil
-					}
-					return fmt.Errorf("pull Worker network bindings: %w", pullErr)
-				}
-				if len(bindings) > 0 {
-					networkAcks = r.applyNetworkBindings(ctx, bindings)
-					if err := r.heartbeat(ctx, session, domain.WorkerStatusOnline, networkAcks); err != nil {
-						if ctx.Err() != nil {
-							return nil
-						}
-						return fmt.Errorf("acknowledge Worker network bindings: %w", err)
-					}
-					networkAcks = nil
-				}
+		case <-r.lease.wake:
+			timer := time.NewTimer(min(100*time.Millisecond, r.lease.ttl/8))
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil
+			case <-timer.C:
 			}
-			status := workerStatusForHealth(r.getHealth())
-			if r.draining.Load() {
-				status = domain.WorkerStatusDraining
+		}
+		if err := r.renew(ctx, session, r.status(), nil); err != nil {
+			if ctx.Err() != nil {
+				return nil
 			}
-			if err := r.heartbeat(ctx, session, status, networkAcks); err != nil {
-				if ctx.Err() != nil {
-					return nil
-				}
-				return fmt.Errorf("Worker heartbeat: %w", err)
-			}
+			return fmt.Errorf("Worker heartbeat: %w", err)
 		}
 	}
 }
@@ -218,6 +257,45 @@ func (r *Runner) healthLoop(ctx context.Context) error {
 	}
 }
 
+func (r *Runner) networkBindingLoop(ctx context.Context, session *api.WorkerSession, puller networkBindingPullClient) error {
+	ticker := time.NewTicker(r.config.HeartbeatInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+		if err := r.lease.wait(ctx); err != nil {
+			return err
+		}
+		requestCtx, cancel := r.lease.request(ctx)
+		bindings, err := puller.PullNetworkBindings(requestCtx, api.NetworkBindingPullRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken})
+		cancel()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err = r.lease.connectionError(err); err != nil {
+				return fmt.Errorf("pull Worker network bindings: %w", err)
+			}
+			continue
+		}
+		if len(bindings) > 0 {
+			if err := r.lease.wait(ctx); err != nil {
+				return err
+			}
+			acks := r.applyNetworkBindings(ctx, bindings)
+			if err := r.heartbeat(ctx, session, r.status(), acks); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return fmt.Errorf("acknowledge Worker network bindings: %w", err)
+			}
+		}
+	}
+}
+
 func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession) error {
 	ticker := time.NewTicker(r.config.HeartbeatInterval)
 	defer ticker.Stop()
@@ -227,18 +305,29 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 			return nil
 		case <-ticker.C:
 		}
-		work, err := r.client.PullNetworkWork(ctx, api.NetworkWorkPullRequest{
+		if err := r.lease.wait(ctx); err != nil {
+			return err
+		}
+		requestCtx, cancelRequest := r.lease.request(ctx)
+		work, err := r.client.PullNetworkWork(requestCtx, api.NetworkWorkPullRequest{
 			WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 			FencingToken: session.Worker.FencingToken,
 		})
+		cancelRequest()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return fmt.Errorf("pull Worker network work: %w", err)
+			if err = r.lease.connectionError(err); err != nil {
+				return fmt.Errorf("pull Worker network work: %w", err)
+			}
+			continue
 		}
 		if work == nil {
 			continue
+		}
+		if err := r.lease.wait(ctx); err != nil {
+			return err
 		}
 		workContext, cancel := context.WithTimeout(ctx, networkWorkTimeout)
 		ack := r.backends.ProcessNetworkWork(workContext, work)
@@ -246,11 +335,17 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 		ack.WorkerInstanceID = session.Worker.ID
 		ack.Generation = session.Worker.Generation
 		ack.FencingToken = session.Worker.FencingToken
-		if err := r.client.AcknowledgeNetworkWork(ctx, work.Work.ID, ack); err != nil {
+		requestCtx, cancelRequest = r.lease.request(ctx)
+		err = r.client.AcknowledgeNetworkWork(requestCtx, work.Work.ID, ack)
+		cancelRequest()
+		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
 			if errors.Is(err, domain.ErrStaleVersion) {
+				// The API also maps generation conflict to stale_version. Validate
+				// this Worker again before another claim.
+				r.lease.pause()
 				continue
 			}
 			return fmt.Errorf("acknowledge Worker network work: %w", err)
@@ -259,7 +354,19 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 }
 
 func (r *Runner) heartbeat(ctx context.Context, session *api.WorkerSession, status domain.WorkerStatus, networkAcks map[string]api.NetworkBindingAck) error {
-	return r.client.Heartbeat(ctx, api.HeartbeatRequest{
+	r.heartbeatMu.Lock()
+	defer r.heartbeatMu.Unlock()
+	if r.draining.Load() {
+		status = domain.WorkerStatusDraining
+	}
+	until, _, _ := r.lease.snapshot()
+	budget := min(5*time.Second, r.lease.ttl/4, time.Until(until))
+	if budget <= 0 {
+		return domain.ErrLeaseExpired
+	}
+	requestCtx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	return r.client.Heartbeat(requestCtx, api.HeartbeatRequest{
 		WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 		FencingToken: session.Worker.FencingToken, Status: status, BackendHealth: r.getHealth(), NetworkBindings: networkAcks,
 	})
@@ -304,42 +411,40 @@ func workerStatusForHealth(health map[string]openruntime.BackendHealth) domain.W
 
 func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, manager *ActiveRunManager) error {
 	for {
+		if err := r.lease.wait(ctx); err != nil {
+			return err
+		}
 		workCapacity := manager.WorkCapacity()
+		wait := r.config.MailboxWait
+		// A claim can commit while its HTTP response is in flight. Let that
+		// request finish; sample capacity again at least once per second while
+		// no work can be accepted.
+		if workCapacity == 0 {
+			wait = min(wait, time.Second)
+		}
+		claimContext, cancelClaim, seconds := r.lease.poll(ctx, wait)
 		request := api.ClaimRequest{
 			WorkerInstanceID: session.Worker.ID, AgentID: session.Worker.AgentID,
 			Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken,
-			WorkCapacity: workCapacity, WaitSeconds: int(r.config.MailboxWait / time.Second),
+			WorkCapacity: workCapacity, WaitSeconds: seconds,
 		}
-		claimContext, cancelClaim := context.WithCancel(ctx)
-		claimFinished := make(chan struct{})
-		var capacityAvailable <-chan struct{}
-		if workCapacity == 0 {
-			capacityAvailable = manager.CapacityAvailable()
-		}
-		go func() {
-			select {
-			case <-r.backends.admissionChanged:
-				cancelClaim()
-			case <-capacityAvailable:
-				cancelClaim()
-			case <-claimFinished:
-			case <-ctx.Done():
-			}
-		}()
 		item, err := r.client.ClaimMailbox(claimContext, request)
-		close(claimFinished)
 		cancelClaim()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
-			if errors.Is(err, context.Canceled) {
-				continue
+			if err = r.lease.connectionError(err); err != nil {
+				return fmt.Errorf("claim Agent Mailbox: %w", err)
 			}
-			return fmt.Errorf("claim Agent Mailbox: %w", err)
+			continue
 		}
 		if item == nil {
+			r.lease.waitAfterEmpty(ctx, seconds)
 			continue
+		}
+		if err := r.lease.wait(ctx); err != nil {
+			return err
 		}
 		if item.Lane == domain.MailboxLaneWork && (manager.WorkCapacity() == 0 || !r.backends.checkClaimReady(ctx)) {
 			wait := 50 * time.Millisecond
@@ -357,6 +462,10 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 				}
 				return nil
 			case <-timer.C:
+			case <-manager.CapacityAvailable():
+				timer.Stop()
+			case <-r.backends.admissionChanged:
+				timer.Stop()
 			}
 			continue
 		}
@@ -376,6 +485,9 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 	}
 	var pendingStop *domain.WorkerCommand
 	for {
+		if err := r.lease.wait(ctx); err != nil {
+			return err
+		}
 		if pendingStop != nil && manager.IsIdle() {
 			select {
 			case stopCommands <- controlledStop{command: *pendingStop}:
@@ -384,23 +496,32 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 				return nil
 			}
 		}
-		waitSeconds := int(r.config.ControlWait / time.Second)
-		if pendingStop != nil && waitSeconds > 1 {
-			waitSeconds = 1
+		wait := r.config.ControlWait
+		if pendingStop != nil {
+			wait = min(time.Second, wait)
 		}
-		command, err := r.client.ClaimWorkerCommand(ctx, api.ControlClaimRequest{
+		claimCtx, cancelClaim, waitSeconds := r.lease.poll(ctx, wait)
+		command, err := r.client.ClaimWorkerCommand(claimCtx, api.ControlClaimRequest{
 			WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 			FencingToken: session.Worker.FencingToken,
 			WaitSeconds:  waitSeconds,
 		})
+		cancelClaim()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return fmt.Errorf("claim Worker control command: %w", err)
+			if err = r.lease.connectionError(err); err != nil {
+				return fmt.Errorf("claim Worker control command: %w", err)
+			}
+			continue
 		}
 		if command == nil {
+			r.lease.waitAfterEmpty(ctx, waitSeconds)
 			continue
+		}
+		if err := r.lease.wait(ctx); err != nil {
+			return err
 		}
 		switch command.Kind {
 		case domain.WorkerCommandDrain:
@@ -408,7 +529,7 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 			if err := r.heartbeat(ctx, session, domain.WorkerStatusDraining, nil); err != nil {
 				return fmt.Errorf("enter Worker draining state: %w", err)
 			}
-			if err := r.client.AcknowledgeWorkerCommand(ctx, command.ID, api.ControlAckRequest{
+			if err := r.ackCommand(ctx, command.ID, api.ControlAckRequest{
 				WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 				FencingToken: session.Worker.FencingToken,
 				State:        domain.WorkerCommandApplied, Result: "Worker is draining",
@@ -416,7 +537,7 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 				return fmt.Errorf("acknowledge Worker drain: %w", err)
 			}
 		case domain.WorkerCommandHealthCheck:
-			if err := r.client.AcknowledgeWorkerCommand(ctx, command.ID, api.ControlAckRequest{
+			if err := r.ackCommand(ctx, command.ID, api.ControlAckRequest{
 				WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 				FencingToken: session.Worker.FencingToken,
 				State:        domain.WorkerCommandApplied, Result: "Worker heartbeat and Runtime Backend probes are active",
@@ -436,7 +557,7 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 					pendingStop = command
 					continue
 				}
-				if err := r.client.AcknowledgeWorkerCommand(ctx, command.ID, api.ControlAckRequest{
+				if err := r.ackCommand(ctx, command.ID, api.ControlAckRequest{
 					WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 					FencingToken: session.Worker.FencingToken, State: domain.WorkerCommandFailed,
 					Result: "A graceful stop is already pending",
@@ -449,7 +570,7 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 		case domain.WorkerCommandForceStop:
 			manager.BeginDrain()
 			if pendingStop != nil {
-				if err := r.client.AcknowledgeWorkerCommand(ctx, pendingStop.ID, api.ControlAckRequest{
+				if err := r.ackCommand(ctx, pendingStop.ID, api.ControlAckRequest{
 					WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 					FencingToken: session.Worker.FencingToken, State: domain.WorkerCommandFailed,
 					Result: "Graceful stop was superseded by an explicit force stop",
@@ -464,7 +585,7 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 				return nil
 			}
 		default:
-			if err := r.client.AcknowledgeWorkerCommand(ctx, command.ID, api.ControlAckRequest{
+			if err := r.ackCommand(ctx, command.ID, api.ControlAckRequest{
 				WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
 				FencingToken: session.Worker.FencingToken,
 				State:        domain.WorkerCommandFailed, Result: "Unsupported Worker command",
@@ -473,6 +594,12 @@ func (r *Runner) workerControlLoop(ctx context.Context, session *api.WorkerSessi
 			}
 		}
 	}
+}
+
+func (r *Runner) ackCommand(ctx context.Context, id string, req api.ControlAckRequest) error {
+	ctx, cancel := r.lease.request(ctx)
+	defer cancel()
+	return r.client.AcknowledgeWorkerCommand(ctx, id, req)
 }
 
 func (r *Runner) setHealth(health map[string]openruntime.BackendHealth) {

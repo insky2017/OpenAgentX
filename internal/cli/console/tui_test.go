@@ -1176,6 +1176,15 @@ func TestTimelineScrollAndHeartbeatBurstPreserveDraft(t *testing.T) {
 	if m.viewport.YOffset >= bottom || m.input.Value() != "unfinished input" || m.input.LineInfo().CharOffset != 4 {
 		t.Fatalf("scroll offset=%d bottom=%d input=%q cursor=%d", m.viewport.YOffset, bottom, m.input.Value(), m.input.LineInfo().CharOffset)
 	}
+	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyHome})
+	if !m.viewport.AtTop() {
+		t.Fatal("Home did not reach the start of the timeline")
+	}
+	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyEnd})
+	if !m.viewport.AtBottom() {
+		t.Fatal("End did not reach the end of the timeline")
+	}
+	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
 	beforeTimeline := m.timeline.Len()
 	wantOffset := m.viewport.YOffset
 	m, _ = updateModel(t, m, followEventMsg{Event: openapi.JournalEventReadModel{Sequence: 1205,

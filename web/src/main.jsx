@@ -236,7 +236,7 @@ const statuses = {
   canceled: '已停止',
   uncertain: '结果待核对',
 }
-const statusName = (s) => statuses[s] || '状态待确认'
+const callerStatuses = { ...statuses, waiting_approval: '等待审批' }
 const channelStatus = (target) =>
   target.ready
     ? target.canStartNow
@@ -345,7 +345,7 @@ function Drawer({ title, onClose, children }) {
     </dialog>
   )
 }
-function History({ agents, api, online, open }) {
+function History({ agents, api, online, open, statusName }) {
   const [filters, setFilters] = useState({ query: '', agent_id: '', status: '', period: '' })
   const [anchor, setAnchor] = useState(Date.now())
   const [list, setList] = useState({ tasks: [] })
@@ -415,11 +415,11 @@ function History({ agents, api, online, open }) {
         </select>
         <select aria-label="状态筛选" value={filters.status} onChange={(e) => set('status', e.target.value)}>
           <option value="">全部状态</option>
-          {Object.entries(statuses)
-            .filter(([k]) => k !== 'starting')
-            .map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+          {Object.keys(statuses)
+            .filter((key) => key !== 'starting')
+            .map((key) => (
+              <option key={key} value={key}>
+                {statusName(key)}
               </option>
             ))}
         </select>
@@ -540,25 +540,25 @@ function taskStage(detail, run) {
   })[latest?.output?.stage] || (run?.status === 'starting' ? '专家已领取，正在启动执行环境。' : '专家已开始处理。')
 }
 
-function Approve({ request, task, canWrite, decide, feedback }) {
+function Approve({ request, task, canWrite, showActions, decide, feedback }) {
   const locked = feedback?.id === request.approval_request_id && feedback.locked
   return (
     <section className="approval">
-      <strong>批准本次执行？</strong>
+      <strong>{showActions ? '批准本次执行？' : '等待审批'}</strong>
       <p className="approval-task">{task?.content?.split(inherited)[0] || '正在读取相关任务…'}</p>
       <details>
         <summary>查看审批范围</summary>
         <p>{request.mode === 'native' ? '执行中请求许可' : '启动前请求许可'}</p>
         <code>{request.scope_digest}</code>
       </details>
-      <div className="actions">
+      {showActions && <div className="actions">
         <button disabled={!canWrite || locked} onClick={() => decide(request, 'approve')}>
           批准
         </button>
         <button disabled={!canWrite || locked} onClick={() => decide(request, 'reject')}>
           拒绝
         </button>
-      </div>
+      </div>}
     </section>
   )
 }
@@ -864,11 +864,16 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const who = agentName(target.agent)
   const chanState = channelStatus(target)
   const roles = session.principal.roles || []
-  const writable = roles.includes('owner') || roles.includes('operator')
+  const canControlTasks = roles.includes('owner') || roles.includes('operator')
+  const caller = !canControlTasks && roles.includes('caller')
+  const statusLabels = caller ? callerStatuses : statuses
+  const statusName = (status) => statusLabels[status] || '状态待确认'
+  const canCompose = Boolean(channel) && (canControlTasks || (caller && channel === 'orchestrator'))
   const connected = online && connection === 'online'
   const index = useTaskIndex({ api, connected, channel, capped: overviewTasks.length >= 100, onTask })
   const indexedTasks = index.tasks || overviewTasks
-  const canWrite = writable && connected && !writing
+  const canControl = canControlTasks && connected && !writing
+  const canSend = canCompose && connected && !writing
   useEffect(() => {
     if (channel && !selected && (target.ready || (channel === 'orchestrator' && chanState === '准备中')))
       setSelected(channel)
@@ -951,9 +956,9 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       ['running', 'queued', 'dispatching', 'waiting_approval', 'cancel_requested'].includes(t.status),
     )
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
-  const stop = !draft.text.trim() && !context && currentLive
+  const stop = !caller && !draft.text.trim() && !context && currentLive
   const canSubmit =
-    canWrite &&
+    canSend &&
     target.ready &&
     !!draft.text.trim() &&
     (!context ||
@@ -990,11 +995,12 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     } else if (follow.current) box.scrollTop = box.scrollHeight
   }, [rows, channel, focusID])
   const begin = (task, mode) => {
+    if (!canSend || task.target_agent_id !== channel) return
     editDraft({ context: { id: task.id, mode }, intent: task.intent || 'mutation' })
     textBox.current?.focus()
   }
-  const write = async (path, body, reportError = (message) => setError(message)) => {
-    if (!navigator.onLine || !canWrite || locked.current) return null
+  const postCommand = async (path, body, reportError = (message) => setError(message)) => {
+    if (!navigator.onLine || !connected || writing || locked.current) return null
     locked.current = true
     setWriting(true)
     setError('')
@@ -1031,20 +1037,22 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       setWriting(false)
     }
   }
+  const writeControl = async (path, body, reportError) =>
+    canControl ? postCommand(path, body, reportError) : null
   const send = async () => {
     if (!canSubmit) return
     const content = draft.text.trim()
     try {
       if (context?.mode === 'reply') {
         if (
-          !(await write(`/api/control/v1/tasks/${currentTask.id}/messages`, {
+          !(await postCommand(`/api/control/v1/tasks/${currentTask.id}/messages`, {
             meta: { expected_version: currentTask.version },
             content,
           }))
         )
           return
       } else {
-        const receipt = await write('/api/control/v1/tasks', {
+        const receipt = await postCommand('/api/control/v1/tasks', {
           target_agent_id: channel,
           organization_id: target.agent.organization_id,
           dispatch_mode: 'direct',
@@ -1070,9 +1078,9 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     }
   }
   const cancel = (t) =>
-    write(`/api/control/v1/tasks/${t.id}/cancel`, { meta: { expected_version: t.version } }).catch(() => {})
+    writeControl(`/api/control/v1/tasks/${t.id}/cancel`, { meta: { expected_version: t.version } }).catch(() => {})
   const decide = async (a, decision) => {
-    if (!navigator.onLine || !canWrite || locked.current) return
+    if (!navigator.onLine || !canControl || locked.current) return
     const id = a.approval_request_id
     const label = decision === 'approve' ? '批准' : '拒绝'
     const targetChannel = approvalTask(a)?.target_agent_id
@@ -1080,7 +1088,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       setApprovalFeedback({ id, channel: targetChannel, text, locked, submitting })
     feedback(`正在提交${label}…`, true, true)
     try {
-      const result = await write(`/api/control/v1/approvals/${encodeURIComponent(id)}/decisions`, {
+      const result = await writeControl(`/api/control/v1/approvals/${encodeURIComponent(id)}/decisions`, {
         meta: { expected_version: Math.max(1, a.expected_run_version || 0) },
         decision,
       }, (message, err) => {
@@ -1103,7 +1111,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   }
   const review = (d, decision, note = '') => {
     const r = latestTaskRun(d.run_attempts)
-    write(`/api/control/v1/tasks/${d.task.id}/review`, {
+    writeControl(`/api/control/v1/tasks/${d.task.id}/review`, {
       meta: { expected_version: d.task.version },
       run_id: r.run_id,
       run_version: r.version,
@@ -1217,7 +1225,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           当前离线，草稿已保留。恢复后可手动发送。
         </aside>
       )}
-      {!writable && <aside className="notice">当前账号仅可查看对话。</aside>}
+      {caller && channel && !canCompose && <aside className="notice">当前账号仅可向总指挥派单</aside>}
+      {!caller && !canControlTasks && <aside className="notice">当前账号仅可查看对话。</aside>}
       {error && (
         <aside className="notice error" role="alert">
           {error}
@@ -1249,13 +1258,13 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             clear={() => setApprovalFeedback(null)} />
           {channelApprovals.map((a) => (
             <Approve key={a.approval_request_id} request={a} task={approvalTask(a)}
-              feedback={approvalFeedback} canWrite={canWrite} decide={decide} />
+              feedback={approvalFeedback} canWrite={canControl} showActions={!caller} decide={decide} />
           ))}
           {channelTodo.map((task) => (
             <div className="pinned-todo" key={task.id}>
               <span>{statusName(task.status)} · {task.summary || task.content?.split(inherited)[0]}</span>
-              {task.status === 'waiting_input' ? (
-                <button disabled={!canWrite} onClick={() => { openTask(task); begin(task, 'reply') }}>补充信息</button>
+              {task.status === 'waiting_input' && (!caller || canCompose) ? (
+                <button disabled={!canSend} onClick={() => { openTask(task); begin(task, 'reply') }}>补充信息</button>
               ) : <button onClick={() => openTask(task)}>查看任务</button>}
             </div>
           ))}
@@ -1297,7 +1306,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                     : '暂无专家'}
               </h3>
               {channel && !feed.loading && (
-                <p>{target.ready ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
+                <p>{target.ready && (!caller || canCompose) ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
               )}
             </section>
           )}
@@ -1346,7 +1355,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                           </p>
                         )}
                         {t.status === 'waiting_input' && (
-                          <p className="outcome-note">专家需要你补充信息。点「补充信息」回复这项任务。</p>
+                          <p className="outcome-note">{caller && !canCompose ? '专家正在等待补充信息。' : '专家需要你补充信息。点「补充信息」回复这项任务。'}</p>
                         )}
                         {t.status === 'cancel_requested' && (
                           <p className="outcome-note">停止请求已收到，正在等待执行进程确认。</p>
@@ -1365,14 +1374,14 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                             ))}
                           </div>
                         )}
-                        {reviewing && !d.review && (
+                        {!caller && reviewing && !d.review && (
                           <details className="review-note">
                             <summary>添加验收备注</summary>
                             <textarea
                               aria-label="验收备注"
                               rows={2}
                               maxLength={4096}
-                              disabled={!canWrite}
+                              disabled={!canControl}
                               value={reviewNotes[t.id] || ''}
                               onChange={(e) =>
                                 setReviewNotes((notes) => ({ ...notes, [t.id]: e.target.value }))
@@ -1386,34 +1395,34 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   </div>
                   {row.last && (
                     <div className="actions">
-                      {terminalTask(t.status) && (
-                        <button disabled={!canWrite} onClick={() => begin(t, 'continue')}>
+                      {(!caller || canCompose) && terminalTask(t.status) && (
+                        <button disabled={!canSend} onClick={() => begin(t, 'continue')}>
                           继续追问
                         </button>
                       )}
-                      {['waiting_input', 'running'].includes(t.status) && (
-                        <button disabled={!canWrite} onClick={() => begin(t, 'reply')}>
+                      {(!caller || canCompose) && ['waiting_input', 'running'].includes(t.status) && (
+                        <button disabled={!canSend} onClick={() => begin(t, 'reply')}>
                           补充信息
                         </button>
                       )}
-                      {reviewing && !d.review && (
+                      {!caller && reviewing && !d.review && (
                         <>
                           <button
-                            disabled={!canWrite}
+                            disabled={!canControl}
                             onClick={() => review(d, 'accepted', reviewNotes[t.id])}
                           >
                             接受结果
                           </button>
                           <button
-                            disabled={!canWrite}
+                            disabled={!canControl}
                             onClick={() => review(d, 'rejected', reviewNotes[t.id])}
                           >
                             需修改
                           </button>
                         </>
                       )}
-                      {!terminalTask(t.status) && t.status !== 'cancel_requested' && (
-                        <button disabled={!canWrite} onClick={() => cancel(t)}>
+                      {!caller && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
+                        <button disabled={!canControl} onClick={() => cancel(t)}>
                           停止此任务
                         </button>
                       )}
@@ -1461,7 +1470,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
               title="切换执行或问答"
               aria-label={'切换模式，当前' + (draft.intent === 'query' ? '问答' : '执行')}
               className={'mode ' + draft.intent}
-              disabled={writing || context?.mode === 'reply'}
+              disabled={(caller && !canCompose) || writing || context?.mode === 'reply'}
               onClick={() => editDraft({ intent: draft.intent === 'mutation' ? 'query' : 'mutation' })}
             >
               {draft.intent === 'query' ? '问答' : '执行'}
@@ -1478,7 +1487,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   ? '输入' + (context.mode === 'reply' ? '补充信息' : '追问内容') + '…'
                   : '给' + who + '发消息…'
               }
-              disabled={!channel || !writable || writing}
+              disabled={!canCompose || writing}
               onChange={(e) => editDraft({ text: e.target.value })}
               onKeyDown={(e) => {
                 if (
@@ -1499,7 +1508,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                 type="button"
                 aria-label="停止"
                 title="停止最新任务"
-                disabled={!canWrite || currentLive.status === 'cancel_requested'}
+                disabled={!canControl || currentLive.status === 'cancel_requested'}
                 onClick={() => cancel(currentLive)}
               >
                 <Icon name="stop" />
@@ -1517,7 +1526,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           title={{ history: '历史记录', todo: '待办', network: '网络设置' }[drawer]}
           onClose={() => setDrawer('')}
         >
-          {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} />}
+          {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} statusName={statusName} />}
           {drawer === 'todo' && (
             <div className="todo-list">
               <ApprovalFeedback feedback={approvalFeedback} clear={() => setApprovalFeedback(null)} />
@@ -1538,7 +1547,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                     查看相关对话
                   </button>
                   <Approve request={a} task={approvalTask(a)} feedback={approvalFeedback}
-                    decide={decide} canWrite={canWrite} />
+                    decide={decide} canWrite={canControl} showActions={!caller} />
                 </div>
               ))}
               {todo.map((t) => (
@@ -1557,13 +1566,14 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                 <NetworkSettings
                   networkState={network}
                   runtimeOptions={options}
-                  canWrite={writable && connected}
+                  canWrite={canControlTasks && connected}
+                  showWriteControls={!caller}
                   canManageSecrets={roles.includes('owner')}
                   offline={!online}
                   loading={networkBusy}
                   busy={writing}
                   onCommand={async (path, body) => {
-                    const res = await write(path, body)
+                    const res = await writeControl(path, body)
                     if (!res) throw Error('当前无法提交')
                     return res
                   }}

@@ -77,9 +77,27 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		fmt.Fprintln(deps.Err, err)
 		return 2
 	}
-	if o.native && os.Getenv("TMUX") != "" && deps.IsInteractive() {
-		tty, _ := term.GetState(int(os.Stdin.Fd()))
-		defer returnNativePaneToShell(o, deps, tty)
+	if o.native {
+		if !deps.IsInteractive() {
+			fmt.Fprintln(deps.Err, "--native requires an interactive TTY")
+			return 2
+		}
+		if os.Getenv("TMUX") != "" {
+			defer returnNativePaneToShell(o, deps)
+		}
+		if in, ok := deps.In.(*os.File); ok && term.IsTerminal(int(in.Fd())) {
+			fd := int(in.Fd())
+			tty, err := term.GetState(fd)
+			if err != nil {
+				fmt.Fprintf(deps.Err, "无法保存调用终端状态：%v\n", err)
+				return 1
+			}
+			defer func() {
+				if err := term.Restore(fd, tty); err != nil {
+					fmt.Fprintf(deps.Err, "无法恢复调用终端状态：%v\n", err)
+				}
+			}()
+		}
 	}
 	ctx := deps.Context
 	if ctx == nil {
@@ -145,6 +163,10 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	client, session, err := authenticateFleetClient(ctx, o.paths, role, scope, deps)
 	if err != nil {
 		fmt.Fprintf(deps.Err, "Agent：%s\n", sessionError(err, o.paths.socket, o.paths.credentials))
+		return 1
+	}
+	if o.native && (!roleAllowed(session.Principal.Roles, domain.WebRoleOwner) || !contains(session.Principal.Scopes, string(domain.CLIScopeConsoleControl))) {
+		fmt.Fprintln(deps.Err, "原生直连需要本机 owner 和 console.control 权限")
 		return 1
 	}
 	api, err := newAgentAPI(o.paths, session, deps)
@@ -354,8 +376,8 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 			o.binary = "codex"
 		}
 	}
-	if o.native && (command != "open" || o.console || o.noOpen) {
-		return o, fmt.Errorf("--native is only valid for open and cannot combine --console/--no-open")
+	if o.native && ((command != "open" && command != "resume") || o.console || o.noOpen) {
+		return o, fmt.Errorf("--native is only valid for open/resume and cannot combine --console/--no-open")
 	}
 	if o.prepareOnly && command != "add" && command != "join" {
 		return o, fmt.Errorf("--prepare is only valid for add/join")

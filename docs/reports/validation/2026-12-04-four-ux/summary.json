@@ -1,0 +1,388 @@
+{
+  "status": "PASS",
+  "at": "2026-12-04T10:35:31.671227+00:00",
+  "base": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+  "source_commit": "d80405baa71d93cce9cb6ec314cd22f13dad3f26",
+  "source_tree": "85ec80c3010d258ed150a8d06a431ad214989963",
+  "branch": "ux4/integration",
+  "candidate": {
+    "at": "2026-12-04T10:32:56.002429+00:00",
+    "source_commit": "d80405baa71d93cce9cb6ec314cd22f13dad3f26",
+    "source_tree": "85ec80c3010d258ed150a8d06a431ad214989963",
+    "base": "5b42ab9e60a21f5649165ad4c7ba417829c25b17",
+    "branch": "ux4/integration",
+    "source_status": "",
+    "candidate": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/openagentx-candidate",
+    "candidate_sha256": "e27bd4a33a58114affe1462658b5dd7f53afdf59434dacc95d99dab071df429d",
+    "build_command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-o",
+      "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/openagentx-candidate",
+      "./cmd/openagentx"
+    ],
+    "web_assets": {
+      "web/dist/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+      "web/dist/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+      "web/dist/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+      "web/dist/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+      "web/dist/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+      "web/dist/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+      "web/dist/assets/app.js": "c0dc8b55a68baf85e76d1289e852651bef0fcb6b70435d6f37d02f69e6b6ca70",
+      "web/dist/assets/app.css": "1797b740a8b985071a476e41fc2b6dda486e80faba31252e8383551b5f09b359"
+    },
+    "scope": "isolated build only; not installed"
+  },
+  "branches": {
+    "worker": {
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/worker",
+      "branch": "ux4/worker-reconnect",
+      "head": "bd87f20163910b74da457e95cda4e5f29760a2a7",
+      "clean": true
+    },
+    "native": {
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/native",
+      "branch": "ux4/native",
+      "head": "7a1da2062e65fb4f336d6d131709d6278f3f2271",
+      "clean": true
+    },
+    "web": {
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/web",
+      "branch": "ux4/web-caller",
+      "head": "92f194024284f6ecafc66aef31e78332d6c938bf",
+      "clean": true
+    },
+    "console": {
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/console",
+      "branch": "ux4/console-review",
+      "head": "1bcc5d98165759dab953ffe0ceeba7bec847dd53",
+      "clean": true
+    },
+    "integration": {
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-ux4/integration",
+      "branch": "ux4/integration",
+      "head": "d80405baa71d93cce9cb6ec314cd22f13dad3f26",
+      "clean": true
+    }
+  },
+  "merge_order": [
+    {
+      "line": "worker",
+      "source": "bd87f20163910b74da457e95cda4e5f29760a2a7",
+      "merge": "0a86710284112b59122ab3a31948dce495d8f0cf",
+      "at": "2026-12-04T10:23:39.789371+00:00"
+    },
+    {
+      "line": "native",
+      "source": "7a1da2062e65fb4f336d6d131709d6278f3f2271",
+      "merge": "8286ed0d975793e554b8935d6a692d0fe56b18bf",
+      "at": "2026-12-04T10:30:42.138618+00:00"
+    },
+    {
+      "line": "web",
+      "source": "92f194024284f6ecafc66aef31e78332d6c938bf",
+      "merge": "7d0e5fc5181897753523bf4031c6bdecc41f01c6",
+      "at": "2026-12-04T10:30:42.254986+00:00"
+    },
+    {
+      "line": "console",
+      "source": "1bcc5d98165759dab953ffe0ceeba7bec847dd53",
+      "merge": "d80405baa71d93cce9cb6ec314cd22f13dad3f26",
+      "at": "2026-12-04T10:30:42.380376+00:00"
+    }
+  ],
+  "checks": {
+    "npm-ci": {
+      "exit_code": 0,
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/npm-ci.log",
+      "sha256": "7e76d400dae42e71097489eee8f928e2e541a6e56beec008e172f544b03241a0"
+    },
+    "go-related": {
+      "exit_code": 0,
+      "command": [
+        "go",
+        "test",
+        "-json",
+        "-count=1",
+        "-timeout=5m",
+        "./internal/worker",
+        "./internal/client/worker",
+        "./internal/fleet",
+        "./internal/cli/fleet",
+        "./internal/cli/overview",
+        "./internal/nativeterminal",
+        "./internal/cli/console",
+        "./internal/client/console",
+        "./internal/consolemodel",
+        "./internal/auth",
+        "./internal/auth/cli",
+        "./internal/api/panel",
+        "./internal/controlplane",
+        "./cmd/openagentx",
+        "-skip",
+        "^TestLocalPeerDailyCLIAndConsoleWorkflow$"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/go-related.log",
+      "sha256": "6d637d2ef2d8b94dccde2c8a08237619c8a73245f5dc5195679549d2465ad36c"
+    },
+    "go-vet": {
+      "exit_code": 0,
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/go-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "release-gate": {
+      "exit_code": 0,
+      "command": [
+        "./scripts/check-legacy-control-paths.sh",
+        "--release"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/release-gate.log",
+      "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    "npm-test": {
+      "exit_code": 0,
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "test"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/npm-test.log",
+      "sha256": "dba508e6cb9b9f70357ac9f98184baf790bae92273685b1c01efd828930d5d90"
+    },
+    "npm-build": {
+      "exit_code": 0,
+      "command": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "build"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/npm-build.log",
+      "sha256": "7d090604805a99b588b0cd831c0b4296799d9d0553f12432e6ca7a313ed9697a"
+    },
+    "candidate-build": {
+      "exit_code": 0,
+      "command": [
+        "go",
+        "build",
+        "-trimpath",
+        "-buildvcs=false",
+        "-o",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/openagentx-candidate",
+        "./cmd/openagentx"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/candidate-build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "caller-api": {
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "scripts/validation/viewer_user_acceptance.py",
+        "--binary",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/openagentx-candidate",
+        "--evidence",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/caller-api",
+        "--role",
+        "caller"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/caller-api.log",
+      "sha256": "b09436c1a693811dfe0039f65c56fc8b67c6fc71ab1744c00c65166d6f9e7dd7"
+    },
+    "native-pty": {
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/native/pty_e2e.py",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/openagentx-candidate"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/native-pty.log",
+      "sha256": "4607577aa1104d0de1e4f76539e2306cdf53dd8ba63eba1637267dfe5be8b67f"
+    },
+    "web-browser": {
+      "exit_code": 0,
+      "command": [
+        "node",
+        "web/scripts/test-caller-browser.mjs",
+        "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/browser"
+      ],
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/web-browser.log",
+      "sha256": "e8cf921e5c383df00c818a2e28ae8a37f82d67c8701b96f3c2c680b569ff7dc1"
+    }
+  },
+  "go_packages": 14,
+  "go_test_and_subtest_pass_events": 768,
+  "go_auto_skipped": [
+    "openagentx/internal/worker/TestInheritBindingRealCodexRejectsLocalModeChange",
+    "openagentx/internal/cli/overview/TestReadOnlyNativeProfileProbe"
+  ],
+  "go_explicitly_excluded": [
+    "TestLocalPeerDailyCLIAndConsoleWorkflow"
+  ],
+  "browser": {
+    "name": "Chromium",
+    "version": "153.0.8010.12",
+    "ui_fixture_checks": 36,
+    "caller_mobile_viewport": "412x915",
+    "owner_operator_viewer_desktop": "1280x900",
+    "api_fixture": "loopback HTTP fixture with real built UI",
+    "raw": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/browser/browser.json"
+  },
+  "real_daemon_https_cli": {
+    "checks": 77,
+    "schema": 7,
+    "result": "PASS",
+    "role": "caller",
+    "candidate_sha_matches": true,
+    "raw": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/caller-api/result.json"
+  },
+  "native_pty": {
+    "binary_sha256": "e27bd4a33a58114affe1462658b5dd7f53afdf59434dacc95d99dab071df429d",
+    "result": "PASS",
+    "raw": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/native-pty.log",
+    "backend": "deterministic private UDS/RPC and native child, no model",
+    "http_methods": [
+      "GET"
+    ],
+    "thread_read_calls": 4
+  },
+  "main_protection": {
+    "files": 7560,
+    "ignored": 1762,
+    "index_bytes_unchanged": true,
+    "head_unchanged": true,
+    "report": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/main-after.json"
+  },
+  "production_protection": {
+    "services_process_identity_unchanged": true,
+    "threads_unchanged": 7,
+    "panes_unchanged": 65,
+    "report": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/production-after.json"
+  },
+  "frozen_adrs": {
+    "docs/decisions/ADR-001-resident-agent-worker-runtime-observability.md": {
+      "sha256": "587e9b8f27ddeb68aae8e5a507fefc10973739c8dd2c3def86e2c0bbc51db403",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-002-agent-cli-proxy-environment.md": {
+      "sha256": "e1e4cb8b2368be2ea17f66fb1ce33c0185c8d4be9484bc63a245494b0d547f1d",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-003-command-center-task-observation-and-content.md": {
+      "sha256": "a538850fdf884a4d7a00ab92646c6a6c9e5374eb91ef35a0c7ffabf7e80ec99c",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-004-streamlined-command-center-network-ux.md": {
+      "sha256": "317e0d0017e2e5685d4112b010b1c5a0370bf6316495cc905014715446589ce3",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-005-interactive-worker-console-and-developer-experience.md": {
+      "sha256": "70164f591997051c26947b08ca2de1c7946b7dfa3389763ecb5ab79998187b7a",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-006-task-intent-and-verifiable-terminal-semantics.md": {
+      "sha256": "b5b10ba96bd6db7e9092dbeb259d5be30e988fd4523f2775b31812ed7832c688",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-007-worker-network-binding-generation-continuity.md": {
+      "sha256": "98ed16da6ccecc9958e335f7a446ea04aafebf30923fc1e5568a12ff09d0f37a",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-008-oax-workspace-console-tui-and-cli-session.md": {
+      "sha256": "572e9edc47e8f1961f7db89ada9723ebbe2fcba6ee7fecd37891f76c53f7406d",
+      "unchanged": true
+    },
+    "docs/decisions/ADR-009-pane-zero-task-console-observability.md": {
+      "sha256": "afb7473b6eb353dd06551bb3126fbe3300005e4a1d782b863a9cb1d0f2a32c69",
+      "unchanged": true
+    }
+  },
+  "resident_ask_path_overlap": [],
+  "resident_ask_semantic_intersections": [
+    "Worker pause/admission and Run lifecycle affect resident ask queueing and timeout races.",
+    "Native session identity/read-only navigation must continue to honor the resident ask actual-thread fallback.",
+    "No resident ask uncommitted code was included; combined integration is not verified."
+  ],
+  "not_performed": [
+    "merge into main",
+    "push",
+    "installation",
+    "service restart",
+    "business dispatch",
+    "real model Run continuity",
+    "mTLS outage recovery"
+  ],
+  "non_blocking_limits": [
+    "Ambiguous sent writes still fail closed, including heartbeats and claims.",
+    "VIS-escaped tmux names that cannot be restored safely are refused before binding.",
+    "Browser UI fixtures and real HTTP RBAC acceptance are separate layers.",
+    "Three opt-in real-Codex/profile tests were omitted or skipped."
+  ],
+  "isolated_process_cleanup": "test defer/finally cleanup; caller daemon result confirms stopped; production pane list unchanged",
+  "changed_files": [
+    "docs/reports/validation/2026-12-04-four-ux/console/DELIVERY.md",
+    "docs/reports/validation/2026-12-04-four-ux/console/SHA256SUMS",
+    "docs/reports/validation/2026-12-04-four-ux/console/summary.json",
+    "docs/reports/validation/2026-12-04-four-ux/native/DELIVERY.md",
+    "docs/reports/validation/2026-12-04-four-ux/native/SHA256SUMS",
+    "docs/reports/validation/2026-12-04-four-ux/native/summary.json",
+    "docs/reports/validation/2026-12-04-four-ux/web/DELIVERY.md",
+    "docs/reports/validation/2026-12-04-four-ux/web/SHA256SUMS",
+    "docs/reports/validation/2026-12-04-four-ux/web/summary.json",
+    "docs/reports/validation/2026-12-04-four-ux/worker/DELIVERY.md",
+    "docs/reports/validation/2026-12-04-four-ux/worker/SHA256SUMS",
+    "docs/reports/validation/2026-12-04-four-ux/worker/summary.json",
+    "internal/cli/console/tui.go",
+    "internal/cli/console/tui_test.go",
+    "internal/cli/console/workflow_integration_test.go",
+    "internal/cli/fleet/agent.go",
+    "internal/cli/fleet/agent_native.go",
+    "internal/cli/fleet/agent_native_integration_test.go",
+    "internal/cli/fleet/command.go",
+    "internal/cli/overview/navigation.go",
+    "internal/client/worker/client.go",
+    "internal/client/worker/client_test.go",
+    "internal/client/worker/transport_failure.go",
+    "internal/fleet/binding.go",
+    "internal/fleet/native_start.go",
+    "internal/nativeterminal/direct.go",
+    "internal/nativeterminal/open.go",
+    "internal/worker/lease.go",
+    "internal/worker/lease_test.go",
+    "internal/worker/reconnect_integration_test.go",
+    "internal/worker/run_manager.go",
+    "internal/worker/runner.go",
+    "web/scripts/test-caller-browser.mjs",
+    "web/src/NetworkSettings.jsx",
+    "web/src/main.jsx"
+  ],
+  "evidence_manifest": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-04-four-ux/integration/SHA256SUMS",
+    "sha256": "9b2fa987e89f79250ab16de679236797d640d2153ed5d752f84874a17daecd3f"
+  },
+  "protection_sha256": {
+    "main-before.json": "2fbbed8a56d3f89eca64b30cca93385e8af89c882d332796321439d4f29f8c8c",
+    "main-after.json": "7207e9b01ac909344b1b76f02988bda8a4816a661743ef3a3150e04ecddb3af3",
+    "production-before.json": "f8781678cdcf5992e0ff03c782ffbe96cb13658beaeb098d722343bf040e47b2",
+    "production-after.json": "11d46f393e9a604c664e00b75e1949649a359117760a74f741c2692df07137f6"
+  },
+  "delivery_only_commit_note": "This report is committed after source d80405baa71d93cce9cb6ec314cd22f13dad3f26; product tree and candidate remain unchanged."
+}
