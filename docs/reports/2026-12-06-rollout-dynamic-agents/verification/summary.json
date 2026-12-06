@@ -1,0 +1,602 @@
+{
+  "结果": "PASS：独立隔离验收完成，未部署正式环境",
+  "artifact_source_commit": "0676c2bf3dda3e45ae7aedb206af1ea2b1568ffb",
+  "artifact_source_tree": "974d18cf877bfe87eab2fa342d3e0fe76e3f2912",
+  "test_source_commit": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+  "test_source_tree": "e5c2fd60fd337912981b953bf1e886a16eba9748",
+  "artifact_to_test_diff": [
+    "scripts/validation/dynamic_agents_e2e.py",
+    "scripts/validation/rollout_real_process.py"
+  ],
+  "候选清单SHA256": "7d6da175780a6413b0f36c13a38e9aac7862032b09924c0f66ebb00fadde65c2",
+  "工件SHA256": {
+    "oax-rollout": "f5f591cc10b68343122879baa11f78890d64121f1390f1e53a926e3bd6997b47",
+    "openagentx": "8ab476a3914fe491e734e85e35b7cdfbfb7207972360d84d991944fd500f64ac",
+    "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+    "web/assets/app.css": "ddb25662e11e7a9313677a15fccc15c8b9166bcbf8210895b317d7850a5f77cf",
+    "web/assets/app.js": "729eac7bbc57855d3cb43a75792e792403c8d6877baab57aaffea431af87c226",
+    "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+  },
+  "门禁": {
+    "本轮实际重跑": [
+      {
+        "umask": "0002",
+        "name": "release",
+        "argv": [
+          "./scripts/check-legacy-control-paths.sh",
+          "--release"
+        ],
+        "source_commit": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+        "started_at": "2026-12-06T18:38:46.710942+00:00",
+        "timeout_seconds": 180,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T18:38:46.926468+00:00",
+        "elapsed_seconds": 0.216,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0002/release.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0002/release.stderr",
+        "stdout_sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "umask": "0002",
+        "name": "oax-rollout",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oax_rollout.py"
+        ],
+        "source_commit": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+        "started_at": "2026-12-06T18:38:46.931852+00:00",
+        "timeout_seconds": 900,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T18:45:53.623275+00:00",
+        "elapsed_seconds": 426.691,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0002/oax-rollout.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0002/oax-rollout.stderr",
+        "stdout_sha256": "0c0cd00f07f9c2af0b86a90c485b6fd280da76b9cc90eba93f2c7d29798114a7",
+        "stderr_sha256": "23434e028b4c7c88bf2cfceffb1bcd949e2f7bf28443be8e8d38f0447ab032c2"
+      },
+      {
+        "umask": "0077",
+        "name": "release",
+        "argv": [
+          "./scripts/check-legacy-control-paths.sh",
+          "--release"
+        ],
+        "source_commit": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+        "started_at": "2026-12-06T18:45:53.630630+00:00",
+        "timeout_seconds": 180,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T18:45:53.896533+00:00",
+        "elapsed_seconds": 0.266,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0077/release.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0077/release.stderr",
+        "stdout_sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "umask": "0077",
+        "name": "oax-rollout",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oax_rollout.py"
+        ],
+        "source_commit": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+        "started_at": "2026-12-06T18:45:53.901711+00:00",
+        "timeout_seconds": 900,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T18:52:45.351009+00:00",
+        "elapsed_seconds": 411.449,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0077/oax-rollout.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/umask-0077/oax-rollout.stderr",
+        "stdout_sha256": "6788f017becda1dbe3f9b9f2ac40e283c61c867650c305e4896731667848c228",
+        "stderr_sha256": "1c2a13fdd1bcf21819f3e27fa87c4395361591b3932671d28b8304891730d815"
+      }
+    ],
+    "按精确输入和字节复用": [
+      {
+        "umask": "0002",
+        "name": "go-test",
+        "argv": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:19:43.287231+00:00",
+        "timeout_seconds": 1200,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:21:55.344929+00:00",
+        "elapsed_seconds": 132.058,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/go-test.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/go-test.stderr",
+        "stdout_sha256": "ffc418a51441424bfd70baad61982ed2209da4af4e7be04a2992ca9fecdb42a9",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0002",
+        "name": "go-vet",
+        "argv": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:21:55.350340+00:00",
+        "timeout_seconds": 600,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:21:57.475159+00:00",
+        "elapsed_seconds": 2.125,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/go-vet.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/go-vet.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0002",
+        "name": "web-test",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "test"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:21:57.703728+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:21:59.123739+00:00",
+        "elapsed_seconds": 1.42,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/web-test.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/web-test.stderr",
+        "stdout_sha256": "3d360997765ca5ddd119a35c84112f4ffd09e82fe6463dcbb7376336823c2b08",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0002",
+        "name": "web-build",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "run",
+          "build"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:21:59.129114+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:22:01.954011+00:00",
+        "elapsed_seconds": 2.825,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/web-build.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/web-build.stderr",
+        "stdout_sha256": "7610e9c3c0d0d245f50016ccb855806ba99b3652a5cdee96f2ffd569bd6324ca",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0002",
+        "name": "oaxops",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oaxops.py"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:22:01.960096+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:22:07.290232+00:00",
+        "elapsed_seconds": 5.33,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/oaxops.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/oaxops.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "65cd1f6a88e4248aba71a4938ce847cddb68e65a196f703cab6d501f345206ee",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0002",
+        "name": "oaxctl",
+        "argv": [
+          "python3",
+          "tests/client/oaxctl_http_test.py"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:25:53.647911+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:26:00.986059+00:00",
+        "elapsed_seconds": 7.338,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/oaxctl.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0002/oaxctl.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "12c9d46f0113e8f4236231268414d17d52cbd4eb72995caec1b297ae4a0f7f1a",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "go-test",
+        "argv": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:26:00.991543+00:00",
+        "timeout_seconds": 1200,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:28:08.829092+00:00",
+        "elapsed_seconds": 127.838,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/go-test.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/go-test.stderr",
+        "stdout_sha256": "9654dd55887d1698dee4c5b0544cfc1259642f2ecffbaf9aa79d6962b2312895",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "go-vet",
+        "argv": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:28:08.833867+00:00",
+        "timeout_seconds": 600,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:28:10.205250+00:00",
+        "elapsed_seconds": 1.371,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/go-vet.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/go-vet.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "web-test",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "test"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:28:10.431565+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:28:11.851587+00:00",
+        "elapsed_seconds": 1.42,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/web-test.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/web-test.stderr",
+        "stdout_sha256": "b5af83373b8444e834a5b4f459e3c3c4b337668a643e4782227f5760f7248960",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "web-build",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "run",
+          "build"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:28:11.857122+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:28:14.533196+00:00",
+        "elapsed_seconds": 2.676,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/web-build.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/web-build.stderr",
+        "stdout_sha256": "b401158c494f1af1fbd7656bc952687e82e3c8b5d95e2cf2a157563d463bc914",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "oaxops",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oaxops.py"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:28:14.539352+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:28:19.723142+00:00",
+        "elapsed_seconds": 5.184,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/oaxops.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/oaxops.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "a66ef0d9f32db4ee45a57996bb57ef69d78f4f123674e15929880932f6beb87e",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      },
+      {
+        "umask": "0077",
+        "name": "oaxctl",
+        "argv": [
+          "python3",
+          "tests/client/oaxctl_http_test.py"
+        ],
+        "source_commit": "7727cd8f1cfa36584765d29faf2e5329d906ac3e",
+        "started_at": "2026-12-06T17:32:06.930064+00:00",
+        "timeout_seconds": 300,
+        "exit_code": 0,
+        "ended_at": "2026-12-06T17:32:14.267274+00:00",
+        "elapsed_seconds": 7.337,
+        "stdout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/oaxctl.stdout",
+        "stderr": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/umask-0077/oaxctl.stderr",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "8ef6f9d46d85fbe74abf69ec82461a8db261181d78a7c91e3d393cc2f4b86c02",
+        "evidence_use": "相同组件输入与工件字节，复用候选03实际执行记录"
+      }
+    ],
+    "复用证明": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-candidate06-verification.json"
+  },
+  "真实流程": {
+    "dynamic": {
+      "结果": "PASS",
+      "证据": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-dynamic03/evidence/result.json",
+      "说明": "候选03真实记录，CLI/Web同字节复用"
+    },
+    "rollout": {
+      "结果": "PASS",
+      "证据": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-rollout07/evidence/result.json",
+      "说明": "最终候选06真实执行"
+    },
+    "large_compact": {
+      "结果": "PASS",
+      "证据": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-compact07/evidence/result.json",
+      "说明": "最终候选06真实执行"
+    },
+    "live_compact": {
+      "结果": "PASS",
+      "证据": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-compact-live04/evidence/result.json",
+      "说明": "最终候选06真实执行"
+    }
+  },
+  "压缩": {
+    "before_bytes": 1254543360,
+    "after_bytes": 47558656,
+    "before_journal": {
+      "rows": 3178534,
+      "heartbeat_rows": 3156181,
+      "max_sequence": 3245809,
+      "sqlite_sequence": 3245809,
+      "non_heartbeat_sha256": "fa2e15cdcc8f544ed6f4ff85612b115ed5120726ab8209b74f6f0b1d6ec7e448"
+    },
+    "after_journal": {
+      "rows": 112094,
+      "heartbeat_rows": 89741,
+      "max_sequence": 3245809,
+      "sqlite_sequence": 3245809,
+      "non_heartbeat_sha256": "fa2e15cdcc8f544ed6f4ff85612b115ed5120726ab8209b74f6f0b1d6ec7e448"
+    },
+    "source_backup": {
+      "files": [
+        {
+          "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/production-readonly-backup.db",
+          "bytes": 1254543360,
+          "sha256": "516bd9503507a8e550796c491a26e86a4e6f8b435df4fcc0731aab54c4355104"
+        },
+        {
+          "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/compact-input/source-copy.db",
+          "bytes": 1254543360,
+          "sha256": "516bd9503507a8e550796c491a26e86a4e6f8b435df4fcc0731aab54c4355104"
+        }
+      ],
+      "all_equal": true
+    }
+  },
+  "新版本daemon_only": {
+    "worker_before": {
+      "online": true,
+      "worker_instance_id": "worker-91f63d2d-7108-4c80-86a9-8ff997c26dd4",
+      "generation": 2,
+      "service": {
+        "ActiveState": "active",
+        "MainPID": "2354639",
+        "ExecMainStartTimestampMonotonic": "5800882205840447"
+      },
+      "workspace_root": null
+    },
+    "worker_after": {
+      "ActiveState": "active",
+      "MainPID": "2354639",
+      "ExecMainStartTimestampMonotonic": "5800882205840447"
+    },
+    "daemon_before": {
+      "ActiveState": "active",
+      "MainPID": "2351491",
+      "ExecMainStartTimestampMonotonic": "5800860921708619"
+    },
+    "daemon_after": {
+      "ActiveState": "active",
+      "MainPID": "2358815",
+      "ExecMainStartTimestampMonotonic": "5800907024853339"
+    }
+  },
+  "升级后正式网络证明": {
+    "binding": {
+      "agent_id": "orchestrator",
+      "backend_id": "codex",
+      "mode": "inherit",
+      "version": 2,
+      "policy_version": 2,
+      "test_id": "network-mode-test-5b6ba8ab-cc97-46f2-8032-e54dbf801e80",
+      "desired_status": "applied",
+      "applied_worker_id": "worker-91f63d2d-7108-4c80-86a9-8ff997c26dd4",
+      "applied_generation": 2,
+      "applied_binding_revision": 2,
+      "diagnostic": null
+    },
+    "mode_tests": [
+      {
+        "test_id": "network-mode-test-5b6ba8ab-cc97-46f2-8032-e54dbf801e80",
+        "agent_id": "orchestrator",
+        "backend_id": "codex",
+        "mode": "inherit",
+        "state": "succeeded",
+        "worker_instance_id": "worker-91f63d2d-7108-4c80-86a9-8ff997c26dd4",
+        "generation": 2,
+        "binding_revision": 1,
+        "diagnostic_code": null
+      },
+      {
+        "test_id": "network-mode-test-c09b18b1-095f-4b45-9012-2087cf4dba25",
+        "agent_id": "orchestrator",
+        "backend_id": "codex",
+        "mode": "inherit",
+        "state": "succeeded",
+        "worker_instance_id": "worker-2a17ac61-f9d9-413f-8c6b-b4cfe861983b",
+        "generation": 1,
+        "binding_revision": 0,
+        "diagnostic_code": null
+      }
+    ]
+  },
+  "在线Worker压缩": {
+    "status": "PASS",
+    "candidate_sha256": "8ab476a3914fe491e734e85e35b7cdfbfb7207972360d84d991944fd500f64ac",
+    "operator_thread": "01a24ca7-eed8-7cd2-b4c8-203bfea37f0d",
+    "before_tasks": {
+      "tasks": {
+        "rows": 1,
+        "sha256": "09b022858ef9d7678c9d1c40080a715106391a931efc61de679210d8c94e8760"
+      },
+      "run_attempts": {
+        "rows": 1,
+        "sha256": "87b5bd57e7088cd47d2e3cf4fdf385094d8ab28a74f2ef0397c7a773e25cf07c"
+      }
+    },
+    "before_thread": "01a24ca7-eed8-7cd2-b4c8-203bfea37f0d",
+    "before_generation": 1,
+    "after_generation": 2,
+    "before_pids": {
+      "openagentx.service": 2341133,
+      "openagentx-worker@orchestrator.service": 2341208
+    },
+    "after_pids": {
+      "openagentx.service": 2346765,
+      "openagentx-worker@orchestrator.service": 2346917
+    },
+    "network": {
+      "mode": "inherit",
+      "version": 1,
+      "policy_version": 1,
+      "test_id": "network-mode-test-50cef686-d02e-498e-8195-f70894ff104e",
+      "applied_worker_id": "worker-c14408bc-0999-4b6e-b81e-b5461390b755",
+      "applied_generation": 2,
+      "applied_binding_revision": 1
+    },
+    "subsequent_task_id": "task-cf5756dd-08d3-4643-af93-989727bb4790"
+  },
+  "既有工件权限": {
+    "private_root_mode": "0o700",
+    "artifacts": [
+      {
+        "path": "fixture-home/.local/bin/openagentx",
+        "mode": "0o775",
+        "sha256": "0a38235e97a39be6ccb887bfccc0acced59c365a8e0ba0f4bef50661c72c607e"
+      },
+      {
+        "path": "fixture-home/.local/bin/oax-rollout",
+        "mode": "0o775",
+        "sha256": "f5f591cc10b68343122879baa11f78890d64121f1390f1e53a926e3bd6997b47"
+      },
+      {
+        "path": "fixture-home/.openagentx/operations/verify_agent_readiness.py",
+        "mode": "0o775",
+        "sha256": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3"
+      },
+      {
+        "path": "installed-web",
+        "mode": "0o775",
+        "sha256": null
+      },
+      {
+        "path": "installed-web/assets",
+        "mode": "0o775",
+        "sha256": null
+      },
+      {
+        "path": "installed-web/manifest.webmanifest",
+        "mode": "0o664",
+        "sha256": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc"
+      },
+      {
+        "path": "installed-web/index.html",
+        "mode": "0o664",
+        "sha256": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871"
+      },
+      {
+        "path": "installed-web/icon.svg",
+        "mode": "0o664",
+        "sha256": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175"
+      },
+      {
+        "path": "installed-web/sw.js",
+        "mode": "0o664",
+        "sha256": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+      },
+      {
+        "path": "installed-web/icon-192.png",
+        "mode": "0o664",
+        "sha256": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309"
+      },
+      {
+        "path": "installed-web/icon-512.png",
+        "mode": "0o664",
+        "sha256": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3"
+      },
+      {
+        "path": "installed-web/assets/app.js",
+        "mode": "0o664",
+        "sha256": "9608e13f49e5bb46d7507b0fe0402b6deea3c2ca031dac7a3b6643fce48677c0"
+      },
+      {
+        "path": "installed-web/assets/app.css",
+        "mode": "0o664",
+        "sha256": "d90390a449567c0d96810684750e20de86eed154f846d5c251e96e44cc52771a"
+      }
+    ],
+    "candidate_untouched": true
+  },
+  "首次失败": {
+    "记录": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/failure-ledger.json",
+    "说明": "首次失败和旧结果保留，复验不覆盖原始记录；180秒workflow超时仍未完全归因"
+  },
+  "清理": {
+    "证据": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/cleanup-final.json",
+    "本批tmux检查数": 307,
+    "本批supervisor记录数": 30,
+    "无本批存活资源": true
+  },
+  "边界": [
+    "仅模型上游为确定性夹具；官方Codex0.174.0与真实工具/任务/API/数据库参与",
+    "AGY未真实后端E2E",
+    "V使用真实进程服务adapter；根代理另有唯一临时unit执行正式纯只读check，无正式服务切换",
+    "瞬时Runtime退出窗口由确定性夹具覆盖，宿主manager自动Restart/activating未覆盖",
+    "只读排空没有全局准入冻结，破坏动作前复查，不承诺全局无竞态"
+  ]
+}
