@@ -17,6 +17,7 @@ go build -o bin/openagentx ./cmd/openagentx
 
 | 入口 | 验证内容与边界 |
 | --- | --- |
+| `dialogue_https_acceptance.py` + `dialogue_https_browser.mjs` | 独立真实 daemon、流式 HTTPS 代理与 Chromium，验证摘要首屏、频道缓存、按需步骤/历史分页、SSE、权限和退出缓存隔离；通过正式 Worker 协议核对纯续租静默与有意义心跳事件。`--variant baseline/candidate` 比较相同延迟夹具，不代表公网时延；仅使用自建账号与测试数据，不连接正式服务或模型。 |
 | `resident_ask_e2e.py` | 隔离正式 CLI/daemon/两个常驻 Codex Worker，验证空 `agent_sessions` 的原 thread 连续性、PTY 可见、工具内嵌套父任务、busy 排队与 queued/running 超时边界。可用 `--model-fixture` 仅替换模型上游（真实 Codex 与工具仍执行，无需凭据），记录 queued、原 Run、恰好一次及 PTY；真实模型模式须显式传入授权环境与认证文件。仅清理自建进程，未改正式单元。 |
 | `local_peer_native_acceptance.py` | 独立目录、正式 daemon/Worker、一个只读 query、两次官方 TUI 打开；核对权威会话、实际客户端 argv、内核 socket peer、二进制 SHA 和单 view 锁。只删除所复制的临时认证文件并停止自建进程，不接触正式服务。 |
 | `agent_session_handoff_e2e.py` | 隔离完整 handoff；预览零写入、忙时拒绝、直连 view 阻止交接、退出后成功、幂等/CAS、nonce、重启与历史保留。真实模型测试须另行选择执行，不以 Go 测试代替。 |
@@ -32,6 +33,16 @@ python3 scripts/validation/resident_ask_e2e.py --model-fixture \
   --binary "$PWD/bin/openagentx" --web "$PWD/web/dist" \
   --root /path/to/new-private-ask-fixture --success-wait 60
 ```
+
+对话载入验收（先构建独立候选及前端，证据目录必须尚不存在）：
+
+```sh
+python3 scripts/validation/dialogue_https_acceptance.py \
+  --binary /path/to/candidate/openagentx --web /path/to/candidate/web \
+  --variant candidate --evidence /path/to/new-private-dialogue-evidence
+```
+
+账本清理另按[离线维护说明](../../docs/operations/journal-maintenance.md)在新副本中验证，保留全局序号与非心跳内容对比；不对运行库执行维护。三层优化的本批边界见[接口契约](../../docs/plans/2026-12-06-dialogue-loading.md)。
 
 真实模型运行示例（所有目录必须为新建的独立路径）：
 
