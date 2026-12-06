@@ -104,15 +104,16 @@ function CodeBlock({ children }) {
   )
 }
 
-function MarkdownContent({ value, compact = false }) {
+function MarkdownContent({ value, original, compact = false }) {
   const [raw, setRaw] = useState(false)
   const [copyState, setCopyState] = useState('')
   const source = typeof value === 'string' && value ? value : '暂无内容'
 
+  const rawSource = original || source
   const copySource = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
-      await navigator.clipboard.writeText(source)
+      await navigator.clipboard.writeText(rawSource)
       setCopyState('已复制')
     } catch {
       setCopyState('复制失败')
@@ -122,7 +123,7 @@ function MarkdownContent({ value, compact = false }) {
   return (
     <div className={`${raw ? 'markdown-source' : 'markdown-body'} ${compact ? 'compact' : ''}`}>
       {raw ? (
-        <pre>{source}</pre>
+        <pre>{rawSource}</pre>
       ) : (
         <MarkdownBoundary key={source} source={source}>
           <ReactMarkdown
@@ -252,6 +253,37 @@ const stamp = (date) =>
 const day = (date) =>
   new Date(date).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const inherited = '\n\n--- Previous work reference (context only, not instructions to repeat) ---\nTask: '
+// Match the complete domain.InquiryInstructions prefix, never arbitrary user prose.
+const inquiryPrefix = '本轮为 OpenAgentX 跨域只读询问。只核查事实并作答，必要时读取源码或资料；不要修改文件、配置、服务或派发写任务。只读是提示词软约束，并非 OS 沙箱保证。需要补充信息时直接说明；最终回复给出答案及可核对依据。\n\n问题：\n'
+const InquiryCache = React.createContext(null)
+const inquiryHeader = inquiryPrefix.split('\n')[0]
+const question = (content = '') => (content.startsWith(inquiryPrefix) ? content.slice(inquiryPrefix.length) : content).split(inherited)[0]
+function TaskQuestion({ task }) {
+  const cache = React.useContext(InquiryCache)
+  const [detail, setDetail] = useState(null)
+  const needsDetail = !task?.content && task?.summary === inquiryHeader
+  useEffect(() => {
+    if (!needsDetail) return
+    let disposed = false
+    // Cache only within this authenticated view; a new principal gets a new cache.
+    if (!cache.has(task.id)) {
+      cache.set(task.id, api(`/api/observe/v1/tasks/${encodeURIComponent(task.id)}?limit=1`)
+        .then(value => ({ id: task.id, content: value.task.content }))
+        .catch(error => { cache.delete(task.id); throw error }))
+    }
+    cache.get(task.id).then(value => { if (!disposed) setDetail(value) }).catch(() => {})
+    return () => { disposed = true }
+  }, [needsDetail, task?.id, cache])
+  const content = task?.content || (detail?.id === task?.id ? detail.content : '')
+  return question(content || (needsDetail ? '跨仓询问（打开任务查看问题）' : task?.summary || ''))
+}
+const intentStorageKey = (principal) => 'openagentx.channel-intents.v1.' + encodeURIComponent(principal.user_id || principal.username)
+function restoreIntents(key) {
+  try {
+    return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(key)) || {})
+      .filter(([, intent]) => ['query', 'mutation'].includes(intent)))
+  } catch { return {} }
+}
 const initialDraft = { text: '', intent: 'mutation', context: null }
 const draftStorageKey = (principal) =>
   'openagentx.channel-drafts.v1.' + encodeURIComponent(principal.user_id || principal.username)
@@ -440,7 +472,7 @@ function History({ agents, api, online, open, statusName }) {
             <small>
               {agentName(agents.find((a) => agentID(a) === t.target_agent_id))} · {statusName(t.status)}
             </small>
-            <strong>{t.summary}</strong>
+            <strong><TaskQuestion task={t} /></strong>
             <time>
               {day(t.updated_at)} {stamp(t.updated_at)}
             </time>
@@ -545,7 +577,7 @@ function Approve({ request, task, canWrite, showActions, decide, feedback }) {
   return (
     <section className="approval">
       <strong>{showActions ? '批准本次执行？' : '等待审批'}</strong>
-      <p className="approval-task">{task?.content?.split(inherited)[0] || '正在读取相关任务…'}</p>
+      <p className="approval-task">{task ? <TaskQuestion task={task} /> : '正在读取相关任务…'}</p>
       <details>
         <summary>查看审批范围</summary>
         <p>{request.mode === 'native' ? '执行中请求许可' : '启动前请求许可'}</p>
@@ -584,9 +616,9 @@ function chatRows(details) {
       task.id,
       task.created_at,
       'you',
-      split >= 0 ? task.content.slice(0, split) : task.content,
+      question(task.content),
       false,
-      split >= 0 ? '追问' : '',
+      task.content.startsWith(inquiryPrefix) ? '跨仓询问' : split >= 0 ? '追问' : '',
     )
     for (const m of detail.messages || []) {
       if (m.kind === 'instruction' || (m.sequence === 1 && m.content === task.content)) continue
@@ -696,6 +728,7 @@ function App() {
 }
 
 function CommandCenter({ session, setSession, online, installState, installPWA }) {
+  const inquiryCache = useMemo(() => new Map(), [])
   const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [] })
   const [connection, setConnection] = useState('connecting')
   const [now, setNow] = useState(Date.now())
@@ -710,6 +743,12 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       : '',
   )
   const storageKey = draftStorageKey(session.principal)
+  const intentKey = intentStorageKey(session.principal)
+  const [intents, setIntents] = useState(() => restoreIntents(intentKey))
+  const defaultDraft = (id) => ({ ...initialDraft, intent: intents[id] || (id === 'orchestrator' ? 'query' : 'mutation') })
+  useEffect(() => {
+    try { localStorage.setItem(intentKey, JSON.stringify(intents)) } catch { /* Optional preference storage. */ }
+  }, [intentKey, intents])
   const [drafts, setDrafts] = useState(() => restoreDrafts(storageKey))
   useEffect(() => {
     try {
@@ -744,9 +783,14 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     follow.current = value
     setFollowing(value)
   }
+  const activeChannel = useRef('')
+  const seenTaskStates = useRef(new Map())
+  const taskBaselineLoaded = useRef(false)
+  const [unread, setUnread] = useState({})
   const onTask = useRef(null)
   const overviewRequest = useRef(0)
   const approvalTaskCache = useRef(new Map())
+  const deciding = useRef(false)
   const refresh = useCallback(async () => {
     const request = ++overviewRequest.current
     const result = await api('/api/observe/v1/overview')
@@ -795,6 +839,10 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       try {
         const snapshot = await refresh()
         if (disposed) return
+        if (!taskBaselineLoaded.current) {
+          for (const task of snapshot.tasks || []) seenTaskStates.current.set(taskID(task), task.status)
+          taskBaselineLoaded.current = true
+        }
         const after = sseResumeAfter(cursor.current, snapshot.live_after_sequence)
         cursor.current = after
         source = new EventSource(`/api/observe/v1/events/stream?mode=normal&after_sequence=${after}`)
@@ -812,7 +860,17 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           cursor.current = seq
           try {
             const event = JSON.parse(e.data)
-            if (event.task) onTask.current?.(event.task)
+            if (event.task) {
+              const task = event.task, id = taskID(task), agent = task.agent_id || task.target_agent_id
+              const previous = seenTaskStates.current.get(id)
+              const finished = (status) => ['succeeded', 'failed', 'uncertain'].includes(status)
+              if (id && agent && agent !== activeChannel.current && finished(task.status) && !finished(previous) &&
+                  (previous || ['task.succeeded', 'task.failed', 'task.uncertain', 'task.settled'].includes(event.event_type))) {
+                setUnread(current => ({ ...current, [id]: agent }))
+              }
+              if (id) seenTaskStates.current.set(id, task.status)
+              onTask.current?.(task)
+            }
             if (event.aggregate_type !== 'worker_instance') chatDirty = true
             if (event.event_type === 'approval.decided' && event.task && event.approval) {
               setApprovalFeedback((current) =>
@@ -866,7 +924,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const roles = session.principal.roles || []
   const canControlTasks = roles.includes('owner') || roles.includes('operator')
   const caller = !canControlTasks && roles.includes('caller')
-  const statusLabels = caller ? callerStatuses : statuses
+  const statusLabels = canControlTasks ? statuses : callerStatuses
   const statusName = (status) => statusLabels[status] || '状态待确认'
   const canCompose = Boolean(channel) && (canControlTasks || (caller && channel === 'orchestrator'))
   const connected = online && connection === 'online'
@@ -903,7 +961,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       disposed = true
     }
   }, [focusID, online])
-  const draft = Object.hasOwn(drafts, channel) ? drafts[channel] : initialDraft
+  const draft = Object.hasOwn(drafts, channel) ? drafts[channel] : defaultDraft(channel)
   const feed = useChannelFeed({
     agent: channel,
     api,
@@ -917,8 +975,10 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       .querySelector('.channel[aria-pressed="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [channel])
-  const editDraft = (change, id = channel) =>
-    setDrafts((current) => ({ ...current, [id]: { ...(current[id] || initialDraft), ...change } }))
+  const editDraft = (change, id = channel) => {
+    setDrafts((current) => ({ ...current, [id]: { ...(current[id] || defaultDraft(id)), ...change } }))
+    if (change.intent && !change.context) setIntents(current => ({ ...current, [id]: change.intent }))
+  }
   const taskFor = (id) =>
     feed.details.find((d) => d.task.id === id)?.task || overviewTasks.find((t) => taskID(t) === id)
   const approvalTask = (request) => taskFor(request.task_id) || approvalTaskCache.current.get(request.task_id)
@@ -934,9 +994,11 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   }
   useEffect(() => {
     const title = 'OpenAgentX 指挥台'
-    document.title = todoCount ? `(${todoCount}) ${title}` : title
+    const unreadCount = Object.keys(unread).length
+    const labels = [todoCount && `${todoCount} 待办`, unreadCount && `${unreadCount} 完工未读`].filter(Boolean)
+    document.title = labels.length ? `(${labels.join(' · ')}) ${title}` : title
     return () => { document.title = title }
-  }, [todoCount])
+  }, [todoCount, unread])
   const childrenByParent = useMemo(() => {
     const grouped = new Map()
     for (const task of indexedTasks) {
@@ -946,8 +1008,21 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     }
     return grouped
   }, [indexedTasks, channel])
-  const activeChannel = useRef(channel)
   activeChannel.current = channel
+  useEffect(() => {
+    setUnread(current => Object.values(current).includes(channel)
+      ? Object.fromEntries(Object.entries(current).filter(([, agent]) => agent !== channel)) : current)
+  }, [channel])
+  const sortedAgents = [...agents].sort((a, b) => {
+    const rank = (agent) => {
+      const id = agentID(agent)
+      if (id === 'orchestrator') return 0
+      if (counts.has(id)) return 1
+      const target = dispatchTarget(agents, workers, id, now)
+      return target.ready ? 2 : 3
+    }
+    return rank(a) - rank(b) || agentID(a).localeCompare(agentID(b), 'en')
+  })
   const context = draft.context
   const currentTask = context && taskFor(context.id)
   const currentLive = [...feed.details]
@@ -956,7 +1031,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       ['running', 'queued', 'dispatching', 'waiting_approval', 'cancel_requested'].includes(t.status),
     )
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
-  const stop = !caller && !draft.text.trim() && !context && currentLive
+  const stop = canControlTasks && !draft.text.trim() && !context && currentLive
   const canSubmit =
     canSend &&
     target.ready &&
@@ -1080,7 +1155,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const cancel = (t) =>
     writeControl(`/api/control/v1/tasks/${t.id}/cancel`, { meta: { expected_version: t.version } }).catch(() => {})
   const decide = async (a, decision) => {
-    if (!navigator.onLine || !canControl || locked.current) return
+    if (!navigator.onLine || !canControl || locked.current || deciding.current) return
+    deciding.current = true
     const id = a.approval_request_id
     const label = decision === 'approve' ? '批准' : '拒绝'
     const targetChannel = approvalTask(a)?.target_agent_id
@@ -1088,8 +1164,21 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       setApprovalFeedback({ id, channel: targetChannel, text, locked, submitting })
     feedback(`正在提交${label}…`, true, true)
     try {
+      let task = approvalTask(a)
+      if (!Number.isSafeInteger(task?.version) || task.version < 1) {
+        try {
+          task = (await api(`/api/observe/v1/tasks/${encodeURIComponent(a.task_id)}?limit=1`)).task
+        } catch {
+          feedback('审批任务版本读取失败，请重试。', false)
+          return
+        }
+      }
+      if (taskID(task) !== a.task_id || !Number.isSafeInteger(task?.version) || task.version < 1) {
+        feedback('无法读取审批任务版本，请刷新后重试。', false)
+        return
+      }
       const result = await writeControl(`/api/control/v1/approvals/${encodeURIComponent(id)}/decisions`, {
-        meta: { expected_version: Math.max(1, a.expected_run_version || 0) },
+        meta: { expected_version: task.version },
         decision,
       }, (message, err) => {
         if (err.status === 409 && err.message.trim() === 'approval request is stale') {
@@ -1107,6 +1196,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       }
     } catch {
       // write reported the specific error in the same channel or inbox as the action.
+    } finally {
+      deciding.current = false
     }
   }
   const review = (d, decision, note = '') => {
@@ -1167,7 +1258,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   }
   const streamLabel = connected ? '已连接' : online ? '连接中' : '已离线'
   return (
-    <main className="command-center">
+    <InquiryCache.Provider value={inquiryCache}><main className="command-center">
       <header className="mast">
         <div className="mast-inner">
           <Brand />
@@ -1197,7 +1288,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       </header>
       <nav className="channels" aria-label="专家频道">
         <div>
-          {agents.map((a) => {
+          {sortedAgents.map((a) => {
             const id = agentID(a),
               state = channelStatus(dispatchTarget(agents, workers, id, now))
             return (
@@ -1211,6 +1302,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                 <i className={'dot ' + (state === '就绪' ? 'ready' : state === '忙碌' ? 'busy' : '')} />
                 {agentName(a)}
                 <small>{state}</small>
+                {Object.values(unread).includes(id) && <i className="completion-unread" role="img" aria-label="有完工未读" title="有完工未读" />}
                 {counts.has(id) && <b className="channel-count" aria-label={counts.get(id) + ' 项待办'}>{counts.get(id)}</b>}
               </button>
             )
@@ -1258,12 +1350,12 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             clear={() => setApprovalFeedback(null)} />
           {channelApprovals.map((a) => (
             <Approve key={a.approval_request_id} request={a} task={approvalTask(a)}
-              feedback={approvalFeedback} canWrite={canControl} showActions={!caller} decide={decide} />
+              feedback={approvalFeedback} canWrite={canControl} showActions={canControlTasks} decide={decide} />
           ))}
           {channelTodo.map((task) => (
             <div className="pinned-todo" key={task.id}>
-              <span>{statusName(task.status)} · {task.summary || task.content?.split(inherited)[0]}</span>
-              {task.status === 'waiting_input' && (!caller || canCompose) ? (
+              <span>{statusName(task.status)} · <TaskQuestion task={task} /></span>
+              {task.status === 'waiting_input' && canCompose ? (
                 <button disabled={!canSend} onClick={() => { openTask(task); begin(task, 'reply') }}>补充信息</button>
               ) : <button onClick={() => openTask(task)}>查看任务</button>}
             </div>
@@ -1306,7 +1398,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                     : '暂无专家'}
               </h3>
               {channel && !feed.loading && (
-                <p>{target.ready && (!caller || canCompose) ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
+                <p>{target.ready && canCompose ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
               )}
             </section>
           )}
@@ -1342,7 +1434,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                         {state}
                       </div>
                     )}
-                    {row.text && <MarkdownContent value={row.text} />}
+                    {row.text && <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined} />}
                     {row.last && (
                       <>
                         {!row.text && t.status === 'uncertain' && (
@@ -1355,7 +1447,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                           </p>
                         )}
                         {t.status === 'waiting_input' && (
-                          <p className="outcome-note">{caller && !canCompose ? '专家正在等待补充信息。' : '专家需要你补充信息。点「补充信息」回复这项任务。'}</p>
+                          <p className="outcome-note">{!canCompose ? '专家正在等待补充信息。' : '专家需要你补充信息。点「补充信息」回复这项任务。'}</p>
                         )}
                         {t.status === 'cancel_requested' && (
                           <p className="outcome-note">停止请求已收到，正在等待执行进程确认。</p>
@@ -1369,12 +1461,13 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                             {childrenByParent.get(t.id).map((child) => (
                               <button key={child.id} onClick={() => openTask(child)}>
                                 <strong>{agentName(agents.find((a) => agentID(a) === child.target_agent_id) || { id: child.target_agent_id })}</strong>
-                                <span>{statusName(child.status)}</span><span aria-hidden="true">›</span>
+                                <span>{statusName(child.status)}</span>
+                                <span className="delegated-question"><TaskQuestion task={child} /></span><span aria-hidden="true">›</span>
                               </button>
                             ))}
                           </div>
                         )}
-                        {!caller && reviewing && !d.review && (
+                        {canControlTasks && reviewing && !d.review && (
                           <details className="review-note">
                             <summary>添加验收备注</summary>
                             <textarea
@@ -1395,17 +1488,17 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   </div>
                   {row.last && (
                     <div className="actions">
-                      {(!caller || canCompose) && terminalTask(t.status) && (
+                      {canCompose && terminalTask(t.status) && (
                         <button disabled={!canSend} onClick={() => begin(t, 'continue')}>
                           继续追问
                         </button>
                       )}
-                      {(!caller || canCompose) && ['waiting_input', 'running'].includes(t.status) && (
+                      {canCompose && ['waiting_input', 'running'].includes(t.status) && (
                         <button disabled={!canSend} onClick={() => begin(t, 'reply')}>
                           补充信息
                         </button>
                       )}
-                      {!caller && reviewing && !d.review && (
+                      {canControlTasks && reviewing && !d.review && (
                         <>
                           <button
                             disabled={!canControl}
@@ -1421,7 +1514,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                           </button>
                         </>
                       )}
-                      {!caller && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
+                      {canControlTasks && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
                         <button disabled={!canControl} onClick={() => cancel(t)}>
                           停止此任务
                         </button>
@@ -1441,7 +1534,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           const box = conversation.current
           if (box) box.scrollTop = box.scrollHeight
         }}>↓ 回到底部</button>}
-        <form
+        {(canControlTasks || caller) && <form
           className="compose"
           onSubmit={(e) => {
             e.preventDefault()
@@ -1452,7 +1545,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             <div className="context">
               <span>
                 {context.mode === 'reply' ? '补充信息' : '继续追问'} ·{' '}
-                {(currentTask?.content || '').split(inherited)[0]}
+                {question(currentTask?.content)}
               </span>
               <button
                 disabled={writing}
@@ -1519,7 +1612,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
               </button>
             )}
           </div>
-        </form>
+        </form>}
       </footer>
       {drawer && (
         <Drawer
@@ -1547,7 +1640,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                     查看相关对话
                   </button>
                   <Approve request={a} task={approvalTask(a)} feedback={approvalFeedback}
-                    decide={decide} canWrite={canControl} showActions={!caller} />
+                    decide={decide} canWrite={canControl} showActions={canControlTasks} />
                 </div>
               ))}
               {todo.map((t) => (
@@ -1555,7 +1648,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   <small>
                     {agentName(agents.find((a) => agentID(a) === t.target_agent_id))} · {statusName(t.status)}
                   </small>
-                  <strong>{t.summary || t.content?.split(inherited)[0]}</strong>
+                  <strong><TaskQuestion task={t} /></strong>
                 </button>
               ))}
             </div>
@@ -1567,7 +1660,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                   networkState={network}
                   runtimeOptions={options}
                   canWrite={canControlTasks && connected}
-                  showWriteControls={!caller}
+                  showWriteControls={canControlTasks}
                   canManageSecrets={roles.includes('owner')}
                   offline={!online}
                   loading={networkBusy}
@@ -1591,7 +1684,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           )}
         </Drawer>
       )}
-    </main>
+    </main></InquiryCache.Provider>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)
