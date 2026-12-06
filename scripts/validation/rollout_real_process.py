@@ -1,0 +1,106 @@
+"""Real OAX/Codex rollout suite called by dynamic_agents_e2e --rollout-package.
+
+Service management is an owned process adapter. No HTTP, Runtime, task or
+readiness result is mocked. /proc artifacts are independently checked here.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+
+def digest(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        while block:=f.read(8<<20):h.update(block)
+    return h.hexdigest()
+
+
+def execute(a,s,daemon,worker,api,wait,settle,save,require):
+    root=s.root;profile=Path(s.env['OPENAGENTX_HOME']);installed=Path(s.env['HOME'])/'.local/bin'
+    web=root/'installed-web';package=a.rollout_package.resolve();tool=package/'oax-rollout'
+    supervisor=root/'supervisor';supervisor.mkdir(mode=0o700);(supervisor/'control').mkdir(mode=0o700)
+    adapter=root/'real-systemctl'
+    subprocess.run([sys.executable,str(a.repo/'tests/operations/test_oax_rollout.py'),'--materialize-adapter',str(adapter),str(supervisor)],check=True,timeout=15)
+    verifier=profile/'operations/verify_agent_readiness.py';verifier.parent.mkdir(mode=0o700,exist_ok=True)
+    shutil.copyfile(package/'verify_agent_readiness.py',verifier);verifier.chmod(0o700)
+    shutil.copyfile(tool,installed/'oax-rollout');(installed/'oax-rollout').chmod(0o700)
+    commands={
+        'openagentx.service':{'argv':[str(installed/'openagentx'),'serve','--db',str(profile/'data/openagentx.db'),'--socket',str(s.socket),'--http-addr',f'127.0.0.1:{s.port}','--web-dir',str(web)],'cwd':str(root),'env':s.env,'ready_socket':str(s.socket),'log_file':str(root/'rollout-daemon.log')},
+        'openagentx-worker@orchestrator.service':{'argv':[str(installed/'openagentx'),'worker','run','--config',str(profile/'workers/orchestrator.yaml')],'cwd':str(root),'env':s.env,'log_file':str(root/'rollout-worker.log')},
+    }
+    (supervisor/'control.json').write_text(json.dumps({'process_commands':commands}));(supervisor/'control.json').chmod(0o600)
+    for unit,p in (('openagentx.service',daemon),('openagentx-worker@orchestrator.service',worker)):
+        ticks=int(Path(f'/proc/{p.pid}/stat').read_text().rsplit(')',1)[1].split()[19])
+        f=supervisor/'control'/(unit+'.json');f.write_text(json.dumps({'active':True,'pid':p.pid,'start_ticks':ticks,'generation':1,'started':time.monotonic_ns()}));f.chmod(0o600)
+    base=[sys.executable,str(tool),'--home',str(profile),'--bin-dir',str(installed),'--socket',str(s.socket),'--database',str(profile/'data/openagentx.db'),'--web-dir',str(web),'--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(root/'deny-systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','90s','--service-timeout','30s','--detached-child','--json']
+    guard=root/'deny-systemd-run';guard.write_text('#!/bin/sh\nexit 97\n');guard.chmod(0o700)
+    env=dict(s.env);env.pop('CODEX_THREAD_ID',None);env.pop('OPENAGENTX_OPERATOR_ENDPOINT',None)
+
+    def state(unit):
+        f=supervisor/'control'/(unit+'.json')
+        return json.loads(f.read_text()) if f.exists() else {'active':False,'pid':0}
+
+    def processes():
+        return {k:state(k)['pid'] for k in commands}
+
+    def artifacts(label,expected_daemon,expected_worker):
+        pids=processes();actual={k:digest(Path('/proc')/str(pid)/'exe') for k,pid in pids.items()}
+        require(actual['openagentx.service']==expected_daemon and actual['openagentx-worker@orchestrator.service']==expected_worker,label+'-running-artifacts',pids=pids,sha256=actual)
+        require(not state('openagentx-worker@offline-domain.service')['active'],label+'-offline-not-started')
+        return pids
+
+    def run(label,arguments,expected=0):
+        p=subprocess.run([*base,*map(str,arguments)],env=env,cwd=root,capture_output=True,text=True,timeout=240)
+        try:receipt=json.loads(p.stdout)
+        except ValueError:receipt={'invalid_stdout':p.stdout}
+        save(label+'.json',{'argv':[*base,*map(str,arguments)],'exit_code':p.returncode,'receipt':receipt,'stderr':p.stderr})
+        require(p.returncode==expected,label+'-exit',exit_code=p.returncode)
+        require(receipt.get('status')==('succeeded' if expected==0 else 'failed'),label+'-receipt')
+        return receipt
+
+    old=digest(installed/'openagentx');new=digest(package/'openagentx');original=processes();oldweb=digest(web/'assets/app.js')
+    try:
+        require(old!=new,'baseline-and-candidate-distinct')
+        before_dirs={str(x.relative_to(root)) for x in root.rglob('*') if x.is_dir()}
+        checked=run('rollout-check',['--from',package,'--check'])
+        require(checked['checks']['safe_to_apply'] is True,'real-check-idle')
+        require(not (root/'receipts').exists() and not (root/'backups').exists(),'check-no-created-state')
+        artifacts('check',old,old)
+        busy=api('/api/control/v1/tasks',{'target_agent_id':'orchestrator','organization_id':'default','dispatch_mode':'coordinated','intent':'query','content':'Use a shell tool to sleep for 15 seconds. Then reply exactly BUSY_FINISHED. Do not modify any file.'})['task_id']
+        wait(lambda:api('/api/console/v1/agents/orchestrator/tasks/'+busy)['task']['status']=='running',60)
+        blocked=run('rollout-busy-refusal',['--from',package,'--apply'],1)
+        require(not blocked['rollback']['attempted'] and processes()==original and digest(installed/'openagentx')==old,'busy-no-install-or-restart')
+        settle('orchestrator',busy)
+        webreceipt=run('rollout-web-only',['--from',package,'--web-only'])
+        require(processes()==original and digest(web/'assets/app.js')==digest(package/'web/assets/app.js'),'web-only-real-effect')
+        artifacts('web-only',old,old)
+        run('rollback-web-only',['--rollback',webreceipt['id']])
+        require(digest(web/'assets/app.js')==oldweb and processes()==original,'rollback-web-effect')
+        daemonreceipt=run('rollout-daemon-only',['--from',package,'--daemon-only'])
+        after=artifacts('daemon-only',new,old)
+        require(after['openagentx-worker@orchestrator.service']==original['openagentx-worker@orchestrator.service'] and after['openagentx.service']!=original['openagentx.service'],'daemon-only-real-pids')
+        run('rollback-daemon-only',['--rollback',daemonreceipt['id']]);artifacts('rollback-daemon-only',old,old)
+        applyreceipt=run('rollout-apply',['--from',package,'--apply']);artifacts('apply',new,new)
+        run('rollback-apply',['--rollback',applyreceipt['id']]);artifacts('rollback-apply',old,old)
+        bad=root/'bad-candidate';shutil.copytree(package,bad)
+        (bad/'openagentx').write_text('#!/bin/sh\nexit 67\n');(bad/'openagentx').chmod(0o700)
+        manifest=json.loads((bad/'manifest.json').read_text());manifest['files']['openagentx']=digest(bad/'openagentx');(bad/'manifest.json').write_text(json.dumps(manifest));(bad/'manifest.json').chmod(0o600)
+        broken=run('rollout-bad-auto-rollback',['--from',bad,'--apply'],1)
+        require(broken['rollback']['attempted'] and broken['rollback']['succeeded'],'bad-candidate-automatic-recovery')
+        artifacts('bad-recovered',old,old)
+        # Prove the recovered real worker can still consume the next genuine task.
+        recovered=api('/api/control/v1/tasks',{'target_agent_id':'orchestrator','organization_id':'default','dispatch_mode':'coordinated','intent':'query','content':'Read fact.txt and reply with only its FACT value.'})['task_id']
+        outcome=settle('orchestrator',recovered)
+        require(outcome['task'].get('result','').strip()=='RESIDENT_INQUIRY_OK','recovered-next-task')
+        save('rollout-suite.json',{'status':'PASS','baseline_sha256':old,'candidate_sha256':new,'final_pids':processes(),'offline_domain_started':False,'initial_directory_count':len(before_dirs)})
+    finally:
+        cleanup=[]
+        for unit in reversed(list(commands)):
+            p=subprocess.run([str(adapter),'--user','stop',unit],env=env,capture_output=True,text=True,timeout=30)
+            cleanup.append({'unit':unit,'exit_code':p.returncode,'state':state(unit)})
+        save('rollout-cleanup.json',cleanup)
