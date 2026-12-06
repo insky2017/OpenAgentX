@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { sseResumeAfter } from './task-observation-state.js'
 import { useTaskIndex } from './use-task-index.js'
 import { useChannelFeed } from './use-channel-feed.js'
+import { ChannelFeedStore } from './channel-feed-store.js'
 import { createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
 import './styles.css'
@@ -25,7 +26,7 @@ const api = async (path, options = {}) => {
   })
   if (!response.ok) {
     window.dispatchEvent(new Event('oax-api-failure'))
-    if (response.status === 401 && !path.startsWith('/api/auth/'))
+    if (response.status === 401)
       window.dispatchEvent(new Event('oax-session-ended'))
     throw new APIError(response.status, (await response.text()) || response.statusText)
   }
@@ -513,8 +514,20 @@ const eventNames = {
 }
 function Steps({ detail, load, disabled }) {
   const events = detail.events || []
+  const element = useRef(null), requested = useRef(false)
+  const expand = () => {
+    if (element.current?.open && !disabled && !requested.current) {
+      requested.current = true
+      load('steps', detail.task.id)
+    }
+  }
+  useEffect(expand, [disabled, detail.task.id, load])
   return (
-    <details className="steps">
+    <details className="steps" ref={element} onToggle={(event) => {
+      if (event.target !== event.currentTarget) return
+      if (!event.currentTarget.open) requested.current = false
+      else expand()
+    }}>
       <summary>执行步骤与输出（{events.length}步）</summary>
       {detail.has_older_events && (
         <button disabled={disabled} onClick={() => load('events', detail.task.id)}>
@@ -646,7 +659,12 @@ function chatRows(details) {
   )
 }
 function App() {
-  const [session, setSession] = useState(null)
+  const [session, updateSession] = useState(null)
+  const dialogueStore = useMemo(() => new ChannelFeedStore(api), [])
+  const setSession = useCallback(value => {
+    dialogueStore.identify(value?.principal ? draftStorageKey(value.principal) : '')
+    updateSession(value)
+  }, [dialogueStore])
   const [online, setOnline] = useState(navigator.onLine)
   const [installState, setInstallState] = useState(
     isStandalone() ? 'installed' : isIOS() ? 'manual' : 'hidden',
@@ -666,8 +684,9 @@ function App() {
       timer
     const read = async () => {
       try {
+        const generation = dialogueStore.generation
         const value = await api('/api/auth/v1/session')
-        if (!disposed) setSession(value)
+        if (!disposed && generation === dialogueStore.generation) setSession(value)
       } catch (err) {
         if (disposed) return
         if ([401, 403].includes(err.status)) setSession(false)
@@ -719,6 +738,7 @@ function App() {
     <CommandCenter
       key={draftStorageKey(session.principal)}
       session={session}
+      dialogueStore={dialogueStore}
       setSession={setSession}
       online={online}
       installState={installState}
@@ -727,7 +747,7 @@ function App() {
   )
 }
 
-function CommandCenter({ session, setSession, online, installState, installPWA }) {
+function CommandCenter({ session, dialogueStore, setSession, online, installState, installPWA }) {
   const inquiryCache = useMemo(() => new Map(), [])
   const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [] })
   const [connection, setConnection] = useState('connecting')
@@ -777,7 +797,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const textBox = useRef(null),
     conversation = useRef(null),
     follow = useRef(true),
-    scrollTo = useRef(focusID)
+    scrollTo = useRef(focusID),
+    previousScrollTop = useRef(0)
   const [following, setFollowing] = useState(true)
   const setFollow = (value) => {
     follow.current = value
@@ -793,7 +814,11 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const deciding = useRef(false)
   const refresh = useCallback(async () => {
     const request = ++overviewRequest.current
+    const generation = dialogueStore.generation
     const result = await api('/api/observe/v1/overview')
+    if (generation !== dialogueStore.generation) return result
+    // Paint summaries immediately; approval attribution can finish independently.
+    if (request === overviewRequest.current) setData(result)
     // Pending approvals can refer to a task outside the bounded overview page.
     const recentIDs = new Set(result.tasks?.map(taskID))
     const missing = new Set(result.approvals?.map((a) => a.task_id).filter((id) => !recentIDs.has(id)))
@@ -804,14 +829,14 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       if (approvalTaskCache.current.has(id)) return
       try {
         const detail = await api(`/api/observe/v1/tasks/${encodeURIComponent(id)}?limit=1`)
-        if (request === overviewRequest.current) approvalTaskCache.current.set(id, detail.task)
+        if (generation === dialogueStore.generation && request === overviewRequest.current) approvalTaskCache.current.set(id, detail.task)
       } catch {
         // The global inbox still lists the request; the next refresh retries attribution.
       }
     }))
-    if (request === overviewRequest.current) setData(result)
+    if (generation === dialogueStore.generation && request === overviewRequest.current) setData(result)
     return result
-  }, [])
+  }, [dialogueStore])
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000)
     return () => clearInterval(timer)
@@ -822,6 +847,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       reconnect,
       timer,
       chatDirty = false,
+      overviewDirty = false,
       delay = 750
     if (!online) {
       setConnection('offline')
@@ -850,7 +876,6 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           if (!disposed) {
             setConnection('online')
             delay = 750
-            bump()
           }
         }
         source.onmessage = (e) => {
@@ -860,6 +885,12 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
           cursor.current = seq
           try {
             const event = JSON.parse(e.data)
+            dialogueStore.observe(event)
+            if (event.worker) setData(current => {
+              const old = current.workers.find(worker => worker.agent_id === event.worker.agent_id)
+              if (old && old.generation > event.worker.generation) return current
+              return { ...current, workers: [...current.workers.filter(worker => worker.agent_id !== event.worker.agent_id), event.worker] }
+            })
             if (event.task) {
               const task = event.task, id = taskID(task), agent = task.agent_id || task.target_agent_id
               const previous = seenTaskStates.current.get(id)
@@ -869,9 +900,11 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                 setUnread(current => ({ ...current, [id]: agent }))
               }
               if (id) seenTaskStates.current.set(id, task.status)
-              onTask.current?.(task)
+              onTask.current?.(task, event)
             }
-            if (event.aggregate_type !== 'worker_instance') chatDirty = true
+            const eventAgent = event.task?.agent_id || event.task?.target_agent_id
+            if (event.aggregate_type !== 'worker_instance' && (!eventAgent || eventAgent === activeChannel.current)) chatDirty = true
+            if (!event.event_type?.startsWith('runtime.') && event.event_type !== 'worker.heartbeat') overviewDirty = true
             if (event.event_type === 'approval.decided' && event.task && event.approval) {
               setApprovalFeedback((current) =>
                 current?.submitting || current?.id === event.approval.approval_request_id
@@ -886,6 +919,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
             }
           } catch {
             chatDirty = true
+            overviewDirty = true
           }
           if (timer) return
           timer = setTimeout(() => {
@@ -895,8 +929,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
               chatDirty = false
               bump()
             }
-            refresh().catch(() => {})
-          }, 200)
+            if (overviewDirty) { overviewDirty = false; refresh().catch(() => {}) }
+          }, 500)
         }
         source.onerror = retry
       } catch (err) {
@@ -911,6 +945,17 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       clearTimeout(timer)
       source?.close()
     }
+  }, [online, refresh, dialogueStore])
+  useEffect(() => {
+    if (!online) return
+    // Silent lease renewal still needs an authoritative projection. Foreground
+    // polling is bounded, and does not count as user activity/session renewal.
+    const update = () => {
+      if (document.visibilityState === 'visible') refresh().catch(() => {})
+    }
+    const timer = setInterval(update, 15000)
+    document.addEventListener('visibilitychange', update)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update) }
   }, [online, refresh])
 
   const agents = data.agents || [],
@@ -928,7 +973,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const statusName = (status) => statusLabels[status] || '状态待确认'
   const canCompose = Boolean(channel) && (canControlTasks || (caller && channel === 'orchestrator'))
   const connected = online && connection === 'online'
-  const index = useTaskIndex({ api, connected, channel, capped: overviewTasks.length >= 100, onTask })
+  const index = useTaskIndex({ api, online, channel, capped: overviewTasks.length >= 100, onTask })
   const indexedTasks = index.tasks || overviewTasks
   const canControl = canControlTasks && connected && !writing
   const canSend = canCompose && connected && !writing
@@ -964,8 +1009,9 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
   const draft = Object.hasOwn(drafts, channel) ? drafts[channel] : defaultDraft(channel)
   const feed = useChannelFeed({
     agent: channel,
-    api,
-    online: connected,
+    store: dialogueStore,
+    summaries: overviewTasks,
+    online,
     tick,
     focusID: focusID || draft.context?.id || '',
   })
@@ -1023,9 +1069,28 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     }
     return rank(a) - rank(b) || agentID(a).localeCompare(agentID(b), 'en')
   })
+  const prefetchCandidates = [...new Set([...counts.keys(), ...Object.values(unread)])].filter(id => id !== channel).slice(0, 2).join('|')
+  const lastPrefetch = useRef(new Map())
+  useEffect(() => {
+    if (!online || !prefetchCandidates) return
+    let canceled = false
+    const prefetch = async () => {
+      if (document.visibilityState !== 'visible' || dialogueStore.channels.get(channel)?.loading) return
+      for (const id of prefetchCandidates.split('|')) {
+        if (canceled || Date.now() - (lastPrefetch.current.get(id) || 0) < 30000) continue
+        const entry = dialogueStore.channels.get(id)
+        if (entry?.initialized && !entry.dirty) continue
+        lastPrefetch.current.set(id, Date.now())
+        await dialogueStore.load(id, 'refresh', '', { prefetch: true })
+      }
+    }
+    const timer = setTimeout(prefetch, 1500), interval = setInterval(prefetch, 30000)
+    return () => { canceled = true; clearTimeout(timer); clearInterval(interval); dialogueStore.cancelPrefetch(activeChannel.current) }
+  }, [online, channel, prefetchCandidates, dialogueStore])
   const context = draft.context
   const currentTask = context && taskFor(context.id)
   const currentLive = [...feed.details]
+    .filter(d => !d.summaryOnly)
     .map((d) => d.task)
     .filter((t) =>
       ['running', 'queued', 'dispatching', 'waiting_approval', 'cancel_requested'].includes(t.status),
@@ -1060,6 +1125,26 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
       document.getElementById('turn-' + taskID(t))?.scrollIntoView({ block: 'start' }),
     )
   }
+  const scrollAnchor = useRef(null)
+  const loadOlder = () => {
+    const box = conversation.current
+    if (!box || !online || feed.loading || !feed.more) return
+    setFollow(false)
+    const visible = [...box.querySelectorAll('.entry')].find(el => el.getBoundingClientRect().bottom > box.getBoundingClientRect().top)
+    scrollAnchor.current = visible ? { element: visible, top: visible.getBoundingClientRect().top } : null
+    void feed.load('older')
+  }
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current, box = conversation.current
+    if (anchor?.element.isConnected && box) {
+      box.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top
+      anchor.top = anchor.element.getBoundingClientRect().top
+    }
+    if (!feed.loading) scrollAnchor.current = null
+  }, [rows, feed.loading])
+  useEffect(() => {
+    scrollAnchor.current = null
+  }, [channel])
   useEffect(() => {
     const box = conversation.current
     if (!box) return
@@ -1249,6 +1334,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
     return () => clearTimeout(timer)
   }, [drawer, online, network, networkBusy, reloadNetwork])
   const logout = async () => {
+    dialogueStore.clear()
     try {
       await api('/api/auth/v1/logout', { method: 'POST', headers: { 'X-CSRF-Token': session.csrf_token } })
       setSession(false)
@@ -1369,16 +1455,18 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
         onScroll={(e) => {
           const el = e.currentTarget
           setFollow(el.scrollHeight - el.clientHeight - el.scrollTop < 64)
+          const movedUp = el.scrollTop < previousScrollTop.current
+          previousScrollTop.current = el.scrollTop
+          if (el.scrollTop < 120 && movedUp && !follow.current) loadOlder()
         }}
       >
         <div className="transcript">
           {feed.more && (
             <button
               className="older"
-              disabled={!connected || feed.loading}
+              disabled={!online || feed.loading}
               onClick={() => {
-                setFollow(false)
-                feed.load('older')
+                loadOlder()
               }}
             >
               加载更早对话
@@ -1437,7 +1525,8 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                     {row.text && <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined} />}
                     {row.last && (
                       <>
-                        {!row.text && t.status === 'uncertain' && (
+                        {d.summaryOnly && <p className="outcome-note">正在读取完整对话…</p>}
+                        {!row.text && !d.summaryOnly && t.status === 'uncertain' && (
                           <p className="outcome-note">尚未收到已确认的结果，可展开步骤查看执行记录。</p>
                         )}
                         {d.review && (
@@ -1482,18 +1571,18 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                             />
                           </details>
                         )}
-                        <Steps detail={d} load={feed.load} disabled={feed.loading || !connected} />
+                        <Steps detail={d} load={feed.load} disabled={feed.loading || !online || d.summaryOnly} />
                       </>
                     )}
                   </div>
                   {row.last && (
                     <div className="actions">
-                      {canCompose && terminalTask(t.status) && (
+                      {!d.summaryOnly && canCompose && terminalTask(t.status) && (
                         <button disabled={!canSend} onClick={() => begin(t, 'continue')}>
                           继续追问
                         </button>
                       )}
-                      {canCompose && ['waiting_input', 'running'].includes(t.status) && (
+                      {!d.summaryOnly && canCompose && ['waiting_input', 'running'].includes(t.status) && (
                         <button disabled={!canSend} onClick={() => begin(t, 'reply')}>
                           补充信息
                         </button>
@@ -1514,7 +1603,7 @@ function CommandCenter({ session, setSession, online, installState, installPWA }
                           </button>
                         </>
                       )}
-                      {canControlTasks && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
+                      {!d.summaryOnly && canControlTasks && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
                         <button disabled={!canControl} onClick={() => cancel(t)}>
                           停止此任务
                         </button>

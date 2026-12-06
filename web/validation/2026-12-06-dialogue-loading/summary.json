@@ -1,0 +1,40 @@
+{
+  "baseline": "b3c6a7073674e4e9f87f442c095a8c041aac78de",
+  "source_objects": {
+    "web/src": "b412a301bdc3a3c0b33c126966aa123296ab0c77",
+    "web/scripts": "47a8a34887ea1783d10d3d43998f86988121e815",
+    "web/package.json": "4d47387c949f77f799047eea54ab692f10493359"
+  },
+  "result": "PASS within W1 isolated prototype boundary",
+  "node": "v22.23.0",
+  "chromium": "153.0.8010.12",
+  "npm_test": {
+    "passed": 30,
+    "failed": 0
+  },
+  "build": "PASS",
+  "dialogue_browser_checks": 14,
+  "role_browser_checks": 46,
+  "evidence_directory": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w1",
+  "first_failure": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w1/browser/failure.json",
+    "cause": "Fixture request counter matched delegated_from_agent_id as agent_id; corrected exact URLSearchParams matching. Product requests were already 1 list + 4 detail.",
+    "retest": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w1/browser-final/summary.json"
+  },
+  "limits": [
+    "API fixtures only; final merged real HTTPS/API, SSE replay, compression and static artifact serving remain independent V scope.",
+    "No formal service, database, binary, Web deployment, tmux or skills changes.",
+    "No business tasks created; role write checks only affect isolated in-memory fixture."
+  ],
+  "mechanisms": {
+    "list_limit": 4,
+    "initial_terminal_detail_limit": 0,
+    "initial_other_detail_limit": 5,
+    "expanded_steps_limit": 60,
+    "foreground_overview_interval_ms": 15000,
+    "sse_batch_ms": 500,
+    "prefetch_max_channels": 2,
+    "prefetch_interval_ms": 30000,
+    "cache": "App memory only, principal generation and channel Map, abort plus late-response fence"
+  }
+}
