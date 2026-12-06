@@ -1,0 +1,10 @@
+{
+  "result": "PASS",
+  "scope": "test fixture only",
+  "base_commit": "bbe9e33",
+  "package": "./internal/api/panel",
+  "umask_exit_codes": {
+    "0002": 0,
+    "0077": 0
+  }
+}
