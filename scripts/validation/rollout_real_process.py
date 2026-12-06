@@ -3,12 +3,14 @@
 Service management is an owned process adapter. No HTTP, Runtime, task or
 readiness result is mocked. /proc artifacts are independently checked here.
 """
+from contextlib import closing
 import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -59,6 +61,13 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
             actual_http=hashlib.sha256(body).hexdigest()
             require(response.status==200 and actual_http==digest(web/'assets/app.js'),label+'-http-served-artifact',http_status=response.status,sha256=actual_http)
         finally:connection.close()
+        view=api('/api/console/v1/attach?agent_id=orchestrator')
+        overview=api('/api/observe/v1/network-profiles')
+        binding=next(b for b in overview['bindings'] if b['agent_id']=='orchestrator' and b['backend_id']=='codex')
+        require(binding['mode']=='inherit' and binding['desired_status']=='applied' and binding['applied_worker_id']==view['worker_instance_id'] and binding['applied_generation']==view['generation'] and binding['applied_binding_revision']==binding['version'],label+'-network-proof-current-generation')
+        keys=('agent_id','backend_id','mode','version','policy_version','test_id','desired_status','applied_worker_id','applied_generation','applied_binding_revision','diagnostic')
+        tests=[{k:t.get(k) for k in ('test_id','agent_id','backend_id','mode','state','worker_instance_id','generation','binding_revision','diagnostic_code')} for t in overview['mode_tests']]
+        save(label+'-network-proof.json',{'binding':{k:binding.get(k) for k in keys},'mode_tests':tests})
         return pids
 
     def run(label,arguments,expected=0):
@@ -119,6 +128,10 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
         recovered=api('/api/control/v1/tasks',{'target_agent_id':'orchestrator','organization_id':'default','dispatch_mode':'coordinated','intent':'query','content':'Read fact.txt and reply with only its FACT value.'})['task_id']
         outcome=settle('orchestrator',recovered)
         require(outcome['task'].get('result','').strip()=='RESIDENT_INQUIRY_OK','recovered-next-task')
+        with closing(sqlite3.connect((profile/'data/openagentx.db').as_uri()+'?mode=ro',uri=True)) as db:
+            events=[dict(zip(('sequence','event_type','actor_principal_id'),row)) for row in db.execute("SELECT sequence,event_type,actor_principal_id FROM event_journal WHERE event_type LIKE 'network.%' ORDER BY sequence")]
+        require(sum(e['event_type']=='network.mode_test_requested' for e in events)>=2 and sum(e['event_type']=='network.mode_binding_pending' for e in events)>=2,'rollout-owner-network-test-publish-journal')
+        save('rollout-network-journal.json',{'events':events})
         save('rollout-suite.json',{'status':'PASS','baseline_sha256':old,'candidate_sha256':new,'final_pids':processes(),'offline_domain_started':False,'initial_directory_count':len(before_dirs)})
     finally:
         cleanup=[]
