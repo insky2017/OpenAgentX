@@ -10,7 +10,19 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 | --- | --- | --- |
 | 本机服务、Agent 与终端管理 | `openagentx` | [安装与使用](docs/operations/openagentx-user-install-guide.md) |
 | 手机或远程查询、派发任务 | `oaxctl` | [远程客户端](docs/operations/oaxctl.md) |
-| 宿主授权维护与跨重启核验 | `oaxops` | [宿主运维](docs/operations/oaxops.md) |
+| 日常确定性升级、回滚与账本维护 | `oax-rollout` | [发布与回滚](docs/operations/rollout.md) |
+| 疑难诊断、异常恢复与跨重启协助 | `oaxops` / Guardian | [宿主运维](docs/operations/oaxops.md) |
+
+`oax-rollout` 执行可复查的预检、排空、备份、安装、重启与验证，并保留结构化收据；日常发布先用 `--check` 只读检查候选。`oaxops` 将需判断的疑难维护交给独立 Guardian，不替代确定性的发布流程。排空是检查并等待，不是原子冻结整个组织；后台操作、并发边界与失败回滚按[发布指南](docs/operations/rollout.md)执行。
+
+发布候选先运行只读检查，实际升级按授权选择模式：
+
+```bash
+oax-rollout --from /absolute/package --check --json
+oax-rollout --from /absolute/package --apply --drain-timeout 60s --background --json
+```
+
+`--web-only` 只交换 Web，`--daemon-only` 保留既有 Worker 进程，`--apply` 滚动原在线后台；`--rollback [ID]` 选择备份恢复。受托管 cgroup 约束时，实际操作由独立单元接管，返回 `accepted` 和 `receipt_path` 只代表已接收，调用方应结束当前任务让排空继续，并根据收据确认最终结果。
 
 本机排障先运行 `openagentx status`。交互查看各 Agent 的任务和阻塞原因用 `openagentx overview`。客户端开发参见 [HTTP 接口契约](docs/api/http-client.md)。
 
@@ -93,6 +105,24 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 ```
 
 相同定义重复 apply 是无事件的幂等操作；定义与现有身份不一致时明确失败。
+
+## 动态领域负责人
+
+`openagentx agent list --json` 是当前负责人目录，返回 `{ "agents": [...] }`；每项包含身份、readiness、职责摘要 `summary`、登记工作区 `workspace_root` 和能力 `capabilities`。总指挥按实时目录选负责人，常见六域表只是参考；查事实用 `ask`，已授权行动用 `dispatch`。
+
+本机 human owner 可以通过正式控制面热注册新负责人，无需重启 daemon 或既有 Worker。下例由 owner 执行，职责和路径应先经用户确认：
+
+```bash
+openagentx agent create --id research --name 研究负责人 \
+  --workspace /home/sky/work/research --mkdir \
+  --role '负责研究与资料核验' --summary '研究与资料核验' \
+  --runtime codex --model gpt-6.2-astra --capabilities research --start --json
+openagentx agent list --json
+```
+
+`--role-file` 可替代 `--role`。配置与身份文件写入 OpenAgentX 私有目录，`--mkdir` 只在需要时建立指定工作区；`--start` 仅启动目标后台。相同定义可幂等重放，冲突不能覆盖既有身份。注册成功与 Worker 就绪分别核验；需打开前台时遵循原生入口的身份和主 thread 预检，不因新建身份隐式启动模型任务。
+
+新负责人经 SSE 出现在已经打开的手机和桌面指挥台，空频道展示职责摘要，保留原排序规则、所选频道、URL 和草稿。owner / operator 按原权限向已就绪新频道派单；caller 仍仅可向总指挥派单和追问，viewer 只读。Web 不能注册负责人；总指挥提出新增草案，用户审定后由本机 owner 执行。动态注册及发布工具属于本批源码能力，实际安装状态仍以发布流水为准。
 
 ## Worker
 

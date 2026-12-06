@@ -830,6 +830,19 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
   const [unread, setUnread] = useState({})
   const onTask = useRef(null)
   const overviewRequest = useRef(0)
+  // Directory events may arrive while an older overview request is in flight.
+  // Keep their safe metadata until a newer authoritative version supersedes it.
+  const directoryEvents = useRef(new Map())
+  const mergeDirectory = useCallback(snapshot => {
+    const agents = [...(snapshot.agents || [])]
+    for (const [id, event] of directoryEvents.current) {
+      const index = agents.findIndex(agent => agentID(agent) === id)
+      if (index < 0) agents.push({ ...event, readiness: { ready: false, can_start_now: false, reason: '正在核对专家就绪状态' } })
+      else if ((agents[index].version || 0) <= event.version) agents[index] = { ...agents[index], ...event }
+      else directoryEvents.current.delete(id)
+    }
+    return { ...snapshot, agents }
+  }, [])
   const approvalTaskCache = useRef(new Map())
   const deciding = useRef(false)
   const refresh = useCallback(async () => {
@@ -838,7 +851,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
     const result = await api('/api/observe/v1/overview')
     if (generation !== dialogueStore.generation) return result
     // Paint summaries immediately; approval attribution can finish independently.
-    if (request === overviewRequest.current) setData(result)
+    if (request === overviewRequest.current) setData(mergeDirectory(result))
     // Pending approvals can refer to a task outside the bounded overview page.
     const recentIDs = new Set(result.tasks?.map(taskID))
     const missing = new Set(result.approvals?.map((a) => a.task_id).filter((id) => !recentIDs.has(id)))
@@ -854,9 +867,9 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
         // The global inbox still lists the request; the next refresh retries attribution.
       }
     }))
-    if (generation === dialogueStore.generation && request === overviewRequest.current) setData(result)
+    if (generation === dialogueStore.generation && request === overviewRequest.current) setData(mergeDirectory(result))
     return result
-  }, [dialogueStore])
+  }, [dialogueStore, mergeDirectory])
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000)
     return () => clearInterval(timer)
@@ -906,6 +919,18 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
           try {
             const event = JSON.parse(e.data)
             dialogueStore.observe(event)
+            if (event.aggregate_type === 'agent' && ['agent.created', 'agent.updated'].includes(event.event_type)) {
+              const agent = event.agent
+              if (typeof agent?.agent_id === 'string' && agent.agent_id && Number.isSafeInteger(agent.version) && agent.version > 0) {
+                const old = directoryEvents.current.get(agent.agent_id)
+                if (!old || old.version <= agent.version) {
+                  // Readiness remains the overview projection, never inferred from registration.
+                  const { agent_id, display_name, summary, workspace_root, capabilities, status, version } = agent
+                  directoryEvents.current.set(agent_id, { agent_id, display_name, summary, workspace_root, capabilities, status, version })
+                  setData(mergeDirectory)
+                }
+              }
+            }
             if (event.worker) setData(current => {
               const old = current.workers.find(worker => worker.agent_id === event.worker.agent_id)
               if (old && old.generation > event.worker.generation) return current
@@ -923,7 +948,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
               onTask.current?.(task, event)
             }
             const eventAgent = event.task?.agent_id || event.task?.target_agent_id
-            if (event.aggregate_type !== 'worker_instance' && (!eventAgent || eventAgent === activeChannel.current)) chatDirty = true
+            if (!['worker_instance', 'agent'].includes(event.aggregate_type) && (!eventAgent || eventAgent === activeChannel.current)) chatDirty = true
             if (!event.event_type?.startsWith('runtime.') && event.event_type !== 'worker.heartbeat') overviewDirty = true
             if (event.event_type === 'approval.decided' && event.task && event.approval) {
               setApprovalFeedback((current) =>
@@ -965,7 +990,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
       clearTimeout(timer)
       source?.close()
     }
-  }, [online, refresh, dialogueStore])
+  }, [online, refresh, dialogueStore, mergeDirectory])
   useEffect(() => {
     if (!online) return
     // Silent lease renewal still needs an authoritative projection. Foreground
@@ -1497,6 +1522,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                     ? '和' + who + '开始对话'
                     : '暂无专家'}
               </h3>
+              {channel && target.agent?.summary && <p className="agent-summary">{target.agent.summary}</p>}
               {channel && !feed.loading && (
                 <p>{target.ready && canCompose ? '发送工作指令，或切换到问答。' : '可在历史记录中查看已有任务。'}</p>
               )}
