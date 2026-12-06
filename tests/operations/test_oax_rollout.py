@@ -1,0 +1,585 @@
+#!/usr/bin/env python3
+"""Isolated real-process orchestration tests. Never contact host systemd.
+
+This fixture implements the HTTP/WS boundaries with small real processes, not
+real OpenAgentX scheduling. The release gate separately uses real daemon,
+Workers and the production-copy database.
+"""
+import base64
+import hashlib
+import http.server
+import importlib.machinery
+import importlib.util
+import inspect
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import socketserver
+import sqlite3
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+HERE = Path(__file__).resolve()
+ROOT = HERE.parents[2]
+TOOL = ROOT / 'scripts/operations/oax-rollout'
+loader = importlib.machinery.SourceFileLoader('oax_rollout', str(TOOL))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+rollout = importlib.util.module_from_spec(spec)
+loader.exec_module(rollout)
+REAL_ADAPTER = False
+
+
+def write(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.write_text(json.dumps(data))
+    path.chmod(0o600)
+
+
+def read(path, default=None):
+    try:
+        return json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        return default
+
+
+def unit_file(root, name):
+    return root / 'control' / (name + '.json')
+
+
+def process_identity(pid):
+    try:
+        directory = Path('/proc') / str(pid)
+        if directory.stat().st_uid != os.getuid():
+            return None
+        fields = (directory / 'stat').read_text().rsplit(')', 1)[1].split()
+        if fields[0] == 'Z':
+            return None
+        return int(fields[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def unit_state(root, name):
+    value = read(unit_file(root, name), {'active': False, 'pid': 0, 'generation': 0, 'started': 0, 'start_ticks': None})
+    if value['active'] and (process_identity(value['pid']) is None or process_identity(value['pid']) != value.get('start_ticks')):
+        value = dict(value, active=False, pid=0)
+    return value
+
+
+def control(root):
+    return read(root / 'control.json', {})
+
+
+def cli_fixture(root, version, args):
+    if args[:2] == ['agent', 'status']:
+        for agent in ('alpha', 'beta', 'gamma'):
+            value = unit_state(root, 'openagentx-worker@' + agent + '.service')
+            print(json.dumps({'agent_id': agent, 'readiness': {'ready': value['active'], 'can_start_now': value['active'], 'reason': '可开始工作'}}))
+    elif args[:2] == ['admin', 'compact-journal']:
+        db = args[args.index('--db') + 1]
+        con = sqlite3.connect(db)
+        con.execute("DELETE FROM events WHERE kind='heartbeat'")
+        con.commit()
+        if control(root).get('compact_fail'):
+            con.close()
+            return 3
+        con.execute('VACUUM')
+        con.close()
+        print(json.dumps({'preview': False, 'vacuumed': True, 'total_events': 121, 'heartbeat_events': 120, 'removable_events': 120, 'deleted_events': 120, 'latest_sequence': 121, 'non_heartbeat_sha256': 'a' * 64}))
+    else:
+        return 2
+    return 0
+
+
+def ctl_fixture(root, args):
+    action, unit = args[1:3]
+    value = unit_state(root, unit)
+    if action == 'show':
+        print('ActiveState=' + ('active' if value['active'] else 'inactive'))
+        print('MainPID=' + str(value['pid']))
+        print('ExecMainStartTimestampMonotonic=' + str(value['started']))
+        return 0
+    with (root / 'actions.jsonl').open('a') as stream:
+        stream.write(json.dumps({'action': action, 'unit': unit}) + '\n')
+    if action in ('stop', 'restart') and value['active']:
+        fd = os.pidfd_open(value['pid'])
+        try:
+            if process_identity(value['pid']) != value['start_ticks']:
+                return 5
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+        finally:
+            os.close(fd)
+        for _ in range(100):
+            proc = Path('/proc') / str(value['pid']) / 'stat'
+            if not proc.exists() or ') Z ' in proc.read_text():
+                break
+            time.sleep(0.01)
+        else:
+            return 3
+        value.update(active=False, pid=0)
+        write(unit_file(root, unit), value)
+    if action in ('start', 'restart'):
+        if value['active']:
+            return 0
+        component = 'daemon' if unit == 'openagentx.service' else unit.split('@')[1].split('.')[0]
+        process_spec = control(root).get('process_commands', {}).get(unit)
+        if REAL_ADAPTER and not process_spec:
+            return 6
+        command = process_spec['argv'] if process_spec else [sys.executable, str(HERE), '--fixture', 'server', str(root), component]
+        child_env = dict(os.environ, **(process_spec.get('env', {}) if process_spec else {}))
+        log = None
+        if process_spec and process_spec.get('log_file'):
+            log = open(process_spec['log_file'], 'ab')
+            os.chmod(log.name, 0o600)
+        try:
+            proc = subprocess.Popen(command, cwd=process_spec.get('cwd') if process_spec else None, env=child_env, umask=0o077, stdin=subprocess.DEVNULL, stdout=log or subprocess.DEVNULL, stderr=log or subprocess.DEVNULL, start_new_session=True)
+        finally:
+            if log:
+                log.close()
+        value.update(active=True, pid=proc.pid, generation=value['generation'] + 1, started=time.monotonic_ns(), start_ticks=process_identity(proc.pid))
+        write(unit_file(root, unit), value)
+        endpoint = root / 'home/run/openagentx.sock' if component == 'daemon' else root / ('runtime-' + component + '.sock')
+        if process_spec:
+            if not process_spec.get('ready_socket'):
+                return 0 if proc.poll() is None else 7
+            endpoint = Path(process_spec['ready_socket'])
+        for _ in range(200):
+            if proc.poll() is not None:
+                value.update(active=False, pid=0)
+                write(unit_file(root, unit), value)
+                return 7
+            if endpoint.exists():
+                try:
+                    probe = socket.socket(socket.AF_UNIX)
+                    probe.connect(str(endpoint))
+                    probe.close()
+                    return 0
+                except OSError:
+                    pass
+            time.sleep(0.01)
+        return 4
+    return 0
+
+
+class FixtureHTTP(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        root = self.server.root
+        route = urlsplit(self.path)
+        query = parse_qs(route.query)
+        state = control(root)
+        if route.path == '/api/console/v1/agents':
+            obj = {'agents': [{'agent_id': a, 'workspace_root': str(root / 'workspace')} for a in ('alpha', 'beta', 'gamma')], 'has_more': False}
+        elif route.path == '/api/console/v1/attach':
+            a = query['agent_id'][0]
+            unit = unit_state(root, 'openagentx-worker@' + a + '.service')
+            bad = 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text()
+            obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['active'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad, 'can_start_now': unit['active'] and not bad, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad else 'unhealthy'}}
+        elif route.path.endswith('/session'):
+            a = route.path.split('/')[-2]
+            obj = {'agent_id': a, 'backend_id': 'codex', 'thread_id': '' if a in state.get('empty_threads', []) else a + '-thread', 'version': 0}
+        elif route.path == '/api/observe/v1/tasks':
+            tasks = state.get('tasks', [])
+            # Exercise real cursor traversal even for tiny fixture sets.
+            offset = int(query.get('cursor', ['0'])[0])
+            obj = {'tasks': tasks[offset:offset + 2], 'has_more': offset + 2 < len(tasks)}
+            if obj['has_more']:
+                obj['next_cursor'] = str(offset + 2)
+        else:
+            self.send_error(404)
+            return
+        raw = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+class FixtureWS(socketserver.StreamRequestHandler):
+    def handle(self):
+        try:
+            request = self.rfile.readline()
+            if not request:
+                return
+            headers = {}
+            while True:
+                line = self.rfile.readline()
+                if line == b'\r\n':
+                    break
+                k, v = line.decode().split(':', 1)
+                headers[k.lower()] = v.strip()
+            accept = base64.b64encode(hashlib.sha1((headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest())
+            self.wfile.write(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + b'\r\n\r\n')
+            while True:
+                header = self.rfile.read(2)
+                if not header:
+                    return
+                a, b = header
+                length = b & 127
+                if length in (126, 127):
+                    length = struct.unpack('!H' if length == 126 else '!Q', self.rfile.read(2 if length == 126 else 8))[0]
+                mask = self.rfile.read(4)
+                payload = self.rfile.read(length)
+                obj = json.loads(bytes(v ^ mask[i % 4] for i, v in enumerate(payload)))
+                if 'id' not in obj:
+                    continue
+                root, agent = self.server.root, self.server.agent
+                if obj['method'] == 'initialize':
+                    result = {}
+                elif obj['method'] == 'thread/loaded/list':
+                    result = {'data': control(root).get('loaded_threads', []), 'nextCursor': None}
+                elif obj['method'] == 'thread/read' and obj['params']['includeTurns'] is False:
+                    state = control(root)
+                    result = {'thread': {'id': agent + '-thread', 'cwd': str(root / 'workspace'), 'status': {'type': state.get('runtime', {}).get(agent, 'idle')}}}
+                else:
+                    return
+                data = json.dumps({'id': obj['id'], 'result': result}).encode()
+                self.wfile.write(bytes([0x81, len(data)]) + data if len(data) < 126 else bytes([0x81, 126]) + struct.pack('!H', len(data)) + data)
+        except (OSError, ValueError):
+            return
+
+
+class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def server_fixture(root, component):
+    if component == 'daemon':
+        endpoint = root / 'home/run/openagentx.sock'
+        handler = FixtureHTTP
+    else:
+        endpoint = root / ('runtime-' + component + '.sock')
+        handler = FixtureWS
+    endpoint.unlink(missing_ok=True)
+    endpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    server = UnixServer(str(endpoint), handler)
+    server.root, server.agent = root, component
+    endpoint.chmod(0o600)
+    if component != 'daemon':
+        write(root / ('home/workers/codex/' + component + '/state.json'), {'agent_id': component, 'thread_id': component + '-thread', 'endpoint': 'unix://' + str(endpoint)})
+    try:
+        server.serve_forever(poll_interval=0.1)
+    finally:
+        server.server_close()
+        endpoint.unlink(missing_ok=True)
+
+
+class ProcessFixture:
+    def __init__(self, root):
+        self.root = Path(root)
+        self.root.chmod(0o700)
+        for name in ('home/web/assets', 'home/data', 'home/run', 'home/operations', 'bin', 'control', 'workspace', 'candidate/web/assets', 'deny'):
+            (self.root / name).mkdir(parents=True, exist_ok=True, mode=0o700)
+        write(self.root / 'control.json', {})
+        self.binary(self.root / 'bin/openagentx', 'OLD')
+        self.binary(self.root / 'candidate/openagentx', 'NEW')
+        for parent in ('home/web', 'candidate/web'):
+            (self.root / parent / 'index.html').write_text(parent)
+            (self.root / parent / 'assets/app.js').write_text(parent + ' JS')
+        for parent in ('bin', 'candidate'):
+            (self.root / parent / 'oax-rollout').write_bytes(TOOL.read_bytes())
+            (self.root / parent / 'oax-rollout').chmod(0o755)
+        self.verifier = self.root / 'home/operations/verify_agent_readiness.py'
+        self.verifier.write_bytes((ROOT / 'scripts/validation/verify_agent_readiness.py').read_bytes())
+        (self.root / 'candidate/verify_agent_readiness.py').write_bytes(self.verifier.read_bytes())
+        self.package()
+        con = sqlite3.connect(self.root / 'home/data/openagentx.db')
+        con.executescript('CREATE TABLE schema_meta(singleton INTEGER,version INTEGER); INSERT INTO schema_meta VALUES(1,7); CREATE TABLE events(kind TEXT); CREATE TABLE business(result TEXT); INSERT INTO business VALUES("keep");')
+        con.executemany('INSERT INTO events VALUES(?)', [('heartbeat',)] * 120 + [('task',)])
+        con.commit()
+        con.close()
+        self.adapter = self.root / 'systemctl-fixture'
+        self.adapter.write_text('#!' + sys.executable + '\nimport sys\nimport runpy\nsys.argv=' + repr([str(HERE), '--fixture', 'ctl', str(self.root)]) + '+sys.argv[1:]\nrunpy.run_path(' + repr(str(HERE)) + ',run_name="__main__")\n')
+        self.adapter.chmod(0o700)
+        for name in ('systemctl', 'systemd-run'):
+            deny = self.root / 'deny' / name
+            deny.write_text('#!/bin/sh\nexit 97\n')
+            deny.chmod(0o700)
+        self.env = dict(os.environ, PATH=str(self.root / 'deny') + ':' + os.environ.get('PATH', ''), OPENAGENTX_HOME=str(self.root / 'home'))
+        self.env.pop('CODEX_THREAD_ID', None)
+        self.env.pop('OPENAGENTX_OPERATOR_ENDPOINT', None)
+        for unit in ('openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service'):
+            self.ctl('start', unit)
+        (self.root / 'actions.jsonl').write_text('')
+
+    def binary(self, path, version):
+        path.write_text('#!' + sys.executable + '\nimport sys,runpy\n# ' + version + '\nsys.argv=' + repr([str(HERE), '--fixture', 'cli', str(self.root), version]) + '+sys.argv[1:]\nrunpy.run_path(' + repr(str(HERE)) + ',run_name="__main__")\n')
+        path.chmod(0o755)
+
+    def package(self):
+        root = self.root / 'candidate'
+        write(root / 'manifest.json', {'format_version': 1, 'schema_version': 7, 'source_commit': '4' * 40, 'files': {p.relative_to(root).as_posix(): rollout.digest(p) for p in root.rglob('*') if p.is_file() and p.name != 'manifest.json'}})
+
+    def ctl(self, action, unit):
+        subprocess.run([str(self.adapter), '--user', action, unit], check=True, stdout=subprocess.DEVNULL, env=self.env, timeout=15)
+
+    def run(self, *args, detached=True):
+        argv = [sys.executable, str(TOOL), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.adapter), '--systemd-run', str(self.root / 'deny/systemd-run'), '--readiness-timeout', '1s', '--drain-timeout', '0s', '--json', *args]
+        if detached:
+            argv.append('--detached-child')
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=40, env=self.env)
+        return result.returncode, json.loads(result.stdout)
+
+    def actions(self):
+        return [json.loads(line) for line in (self.root / 'actions.jsonl').read_text().splitlines()]
+
+    def close(self):
+        for file in (self.root / 'control').glob('*.json'):
+            value = read(file)
+            if value['active']:
+                try:
+                    os.kill(value['pid'], signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+
+
+class RolloutTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='oax-rollout-')
+        self.fixture = ProcessFixture(self.temp.name)
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.fixture.close()
+        self.temp.cleanup()
+
+    def run_mode(self, mode, *extra):
+        return self.fixture.run('--from', str(self.root / 'candidate'), mode, *extra)
+
+    def assert_success(self, result):
+        code, receipt = result
+        self.assertEqual(code, 0, receipt)
+        self.assertEqual(receipt['status'], 'succeeded', receipt)
+        return receipt
+
+    def test_check_is_read_only_and_busy_is_reported(self):
+        write(self.root / 'control.json', {'tasks': [{'id': 'done' + str(i), 'status': 'succeeded'} for i in range(4)] + [{'id': 'busy-on-page-3', 'status': 'running'}], 'runtime': {'alpha': 'active'}})
+        before = {str(p): (p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
+        receipt = self.assert_success(self.run_mode('--check'))
+        after = {str(p): (p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
+        self.assertEqual(before, after)
+        self.assertFalse(receipt['checks']['safe_to_apply'])
+        self.assertEqual(len(receipt['checks']['blockers']), 2)
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_busy_timeout_has_no_switch(self):
+        write(self.root / 'control.json', {'runtime': {'beta': 'active'}})
+        old = rollout.digest(self.root / 'bin/openagentx')
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(self.fixture.actions(), [])
+        self.assertFalse((self.root / 'backups').exists())
+
+    def test_web_only_exchange_no_restart_then_manual_rollback(self):
+        old = rollout.digest(self.root / 'home/web/assets/app.js')
+        receipt = self.assert_success(self.run_mode('--web-only'))
+        self.assertNotEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
+        self.assertEqual(self.fixture.actions(), [])
+        self.assert_success(self.fixture.run('--rollback', receipt['id']))
+        self.assertEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_daemon_only_preserves_worker_processes(self):
+        before = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
+        self.assert_success(self.run_mode('--daemon-only'))
+        after = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
+        self.assertEqual(before, after)
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}])
+
+    def test_apply_rolls_online_only(self):
+        self.assert_success(self.run_mode('--apply'))
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': unit} for unit in ('openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service')])
+        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+
+    def test_bad_candidate_recovers_old_artifacts(self):
+        old = rollout.digest(self.root / 'bin/openagentx')
+        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
+        self.fixture.package()
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}] * 2)
+
+    def test_compact_failure_restores_final_database(self):
+        write(self.root / 'control.json', {'compact_fail': True})
+        code, receipt = self.fixture.run('--compact-journal')
+        self.assertEqual(code, 1, receipt)
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        with sqlite3.connect(self.root / 'home/data/openagentx.db') as con:
+            self.assertEqual(con.execute('SELECT count(*) FROM events').fetchone(), (121,))
+            self.assertEqual(con.execute('SELECT result FROM business').fetchone(), ('keep',))
+        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+
+    def test_compact_success_and_historical_rollback_preserve_database(self):
+        receipt = self.assert_success(self.fixture.run('--compact-journal'))
+        with sqlite3.connect(self.root / 'home/data/openagentx.db') as con:
+            self.assertEqual(con.execute('SELECT count(*) FROM events').fetchone(), (1,))
+            con.execute('INSERT INTO business VALUES("new-work")')
+        restored = self.assert_success(self.fixture.run('--rollback', receipt['id']))
+        self.assertIn('artifacts only', restored['checks']['database_rollback'])
+        with sqlite3.connect(self.root / 'home/data/openagentx.db') as con:
+            self.assertEqual(con.execute('SELECT count(*) FROM business').fetchone(), (2,))
+
+    def test_manifest_paths_and_symlinks_fail_closed(self):
+        target = self.root / 'candidate/web/assets/app.js'
+        target.unlink()
+        target.symlink_to(self.root / 'home/web/assets/app.js')
+        code, receipt = self.run_mode('--check')
+        self.assertEqual(code, 1, receipt)
+        self.assertEqual(self.fixture.actions(), [])
+        self.assertFalse((self.root / 'receipts').exists())
+
+    def test_web_exchange_failure_keeps_live_directory(self):
+        old = rollout.digest(self.root / 'home/web/assets/app.js')
+        fake = mock.Mock()
+        fake.renameat2.return_value = -1
+        with mock.patch.object(rollout.ctypes, 'CDLL', return_value=fake):
+            with self.assertRaises(rollout.RolloutError):
+                rollout.atomic_web(self.root / 'candidate/web', self.root / 'home/web')
+        self.assertEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
+        self.assertEqual(list((self.root / 'home').glob('.web.*')), [])
+
+    def test_new_task_race_after_backup_aborts_before_switch(self):
+        argv = ['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--operator-thread', '', '--drain-timeout', '0s']
+        operation = rollout.Rollout(rollout.arguments(argv))
+        original_backup = operation.backup
+        def raced_backup():
+            folder = original_backup()
+            write(self.root / 'control.json', {'tasks': [{'id': 'raced-task', 'status': 'queued'}]})
+            return folder
+        operation.backup = raced_backup
+        old = rollout.digest(self.root / 'bin/openagentx')
+        receipt = operation.execute()
+        self.assertEqual(receipt['status'], 'failed', receipt)
+        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_empty_initial_thread_requires_official_empty_loaded_state(self):
+        write(self.root / 'control.json', {'empty_threads': ['alpha']})
+        state_path = self.root / 'home/workers/codex/alpha/state.json'
+        state = read(state_path)
+        state.update(thread_id='', state='idle')
+        write(state_path, state)
+        receipt = self.assert_success(self.run_mode('--check'))
+        self.assertTrue(receipt['checks']['safe_to_apply'])
+        write(self.root / 'control.json', {'empty_threads': ['alpha'], 'loaded_threads': ['unknown-thread']})
+        self.assertEqual(self.run_mode('--check')[0], 1)
+        write(self.root / 'control.json', {'empty_threads': ['alpha']})
+        state['initial_start_pending'] = True
+        write(state_path, state)
+        self.assertEqual(self.run_mode('--check')[0], 1)
+
+    def test_rollback_blocks_new_work_after_switch(self):
+        argv = ['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--operator-thread', '', '--drain-timeout', '0s']
+        operation = rollout.Rollout(rollout.arguments(argv))
+        original_install = operation.install
+        def raced_install():
+            original_install()
+            write(self.root / 'control.json', {'tasks': [{'id': 'new-work', 'status': 'running'}]})
+        operation.install = raced_install
+        receipt = operation.execute()
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertTrue(receipt['rollback']['attempted'])
+        self.assertFalse(receipt['rollback']['succeeded'])
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_background_receipt_and_no_credential_values_in_argv(self):
+        args = rollout.arguments(['--apply', '--from', str(self.root / 'candidate'), '--state-dir', str(self.root / 'background')])
+        captured = []
+        with mock.patch.object(rollout, 'run', side_effect=lambda argv, **kw: captured.extend(argv)), mock.patch.dict(os.environ, {'OPENAGENTX_SECRET_EXAMPLE': 'must-never-enter-argv'}):
+            response = rollout.detach(args)
+        self.assertEqual(response['status'], 'accepted')
+        self.assertNotIn('must-never-enter-argv', ' '.join(captured))
+        self.assertIn('--setenv=OPENAGENTX_SECRET_EXAMPLE', captured)
+        self.assertIn('--detached-child', captured)
+        receipt_path = Path(response['receipt_path'])
+        self.assertEqual(receipt_path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(receipt_path.parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(read(receipt_path)['status'], 'checking')
+
+    def test_materialized_adapter_runs_real_process_and_rejects_pid_reuse(self):
+        state = self.root / 'real-supervisor'
+        state.mkdir(mode=0o700)
+        (state / 'control').mkdir(mode=0o700)
+        adapter = state / 'systemctl'
+        materialize_adapter(adapter, state)
+        write(state / 'control.json', {'process_commands': {'openagentx.service': {'argv': ['/bin/sleep', '30'], 'cwd': str(state)}}})
+        def ctl(action):
+            return subprocess.run([str(adapter), '--user', action, 'openagentx.service'], check=True, capture_output=True, text=True, timeout=15)
+        try:
+            ctl('start')
+            first = unit_state(state, 'openagentx.service')
+            self.assertTrue(first['active'])
+            self.assertGreater(first['start_ticks'], 0)
+            self.assertIn('MainPID=' + str(first['pid']), ctl('show').stdout)
+            ctl('restart')
+            second = unit_state(state, 'openagentx.service')
+            self.assertNotEqual(first['pid'], second['pid'])
+            self.assertEqual(process_identity(first['pid']), None)
+            corrupt = dict(second, start_ticks=second['start_ticks'] + 1)
+            write(unit_file(state, 'openagentx.service'), corrupt)
+            self.assertIn('ActiveState=inactive', ctl('show').stdout)
+            self.assertEqual(process_identity(second['pid']), second['start_ticks'])
+            write(unit_file(state, 'openagentx.service'), second)
+        finally:
+            ctl('stop')
+        self.assertIn('MainPID=0', ctl('show').stdout)
+
+    def test_service_binding_rejects_other_installation(self):
+        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--operator-thread', ''])
+        operation = rollout.Rollout(args)
+        operation.original = {}
+        prefix = '{ path=' + str(self.root / 'bin/openagentx') + ' ; argv[]='
+        command = str(self.root / 'bin/openagentx') + ' serve --db ' + args.database + ' --socket ' + args.socket + ' --web-dir ' + args.web_dir
+        with mock.patch.object(rollout, 'run', return_value=(prefix + command + ' ; ignore_errors=no ; }').encode()):
+            operation.verify_service_bindings()
+        with mock.patch.object(rollout, 'run', return_value=(prefix + command.replace(args.database, '/other/database.db') + ' ; ignore_errors=no ; }').encode()):
+            with self.assertRaises(rollout.RolloutError):
+                operation.verify_service_bindings()
+
+    def test_default_test_commands_cannot_reach_systemd(self):
+        for name in ('systemctl', 'systemd-run'):
+            result = subprocess.run([name, '--user', 'restart', 'should-never-exist'], env=self.fixture.env)
+            self.assertEqual(result.returncode, 97)
+
+
+def materialize_adapter(destination, fixture_root):
+    destination = Path(destination)
+    source = '#!' + sys.executable + '\nimport json,os,signal,socket,subprocess,sys,time\nfrom pathlib import Path\nREAL_ADAPTER = True\nHERE = Path(__file__)\n'
+    for function in (write, read, unit_file, process_identity, unit_state, control, ctl_fixture):
+        source += '\n' + inspect.getsource(function)
+    source += '\nsys.exit(ctl_fixture(Path(' + repr(str(Path(fixture_root).absolute())) + '), sys.argv[1:]))\n'
+    destination.write_text(source)
+    destination.chmod(0o700)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--materialize-adapter':
+        materialize_adapter(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) > 1 and sys.argv[1] == '--fixture':
+        action, directory = sys.argv[2:4]
+        root = Path(directory)
+        if action == 'ctl':
+            sys.exit(ctl_fixture(root, sys.argv[4:]))
+        if action == 'server':
+            server_fixture(root, sys.argv[4])
+        elif action == 'cli':
+            sys.exit(cli_fixture(root, sys.argv[4], sys.argv[5:]))
+    else:
+        unittest.main()
