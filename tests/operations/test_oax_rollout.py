@@ -530,6 +530,48 @@ class PathIsolationTests(unittest.TestCase):
         with self.assertRaisesRegex(rollout.RolloutError, 'private file permissions required'):
             rollout.secure(self.private, private=True, directory=True)
 
+    def test_existing_web_group_write_requires_prior_private_barrier(self):
+        self.leaf.chmod(0o664)
+        before = {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in (self.root, self.shared, self.private, self.leaf)}
+        self.assertEqual(rollout.secure_existing_web(self.leaf), self.leaf)
+        self.assertEqual(rollout.secure_existing_web(self.shared, directory=True), self.shared)
+        self.assertEqual(before, {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in before})
+        with self.assertRaises(rollout.RolloutError):
+            rollout.secure(self.leaf)
+        with self.assertRaises(rollout.RolloutError):
+            rollout.secure(self.leaf, private=True)
+        self.root.chmod(0o750)
+        with self.assertRaises(rollout.RolloutError):
+            rollout.secure_existing_web(self.leaf)
+
+    def test_existing_web_rejects_symlink_foreign_owner_world_write_and_hardlink(self):
+        self.leaf.chmod(0o664)
+        alias = self.private / 'link'
+        alias.symlink_to(self.leaf)
+        with self.assertRaisesRegex(rollout.RolloutError, 'symlink'):
+            rollout.secure_existing_web(alias)
+        actual_lstat = Path.lstat
+        def foreign_lstat(path):
+            value = actual_lstat(path)
+            if path == self.leaf:
+                fields = list(value)
+                fields[4] = os.getuid() + 1
+                return os.stat_result(fields)
+            return value
+        # Foreign ownership needs elevated chown; vary only that metadata field
+        # while all actual paths, permissions, links and ancestry stay real.
+        with mock.patch.object(Path, 'lstat', foreign_lstat):
+            with self.assertRaisesRegex(rollout.RolloutError, 'foreign-owned'):
+                rollout.secure_existing_web(self.leaf)
+        self.leaf.chmod(0o666)
+        with self.assertRaises(rollout.RolloutError):
+            rollout.secure_existing_web(self.leaf)
+        self.leaf.chmod(0o664)
+        hardlink = self.private / 'hardlink'
+        hardlink.hardlink_to(self.leaf)
+        with self.assertRaisesRegex(rollout.RolloutError, 'linked writable file'):
+            rollout.secure_existing_web(self.leaf)
+
     def test_barrier_does_not_allow_symlink_or_parent_traversal(self):
         self.root.chmod(0o700)
         alias = self.root / 'alias'
@@ -568,6 +610,49 @@ class RolloutTests(unittest.TestCase):
         self.assertFalse(receipt['checks']['safe_to_apply'])
         self.assertEqual(len(receipt['checks']['blockers']), 2)
         self.assertEqual(self.fixture.actions(), [])
+
+    def test_private_installed_web_group_permissions_check_backup_and_restore(self):
+        self.root.chmod(0o750)
+        # Match the host's 0750 outer home without weakening Runtime sockets:
+        # their own parent remains the independently private home/run directory.
+        for agent in ('alpha', 'beta'):
+            endpoint = self.root / ('runtime-' + agent + '.sock')
+            private_endpoint = self.root / 'home/run' / endpoint.name
+            endpoint.rename(private_endpoint)
+            state_path = self.root / 'home/workers/codex' / agent / 'state.json'
+            state = read(state_path)
+            state['endpoint'] = 'unix://' + str(private_endpoint)
+            write(state_path, state)
+        web = self.root / 'home/web'
+        for path in [web, *web.rglob('*')]:
+            path.chmod(0o775 if path.is_dir() else 0o664)
+        original = {p.relative_to(web).as_posix(): rollout.digest(p) for p in web.rglob('*') if p.is_file()}
+        before = {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
+        self.assert_success(self.run_mode('--check'))
+        self.assertEqual(before, {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')})
+        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--backup-dir', str(self.root / 'read-backup'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
+        operation = rollout.Rollout(args)
+        operation.preflight()
+        source_before = {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in [web, *web.rglob('*')]}
+        backup = operation.backup()
+        self.assertEqual(source_before, {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in source_before})
+        for path in [backup / 'web', *(backup / 'web').rglob('*')]:
+            self.assertEqual(path.stat().st_mode & 0o777, 0o700 if path.is_dir() else 0o600)
+            rollout.secure(path, private=True, directory=path.is_dir())
+        release = self.assert_success(self.run_mode('--web-only'))
+        self.assert_success(self.fixture.run('--rollback', release['id']))
+        self.assertEqual(original, {p.relative_to(web).as_posix(): rollout.digest(p) for p in web.rglob('*') if p.is_file()})
+        self.assertEqual(self.fixture.actions(), [])
+        candidate_file = self.root / 'candidate/web/assets/app.js'
+        candidate_file.chmod(0o664)
+        code, receipt = self.run_mode('--check')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('writable path rejected', receipt['error'])
+        candidate_file.chmod(0o600)
+        (self.root / 'bin/openagentx').chmod(0o775)
+        code, receipt = self.run_mode('--check')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('writable path rejected', receipt['error'])
 
     def test_busy_timeout_has_no_switch(self):
         write(self.root / 'control.json', {'runtime': {'beta': 'active'}})
