@@ -1,0 +1,28 @@
+{
+  "implementation_commit": "51fa2de90586bb266452f6ce63a2a64caa7bc65b",
+  "first_targeted": {
+    "exit_code": 1,
+    "elapsed_seconds": 12.451378583908081,
+    "umask": "0002",
+    "argv": [
+      "PathIsolationTests",
+      "RolloutTests.test_private_installed_web_group_permissions_check_backup_and_restore",
+      "RolloutTests.test_web_exchange_failure_keeps_live_directory",
+      "RolloutTests.test_http_wrong_candidate_content_rolls_web_back"
+    ],
+    "tool_sha256": "b4de09203e2f11b449582d3a50fab76722f72722fd68f7a1bb99ffc082043033"
+  },
+  "failed_fixture_retest": {
+    "exit_code": 0,
+    "elapsed_seconds": 13.105499744415283,
+    "umask": "0002",
+    "tool_sha256": "b4de09203e2f11b449582d3a50fab76722f72722fd68f7a1bb99ffc082043033"
+  },
+  "first_failure": "fixture outer root chmod0750 left runtime sockets under non-private parent; strict Runtime check correctly rejected; Web/HTTP preflight had passed",
+  "fixture_correction": "move actual fixture sockets into independent 0700 home/run; do not relax Runtime checks",
+  "foreign_owner_test_boundary": "only owner metadata mocked; real uid1000 cannot chown fixture to another UID; paths/permissions/symlink/hardlink are actual",
+  "production_mutations": false,
+  "host_candidate05_check_pending": true,
+  "full_matrix_pending": true,
+  "test_cases_total": 37
+}
