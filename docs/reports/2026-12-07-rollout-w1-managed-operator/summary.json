@@ -1,0 +1,75 @@
+{
+  "implementation_commit": "553c9b2484484a67014bbfb11de4c6c687b5a584",
+  "targeted": {
+    "exit_code": 0,
+    "elapsed_seconds": 20.077154874801636,
+    "tests": [
+      "test_managed_operator_survives_observed_and_explicit_stop_windows",
+      "test_stopped_operator_requires_verified_ownership_and_resumes_runtime_checks"
+    ],
+    "tool_sha256": "c125d923c23f1981745232de220a9101ef5f7217d9997724c79d3bbf11cd4d76"
+  },
+  "real_minimal_chain": {
+    "exit_code": 0,
+    "elapsed_seconds": 130.50923037528992,
+    "tool_sha256": "c125d923c23f1981745232de220a9101ef5f7217d9997724c79d3bbf11cd4d76",
+    "source_unchanged": true
+  },
+  "operator_argument_matches_original_thread": true,
+  "managed_operator_stop_observations": {
+    "observed_inactive_after_daemon_restart": {
+      "agent_id": "orchestrator",
+      "observed_at": "2026-12-06T17:56:22.231279+00:00",
+      "kind": "observed_inactive_after_daemon_restart",
+      "basis": "previously verified official thread belongs to original online Agent; service currently inactive; runtime is not reported idle"
+    },
+    "explicitly_stopped": {
+      "agent_id": "orchestrator",
+      "observed_at": "2026-12-06T17:56:42.836283+00:00",
+      "kind": "explicitly_stopped",
+      "basis": "previously verified official thread belongs to original online Agent; service currently inactive; runtime is not reported idle"
+    }
+  },
+  "worker_handoffs": [
+    {
+      "agent_id": "orchestrator",
+      "previous_instance": "worker-6b8e652a-8618-4ced-9000-1dddabb14a2e",
+      "previous_generation": 1,
+      "status": "ready",
+      "started_at": "2026-12-06T17:56:22.313343+00:00",
+      "observed_status": "offline",
+      "lease_until": "2026-12-06T17:56:41.702579386Z",
+      "offline_confirmed_at": "2026-12-06T17:56:42.741544+00:00",
+      "started_once_at": "2026-12-06T17:56:42.922891+00:00",
+      "ready_at": "2026-12-06T17:57:05.518274+00:00"
+    }
+  ],
+  "network_revalidations": [
+    {
+      "agent_id": "orchestrator",
+      "backend_id": "codex",
+      "worker_instance_id": "worker-52f0efd4-8760-430c-9e72-99ee8fe187c4",
+      "generation": 2,
+      "mode": "inherit",
+      "original_revision": 1,
+      "status": "applied",
+      "test_id": "network-mode-test-863bb958-f74f-4c96-9c38-ae5d093541ba",
+      "applied_revision": 2,
+      "policy_version": 2
+    }
+  ],
+  "cleanup": [
+    {
+      "unit": "openagentx-worker@orchestrator.service",
+      "exit_code": 0
+    },
+    {
+      "unit": "openagentx.service",
+      "exit_code": 0
+    }
+  ],
+  "test_cases_total": 34,
+  "full_matrix_pending": true,
+  "evidence_dir": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix",
+  "production_writes": false
+}

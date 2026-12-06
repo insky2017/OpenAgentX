@@ -1,0 +1,17 @@
+0351fbc367d46217eadfa38eadd4e122853a340c1f73b4bbac8b4905ef438f31  DELIVERY.md
+b3a9f02fb5d24435e814e449d88cc55e84d37b6125bb21b3042739a0f76dc775  summary.json
+34e713ff0acc117f90b0fd2c764b9df690d9ade71457d92d4a317cf2dd7287fa  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/targeted.log
+107a14a758c648c5f29b7f2af961c6f50152b060acec22d57c5efe551e1dd18d  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/targeted-result.json
+ad60fcaec853955abe09b4acc22570240bc2c5972aefa39a176e0b1fa0b7d120  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/mini_apply_operator.py
+5f4f1e9a768c4a572dfac202371dc57b0de0a5f3766e8358b911df95cde28b2d  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/mini-command.json
+f4bff600aa68a3b7e39130d06417d7326f49a2dd9f02827b6a2249fbd7dce89f  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/mini-result.json
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/mini.stdout
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/mini.stderr
+cacc20595aa833a8289d195f8a36b6ac9daee8d80e6604661b3d4edd251b301e  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/evidence/mini-apply-suite.json
+cbb7a4fe85a47e150c53098d48cf62d0f0f539036007c752027216d80d7468e4  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/evidence/mini-apply-command.json
+e7794f8d3ce1e262638b843df103e4b697183942ca7733cb2ff830164e0685e3  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/evidence/mini-apply-after-attach.json
+af7a3adeecfebffcdaa8ed10f79990995ff160e9c413dbd310fd447b3d9adfc6  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/evidence/mini-apply-cleanup.json
+b27f7807299f6091cec7cb3e4d734ab49f57d419662ef86380097df9cc8da13b  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/evidence/old-worker-release-observation.json
+b537ca94864fa388f8dbed1b15ee5c707cb278eaec62218b56db6a886970bd1f  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/receipts/20261206T175615Z-9b0a7ddddf33/receipt.json
+03ed96a79642d7773ab0ef3f567b28b1c208c5ed9a38631a0e113b353821f165  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/supervisor/actions.jsonl
+62931664f128710dfd76d947b8854bf8742954488e32ffb356e88152db81014c  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/managed-operator-fix/real-mini01/supervisor/stop-observations.jsonl
