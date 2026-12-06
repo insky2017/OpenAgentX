@@ -1,5 +1,7 @@
 # ask 进入常驻会话
 
+> 状态说明（2026-12-06）：本方案已随产品 `a366f2d` 纳入宿主 schema v7 基线，见[发布流水](../reports/RELEASE-HISTORY.md)。下方“不安装”范围、退役顺序与门禁保留 12 月 4 日实施时的约定，不表示当前仍未上线；后续能力与运行边界见[现行架构](../ARCHITECTURE.md)。
+
 范围：以持久 `intent=query` Task 取代临时 `codex exec` 询问。schema v7 无迁移；本批仅源码、隔离验收和候选构建，不安装、不改正式配置、不重启正式服务。
 
 ## 契约
@@ -17,7 +19,7 @@
 
 Worker 在实际 app-server 与 shell tool 环境中提供 `OPENAGENTX_AGENT_ID`、`OPENAGENTX_SOCKET_PATH` 和 `OPENAGENTX_TASK_CONTEXT`。后者指向已有原子更新的 Worker `state.json`，每轮记录当前 task_id/run_id/state。每次 ask 重新读取，结束态不继承旧 Task；显式旧 `OPENAGENTX_ACTIVE_TASK_ID` 与当前状态不符时拒绝。服务端仍在入队事务核实当前 Run，省略 parent 也不能绕过解析。该信息不是权限凭证。
 
-## 退役与后续上线门禁
+## 当批退役与上线门禁（历史步骤）
 
 1. 用户另行确认后，由 oaxops 记录安装件 SHA、schema、原 thread/pane、当前任务与在途 ask。先停止旁路 socket 接收新询问；等已有 `openagentx-orchestrator-ask@*.service` 完成，不重放 uncertain 请求。
 2. 六域安全排空后备份 DB/工件/配置，再统一安装候选 daemon/CLI/Worker，恢复原 thread/pane。当前 Worker 不保证 daemon 断连时进程内重连，因此不能声称仅换 daemon 即无中断。

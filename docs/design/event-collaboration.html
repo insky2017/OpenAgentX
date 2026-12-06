@@ -309,7 +309,7 @@
 <details><summary>同一条消息重试时，为什么还要保存处理记录？</summary><p>例如 M17 已保存但发件人没收到确认，可能重发；收件程序重启也可能重新读到 M17。衔接程序要查到它已有对应任务，继续原工作。它不把这次重读当成第二项新工作。你主动发出的两次新请求仍可分别执行。</p></details>
 </div>
 <details><summary>第 05 节的源码与历史实测依据</summary><ul>
-<li><a href="../../internal/nativebridge/bridge.go">Bridge：创建 socket、启动官方 TUI、独立连接、转接任务与事件</a></li>
+<li><a href="https://github.com/insky2017/OpenAgentX/blob/7afdd22e2d37373075ac55d2006c1dac244b30f5/internal/nativebridge/bridge.go#L339">历史 Bridge 源码（固定提交）：创建 socket、启动官方 TUI、独立连接、转接任务与事件</a></li>
 <li><a href="../../internal/runtime/codex/turn.go">Codex Adapter：解析事件、完成项输出与最终结果</a>；<a href="../../internal/runtime/codex/rpc.go">RPC 连接与本地 Subscribe 分发</a></li>
 <li><a href="../../internal/worker/run_manager.go">Worker：EventSink 上报和 FinishRun</a>；<a href="../../internal/controlplane/worker_service.go">OAX 服务：事件投影与执行结算</a></li>
 <li><a href="../../internal/cli/fleet/command.go">Fleet 默认 Codex 原生终端</a>；<a href="../../internal/runtime/agy/adapter.go">AGY 当前后台执行接口</a></li>

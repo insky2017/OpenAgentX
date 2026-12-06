@@ -1,78 +1,81 @@
-# OpenAgentX 架构
+# OpenAgentX 现行架构
 
-## 1. 目标
+本页是当前 `main` 的架构总览，术语以[术语表](GLOSSARY.md)为准。当前数据库为 schema v7。源码能力与宿主安装分别记录：2026-12-06 的[宿主基线核对](reports/RELEASE-HISTORY.md)为产品 `a366f2d`、Guardian `2f5b87e`；`be63f6c` 的交互式默认原生入口、缺窗创建及新增指挥台体验已隔离验收，尚未部署。更新本页不代表升级服务。
 
-OpenAgentX 将逻辑 Agent、Resident Worker、Runtime Process、Task 和 Turn 分离。daemon 是持久化控制面，Worker 是可迁移的执行进程，Runtime Adapter 负责适配具体 Agent CLI/ACP 协议。
+## 组织与入口
 
-## 2. 原有架构与变更
+**1 个 Guardian（系统看护） + 1 个 Control Plane（控制中枢） + 1 个 Orchestrator（总指挥） + N 个 Domain Maintainer（领域负责人）**
 
-### 原有路径
+领域负责人由稳定的 `agent_id`、职责、工作区和持久会话标识。总指挥持有领域地图，查事实用 `openagentx ask`，派发行动用 `openagentx dispatch`，汇总结果而不直接改他域仓库。机器通信通过结构化 API/RPC，不向 tmux 注入输入或读取屏幕来驱动任务。
 
-```mermaid
-flowchart LR
-  O[指挥者 CLI] --> D[旧 daemon]
-  D --> T[终端注入连接器]
-  T --> P[交互式 Agent 窗口]
-  P --> H[生命周期 Hook]
-  H --> D
-```
+| 入口 | 职责与边界 |
+| --- | --- |
+| `openagentx` | 本机日常使用、组织与后台管理、任务控制及原生窗口入口 |
+| Web 指挥台 / `oaxctl` | 共用 HTTPS API 与账号权限；查询、派单、插话、审批和验收按角色放行 |
+| `oaxops` / Guardian | 独立于控制中枢与 Worker 的旁路维护，承接明确授权的升级、备份、重启及核验 |
 
-旧路径把终端布局和 Agent 控制耦合在一起，Task 结束后需要再次从外部窗口注入指令。
-
-### 目标路径
+## 执行与显示
 
 ```mermaid
 flowchart TB
-  UI[OpenAgentX 指挥台 PWA] -->|HTTPS + Session/CSRF| API[OpenAgentX daemon API]
-  CLI[openagentx CLI] -->|Unix Socket 或 HTTPS| API
-  API --> DB[(Transactional SQLite)]
-  API --> J[(Append-only Event Journal)]
-  API --> MB[Durable Agent Mailbox]
-  MB -->|long poll / wakeup| W[Resident Worker]
-  W --> RM[Active Run Manager]
-  RM --> RA[Runtime Adapter]
-  RA --> CLI2[Agent CLI / ACP Runtime Process]
-  W -->|heartbeat / lease / fencing| API
+  UI[指挥台 Web / oaxctl] -->|HTTPS Session / CSRF| CP[控制中枢 daemon]
+  CLI[本机 openagentx] -->|Unix Socket| CP
+  CP --> DB[(SQLite 状态 / Task / Run / Mailbox / Journal)]
+  CP -->|任务与控制消息| W[领域 Worker]
+  W -->|心跳 / lease / 事件 / 结算| CP
+  W <-->|结构化 RPC| H[Harness：Codex app-server]
+  NT[Codex 原生窗口] <-->|官方 resume --remote| H
+  CP -->|快照 / SSE| UI
+  G[独立 Guardian / oaxops] -. 授权维护 .-> CP
+  G -. 授权维护 .-> W
 ```
 
-业务命令只写入 Mailbox；Worker 完成当前 Turn 后继续 Claim 下一项。控制通道可并发处理 steer、approval、cancel，且按 RunAttempt/version 做 CAS。
+每位领域负责人由 **Worker（后台） + Harness（执行底座） + Native Terminal（原生窗口 / 前台）** 三层组成；前台可按需打开。
 
-## 3. 核心边界
+| 对象 | 生命周期与责任 |
+| --- | --- |
+| Worker | 常驻守邮箱、排队接单、维护 lease、转达中途消息；无工作时由程序等待，不定时唤醒模型 |
+| Harness / Runtime Adapter | 执行模型推理、工具与沙箱操作；Adapter 转换协议、事件和取消/审批能力 |
+| Codex app-server | 由该 Worker 管理并跨轮复用，使用固定私有 Unix socket；一次 turn 结束不等于该进程退出 |
+| thread / turn | thread 保存会话历史；turn 是一次执行。OAX 的 Task 是持久任务，RunAttempt 记录某次执行尝试，不能与 thread 混称 |
+| 原生窗口 | 官方 Codex UI 直接连接同一 app-server/thread；退出前台不停止 Worker |
 
-| 层 | 责任 |
-|---|---|
-| daemon | 组织、权限、任务状态、Mailbox、Worker lease、Event Journal、Observe/Control/Admin API |
-| Worker | 单 Agent 的常驻生命周期、Mailbox pump、Active Run Manager、heartbeat 和 lease 维护 |
-| Runtime Adapter | 把统一 ExecutionSpec 转换为具体 CLI/ACP 启动参数，归一化事件和取消/审批能力 |
-| Runtime Process | 一次 Turn 的实际模型推理与工具执行；Turn 结束即释放，Session 可跨 Turn |
-| 指挥台 | 登录、观察、业务指令、审批、取消和移动 PWA 入口 |
+原生输入直接进入 Codex thread，**不会自动登记为 OAX Task**。Web、`dispatch`、常驻 `ask` 等控制面入口才有对应的 Task/Run 账本。Worker 订阅官方 thread 状态与模型设置事件，前台忙时后台任务等待空闲，通过官方队列启动独立轮，避免把派单隐式插入前台当前轮。需要在指挥台追踪的工作应经正式任务入口提交。
 
-V1 每个逻辑 Agent 最多一个 Active Run。并行工作通过多个 Agent 组织，不在一个 Worker 内隐式并发修改同一工作区。
+原生打开前核对 owner 权限、配置、Worker、endpoint 与原 thread；已有窗口按受管身份、精确 pane 和进程来源核验。当前源码在交互条件满足时可默认原生打开并为目标创建缺失窗口，其他窗口不被接管；安装版本差异及操作步骤见[Codex 接入指南](operations/codex-agent-entry.md)。
 
-## 4. 持久化与一致性
+## 任务、询问与一致性
 
-当前状态表是权威读取源，Event Journal 是不可变审计和 SSE replay 源。状态、Mailbox、RunAttempt、WorkerCommand 和事件在同一事务中提交。Broker 仅用于唤醒；唤醒丢失时，Worker 通过长轮询重新检查持久 Mailbox，不丢工作。
+- **纵向派单**：控制中枢持久化 Task、Mailbox、RunAttempt 与事件；Worker 领取并执行。单个领域 Worker 不隐式并发写同一主会话，不同领域可并行。
+- **同步询问**：`openagentx ask <agent> <question>` 经本机正式控制面提交 `intent=query`，复用目标常驻 Worker、工作区、模型和实际主 thread，等待答案写 stdout。目标离线、暂停、排空或未就绪时拒绝且不入队；正常忙碌进入原 Mailbox。
+- **嵌套与超时**：Worker 提供每轮更新的任务上下文，服务端在入队事务核对活跃来源和完整祖先链，拒绝自环或多层等待环路。等待超时只以 CAS 撤销仍 queued 且未运行的本次任务；已 running 则返回 task_id 停止本地等待，原 Run 不被强杀或重放。详见[常驻询问契约](plans/2026-12-04-resident-ask.md)。
+- **只读边界**：常驻 `ask` 的只读是提示词软约束，不是独立 OS 沙箱。旧 `collaborate` / `external` 异步消息协议仍可用，其 roles、peers、凭据与结果续办不属于同步 `ask` 的前置条件，见[协作指南](operations/managed-collaboration.md)。
 
-Cancel 首先将 Task 置为 `cancel_requested` 并阻止新 RunAttempt；针对当前 Run 的 control item 只负责尽快中断，竞态失效后不得迁移到下一 Turn。native Approval 绑定具体 RunAttempt，过期即 `stale`；preflight Approval 才能作为下一 Turn 前置条件。
+SQLite 状态表是权威读取源，Event Journal 用于审计和 SSE 回放。相关状态、Mailbox、RunAttempt、WorkerCommand 与事件在事务中保持一致，唤醒通知只加速读取持久待办。Worker 的身份、generation、lease、fencing 与任务归属共同约束写入；对提交结果不确定的请求不能因断线自动重放。
 
-## 5. 传输与安全
+取消与审批绑定具体任务版本、Run 和有效期，失效的控制消息不能转用到下一轮；取消不撤销已经发生的文件或外部副作用。`uncertain` 保留待核验事实，执行成功也不替代独立业务验收。
 
-- 本机 Worker 使用权限为 0600 的 Unix Socket；远程 Worker 使用 TLS 1.3 mTLS，并绑定逻辑 Agent、Worker Instance、generation、lease 和 fencing token。
-- Web 入口要求密码 Session、RBAC、CSRF、幂等键和审计；响应禁止缓存敏感 API/SSE。
-- PWA 只缓存带 hash 的静态应用壳。离线时所有写操作禁用，不使用 Background Sync。
+## 认证与权限
 
-## 6. 运行时适配
+| 通道 | 认证与有效期 |
+| --- | --- |
+| 默认本机 CLI / overview | 经私有 UDS，内核 `SO_PEERCRED` 证明与 daemon 同 UID 后取得本机 owner；无需 `credentials.json`。跨 UID、取证失败和 TCP 不适用；显式错误凭据不会降级免登 |
+| 显式 CLI 凭据 | 保留 installation-bound token、scope 与期限检查；与默认同 UID 免登分开 |
+| Web / `oaxctl` | 密码登录、Session Cookie、RBAC、写请求 CSRF 与幂等；滑动窗口 14 天（336h），剩余不足 12 天（288h）时经 `POST /api/auth/v1/session` 续期。SSE、健康检查和普通只读请求自身不续期；logout/撤销立即失效 |
+| Worker | 本机私有 UDS 或远程 mTLS，加 Worker 凭据、代次、租约及 fencing；不能仅凭端口可达认定就绪 |
+| 异步协作绑定 | 新签发 `managed` 凭据有效至撤销；`external` 默认 30 天。旧有限期限凭据不自动延长，轮换仍核验绑定代次 |
 
-Runtime Backend 由 `ExecutionSpec` 选择，运行时可指定 Backend、模型、reasoning、session mode、预算和能力。Adapter descriptor 声明 `steer`、`approval`、`cancel` 能力：
+账号角色为 `owner`、`operator`、`caller`、`viewer`。`caller` 只具有观察能力和向 `orchestrator` 派单/追问的特例，不满足通用 operator 写权限，不能新建会话、取消、审批、验收或管理设置；完整边界见[RBAC 对照](GLOSSARY.md#人类与外部调用角色rbac)。PWA 离线禁写、不自动重放，静态缓存不保存敏感 API 或 SSE 响应。
 
-- `steer=native`：消息进入当前 Turn；
-- `steer=queued`：持久化后在下一 Turn 消费；
-- `approval=native`：绑定当前 Run；
-- `approval=preflight`：作为下一 Turn 前置条件；
-- `cancel=native`：尝试中断当前 Runtime Process。
+## Harness 与 Guardian 边界
 
-AGY Batch、CodeBuddy CLI 和 Generic ACP 实现同一 Adapter/TurnHandle 契约；新增 CLI 只需实现 Adapter，不改变 daemon/Worker 协议。目前 CodeBuddy CLI 已由 `internal/runtime/conformance` suite 实际覆盖，AGY/ACP 接入该 suite 仍是待补事项。
+当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。Claude Code 描述符、ACP 适配代码不等于已接通当前 Worker，也不能推定都支持 Codex 原生窗口。Backend、模型、网络及权限按登记配置和实际能力执行；[任务 API](../internal/api/control.go)拒绝尚不支持的单 Task `execution` 覆盖。
 
-## 7. 发布边界
+Guardian 与领域 Worker 分离。`oaxops` 发现并核对 Guardian 的官方 app-server、原 thread 与两把锁（事件锁、Codex 原生 writer 锁）；状态 busy 立即拒绝。idle 才提交官方独立队列项，检查后若前台并发启动，只等待下一轮，不插话。同 key 与正文哈希防重放，提交回执不代表完成，断线或结果不符保留 `uncertain`；详见[Guardian 运维指南](operations/oaxops.md)。
 
-正式版本只提供 `openagentx` 二进制、OpenAgentX socket、目标 schema 和 Command Center。旧命令、终端注入、生命周期 Hook、旧环境变量和旧数据库不作为兼容路径；发布前由 legacy scanner 和目标 schema 检查阻断遗漏。
+## 阅读与验收
+
+- 操作：[Codex 登记与原生窗口](operations/codex-agent-entry.md) · [总览](operations/overview.md) · [指挥台 CLI](operations/oaxctl.md)。
+- 源码核对：[Codex Adapter](../internal/runtime/codex/adapter.go) · [原生直连](../internal/nativeterminal/direct.go) · [询问入队事务](../internal/persistence/sqlite/inquiry_repository.go) · [Web 会话](../internal/auth/web/auth.go)。
+- 状态：[发布流水与宿主基线](reports/RELEASE-HISTORY.md) · [方案演进](plans/README.md) · [隔离验收入口](../scripts/validation/README.md)。构建、提交推送、安装和服务实际运行分别验收。
+- [2026 年 10 月图册](design/README.md#历史设计与验收)保留当时 Bridge、schema 与部署事实；冻结 ADR、历史 DELIVERY、证据和校验单不回写为当前状态。

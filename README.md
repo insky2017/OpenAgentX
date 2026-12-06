@@ -16,25 +16,26 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 
 ## 架构
 
-正式文档维护在本工程 `main` 分支的 [docs/design](docs/design/README.md)；外部阅读目录仅保留副本。
+从[现行架构总览](docs/ARCHITECTURE.md)阅读组件、任务、原生窗口和认证边界。[设计索引](docs/design/README.md)区分现行指南与历史图册；正式文档维护在本工程 `main`，外部阅读目录仅保留副本。
 
 当前产品只以 `main` 的单一架构交付：CLI、daemon 与 Worker 使用当前 schema；Codex 前台直连官方 app-server，后台派单通过 Task/Run。历次安装与验收见[发布流水](docs/reports/RELEASE-HISTORY.md)。当前计划与历史方案见[计划目录](docs/plans/README.md)。
 
 - [当前原生终端与验收入口](scripts/validation/README.md)：直连边界、发布门禁与可执行验证。
+- [Codex 登记与接入准备 `$oax-join`](docs/operations/codex-agent-entry.md)：登记职责、启用后台、核对主 thread 并打开官方原生窗口。
+- [终端总览用法](docs/operations/overview.md)：同 UID 本机免登查看状态，在 `OAX:overview` 进入已核验的现有终端。
 
 以下设计图和旧批次报告保留其历史上下文：
 
-- [总体架构七视图（HTML）](docs/design/current-architecture.html) · [Markdown 与源码依据](docs/design/CURRENT_ARCHITECTURE.md)：总览、任务流、领域初始化、AGY 运行、事件观察、外部依赖及 Codex 原生终端。
-- [终端总览用法](docs/operations/overview.md) · [接入准备 `$oax-join`](docs/design/codex-session-join.html) · [本批安装与真实验收](docs/reports/validation/2026-10-05-terminal-overview-join/DELIVERY.md)：在 `OAX:overview` 选中 Agent、查看详情并进入已有终端。
+- [总体架构七视图（2026 年 10 月 HTML）](docs/design/current-architecture.html) · [当时的 Markdown 与源码依据](docs/design/CURRENT_ARCHITECTURE.md)：保留当批任务流、AGY、Bridge 与会话接入实现。
+- [2026-10-05 总览与接入安装验收](docs/reports/validation/2026-10-05-terminal-overview-join/DELIVERY.md)：记录当时 CLI、窗口及后台的实际切换范围。
 - [测试 Agent 清理](docs/operations/agent-removal.md) · [11 身份实际清理与验收](docs/reports/validation/2026-10-05-agent-cleanup/DELIVERY.md)：预览并删除选定身份、Worker 与所属 OAX 历史，原生会话及外部目录按归属单独核对。
 - [事件协作与终端方案（HTML）](docs/design/event-collaboration.html)：历史事件协作设计；当前前台直接连接官方 app-server。
-- [新的 Codex 会话怎样加入（HTML）](docs/design/codex-session-join.html)：已实现的 Skill 安装、自检和简化准备、三种会话入口与自动协作前置条件；命令见[接入指南](docs/operations/codex-agent-entry.md)。
+- [Codex 会话接入图（2026-10-05 快照）](docs/design/codex-session-join.html)：当时的 Skill、三种会话入口与 Bridge 流程；不作为当前操作步骤。
 - [同一 Agent 交接到新 thread](docs/operations/agent-new-session.md)：正式预览、版本校验、交接初始化与旧历史保留；实际工件与验收见[本批交付](docs/reports/validation/2026-10-07-session-handoff/DELIVERY.md)。
 - [Rhythm / Pay 使用与恢复](docs/operations/rhythm-pay-managed-handoff.md) · [原会话切换及真实自动往返证据](docs/reports/validation/2026-10-03-rhythm-pay-managed/DELIVERY.md)。原身份已迁入；协作通过不等于收费业务完成。
 
 HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看源码；文件之间使用仓库相对链接。
-本次图页更新与检查见[文档验证记录](docs/reports/validation/2026-10-03-architecture-refresh/README.md)。
-下面的简图仅说明基础控制面关系。
+历史图页当批更新与检查见[文档验证记录](docs/reports/validation/2026-10-03-architecture-refresh/README.md)。
 
 逐模块测试、功能缺口、过度设计判断与 Paseo / Multica 借鉴建议见
 [2026-09-23 全面评估](docs/reports/assessment/2026-09-23/README.md)。
@@ -49,26 +50,13 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [Buzz 研究与八项目对照](docs/reports/assessment/2026-09-26-buzz/README.md)，
 比较人机协作工作区、Relay/执行 Harness、就绪与停止反馈，以及平台复杂度。
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
-[双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域专家分工、同步只读询问和原生显示边界。第一步已在本机 schema v6 上线。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [上线与验收记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md)
+[双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域负责人分工。当前主线为 schema v7、同 UID 本机免登、常驻询问与官方原生直连；Step 1 的 v6 记录属于首次上线批次。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [首次上线记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md) · [当前宿主基线](docs/reports/RELEASE-HISTORY.md)
 
-`openagentx ask quote-service "分时曲线的数据点有哪些字段？"` 向在线专家的常驻主会话提交 query 任务并同步等待，忙时排队；离线、暂停或排空时拒绝。只读为提示词软约束。超时仅撤销仍 queued 的任务，已运行任务用回执 task_id 继续查询。[当前契约与待上线门禁](docs/plans/2026-12-04-resident-ask.md) · [原独立执行版历史验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
+`openagentx ask <在线领域ID> "具体问题"` 向目标常驻主会话提交 query 任务并同步等待，忙时排队；离线、暂停或排空时拒绝。只读为提示词软约束。超时仅撤销仍 queued 的任务，已运行任务用回执 task_id 继续查询。该常驻询问已包含在宿主 `a366f2d` 基线中。[常驻询问契约与演进记录](docs/plans/2026-12-04-resident-ask.md) · [原独立执行版历史验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
 手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。交互终端中的本机 owner 具备 `console.control` 且目标配置为本机受管 Codex 时，`openagentx agent open <id>` 默认直连原生窗口；缺窗通过预检后只创建目标窗口，已有原生窗口则安全跳转。`--native` 显式选择原生窗口，`--web` 选择浏览器；脚本及非 Codex 默认行为不变。`/quit` 返回 shell，`openagentx agent recover <id>` 可预览异常执行。[原生入口](docs/operations/codex-agent-entry.md) · [总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [统一版本与上线验收](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)
 
 版本说明：上述交互式默认原生入口、缺窗创建及 `--web`，以及下方新增指挥台体验，属于 `be63f6c` 候选。截至 2026-12-06 本批验收尚未部署；实际安装版本见[发布流水](docs/reports/RELEASE-HISTORY.md)，源码验收见[本批交付](docs/reports/validation/2026-12-06-engineering-ux/DELIVERY.md)。
-
-```text
-OpenAgentX daemon
-  ├─ Transactional SQLite + Event Journal
-  ├─ Mailbox / Worker lease / fencing
-  ├─ Observe / Control / Admin API + SSE
-  └─ Command Center PWA
-       │ Unix Socket 或 mTLS HTTPS
-       ▼
-Resident Worker
-  └─ Runtime Adapter (Codex app-server / AGY / ACP / fake)
-       └─ Agent CLI 或 Runtime 进程
-```
 
 业务寻址只使用逻辑 `agent_id`。终端、pane、键盘注入和生命周期 Hook 不属于 OpenAgentX 控制面。
 

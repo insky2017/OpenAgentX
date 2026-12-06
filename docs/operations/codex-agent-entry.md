@@ -37,7 +37,7 @@ helper 从 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 自动捕获当前 ID，或接
 
 它在 OAX 私密目录生成标准 ROLE、HANDOFF、资料来源及原 CLI 回执，复用已安装的 `agent join --prepare`；不写业务工作树。协作对象只是接入意向，不授予通信权限。重复相同输入复用资料；冲突不覆盖。若要隔离验证，可传 `--profile-home /absolute/isolated-profile`，生成的后续 status/resume/open 命令也保留同一 profile。
 
-准备成功必须为 `local_prepared / ready=false`。启用仍需要在原宿主释放之后由管理侧完成；真实会话绑定、职责目录、双方通信许可与咨询验收见[托管协作指南](managed-collaboration.md)。当前会话若已经托管，应先查看自身状态，不能用 join 接管自己。
+准备成功必须为 `local_prepared / ready=false`。启用仍需要在原宿主释放之后由管理侧完成，真实主 thread 与在线就绪按下文核验。日常同步 `openagentx ask` 不需要配置职责目录或双方 peers；这些许可只用于原有异步协作，见[托管协作指南](managed-collaboration.md)。当前会话若已经托管，应先查看自身状态，不能用 join 接管自己。
 
 ## 没有安装 Skill 时
 
@@ -79,6 +79,8 @@ openagentx agent open research --native
 `--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`。前台输入由官方 Codex 处理；后台派单继续使用 OAX Task/Run。
 
 本机 owner 具备 `console.control`、目标配置为本机受管 Codex，且当前为交互终端时，`agent open <id>` 默认采用上述原生入口；脚本、非 owner 及非 Codex 保留原行为。`--web` 显式打开或输出指挥台链接，与 `--native`、`--console`、`--no-open` 互斥。原生入口先核验配置、权限、Worker 和 endpoint：目标窗口缺失时仅创建该 Agent 的窗口，已有原生窗口则核验身份后切入；不会覆盖其他窗口或分屏。在目标窗口 pane 0 启动则原地绑定，不递归建窗。`agent resume <id> --native` 使用相同打开规则。
+
+版本边界：上述交互式默认原生入口、缺窗创建及 `--web` 属于 `be63f6c` 候选，截至 2026-12-06 隔离验收尚未部署；已安装 `a366f2d` 的使用者仍显式选择 `--native`，不依赖新候选的自动建窗行为。实际安装及本批验证见[发布流水](../reports/RELEASE-HISTORY.md)和[候选交付](../reports/validation/2026-12-06-engineering-ux/DELIVERY.md)。
 
 新 Codex Agent 的代理优先保留既有私密 `<worker-dir>/<id>.env`；也可显式导入 `--environment-file`。无既有文件或显式来源时，从用户 `~/.config/mihomo/config.yaml` 的 `mixed-port` 读取本机代理端口并持久保存；不猜测固定端口。`NO_PROXY/no_proxy` 包含回环地址，保存 `CODEX_HOME` 和已提供的最小 OpenAI provider 环境，不修改全局 Codex 配置。
 

@@ -1,18 +1,27 @@
 # 架构与流程文档
 
-本目录是 OpenAgentX `main` 分支的正式架构文档入口；工程外的阅读文件仅为副本。
+本目录索引现行架构、操作指南与历史设计；工程外的阅读文件仅为副本。唯一现行总览为 [docs/ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 当前 main 已移除 Native Bridge，前台仅官方直连；后台仍走结构化 Task/Run。当前命令、发布门禁与验证入口见[原生终端验收](../../scripts/validation/README.md)。下方 2026 年 10 月图册与安装叙述属于对应批次快照，不描述当前前台协议或实时部署。
 
 | 文档 | 用途 |
 |---|---|
 | [术语表](../GLOSSARY.md) | 统一角色、组件与权限的文档和沟通用语 |
+| [现行架构总览](../ARCHITECTURE.md) | schema v7、常驻 Worker/Harness、原生直连、询问与认证边界；源码和部署分别说明 |
+| [Codex 登记与原生窗口](../operations/codex-agent-entry.md) | 当前接入、主 thread、原生打开与候选版本边界 |
+| [总览操作说明](../operations/overview.md) | 本机免登、只读刷新、已有 pane 跳转与 profile 核对 |
+
+## 历史设计与验收
+
+以下图册与记录保留当批事实，不作为当前协议或部署清单。七视图由同目录生成源维护；文件名中的 `CURRENT` / `current` 属于历史命名。
+
+| 文档 | 历史范围 |
+|---|---|
 | [OpenAgentX 长会话恢复](2026-10-07-large-session-recovery.md) | 32 MiB 响应上限故障、单域恢复、原 thread/pane 与真实只读验收 |
-| [总体架构七视图](current-architecture.html) | 总览、任务流、领域初始化、AGY运行、事件观察、依赖及Codex原生终端 |
-| [架构说明与源码依据](CURRENT_ARCHITECTURE.md) | Markdown说明、实现状态及逐项证据 |
-| [事件协作与终端方案](event-collaboration.html) | 终端、Native Bridge、Worker 与协作任务；本批基础 Overview 交付与历史证据分别说明 |
-| [新的 Codex 会话怎样加入](codex-session-join.html) | 单独 `$oax-join` 开始准备，长名兼容；新建/已有 CLI/Desktop 三条路线及接管边界 |
-| [基础 Overview 操作说明](../operations/overview.md) | 列表与详情滚动、Enter 跳转已有 pane、普通 GET 刷新与断线保护 |
+| [总体架构七视图](current-architecture.html) | 2026 年 10 月总览、任务流、AGY、Bridge、事件与依赖 |
+| [七视图说明与源码依据](CURRENT_ARCHITECTURE.md) | 同一历史快照的 Markdown、当时状态与证据 |
+| [事件协作与终端方案](event-collaboration.html) | 2026 年 10 月 Native Bridge、异步协作及基础 Overview 交付 |
+| [Codex 会话接入图](codex-session-join.html) | 2026-10-05 Skill 准备、CLI/Desktop 路线及当时接管边界 |
 
 HTML下载后可在浏览器中打开；下载整个工程可保留源码和证据相对链接。GitHub文件页显示源码，不直接运行HTML。
 
@@ -20,4 +29,4 @@ HTML下载后可在浏览器中打开；下载整个工程可保留源码和证�
 
 此前使用步骤见[Rhythm / Pay 终端与恢复](../operations/rhythm-pay-managed-handoff.md)，2026-10-03 能力边界见[历史切换验收](../reports/validation/2026-10-03-rhythm-pay-managed/DELIVERY.md)。该批次 overview 普通 shell 的记录仍是历史事实。历史图页浏览器检查、截图和校验记录见[文档验证](../reports/validation/2026-10-03-architecture-refresh/README.md)。
 
-维护总体架构时编辑 `architecture-map.json` 或 `render_architecture.py`，再从工程运行 `python3 docs/design/render_architecture.py`。接入图和事件图分别直接维护本目录的 `codex-session-join.html`、`event-collaboration.html`。本地阅读副本需要同步时，仅适配链接；实现状态与证据正文保持一致。
+现行架构维护 `docs/ARCHITECTURE.md`。历史七视图的生成源为 `architecture-map.json` / `render_architecture.py`，可从工程运行 `python3 docs/design/render_architecture.py` 重现；不要将历史实现状态批量改成今天的状态。接入图和事件图直接维护本目录 HTML 的导航与历史标识。工程外副本不作独立改写；同步须在当次授权范围内进行，仅适配链接并保持正文一致。

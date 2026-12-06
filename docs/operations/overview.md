@@ -4,10 +4,13 @@
 
 ```sh
 openagentx overview
+# 显式选择 token 登录的 profile 时：
 openagentx overview --socket /absolute/profile/run/openagentx.sock --credentials /absolute/profile/credentials.json --worker-dir /absolute/profile/workers
 ```
 
-路径沿用 CLI 的优先级：显式参数、对应 `OPENAGENTX_*` 资源环境变量、`OPENAGENTX_HOME`、`~/.openagentx`。登录复用 Console 的 installation-bound 凭据；需要 viewer 或更高角色及 `console.read`。未登录时按界面提示在同一 profile 执行 `openagentx console login`，然后按 `r` 重试。总览不自动登录、轮换或删除凭据。
+路径沿用 CLI 的优先级：显式参数、对应 `OPENAGENTX_*` 资源环境变量、`OPENAGENTX_HOME`、`~/.openagentx`。默认经本机 Unix Socket，以内核 `SO_PEERCRED` 核实与 daemon 同 UID 后免登录；不需要 `credentials.json`，不能将此规则用于 TCP 或跨 UID 请求。
+
+显式指定 credentials 参数或凭据环境覆盖时，复用 Console 的 installation-bound token，并检查角色、`console.read` 与期限；无效凭据不降级免登。仅在该路径提示缺凭据或过期时，按提示在同一 profile 执行 `openagentx console login`，再按 `r` 重试。总览自身不登录、轮换或删除凭据。完整边界见[现行架构](../ARCHITECTURE.md#认证与权限)。
 
 ## 阅读与导航
 
