@@ -53,7 +53,7 @@ def digest(path):
     return h.hexdigest()
 
 
-def secure(path, private=False, directory=False):
+def secure(path, private=False, directory=False, as_ancestor=False):
     path = Path(path).absolute()
     require('..' not in path.parts, 'parent traversal path rejected')
     # Inspect from the root down. An owned 0700 directory prevents other UIDs
@@ -63,7 +63,7 @@ def secure(path, private=False, directory=False):
     isolated = False
     for item in [*reversed(path.parents), path]:
         st = item.lstat()
-        leaf = item == path
+        leaf = item == path and not as_ancestor
         require(not stat.S_ISLNK(st.st_mode), 'symlink path rejected')
         require(not (leaf or isolated) or st.st_uid == os.getuid(), 'foreign-owned path rejected')
         if st.st_mode & 0o022:
@@ -92,11 +92,19 @@ def load_json(path, private=False):
 
 def mkdir_private(path):
     path = Path(path)
-    ancestor = path
+    ancestor, missing = path, []
     while not ancestor.exists():
+        missing.append(ancestor)
         ancestor = ancestor.parent
-    secure(ancestor, directory=True)
-    path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    secure(ancestor, directory=True, as_ancestor=True)
+    # pathlib's parents=True applies mode only to the final directory; create
+    # each missing component explicitly so umask 0002 cannot produce 0775
+    # intermediate receipt/backup directories.
+    for component in reversed(missing):
+        try:
+            component.mkdir(mode=0o700)
+        except FileExistsError:
+            secure(component, private=True, directory=True)
     secure(path, private=True, directory=True)
 
 
@@ -184,12 +192,14 @@ class API:
         for _ in range(10000):
             query = {cursor_key: cursor} if cursor else {}
             if key == 'tasks':
-                query['limit'] = 200
+                query['limit'] = 100
             page = self.get(path + ('?' + urlencode(query) if query else ''))
             require(isinstance(page, dict) and isinstance(page.get(key), list) and isinstance(page.get('has_more'), bool), 'malformed API page')
             values.extend(page[key])
             if not page['has_more']:
+                require(not page.get('next_cursor'), 'unexpected terminal page cursor')
                 return values
+            require(page[key], 'empty continuing API page')
             cursor = page.get('next_cursor')
             require(isinstance(cursor, str) and cursor and cursor not in seen, 'invalid/repeated API cursor')
             seen.add(cursor)
@@ -418,6 +428,48 @@ def database_backup(source, target):
         src.close()
 
 
+def http_endpoint(value):
+    parsed = urlsplit(value)
+    require(parsed.scheme == 'http' and parsed.hostname and not parsed.username and not parsed.password
+            and not parsed.query and not parsed.fragment and parsed.path in ('', '/'), 'HTTP probe requires a loopback http origin')
+    host = parsed.hostname
+    port = parsed.port if parsed.port is not None else 80
+    require(1 <= port <= 65535, 'HTTP probe port out of range')
+    if host == 'localhost':
+        addresses = sorted({info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)})
+        require(addresses and all(ipaddress.ip_address(a).is_loopback for a in addresses), 'HTTP probe host is not loopback')
+        address = addresses[0]
+    else:
+        require(ipaddress.ip_address(host).is_loopback, 'HTTP probe host is not loopback')
+        address = host
+    return host, port, address
+
+
+def http_asset_hash(origin, asset):
+    host, port, address = http_endpoint(origin)
+    conn = http.client.HTTPConnection(host, port, timeout=10)
+    try:
+        # Pin a validated loopback address; http.client does not consult proxy
+        # environment variables or follow redirects.
+        conn.sock = socket.create_connection((address, port), timeout=10)
+        route = '/' if asset == 'index.html' else '/' + asset
+        conn.request('GET', route, headers={'Accept-Encoding': 'identity', 'Cache-Control': 'no-cache'})
+        response = conn.getresponse()
+        require(response.status == 200, 'static HTTP probe rejected (HTTP %d)' % response.status)
+        require(response.getheader('Content-Encoding', 'identity') in ('', 'identity'), 'static HTTP probe encoding is not identity')
+        h, size = hashlib.sha256(), 0
+        while True:
+            data = response.read(1024 * 1024)
+            if not data:
+                break
+            size += len(data)
+            require(size <= 64 * 1024 * 1024, 'static HTTP asset exceeds bound')
+            h.update(data)
+        return h.hexdigest()
+    finally:
+        conn.close()
+
+
 class Rollout:
     def __init__(self, args):
         self.args = args
@@ -433,6 +485,7 @@ class Rollout:
         self.runtime_identities = {}
         self.original = {}
         self.runtime_map = {}
+        self.expected_web = {}
         self.receipt = {'format_version': 1, 'id': args.operation_id or dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + uuid.uuid4().hex[:12],
                         'mode': args.mode, 'status': 'checking', 'started_at': now(), 'updated_at': now(),
                         'source_commit': None, 'original_online_agents': [], 'backup_dir': None, 'steps': [],
@@ -529,10 +582,35 @@ class Rollout:
         self.runtime_identities[agent] = (state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
         return thread_status(state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
 
+    def all_tasks(self):
+        current = self.api.agents()
+        require({item.get('agent_id') for item in current} == set(self.original), 'Agent inventory changed during drain')
+        tasks, seen = [], set()
+        for agent in sorted(self.original):
+            page = self.api.pages('/api/console/v1/agents/' + agent + '/tasks', 'tasks')
+            for task in page:
+                require(isinstance(task, dict) and isinstance(task.get('task_id'), str) and task['task_id']
+                        and task['task_id'] not in seen, 'invalid/duplicate task page item')
+                require(isinstance(task.get('status'), str) and task['status'] in INFLIGHT | TERMINAL, 'unknown task state')
+                seen.add(task['task_id'])
+                tasks.append({'id': task['task_id'], 'agent_id': agent, 'status': task['status']})
+        return tasks
+
+    def probe_http(self, phase):
+        result = {}
+        self.receipt['checks'][phase] = result
+        self.receipt['checks'].setdefault('http_probes', []).append({'phase': phase, 'at': now(), 'origin': self.args.http_url, 'assets': result})
+        for asset in ('index.html', 'assets/app.js'):
+            expected = self.expected_web.get('web/' + asset)
+            require(isinstance(expected, str), 'static HTTP expected asset missing')
+            actual = http_asset_hash(self.args.http_url, asset)
+            result[asset] = {'expected_sha256': expected, 'actual_sha256': actual, 'matched': actual == expected}
+            require(actual == expected, 'static HTTP asset SHA256 mismatch')
+
     def observe_drain(self):
         self.observed_threads.clear()
         blocked = []
-        tasks = self.api.pages('/api/observe/v1/tasks', 'tasks')
+        tasks = self.all_tasks()
         seen = set()
         for task in tasks:
             require(isinstance(task, dict) and isinstance(task.get('id'), str) and task['id'] not in seen, 'invalid/duplicate task page item')
@@ -602,6 +680,8 @@ class Rollout:
             running.update({a: digest(Path('/proc') / v['service']['MainPID'] / 'exe') for a, v in self.original.items() if v['online']})
             self.receipt['checks']['running_sha256'] = running
             self.receipt['checks']['installed_matches_running'] = all(value == self.receipt['checks']['installed_sha256']['openagentx'] for value in running.values())
+        self.expected_web = {name: value for name, value in self.receipt['checks']['installed_sha256'].items() if name.startswith('web/')}
+        self.probe_http('http_before')
         self.receipt['checks']['schema_version'] = 7
         self.receipt['checks']['schema_read_basis'] = 'immutable checkpoint; live backup rechecked before install'
         blocked = self.observe_drain()
@@ -654,6 +734,7 @@ class Rollout:
         self.changed = True
         if self.args.mode in ('apply', 'web-only', 'compact-journal'):
             atomic_web(Path(self.args.source) / 'web', self.args.web_dir)
+            self.expected_web = self.manifest['files']
         if self.args.mode != 'web-only':
             for name in ('openagentx', 'oax-rollout'):
                 atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755)
@@ -706,6 +787,7 @@ class Rollout:
                 else:
                     target = Path(self.args.bin_dir) / name
                 require(digest(target) == expected, 'installed artifact hash mismatch')
+        self.probe_http('http_after')
         self.drain(wait=False)
         self.receipt['checks']['verified_at'] = now()
         self.receipt['checks']['after_services'] = {a: self.unit_info(a) for a in self.original}
@@ -763,7 +845,7 @@ class Rollout:
             self.temporarily_stopped.add(agent)
         # The stopped Worker runtime endpoint has disappeared; only the API can
         # still be observed at this boundary. Never synthesize an idle runtime.
-        tasks = self.api.pages('/api/observe/v1/tasks', 'tasks')
+        tasks = self.all_tasks()
         require(self.args.force or all(t.get('status') in TERMINAL for t in tasks), 'new task entered during shutdown')
         self.service('stop')
         require(self.unit_info()['ActiveState'] != 'active', 'daemon did not stop')
@@ -795,12 +877,16 @@ class Rollout:
         if self.args.source:
             validate_package(self.args.source)
             atomic_web(Path(self.args.source) / 'web', self.args.web_dir)
+            self.expected_web = self.manifest['files']
             for name in ('openagentx', 'oax-rollout'):
                 atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755)
             mkdir_private(Path(self.args.verifier).parent)
             atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755)
 
     def rollback_gate(self):
+        for agent, info in self.original.items():
+            if info['online'] and self.unit_info(agent)['ActiveState'] != 'active':
+                self.temporarily_stopped.add(agent)
         if self.unit_info()['ActiveState'] == 'active':
             self.drain(wait=False)
             return
@@ -853,6 +939,7 @@ class Rollout:
                     sync_dir(target.parent)
         if mode != 'daemon-only':
             atomic_web(folder / 'web', self.args.web_dir)
+            self.expected_web = snap['files']
         if db_restore:
             # Services are stopped; stale WAL/SHM must never replay on the backup.
             for suffix in ('-wal', '-shm'):
@@ -864,14 +951,19 @@ class Rollout:
             if not db_restore:
                 self.rollback_gate()
             self.service('restart')
-            targets = [] if mode == 'daemon-only' else self.receipt['original_online_agents'] if db_restore or not automatic else self.restarted
+            stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
+            self.temporarily_stopped.update(stopped)
+            targets = sorted(stopped | (set(self.receipt['original_online_agents']) if db_restore or not automatic and mode != 'daemon-only' else set(self.restarted)))
+            self.receipt['checks']['rollback_restarted_agents'] = targets
             for agent in targets:
                 self.drain(wait=False)
                 self.service('restart', agent)
                 self.temporarily_stopped.discard(agent)
                 self.wait_ready([a for a in self.receipt['original_online_agents'] if a not in self.temporarily_stopped])
         self.temporarily_stopped.clear()
-        self.verify(web_only=mode == 'web-only', same_workers=mode == 'daemon-only')
+        self.verify(web_only=mode == 'web-only', same_workers=mode == 'daemon-only' and not self.receipt['checks'].get('rollback_restarted_agents'))
+        identities = {a: self.api.attach(a) for a in self.receipt['original_online_agents']}
+        self.receipt['rollback']['worker_identity_changed'] = [a for a, view in identities.items() if self.unit_info(a) != self.original[a]['service'] or view.get('worker_instance_id') != self.original[a]['worker_instance_id'] or view.get('generation') != self.original[a]['generation']]
         for name, expected in snap['files'].items():
             if name.startswith('web/') and mode != 'daemon-only':
                 require(digest(Path(self.args.web_dir) / name[4:]) == expected, 'restored Web hash mismatch')
@@ -1011,6 +1103,7 @@ def arguments(argv=None):
     parser.add_argument('--home', default=str(home))
     parser.add_argument('--bin-dir', default=str(Path.home() / '.local/bin'))
     parser.add_argument('--socket')
+    parser.add_argument('--http-url', default='http://127.0.0.1:18100', help='直连loopback HTTP静态服务，不代理、不跟随重定向')
     parser.add_argument('--database')
     parser.add_argument('--web-dir')
     parser.add_argument('--state-dir', default=str(Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'openagentx/rollout'))
@@ -1029,6 +1122,7 @@ def arguments(argv=None):
     args = parser.parse_args(argv)
     args.mode = next((name for name in ('check', 'web-only', 'daemon-only', 'apply') if getattr(args, name.replace('-', '_'))), 'rollback' if args.rollback else 'compact-journal' if args.compact_journal else None)
     require(args.mode, 'choose one operation')
+    http_endpoint(args.http_url)
     require(not args.compact_journal or args.mode in ('check', 'apply', 'compact-journal'), 'compact-journal only combines with check/apply')
     require(args.mode not in ('apply', 'web-only', 'daemon-only') or args.source, 'candidate --from required')
     require(not args.rollback or not args.source, 'rollback does not accept --from')
