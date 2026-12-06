@@ -65,6 +65,9 @@ func TestStoreRejectsSymlinkBroadPermissionsAndWrongOwner(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"version":1,"credentials":[],"current":{}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	store, _ := New(path, Options{})
 	if _, err := store.LoadCurrentForSocket("/run/openagentx.sock"); !errors.Is(err, ErrUnsafeCredential) {
 		t.Fatalf("broad credential mode accepted: %v", err)
@@ -99,6 +102,9 @@ func TestStoreRejectsBroadOrSymlinkDirectoryAndNonRegularCredential(t *testing.T
 	root := t.TempDir()
 	broadDirectory := filepath.Join(root, "broad")
 	if err := os.Mkdir(broadDirectory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(broadDirectory, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	broadStore, _ := New(filepath.Join(broadDirectory, "credentials.json"), Options{})

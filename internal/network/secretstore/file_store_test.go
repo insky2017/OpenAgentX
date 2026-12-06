@@ -60,6 +60,9 @@ func TestFileStoreRejectsLinksAndBadPermissions(t *testing.T) {
 	if err := os.Mkdir(bad, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(bad, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Open(bad); err == nil {
 		t.Fatal("0755 root accepted")
 	}

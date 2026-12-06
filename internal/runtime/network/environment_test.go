@@ -99,6 +99,9 @@ func TestEnvironmentRejectsInsecureProfileFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("socks5 = 127.0.0.1:1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	_, err := Environment(nil, domain.NetworkPolicy{Mode: domain.NetworkNamedProfile, ProfileID: "p", ProfileVersion: 1, ConfigFile: path}, "agy-batch", "agy-graft")
 	if err == nil {
 		t.Fatal("expected mode 0600 validation failure")

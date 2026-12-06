@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -28,7 +29,23 @@ class HostOperatorTest(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.root = self.base / 'oaxops'
         self.home = self.base / 'codex-home'
+        tools = self.base / 'tools'
+        tools.mkdir(mode=0o700)
+        self.systemd_attempt = self.base / 'unexpected-systemd-run'
+        guard = tools / 'systemd-run'
+        guard.write_text('#!/bin/sh\n'
+                         ': > "$OAX_TEST_SYSTEMD_ATTEMPT"\n'
+                         'echo "unexpected systemd-run in isolated test" >&2\n'
+                         'exit 97\n')
+        guard.chmod(0o700)
+        self.addCleanup(lambda: self.assertFalse(
+            self.systemd_attempt.exists(), 'test attempted an unexpected systemd-run'))
+        runtime = self.base / 'runtime'
+        runtime.mkdir(mode=0o700)
         self.env = {**os.environ, 'XDG_STATE_HOME': str(self.base), 'CODEX_HOME': str(self.home),
+                    'XDG_RUNTIME_DIR': str(runtime),
+                    'PATH': str(tools) + os.pathsep + os.environ.get('PATH', ''),
+                    'OAX_TEST_SYSTEMD_ATTEMPT': str(self.systemd_attempt),
                     'PYTHONDONTWRITEBYTECODE': '1'}
 
     def run_oaxops(self, *args):
@@ -48,13 +65,16 @@ class HostOperatorTest(unittest.TestCase):
         raw.close.assert_called_once()
 
     def remote(self, scenario='normal', runtime_status='idle'):
-        self.root.mkdir(exist_ok=True)
+        self.root.mkdir(mode=0o700, exist_ok=True)
         tid = '01900000-0000-7000-8000-000000000001'
         workspace = self.base / 'workspace'
-        workspace.mkdir()
+        workspace.mkdir(mode=0o700)
         (self.root / 'session.json').write_text(json.dumps({'thread_id': tid, 'workspace': str(workspace)}))
         sock = self.home / 'app-server-control' / 'app-server-control.sock'
-        sock.parent.mkdir(parents=True)
+        self.home.mkdir(mode=0o700)
+        sock.parent.mkdir(mode=0o700)
+        self.home.chmod(0o700)
+        sock.parent.chmod(0o700)
         prompt = self.base / 'message.txt'
         prompt.write_text('Verify the existing Guardian conversation.')
         self.requests = []
@@ -107,6 +127,7 @@ class HostOperatorTest(unittest.TestCase):
                 return
 
         server = unix_serve(handle, str(sock))
+        sock.chmod(0o600)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(thread.join, 3)
@@ -262,19 +283,29 @@ class HostOperatorTest(unittest.TestCase):
 
     def test_existing_receipt_through_user_systemd(self):
         if subprocess.run(['systemctl', '--user', 'show-environment'],
-                          capture_output=True, check=False).returncode:
+                          capture_output=True, check=False, timeout=10).returncode:
             self.skipTest('user systemd is unavailable')
         key = 'test-' + uuid.uuid4().hex[:12]
+        unit = 'oaxops-event-' + key + '.service'
+        # The only opt-in to the real user manager. Cleanup is restricted to
+        # this test's unique unit, including when --wait times out or fails.
+        self.addCleanup(subprocess.run, ['systemctl', '--user', 'reset-failed', unit],
+                        capture_output=True, check=False, timeout=10)
+        self.addCleanup(subprocess.run, ['systemctl', '--user', 'stop', unit],
+                        capture_output=True, check=False, timeout=10)
         prompt = self.fixture('completed', key)
         result = subprocess.run([
-            'systemd-run', '--user', '--wait', '--collect',
-            '--unit=oaxops-event-' + key,
+            shutil.which('systemd-run'), '--user', '--wait', '--collect',
+            '--unit=' + unit,
             '--setenv=XDG_STATE_HOME=' + str(self.base),
+            '--setenv=CODEX_HOME=' + str(self.home),
+            '--setenv=PATH=' + self.env['PATH'],
+            '--setenv=OAX_TEST_SYSTEMD_ATTEMPT=' + str(self.systemd_attempt),
             '--property=Type=exec', '--property=UMask=0077',
-            '--property=WorkingDirectory=/home/sky/docs',
+            '--property=WorkingDirectory=' + str(self.base),
             '/usr/bin/python3', str(SCRIPT), 'event', '--key', key,
             '--prompt', str(prompt),
-        ], capture_output=True, text=True, check=False)
+        ], capture_output=True, text=True, check=False, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('result: success', result.stdout + result.stderr)
         self.assertFalse((self.root / 'events' / key / 'events.jsonl').exists())

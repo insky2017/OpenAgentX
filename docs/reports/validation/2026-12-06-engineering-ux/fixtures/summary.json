@@ -1,0 +1,70 @@
+{
+  "batch": "2026-12-06-engineering-ux/fixtures",
+  "recorded_at": "2026-12-06T05:53:08.870508+00:00",
+  "baseline_commit": "2f5b87e",
+  "checks": [
+    {
+      "command": "python3 -m unittest tests/operations/test_oaxops.py",
+      "umask": "0002",
+      "timeout_seconds": 120,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/fixtures/python-0002.log",
+      "result": "PASS"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "umask": "0002",
+      "timeout_seconds": 600,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/fixtures/go-all-0002.log",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 -m unittest tests/operations/test_oaxops.py",
+      "umask": "0077",
+      "timeout_seconds": 120,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/fixtures/python-0077.log",
+      "result": "PASS"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "umask": "0077",
+      "timeout_seconds": 600,
+      "exit_code": 0,
+      "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/fixtures/go-all-0077.log",
+      "result": "PASS"
+    }
+  ],
+  "root_causes": [
+    "Python Unix socket 权限继承 umask，可能被生产端点发现逻辑拒绝并进入真实 Runtime 启动路径。",
+    "Go 负向权限夹具继承 umask；0077 会将预期 0644 或 0755 输入收紧。"
+  ],
+  "remediation": [
+    "明确 socket 0600、目录 0700；默认拒绝 systemd-run，任何意外调用均令用例失败。",
+    "唯一真实 systemd 用例采用 UUID 自有单元、--collect、30 秒超时、受守卫保护的子进程 PATH 及单元范围清理。",
+    "Go 负向夹具通过 chmod 明确预期的不安全权限。"
+  ],
+  "console_original_failure": {
+    "reproduced": false,
+    "production_permission_validation_changed": false,
+    "workflow_fixture_changed": false,
+    "evidence": "0002 下指定本地生命周期用例通过；0002 与 0077 下全量测试均通过。"
+  },
+  "first_launcher_diagnostic": "首次指定用例因非交互 PATH 缺少 go 退出 127；所有实际 Go 验证均前置 /home/sky/tools/go/bin。诊断保留于工具会话。",
+  "residual_units": {
+    "oaxops-runtime-*": [],
+    "oaxops-event-test-*": []
+  },
+  "boundaries": [
+    "仅源码与隔离夹具；未安装、部署、改动 main 或推送。",
+    "生产 RequirePrivate 与权限校验未改。",
+    "历史验收文件及冻结 ADR 未改。",
+    "没有新模型 turn 或业务域派单。"
+  ],
+  "uncovered": [
+    "原 network binding 失败未复现；本次验证不能确定历史根因。",
+    "未验收正式安装工件或生产服务。"
+  ],
+  "raw_evidence_directory": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/fixtures"
+}
