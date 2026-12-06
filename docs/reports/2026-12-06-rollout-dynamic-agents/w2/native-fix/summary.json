@@ -1,0 +1,16 @@
+{
+  "status": "adapter_verified_independent_native_e2e_pending",
+  "base_commit": "e8dae034c4d1729382b27531e5f99afedcb75d0a",
+  "source_tree_before_report": "0e4d5758edf60ef3bfa9d6f0fc49a2ae586bd29d",
+  "codex_version": "0.174.0",
+  "protocol": [
+    "thread/start",
+    "thread/name/set",
+    "thread/resume",
+    "control-plane session CAS"
+  ],
+  "model_turns": 0,
+  "restart_same_thread": true,
+  "first_failure": "v/dynamic-prep03/evidence/first-open-pty.json",
+  "remaining_boundary": "old published empty thread without provider rollout is not replaced automatically"
+}
