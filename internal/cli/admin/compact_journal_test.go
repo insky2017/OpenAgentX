@@ -12,7 +12,11 @@ import (
 )
 
 func TestCompactJournalCLIRequiresExplicitConfirmationAndOfflineDatabase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "journal.db")
+	directory := t.TempDir()
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "journal.db")
 	var out, stderr bytes.Buffer
 	deps := Dependencies{Out: &out, Err: &stderr, ReadPassword: func(string) (string, error) { return "isolated test password", nil }}
 	if code := ExecuteAdmin([]string{"compact-journal", "--db", path, "--vacuum"}, deps); code != 2 {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -23,6 +24,9 @@ func journalMaintenanceFixture(t *testing.T) (*Repository, string) {
 	r, owner := userAdministrationFixture(t)
 	var path string
 	if err := r.db.QueryRow(`SELECT file FROM pragma_database_list WHERE name='main'`).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	principal := &domain.Principal{ID: "compact-principal", Kind: domain.PrincipalAgent, DisplayName: "Compact", Status: domain.IdentityActive}
