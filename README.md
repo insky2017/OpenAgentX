@@ -180,7 +180,7 @@ openagentx fleet up
 openagentx fleet status
 ```
 
-默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon；daemon stop/restart 不会通过 systemd 依赖关系强停 Worker，但当前 Worker 的控制连接断开可能使进程退出，维护须排空并核验恢复。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的询问使用同一控制面和目标常驻 Worker，不再安装旁路 ask 单元。
+默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon，重启 daemon 不会通过 systemd 依赖强停 Worker。新版 daemon 停机前结束尚未提交的空轮询，Worker 可在有效租约内重连；旧运行工件、未知写结果或失租仍可能使 Worker 安全退出，首次升级须按[发布指南](docs/operations/rollout.md)使用完整滚动流程。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的询问使用同一控制面和目标常驻 Worker，不再安装旁路 ask 单元。
 
 ```bash
 install -m 0644 deploy/systemd/user/openagentx-worker@.service \
