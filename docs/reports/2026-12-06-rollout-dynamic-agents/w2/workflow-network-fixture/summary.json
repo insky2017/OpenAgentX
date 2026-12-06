@@ -1,0 +1,26 @@
+{
+  "base_commit": "c979575d50dcb0722a069dfcfae34b480b2f8453",
+  "scope": "localOnly workflow fixture only",
+  "targeted_go": {
+    "0002": {
+      "exit_code": 0,
+      "seconds": 50.6
+    },
+    "0077": {
+      "exit_code": 0,
+      "seconds": 50.31
+    }
+  },
+  "first_post_fix_run": {
+    "seconds": 180,
+    "timed_out": true,
+    "network_binding_applied": true,
+    "cause": "not fully attributed"
+  },
+  "first_external_probe": {
+    "exit_code": 28,
+    "seconds": 5.00184
+  },
+  "final_full_matrix": "pending V",
+  "production_changes": false
+}
