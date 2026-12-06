@@ -6,13 +6,20 @@
 
 **1 个 Guardian（系统看护） + 1 个 Control Plane（控制中枢） + 1 个 Orchestrator（总指挥） + N 个 Domain Maintainer（领域负责人）**
 
-领域负责人由稳定的 `agent_id`、职责、工作区和持久会话标识。总指挥持有领域地图，查事实用 `openagentx ask`，派发行动用 `openagentx dispatch`，汇总结果而不直接改他域仓库。机器通信通过结构化 API/RPC，不向 tmux 注入输入或读取屏幕来驱动任务。
+领域负责人由稳定的 `agent_id`、职责、工作区和持久会话标识。总指挥以 `openagentx agent list --json` 的实时目录为领域地图，按职责摘要、工作区、能力和 readiness 路由，常见六域表仅为参考；查事实用 `openagentx ask`，派发行动用 `openagentx dispatch`，汇总结果而不直接改他域仓库。机器通信通过结构化 API/RPC，不向 tmux 注入输入或读取屏幕来驱动任务。
 
 | 入口 | 职责与边界 |
 | --- | --- |
 | `openagentx` | 本机日常使用、组织与后台管理、任务控制及原生窗口入口 |
 | Web 指挥台 / `oaxctl` | 共用 HTTPS API 与账号权限；查询、派单、插话、审批和验收按角色放行 |
-| `oaxops` / Guardian | 独立于控制中枢与 Worker 的旁路维护，承接明确授权的升级、备份、重启及核验 |
+| `oax-rollout` | 确定性的日常预检、升级、回滚与账本维护，记录结构化收据并核对运行工件 |
+| `oaxops` / Guardian | 独立于控制中枢与 Worker 的旁路维护，处理需判断的疑难诊断、异常恢复与跨重启协助 |
+
+## 动态目录与登记
+
+本机 human owner 经 UDS 的正式 `agents/register` 接口热注册，CLI `openagentx agent create` 准备私有配置后调用该入口。Web/TCP、Agent Principal 和非 owner 角色不能注册，错误显式凭据不降级为本机免登。相同定义幂等返回，冲突不覆盖既有身份；文件准备与后台事务是两项可恢复步骤，不能宣称跨介质原子提交。新增负责人先由总指挥拟草案、用户审定，再由 owner 执行；总指挥不自行创建身份或服务。
+
+`overview.agents`、Observe agents 和 `agent list --json` 在既有身份与 readiness 上附加安全目录信息：`summary`、`workspace_root`、`capabilities`。已提交的 `agent.created` / `agent.updated` 经 normal SSE 发布安全 agent 对象，指挥台即时合并并按 version 防止旧总览覆盖新目录。新频道的权限、排序、所选 URL 与草稿行为沿用现有契约；空态显示职责摘要。元数据事件不推定后台就绪，readiness 继续来自正式总览投影，断线通过总览和事件游标恢复。
 
 ## 执行与显示
 
@@ -75,7 +82,9 @@ Worker 的纯常规续租在同一事务更新心跳和租约时间，不追加�
 
 当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。Claude Code 描述符、ACP 适配代码不等于已接通当前 Worker，也不能推定都支持 Codex 原生窗口。Backend、模型、网络及权限按登记配置和实际能力执行；[任务 API](../internal/api/control.go)拒绝尚不支持的单 Task `execution` 覆盖。
 
-Guardian 与领域 Worker 分离。`oaxops` 发现并核对 Guardian 的官方 app-server、原 thread 与两把锁（事件锁、Codex 原生 writer 锁）；状态 busy 立即拒绝。idle 才提交官方独立队列项，检查后若前台并发启动，只等待下一轮，不插话。同 key 与正文哈希防重放，提交回执不代表完成，断线或结果不符保留 `uncertain`；详见[Guardian 运维指南](operations/oaxops.md)。
+日常运维由 [oax-rollout](operations/rollout.md) 按确定步骤执行：只读 `--check`、安全排空、备份、安装、重启、就绪核验和失败回滚。它核对候选 manifest 与实际工件，记录每阶段收据；检查仍有活跃任务时等待或拒绝。当前没有全组织的原子维护冻结，破坏动作前复查与新任务之间的并发边界需按收据说明，不把预检成功当作可立即停服。受服务 cgroup 托管的维护由独立 systemd-run 单元完成，不能让前台任务等待自身排空。
+
+Guardian 与领域 Worker 分离，负责需人工式判断的疑难排障、异常恢复与发布协助。`oaxops` 发现并核对 Guardian 的官方 app-server、原 thread 与两把锁（事件锁、Codex 原生 writer 锁）；状态 busy 立即拒绝。idle 才提交官方独立队列项，检查后若前台并发启动，只等待下一轮，不插话。同 key 与正文哈希防重放，提交回执不代表完成，断线或结果不符保留 `uncertain`；详见[Guardian 运维指南](operations/oaxops.md)。
 
 ## 阅读与验收
 

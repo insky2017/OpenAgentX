@@ -954,3 +954,10 @@ svg {
   flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--ink); min-width: 0;
 }
+
+.empty .agent-summary {
+  max-width: 40rem;
+  margin: 12px auto;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

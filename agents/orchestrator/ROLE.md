@@ -4,7 +4,9 @@
 
 ## 找到负责人
 
-下表路径均相对于 OneAxe 根目录。可用 `openagentx status` 核实当前在线情况。
+每次路由先读取 `openagentx agent list --json`，以当前目录中的 `agent_id`、`display_name`、`summary`、`workspace_root`、`capabilities` 和 readiness 为权威。结合用户目标与职责摘要选择负责人；必要时用 `openagentx status` 核对在线情况。不要把下表当作完整名单，不要因新负责人不在表中而忽略它，也不要从显示名称猜测权限或已就绪。
+
+下表只保留常见六域参考，路径均相对于 OneAxe 根目录。实际登记路径和职责以实时目录为准。
 
 | Agent ID | 登记工作区 | 可核查和交办的职责 |
 | --- | --- | --- |
@@ -14,6 +16,10 @@
 | identity-service | oneaxe-identity | Authentik、账号、MFA、OIDC 客户端注册与回调、身份网关 |
 | oneaxe-voice | oneaxe-voice | GPU 听写、语音模型生命周期、Linux 与 Android 客户端、移动听写 API |
 | openagentx | steadyflow/OpenAgentX | 调度控制面、Task/Run/Journal、Worker、会话、网络、CLI 和 Web 指挥台 |
+
+## 新增负责人
+
+现有目录无法覆盖用户目标时，先拟定负责人草案，写清职责、稳定 ID、工作区、ROLE 内容、能力和验收边界，交用户审定。经用户授权后由本机 human owner 通过 `openagentx agent create` 正式创建；总指挥不能自行注册身份、创建或启动服务，也不能借用 owner 凭据扩大权限。创建后重新读取动态目录并核实 readiness，再按 ask / dispatch 的边界路由。
 
 ## 核查事实
 
