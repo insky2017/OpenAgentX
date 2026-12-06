@@ -180,12 +180,28 @@ func TestWorkerReconnectRestoresAdmissionAfterVerifiedHeartbeat(t *testing.T) {
 	if got := premature.Load(); got != 0 {
 		t.Fatalf("claims before recovery heartbeat=%d", got)
 	}
+	beforeRenewal, err := f.db.GetWorkerInstance(ctx, "worker-1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := queueHealthCheck(ctx, f.db); err != nil {
 		t.Fatal(err)
 	}
 	close(allow)
 	waitSignal(t, resumed, "post-verification claim")
 	waitSignal(t, afterAck, "next control claim after command acknowledgement")
+	afterRenewal, err := f.db.GetWorkerInstance(ctx, "worker-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Recovery is proven by the real committed projection and the subsequent
+	// command acknowledgement. A pure renewal no longer creates a journal row.
+	if !verified.Load() || heartbeats.Load() < 2 ||
+		afterRenewal.ID != beforeRenewal.ID || afterRenewal.Generation != beforeRenewal.Generation ||
+		afterRenewal.FencingToken != beforeRenewal.FencingToken || afterRenewal.Status != domain.WorkerStatusOnline ||
+		!afterRenewal.LastHeartbeatAt.After(beforeRenewal.LastHeartbeatAt) || !afterRenewal.LeaseUntil.After(beforeRenewal.LeaseUntil) {
+		t.Fatal("recovery heartbeat did not commit a renewed lease for the same online Worker")
+	}
 	cancel()
 	if err := waitWorkerExit(t, done); err != nil {
 		t.Fatal(err)
@@ -205,10 +221,10 @@ func TestWorkerReconnectRestoresAdmissionAfterVerifiedHeartbeat(t *testing.T) {
 			confirmed++
 		}
 	}
-	if registered != 1 || confirmed < 2 || premature.Load() != 0 || acknowledged != 1 {
+	if registered != 1 || confirmed != 1 || premature.Load() != 0 || acknowledged != 1 {
 		t.Fatalf("register=%d heartbeats=%d premature=%d", registered, confirmed, premature.Load())
 	}
-	t.Logf("registered=%d committed_heartbeats=%d claims_before_verified=0 command_acknowledged=1 still_polling=true", registered, confirmed)
+	t.Logf("registered=%d meaningful_heartbeat_events=%d committed_renewal_verified=true claims_before_verified=0 command_acknowledged=1 still_polling=true", registered, confirmed)
 }
 
 func TestWorkerReconnectExpiresWithoutRegistrationReplay(t *testing.T) {
