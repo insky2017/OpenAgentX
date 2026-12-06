@@ -9,7 +9,8 @@ import (
 	"syscall"
 )
 
-// InitializeSession invokes thread/start only. It never starts a model turn.
+// InitializeSession starts and persists an empty thread through official APIs.
+// It never starts a model turn.
 // Publication stays inside the native-view guard and adapter admission lock.
 func (a *Adapter) InitializeSession(ctx context.Context, input *domain.AgentExecutionInput, publish func(string) (*domain.AgentSession, error)) (*domain.AgentSession, error) {
 	a.mu.Lock()
@@ -51,7 +52,7 @@ func (a *Adapter) InitializeSession(ctx context.Context, input *domain.AgentExec
 			return nil, err
 		}
 		var response threadResponse
-		params := map[string]any{"cwd": input.WorkspaceRoot, "model": a.config.Models[0], "developerInstructions": input.InstructionsContent}
+		params := map[string]any{"cwd": input.WorkspaceRoot, "model": a.config.Models[0], "developerInstructions": input.InstructionsContent, "ephemeral": false}
 		if err = a.callUnlocked(ctx, "thread/start", params, &response); err != nil {
 			return nil, err
 		}
@@ -68,8 +69,26 @@ func (a *Adapter) InitializeSession(ctx context.Context, input *domain.AgentExec
 			return nil, err
 		}
 	}
+	// Official Codex defers empty thread persistence until an explicit metadata
+	// mutation. Naming is a public no-model operation that materializes its rollout.
+	// Verify resume before publishing: a thread/read-only snapshot is insufficient.
+	name := "OpenAgentX"
+	if a.config.AgentID != "" {
+		name += " " + a.config.AgentID
+	}
+	var named struct{}
+	if err = a.callUnlocked(ctx, "thread/name/set", map[string]any{"threadId": tid, "name": name}, &named); err != nil {
+		return nil, errors.New("initial thread naming/persistence unconfirmed")
+	}
+	var resumed threadResponse
+	if err = a.callUnlocked(ctx, "thread/resume", map[string]any{"threadId": tid, "excludeTurns": true}, &resumed); err != nil {
+		return nil, errors.New("initial thread durable resume unconfirmed")
+	}
+	if resumed.Thread.ID != tid {
+		return nil, errors.New("initial thread durable resume changed identity")
+	}
 	// Retries verify the exact saved candidate; never create a replacement.
-	status, err := joinedStatus(ctx, a.client, tid)
+	status, err := liveStatus(resumed)
 	if err != nil || status != "idle" {
 		return nil, errors.New("initial thread candidate cannot be confirmed idle")
 	}
@@ -85,7 +104,7 @@ func (a *Adapter) InitializeSession(ctx context.Context, input *domain.AgentExec
 	a.state.ThreadID = tid
 	a.state.State = "idle"
 	a.state.InitialThreadID = ""
-	if err = a.observeJoinedLocked(ctx, nil); err != nil {
+	if err = a.observeJoinedLocked(ctx, &resumed); err != nil {
 		return nil, err
 	}
 	return published, a.writeStateLocked()

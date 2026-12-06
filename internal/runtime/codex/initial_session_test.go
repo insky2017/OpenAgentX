@@ -12,7 +12,23 @@ func TestInitialSessionNoTurnAndPublicationRetry(t *testing.T) {
 	a := f.adapter(t, nil)
 	input := &domain.AgentExecutionInput{ProfileVersion: 1, WorkspaceRoot: a.config.WorkingDir, InstructionsContent: "Owned role"}
 	publishErr := errors.New("lost publication response")
-	if _, err := a.InitializeSession(context.Background(), input, func(string) (*domain.AgentSession, error) { return nil, publishErr }); !errors.Is(err, publishErr) {
+	if _, err := a.InitializeSession(context.Background(), input, func(string) (*domain.AgentSession, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		named, resumed := false, false
+		for _, method := range f.methods {
+			if method == "thread/name/set" {
+				named = true
+			}
+			if method == "thread/resume" && named {
+				resumed = true
+			}
+		}
+		if !resumed {
+			t.Fatal("published before official persistence and durable resume")
+		}
+		return nil, publishErr
+	}); !errors.Is(err, publishErr) {
 		t.Fatal(err)
 	}
 	if a.ThreadID() != "" || a.State().InitialThreadID == "" {
