@@ -54,7 +54,8 @@ def execute(a, s, daemon, worker, api, wait, settle, save, require):
     deny = root / 'deny-systemd-run'
     deny.write_text('#!/bin/sh\nexit 97\n')
     deny.chmod(0o700)
-    base = [sys.executable, str(package / 'oax-rollout'), '--home', str(profile), '--bin-dir', str(installed), '--socket', str(s.socket), '--database', str(profile / 'data/openagentx.db'), '--web-dir', str(web), '--http-url', f'http://127.0.0.1:{s.port}', '--state-dir', str(root / 'receipts'), '--backup-dir', str(root / 'backups'), '--verifier', str(verifier), '--systemctl', str(adapter), '--systemd-run', str(deny), '--operator-thread', '', '--drain-timeout', '0s', '--readiness-timeout', '90s', '--service-timeout', '30s', '--compact-timeout', '5m', '--detached-child', '--json', '--compact-journal']
+    managed_operator_thread = json.loads((profile / 'workers/codex/orchestrator/state.json').read_text())['thread_id']
+    base = [sys.executable, str(package / 'oax-rollout'), '--home', str(profile), '--bin-dir', str(installed), '--socket', str(s.socket), '--database', str(profile / 'data/openagentx.db'), '--web-dir', str(web), '--http-url', f'http://127.0.0.1:{s.port}', '--state-dir', str(root / 'receipts'), '--backup-dir', str(root / 'backups'), '--verifier', str(verifier), '--systemctl', str(adapter), '--systemd-run', str(deny), '--operator-thread', managed_operator_thread, '--drain-timeout', '0s', '--readiness-timeout', '90s', '--service-timeout', '30s', '--compact-timeout', '5m', '--detached-child', '--json', '--compact-journal']
     database = profile / 'data/openagentx.db'
     runtime = profile / 'workers/codex/orchestrator/state.json'
 
@@ -96,7 +97,7 @@ def execute(a, s, daemon, worker, api, wait, settle, save, require):
         outcome = settle('orchestrator', task_id)
         require(outcome['task'].get('result', '').strip() == 'RESIDENT_INQUIRY_OK', 'compact-live-subsequent-real-task')
         require(json.loads(runtime.read_text())['thread_id'] == before['thread_id'], 'compact-live-subsequent-task-same-thread')
-        save('compact-live-suite.json', {'status': 'PASS', 'candidate_sha256': digest(package / 'openagentx'), 'before_tasks': before['tasks'], 'before_thread': before['thread_id'], 'before_generation': before['attach']['generation'], 'after_generation': after['generation'], 'before_pids': before['pids'], 'after_pids': {name: value['pid'] for name, value in current.items()}, 'network': {key: binding.get(key) for key in ('mode', 'version', 'policy_version', 'test_id', 'applied_worker_id', 'applied_generation', 'applied_binding_revision')}, 'subsequent_task_id': task_id})
+        save('compact-live-suite.json', {'status': 'PASS', 'candidate_sha256': digest(package / 'openagentx'), 'operator_thread': managed_operator_thread, 'before_tasks': before['tasks'], 'before_thread': before['thread_id'], 'before_generation': before['attach']['generation'], 'after_generation': after['generation'], 'before_pids': before['pids'], 'after_pids': {name: value['pid'] for name, value in current.items()}, 'network': {key: binding.get(key) for key in ('mode', 'version', 'policy_version', 'test_id', 'applied_worker_id', 'applied_generation', 'applied_binding_revision')}, 'subsequent_task_id': task_id})
     finally:
         cleanup = []
         for name in reversed(list(units)):
