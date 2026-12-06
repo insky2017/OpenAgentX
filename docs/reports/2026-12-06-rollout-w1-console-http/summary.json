@@ -1,0 +1,60 @@
+{
+  "format_version": 1,
+  "implementation_commit": "2cd9fe097b37f13e301bd601012bb4a2351e5928",
+  "first_findings": [
+    {
+      "source": "V real large-database fixture",
+      "failure": "GET /api/observe/v1/tasks returned 403 for local_peer; no compaction occurred.",
+      "resolution": "Use existing viewer+console.read per-Agent Console task pagination, maximum100, task_id/status; no backend permission changes."
+    },
+    {
+      "source": "root review",
+      "failure": "No HTTP byte verification; rollback targets omitted original Workers which exited while a bad daemon was awaited.",
+      "resolution": "Loopback-only direct HTTP GET byte hashes and recovery of actually stopped originally online Workers."
+    },
+    {
+      "source": "W1 umask0002 whole suite",
+      "failure": "25 tests:24 pass,1 fail. Second backup rejected 0775 intermediate backup directory created by pathlib parents=True.",
+      "resolution": "Validate existing parent as ancestor and create each missing directory explicitly0700. Targeted original failure and permission boundaries passed."
+    }
+  ],
+  "validation": {
+    "first_full_suite": {
+      "tests": 25,
+      "umask": "0002",
+      "passed": 24,
+      "failed": 1,
+      "exit_code": 1
+    },
+    "targeted_retest": {
+      "tests": 6,
+      "umask": "0002",
+      "exit_code": 0
+    },
+    "final_unique_cases": 26,
+    "final_full_suite_pending_independent_V": true,
+    "HTTP_transport": "real random-port loopback TCP in process fixture, no proxy or redirects",
+    "fixture_model_boundary": "Console scheduling and lease-exit trigger are modeled; actual process/file/HTTP/SQLite effects are real.",
+    "unchanged_prior_reports": true,
+    "unchanged_frozen_ADRs": true,
+    "formal_environment_writes": false
+  },
+  "evidence": [
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/console-http-recovery-fix/umask-0002-tests.log",
+      "sha256": "c2433a9d34b6a0855282018466373f850f199a144eca9f37cb0461fc4b4420ad"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/console-http-recovery-fix/tests-result.json",
+      "sha256": "acfca07af394981fc410822eeb218b540386820b943b4429f679161e0f4808a6"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/console-http-recovery-fix/umask-0002-targeted-retest.log",
+      "sha256": "91a8784a67524ee847c557fb7d1bebf3bfe0617265e59978d19b5f0f89d78774"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/console-http-recovery-fix/targeted-retest-result.json",
+      "sha256": "a57c1e13734db67611451c749ca6dd3c2394d209c63f413794ef158bc91f5630"
+    }
+  ]
+}
