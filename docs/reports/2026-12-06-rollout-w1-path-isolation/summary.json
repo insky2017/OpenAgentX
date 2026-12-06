@@ -1,0 +1,55 @@
+{
+  "format_version": 1,
+  "implementation_commit": "f3b2ea687b415e2988f59098a4fb9e5eaea06d51",
+  "first_discovery": "Root pre-integration check rejected owned 0775 ancestors beneath owned 0700 .local/state, despite effective access isolation.",
+  "fix": "Root-to-leaf traversal recognizes owned 0700 barriers; still rejects writable unshielded ancestors, symlinks, parent traversal, foreign-owned leaf/isolated nodes, unsafe leaf modes and failed RequirePrivate.",
+  "validation": {
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "test_oax_rollout.PathIsolationTests",
+      "test_oax_rollout.RolloutTests.test_check_is_read_only_and_busy_is_reported",
+      "test_oax_rollout.RolloutTests.test_manifest_paths_and_symlinks_fail_closed",
+      "-v"
+    ],
+    "exit_code": 0,
+    "cases": 6,
+    "actual_path_checked": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents",
+    "permissions_before": {
+      "/home/sky/.local": {
+        "uid": 1000,
+        "mode": "0o700"
+      },
+      "/home/sky/.local/state": {
+        "uid": 1000,
+        "mode": "0o700"
+      },
+      "/home/sky/.local/state/openagentx": {
+        "uid": 1000,
+        "mode": "0o775"
+      },
+      "/home/sky/.local/state/openagentx/validation": {
+        "uid": 1000,
+        "mode": "0o775"
+      },
+      "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents": {
+        "uid": 1000,
+        "mode": "0o700"
+      }
+    },
+    "permissions_unchanged": true,
+    "no_formal_directory_chmod": true
+  },
+  "existing_report_unchanged": "docs/reports/2026-12-06-rollout-w1",
+  "evidence": [
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/path-isolation-fix/tests.log",
+      "sha256": "dd6c64d03381788e34f7138b0e0efc98ea188646d2c64a1bbe18294d22c86f50"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/path-isolation-fix/result.json",
+      "sha256": "cbeb02b44d2c686ee35affeba660e58e53a3b33615a4183a096e6f360a5c3d28"
+    }
+  ]
+}
