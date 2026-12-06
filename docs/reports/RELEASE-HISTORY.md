@@ -2,6 +2,13 @@
 
 以下逐批保留 2026-12-03 仓库基线中的交付、当时的执行约定和未决项。当前规则见[仓库指南](../../AGENTS.md)。
 
+## 宿主运行基线核对（2026-12-06）
+
+- 当前宿主产品来源为 `a366f2df1510175ad978d009007a2bfa3f6d6e4c`（原交付提交 `e53f73a`），安装 CLI SHA-256 `9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3`；与[当批候选记录](validation/2026-12-04-ask-ux4-confluence/DELIVERY.md)一致。历史记录中的“未部署”保留其当时事实，不回写。
+- 正式 Web `assets/app.js` 为 `c0dc8b55a68baf85e76d1289e852651bef0fcb6b70435d6f37d02f69e6b6ca70`；已安装 Guardian 来源 `2f5b87ea5cc76e0df100b9310d55a6d4bd7d29d9`，SHA-256 `14526273e3a9014e4006190a46a4f73ad4d10d2786b9f433196f0acfb0149595`。
+- 正式库为 schema v7。控制中枢与总指挥、Identity、Voice、Rhythm、Pay、OpenAgentX 六个 Worker 在线，Quote 保持离线。此次只读快照直接核对了安装文件、OpenAgentX Worker 运行文件及七个在线服务的 PID/InvocationID；其他六个进程的 `/proc/<pid>/exe` 受内核访问限制，进程工件一致性沿用用户已确认的上线验收，未将安装件哈希冒充为本轮逐进程读取结果。
+- 本次工程收尾与 UX 候选仅在隔离目录构建，**未安装、未切换、未重启正式服务**；现网基线与新候选分别列于[本批交付](validation/2026-12-06-engineering-ux/DELIVERY.md)。原始只读快照保存在 `~/.local/state/openagentx/validation/2026-12-06-engineering-ux/before.json`。
+
 ## 交付分支与文档归属（2026-10-04 用户确认）
 
 - 正式交付以本 Git 工程的 `main` 为准；`codex/agy-workflow` 等分支用于开发，不能把仅推送开发分支当成已合入主分支。本轮用户已明确授权将现有开发成果合入并推送 `main`。

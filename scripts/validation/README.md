@@ -44,6 +44,13 @@ python3 scripts/validation/local_peer_native_acceptance.py \
 
 证据应记录源码、构建 SHA、Codex 版本、输入和实际归属；认证内容不输出、不入库。真实验收结果以当批报告为准，脚本更新不代表对应长流程已重验。
 
+## 新批次校验清单
+
+- 历史 `DELIVERY.md` 的原始结论、`evidence/` 与 `SHA256SUMS` 原字节保留，发现旧清单引用了持续演进的源码时，在新批次说明差异，不修写历史。
+- 新 `SHA256SUMS` 仅收录当批已定稿的静态报告/摘要，以及 `~/.local/state/openagentx/validation/<batch>/` 内冻结的证据快照。报告内文件使用相对该报告目录的路径；本机证据可使用绝对路径。不纳入校验单自身。
+- 禁止把会继续修改的仓库源码路径写入清单；源码版本通过 commit/tree 记录，确需字节证据时先复制成当批不可变快照。长日志、截图与构建工件不入 Git。
+- 定稿后在该报告目录运行 `sha256sum -c SHA256SUMS`，退出码必须为 0。已冻结证据不再覆盖；复验使用新目录或新文件名，并保留首次失败。
+
 ## 历史脚本
 
 以下脚本保留源码供历史定位，不属于当前发布或执行入口：`managed_collaboration_e2e.py`、`managed_collaboration_recovery_e2e.py`、`native_pending_input_e2e.py`、`resume_timeout_e2e.py`、`resume_timeout_release_smoke.py`、`verify_resume_timeout_long.py`、`deploy_native_model_settings.py`、`deploy_resume_timeout.py`、`rollout_resume_timeout_batch.py`、`agent-removal-live.py`。它们依赖旧前台输入转 Task、旧 schema 或当批固定生产部署清单。

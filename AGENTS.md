@@ -4,7 +4,7 @@
 
 对外文档与面向用户的说明优先沿用[术语表](docs/GLOSSARY.md)，保留代码包名、CLI 子命令及协议字段，不作破坏性重命名。
 
-2026-12-04 本机基线 `d0ad30c`、SHA-256 `6bb7dfd1…`、schema v7，Codex 前台官方直连。切换用 `scripts/validation/verify_agent_readiness.py` 核验在线名单、CLI、attach。进程、thread/pane、安装 SHA 见[部署记录](docs/reports/validation/2026-12-04-caller-role/DELIVERY.md)。[使用](README.md) · [发布流水](docs/reports/RELEASE-HISTORY.md) · [冻结 ADR](docs/decisions) · [计划](docs/plans) · [验收](scripts/validation/README.md)。
+2026-12-06 核对的宿主运行基线：产品 `a366f2d`（交付 `e53f73a`）、CLI SHA-256 `9a8994b0…`、Web `app.js` `c0dc8b55…`、Guardian `2f5b87e` / `14526273…`，schema v7，Codex 前台官方直连。六域在线，Quote 离线；新候选不代表已部署。切换用 `scripts/validation/verify_agent_readiness.py` 核验在线名单、CLI、attach。完整哈希及核验边界见[发布流水](docs/reports/RELEASE-HISTORY.md)。[使用](README.md) · [冻结 ADR](docs/decisions) · [计划](docs/plans) · [验收](scripts/validation/README.md)。
 
 跨域查源码/接口用 `openagentx ask` 只读核对，留 request_id 与依据；dispatch 派单。程序监听，有事才启动模型。保留原会话，确认 writer 释放；禁删锁、定时空唤醒。
 
@@ -32,4 +32,4 @@
 22. 长操作设超时、重试上限，检查点收敛后继续；遵守用户预算和停止要求。须用户输入或外部变化时留证并说明。
 23. 暂停/停止即通知执行者，只做安全收尾，待明确恢复。收口按第 3 条列退出项，勿为清理设计重开重构。
 
-新证据仅入库轻量 DELIVERY、结构化摘要及 SHA256SUMS。长日志、图像及原始输出存 `~/.local/state/openagentx/validation/<batch>/`，摘要列路径、哈希、结果，清理进程保留证据。既有证据及清单原样保留。
+新证据仅入库轻量 DELIVERY、结构化摘要及 SHA256SUMS。长日志、图像及原始输出存 `~/.local/state/openagentx/validation/<batch>/`，摘要列路径、哈希、结果，清理进程保留证据。历史 DELIVERY 原始结论、evidence 与 SHA256SUMS 原字节保留。新清单仅校验当批静态报告/摘要及上述目录内不可变证据快照，禁止纳入会演进的仓库源码路径；源码用 commit/tree 定位，在报告目录执行 `sha256sum -c SHA256SUMS` 必须退出 0。
