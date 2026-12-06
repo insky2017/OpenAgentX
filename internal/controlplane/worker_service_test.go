@@ -1603,3 +1603,65 @@ func TestExpiredWorkerCannotRaceReplacementWorkerForMailbox(t *testing.T) {
 }
 
 var _ WorkerState = (*openagentsqlite.Repository)(nil)
+
+func TestHeartbeatPureRenewalsAreSilentButTransitionsRemainDurable(t *testing.T) {
+	e := newWorkerTestEnvironment(t, nil)
+	session := e.register(t, "worker-silent")
+	ctx := context.Background()
+	sequence := func() int64 {
+		t.Helper()
+		n, err := e.repository.LatestJournalSequence(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	registered := sequence()
+	e.heartbeat(t, session)
+	first := sequence()
+	if first != registered+1 {
+		t.Fatalf("first heartbeat sequence %d after %d", first, registered)
+	}
+	for i := 0; i < 20; i++ {
+		e.clock.Advance(time.Second)
+		e.heartbeat(t, session)
+	}
+	if n := sequence(); n != first {
+		t.Fatalf("pure renewals appended %d events", n-first)
+	}
+	credential, err := e.repository.GetWorkerCredential(ctx, session.Worker.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !credential.Worker.LastHeartbeatAt.Equal(e.clock.Now()) || !credential.Worker.UpdatedAt.Equal(e.clock.Now()) || !credential.Worker.LeaseUntil.Equal(e.clock.Now().Add(e.service.workerLease)) {
+		t.Fatal("silent heartbeat did not update authoritative timestamps")
+	}
+	req := api.HeartbeatRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken, Status: domain.WorkerStatusDegraded, BackendHealth: map[string]openruntime.BackendHealth{e.backend.BackendID: openruntime.BackendHealthy}}
+	if err = e.service.Heartbeat(ctx, e.workerID, session.SessionToken, req); err != nil {
+		t.Fatal(err)
+	}
+	if sequence() != first+1 {
+		t.Fatal("status transition missing")
+	}
+	req.BackendHealth[e.backend.BackendID] = openruntime.BackendUnavailable
+	if err = e.service.Heartbeat(ctx, e.workerID, session.SessionToken, req); err != nil {
+		t.Fatal(err)
+	}
+	if sequence() != first+2 {
+		t.Fatal("backend transition missing")
+	}
+	e.service.workerLease = 10 * time.Second
+	if err = e.service.Heartbeat(ctx, e.workerID, session.SessionToken, req); err != nil {
+		t.Fatal(err)
+	}
+	if sequence() != first+3 {
+		t.Fatal("backward lease transition missing")
+	}
+	e.clock.Advance(11 * time.Second)
+	if err = e.service.Heartbeat(ctx, e.workerID, session.SessionToken, req); !errors.Is(err, domain.ErrLeaseExpired) {
+		t.Fatalf("expired lease accepted: %v", err)
+	}
+	if sequence() != first+3 {
+		t.Fatal("rejected heartbeat appended event")
+	}
+}

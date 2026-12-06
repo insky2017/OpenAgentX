@@ -31,9 +31,11 @@ type Options struct {
 }
 
 type Repository struct {
-	db            *sql.DB
-	now           func() time.Time
-	faultInjector func(FaultPoint) error
+	db                 *sql.DB
+	lifecycleLock      *os.File
+	journalMaintenance bool
+	now                func() time.Time
+	faultInjector      func(FaultPoint) error
 }
 
 func Open(ctx context.Context, databasePath string, options Options) (*Repository, error) {
@@ -47,6 +49,16 @@ func Open(ctx context.Context, databasePath string, options Options) (*Repositor
 	if err := os.MkdirAll(filepath.Dir(absPath), 0o700); err != nil {
 		return nil, fmt.Errorf("create database directory: %w", err)
 	}
+
+	lifecycleLock, err := lockDatabaseLifecycle(absPath, false)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if lifecycleLock != nil {
+			_ = lifecycleLock.Close()
+		}
+	}()
 
 	query := make(url.Values)
 	query.Set("_journal_mode", "WAL")
@@ -74,6 +86,8 @@ func Open(ctx context.Context, databasePath string, options Options) (*Repositor
 		return nil, err
 	}
 	repository := newRepository(db, options)
+	repository.lifecycleLock = lifecycleLock
+	lifecycleLock = nil
 	return repository, nil
 }
 
@@ -89,7 +103,14 @@ func (r *Repository) Close() error {
 	if r == nil || r.db == nil {
 		return nil
 	}
-	return r.db.Close()
+	err := r.db.Close()
+	if r.lifecycleLock != nil {
+		if lockErr := r.lifecycleLock.Close(); err == nil {
+			err = lockErr
+		}
+		r.lifecycleLock = nil
+	}
+	return err
 }
 
 func (r *Repository) SchemaVersion(ctx context.Context) (int, error) {

@@ -234,7 +234,7 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 		return err
 	}
 	event := s.event("heartbeat", "worker.heartbeat", principalID, "", request.WorkerInstanceID, map[string]any{
-		"status": request.Status, "backend_health": request.BackendHealth,
+		"status": request.Status, "backend_health": request.BackendHealth, "heartbeat_format": 2,
 	})
 	applications := make([]domain.NetworkBindingApplication, 0, len(request.NetworkBindings))
 	for backendID, ack := range request.NetworkBindings {

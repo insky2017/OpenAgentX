@@ -268,3 +268,27 @@ func TestReducerTimelineCanOnlyContainSafeOutputProjection(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewalProjectionRefreshPreservesCursorAndRejectsStaleIdentity(t *testing.T) {
+	now := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	initial := consoleapi.AttachResponse{AgentID: "quote", Mode: consoleapi.ModeNormal, WorkerInstanceID: "worker-current", Generation: 1, WorkerStatus: domain.WorkerStatusOnline, LastHeartbeatAt: now, LeaseUntil: now.Add(time.Minute), SnapshotSequence: 10}
+	r, err := New(initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := initial
+	updated.SnapshotSequence = 20
+	updated.LastHeartbeatAt = now.Add(15 * time.Second)
+	updated.LeaseUntil = now.Add(75 * time.Second)
+	if !r.RefreshWorkerProjection(updated) || r.Cursor() != 10 || !r.Snapshot().LastHeartbeatAt.Equal(updated.LastHeartbeatAt) {
+		t.Fatal("refresh failed or advanced event cursor")
+	}
+	updated.Generation = 2
+	if r.RefreshWorkerProjection(updated) {
+		t.Fatal("foreign generation accepted")
+	}
+	updated = initial
+	if r.RefreshWorkerProjection(updated) {
+		t.Fatal("backward timestamp accepted")
+	}
+}

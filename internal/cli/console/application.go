@@ -602,3 +602,20 @@ func (a *consoleApplication) statusReadinessCmd(preparationID uint64, agentID st
 		return statusReadinessMsg{Snapshot: snapshot, Err: err}
 	}
 }
+
+// Fetch only for the currently followed identity; the reducer merges lease
+// timestamps without advancing the journal cursor or replacing task state.
+func (a *consoleApplication) workerProjectionCmd(preparationID uint64, agentID, mode string, followID, epoch uint64) tea.Cmd {
+	return func() tea.Msg {
+		result := workerProjectionMsg{FollowID: followID, Epoch: epoch}
+		prepared, ok := a.preparation(preparationID)
+		if !ok {
+			result.Err = fmt.Errorf("Console Attach preparation expired")
+			return result
+		}
+		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+		defer cancel()
+		result.Snapshot, result.Err = prepared.client.Attach(ctx, agentID, mode)
+		return result
+	}
+}

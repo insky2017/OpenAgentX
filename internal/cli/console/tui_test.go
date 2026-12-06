@@ -1237,3 +1237,63 @@ func TestDirectAttachFailureIsFatalButMenuFailureReturnsToMenu(t *testing.T) {
 		t.Fatalf("menu failure state fatal=%v screen=%v overlay=%v", menu.fatal, menu.screen, menu.overlay)
 	}
 }
+
+func TestWorkerProjectionRefreshPreservesDraftAndFencesOldFollow(t *testing.T) {
+	m := attachedModel(t, &fakeTUIActions{})
+	m.input.SetValue("draft remains")
+	m.input.SetCursor(4)
+	before := m.reducer.Cursor()
+	timeline := m.timeline.Len()
+	snapshot := m.reducer.Snapshot()
+	snapshot.LastHeartbeatAt = fixedNow().Add(time.Minute)
+	snapshot.LeaseUntil = fixedNow().Add(2 * time.Minute)
+	m.workerRefreshPending = true
+	m.workerRefreshFollowID = m.followID
+	m.workerRefreshEpoch = m.reducer.StreamEpoch()
+	m, _ = updateModel(t, m, workerProjectionMsg{FollowID: m.followID + 1, Epoch: m.reducer.StreamEpoch(), Snapshot: snapshot})
+	if !m.workerRefreshPending || m.reducer.Snapshot().LastHeartbeatAt.Equal(snapshot.LastHeartbeatAt) {
+		t.Fatal("stale follow applied")
+	}
+	m, _ = updateModel(t, m, workerProjectionMsg{FollowID: m.followID, Epoch: m.reducer.StreamEpoch(), Snapshot: snapshot})
+	if m.workerRefreshPending || !m.reducer.Snapshot().LastHeartbeatAt.Equal(snapshot.LastHeartbeatAt) || m.reducer.Cursor() != before || m.timeline.Len() != timeline || m.input.Value() != "draft remains" || m.input.LineInfo().CharOffset != 4 {
+		t.Fatal("lease projection changed cursor, timeline or input")
+	}
+}
+
+type projectionTUIActions struct {
+	*fakeTUIActions
+	calls int
+}
+
+func (a *projectionTUIActions) workerProjectionCmd(_ uint64, _, _ string, followID, epoch uint64) tea.Cmd {
+	a.calls++
+	return func() tea.Msg { return workerProjectionMsg{FollowID: followID, Epoch: epoch} }
+}
+func TestProjectionPendingRecoversAcrossStreamEpochAndRemainsSingleFlight(t *testing.T) {
+	base := &fakeTUIActions{}
+	m := attachedModel(t, base)
+	actions := &projectionTUIActions{fakeTUIActions: base}
+	m.actions = actions
+	m.workerRefreshAt = fixedNow()
+	m.connection = consoleclient.ConnectionConnected
+	m, _ = updateModel(t, m, tickMsg{Now: fixedNow()})
+	if actions.calls != 1 || !m.workerRefreshPending {
+		t.Fatal("first refresh not scheduled")
+	}
+	oldEpoch := m.workerRefreshEpoch
+	m, _ = updateModel(t, m, tickMsg{Now: fixedNow().Add(time.Second)})
+	if actions.calls != 1 {
+		t.Fatal("overlapping refresh scheduled")
+	}
+	if _, err := m.reducer.BeginStream(consoleapi.ModeDiagnostic); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = updateModel(t, m, tickMsg{Now: fixedNow().Add(16 * time.Second)})
+	if actions.calls != 2 || !m.workerRefreshPending || m.workerRefreshEpoch == oldEpoch {
+		t.Fatal("epoch transition left refresh permanently pending")
+	}
+	m, _ = updateModel(t, m, workerProjectionMsg{FollowID: m.followID, Epoch: oldEpoch})
+	if !m.workerRefreshPending {
+		t.Fatal("old epoch response cleared new in-flight refresh")
+	}
+}

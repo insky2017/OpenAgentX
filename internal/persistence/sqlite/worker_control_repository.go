@@ -277,15 +277,43 @@ func (r *Repository) HeartbeatWorker(
 	if err != nil {
 		return nil, err
 	}
+	defer tx.Rollback()
 	for i := range applications {
 		if err := applications[i].Validate(); err != nil {
 			return nil, err
 		}
+		if applications[i].Event != nil {
+			applications[i].Event.Sequence = 0
+		}
 	}
-	defer tx.Rollback()
 	credential, err := loadGuardedWorker(ctx, tx, guard)
 	if err != nil {
 		return nil, err
+	}
+	// Compare under the same guarded write transaction. Pure renewals still
+	// update every lease/projection, but do not grow the durable journal.
+	meaningful := credential.Worker.Status != status ||
+		leaseUntil.Before(credential.Worker.LeaseUntil) ||
+		tokenExpiresAt.Before(credential.TokenExpiresAt) ||
+		guard.CheckedAt.Before(credential.Worker.LastHeartbeatAt)
+	if credential.Worker.LastHeartbeatAt.Equal(credential.Worker.StartedAt) {
+		var seen bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM event_journal
+			WHERE aggregate_type='worker_instance' AND aggregate_id=? AND event_type='worker.heartbeat')`, guard.WorkerInstanceID).Scan(&seen); err != nil {
+			return nil, err
+		}
+		meaningful = meaningful || !seen
+	}
+	for backendID, health := range backendHealth {
+		var previous string
+		if err := tx.QueryRowContext(ctx, `SELECT health FROM runtime_backend_registrations
+			WHERE worker_instance_id=? AND backend_id=?`, guard.WorkerInstanceID, backendID).Scan(&previous); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, domain.ErrInvalidInput("heartbeat references an unregistered Backend")
+			}
+			return nil, err
+		}
+		meaningful = meaningful || previous != string(health)
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE worker_instances SET status=?, last_heartbeat_at=?,
 		lease_until=?, session_token_expires_at=?, updated_at=?
@@ -408,8 +436,13 @@ func (r *Repository) HeartbeatWorker(
 			return nil, err
 		}
 	}
-	if err := insertJournal(ctx, tx, event); err != nil {
-		return nil, err
+	for _, application := range applications {
+		meaningful = meaningful || application.Event != nil && application.Event.Sequence > 0
+	}
+	if meaningful {
+		if err := insertJournal(ctx, tx, event); err != nil {
+			return nil, err
+		}
 	}
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return nil, err

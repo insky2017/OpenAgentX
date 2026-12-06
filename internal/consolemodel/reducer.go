@@ -694,3 +694,22 @@ func (r *Reducer) cloneAllTaskRecords() {
 		r.cloneTaskRecord(taskID)
 	}
 }
+
+// RefreshWorkerProjection updates only renewable timestamps. Durable state and
+// the SSE cursor remain event-driven, including meaningful lease anomalies.
+func (r *Reducer) RefreshWorkerProjection(snapshot consoleapi.AttachResponse) bool {
+	if !r.initialized || snapshot.SnapshotSequence < r.cursor || snapshot.AgentID != r.state.AgentID ||
+		snapshot.WorkerInstanceID != r.state.WorkerInstanceID || snapshot.Generation != r.state.Generation ||
+		snapshot.WorkerStatus != r.state.WorkerStatus || !sameBackendHealth(snapshot.BackendHealth, r.state.BackendHealth) ||
+		snapshot.LastHeartbeatAt.Before(r.state.LastHeartbeatAt) || snapshot.LeaseUntil.Before(r.state.LeaseUntil) {
+		return false
+	}
+	r.state.LastHeartbeatAt = snapshot.LastHeartbeatAt
+	r.state.LeaseUntil = snapshot.LeaseUntil
+	if r.state.Diagnostic != nil && snapshot.Diagnostic != nil {
+		r.state.Diagnostic.LastHeartbeatAt = snapshot.Diagnostic.LastHeartbeatAt
+		r.state.Diagnostic.LeaseUntil = snapshot.Diagnostic.LeaseUntil
+		r.state.Diagnostic.UpdatedAt = snapshot.Diagnostic.UpdatedAt
+	}
+	return true
+}

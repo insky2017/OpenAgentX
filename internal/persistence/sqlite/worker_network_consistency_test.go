@@ -149,10 +149,17 @@ func TestHeartbeatNetworkAckIsAtomicRevisionedAndJournaledOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	networkEvents := 0
+	heartbeatEvents := 0
 	for _, event := range events {
+		if event.EventType == "worker.heartbeat" {
+			heartbeatEvents++
+		}
 		if event.EventType == "network_binding.applied" {
 			networkEvents++
 		}
+	}
+	if heartbeatEvents != 1 {
+		t.Fatalf("idempotent network ack emitted heartbeat events=%d", heartbeatEvents)
 	}
 	if networkEvents != 1 {
 		t.Fatalf("network applied journal count=%d", networkEvents)
@@ -175,10 +182,17 @@ func TestHeartbeatNetworkAckIsAtomicRevisionedAndJournaledOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	failedEvents := 0
+	heartbeatEvents = 0
 	for _, event := range events {
+		if event.EventType == "worker.heartbeat" {
+			heartbeatEvents++
+		}
 		if event.EventType == "network_binding.failed" {
 			failedEvents++
 		}
+	}
+	if heartbeatEvents != 2 {
+		t.Fatalf("network transition/replay heartbeat events=%d", heartbeatEvents)
 	}
 	if failedEvents != 1 {
 		t.Fatalf("network failed journal count=%d", failedEvents)

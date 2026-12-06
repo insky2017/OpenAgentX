@@ -32,6 +32,15 @@ func OpenMaintenance(ctx context.Context, path string, readOnly bool, options Op
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("maintenance database must be an existing regular file")
 	}
+	lock, err := lockDatabaseLifecycle(abs, false)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if lock != nil {
+			_ = lock.Close()
+		}
+	}()
 	query := url.Values{"mode": {"rw"}, "_foreign_keys": {"ON"}, "_busy_timeout": {"750"}, "_txlock": {"immediate"}}
 	if readOnly {
 		query.Set("mode", "ro")
@@ -47,7 +56,10 @@ func OpenMaintenance(ctx context.Context, path string, readOnly bool, options Op
 		db.Close()
 		return nil, err
 	}
-	return newRepository(db, options), nil
+	repo := newRepository(db, options)
+	repo.lifecycleLock = lock
+	lock = nil
+	return repo, nil
 }
 
 func (r *Repository) UpgradeAgentRemovalSchema(ctx context.Context) error {

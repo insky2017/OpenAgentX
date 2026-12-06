@@ -53,6 +53,8 @@ func execute(args []string) int {
 	case "tmux-spinner":
 		fmt.Print(fleet.SpinnerFrame(time.Now()))
 		return 0
+	case "admin":
+		return admincli.ExecuteAdmin(args[1:], admincli.DefaultDependencies())
 	case "init":
 		return admincli.ExecuteInit(args[1:], admincli.DefaultDependencies())
 	case "user":
@@ -130,6 +132,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx serve [--db PATH] [--socket PATH] [--http-addr :18100] [--web-dir web/dist]
   openagentx worker run --config AGENT.yaml
   openagentx schema verify [--db PATH]
+  openagentx admin compact-journal [--db PATH] [--confirm] [--vacuum] [--json]  离线预览或压缩心跳日志
 
 本机路径优先级为显式参数、对应环境变量、OPENAGENTX_HOME、~/.openagentx。`)
 }
@@ -140,7 +143,7 @@ func suggestCommand(input string) string {
 		return ""
 	}
 	var suggested string
-	for _, name := range strings.Fields("agent ask collaborate console dispatch external fleet help init overview schema serve status task user worker") {
+	for _, name := range strings.Fields("admin agent ask collaborate console dispatch external fleet help init overview schema serve status task user worker") {
 		if isCommandTypo(input, name) {
 			if suggested != "" {
 				return ""

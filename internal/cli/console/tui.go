@@ -144,6 +144,12 @@ type taskSnapshotResultMsg struct {
 }
 
 type tickMsg struct{ Now time.Time }
+type workerProjectionMsg struct {
+	FollowID uint64
+	Epoch    uint64
+	Snapshot consoleapi.AttachResponse
+	Err      error
+}
 type statusReadinessMsg struct {
 	Snapshot consoleapi.AttachResponse
 	Err      error
@@ -285,9 +291,13 @@ func (i taskItem) FilterValue() string {
 }
 
 type tuiModel struct {
-	statusReadiness *openapi.AgentReadiness
-	actions         tuiActions
-	now             func() time.Time
+	statusReadiness       *openapi.AgentReadiness
+	workerRefreshAt       time.Time
+	workerRefreshPending  bool
+	workerRefreshEpoch    uint64
+	workerRefreshFollowID uint64
+	actions               tuiActions
+	now                   func() time.Time
 
 	screen       screenKind
 	overlay      overlayKind
@@ -385,8 +395,33 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.resize(msg.Width, msg.Height)
 		return m, nil
+	case workerProjectionMsg:
+		if msg.FollowID == m.workerRefreshFollowID && msg.Epoch == m.workerRefreshEpoch {
+			m.workerRefreshPending = false
+		}
+		if msg.FollowID != m.followID || m.reducer == nil || msg.Epoch != m.reducer.StreamEpoch() {
+			return m, nil
+		}
+		if msg.Err == nil && m.session.Authenticated {
+			m.reducer.RefreshWorkerProjection(msg.Snapshot)
+		}
+		return m, nil
 	case tickMsg:
 		commands := []tea.Cmd{tickCommand(m.now)}
+		if m.workerRefreshPending && (m.workerRefreshFollowID != m.followID || m.reducer == nil || m.workerRefreshEpoch != m.reducer.StreamEpoch()) {
+			m.workerRefreshPending = false
+		}
+		if m.session.Authenticated && m.connection == consoleclient.ConnectionConnected && m.reducer != nil && !m.switching && !m.workerRefreshPending && !msg.Now.Before(m.workerRefreshAt) {
+			if actions, ok := m.actions.(interface {
+				workerProjectionCmd(uint64, string, string, uint64, uint64) tea.Cmd
+			}); ok {
+				m.workerRefreshPending = true
+				m.workerRefreshEpoch = m.reducer.StreamEpoch()
+				m.workerRefreshFollowID = m.followID
+				m.workerRefreshAt = msg.Now.Add(15 * time.Second)
+				commands = append(commands, actions.workerProjectionCmd(m.preparationID, m.selectedAgent, m.mode, m.followID, m.reducer.StreamEpoch()))
+			}
+		}
 		if m.session.Authenticated && m.session.AuthKind != openapi.AuthKindLocalPeer && !msg.Now.UTC().Before(m.session.ExpiresAt.UTC()) {
 			socketPath := m.session.SocketPath
 			m.session = sessionStatus{SocketPath: socketPath}
@@ -497,6 +532,8 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.follow = msg.Updates
 		m.followID = msg.FollowID
+		m.workerRefreshPending = false
+		m.workerRefreshAt = m.now().Add(15 * time.Second)
 		m.followEpoch = 1
 		if m.reducer != nil {
 			m.followEpoch = m.reducer.StreamEpoch()
