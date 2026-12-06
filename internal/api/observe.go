@@ -143,6 +143,7 @@ type TurnResultReadModel struct {
 }
 
 type JournalEventReadModel struct {
+	Agent         *AgentDirectorySnapshot   `json:"agent,omitempty"`
 	Sequence      int64                     `json:"sequence"`
 	ID            string                    `json:"event_id"`
 	AggregateType string                    `json:"aggregate_type"`
@@ -246,4 +247,15 @@ type SafeOutputReadModel struct {
 type EventPage struct {
 	Events       []domain.JournalEvent `json:"events"`
 	NextSequence int64                 `json:"next_sequence"`
+}
+
+// AgentDirectorySnapshot contains only public directory fields, never ROLE prose.
+type AgentDirectorySnapshot struct {
+	AgentID       string                     `json:"agent_id"`
+	DisplayName   string                     `json:"display_name"`
+	Summary       string                     `json:"summary"`
+	WorkspaceRoot string                     `json:"workspace_root"`
+	Capabilities  []string                   `json:"capabilities"`
+	Status        domain.AgentIdentityStatus `json:"status"`
+	Version       int64                      `json:"version"`
 }

@@ -203,6 +203,17 @@ func (r *Repository) ApplyAgent(
 	profile *domain.AgentProfileRecord,
 	events []*domain.JournalEvent,
 ) (bool, error) {
+	return r.applyAgent(ctx, principal, agent, profile, events, "")
+}
+
+func (r *Repository) ApplyAgentAsOwner(ctx context.Context, webUserID string, principal *domain.Principal, agent *domain.AgentIdentity, profile *domain.AgentProfileRecord, events []*domain.JournalEvent) (bool, error) {
+	if webUserID == "" {
+		return false, domain.ErrForbidden("original owner identity required")
+	}
+	return r.applyAgent(ctx, principal, agent, profile, events, webUserID)
+}
+
+func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal, agent *domain.AgentIdentity, profile *domain.AgentProfileRecord, events []*domain.JournalEvent, expectedWebUserID string) (bool, error) {
 	if principal == nil || agent == nil || profile == nil {
 		return false, domain.ErrInvalidInput("Agent principal, identity and profile are required")
 	}
@@ -256,8 +267,13 @@ func (r *Repository) ApplyAgent(
 	owner, err := scanWebUser(tx.QueryRowContext(ctx, `SELECT web_user_id, principal_id, username,
 		password_hash, roles_json, status, password_changed_at, created_at, updated_at
 		FROM web_users WHERE principal_id=?`, actorID))
-	if err != nil || owner.Status != domain.IdentityActive || !owner.HasRole(domain.WebRoleOwner) {
+	if err != nil || owner.Status != domain.IdentityActive || !owner.HasRole(domain.WebRoleOwner) || expectedWebUserID != "" && owner.ID != expectedWebUserID {
 		return false, domain.ErrForbidden("Agent apply requires an active owner")
+	}
+	var actorKind domain.PrincipalKind
+	var actorStatus domain.IdentityStatus
+	if err := tx.QueryRowContext(ctx, `SELECT kind,status FROM principals WHERE principal_id=?`, actorID).Scan(&actorKind, &actorStatus); err != nil || actorKind != domain.PrincipalHuman || actorStatus != domain.IdentityActive {
+		return false, domain.ErrForbidden("Agent apply requires an active human owner principal")
 	}
 	var organizationStatus domain.IdentityStatus
 	if err := tx.QueryRowContext(ctx, `SELECT status FROM organizations WHERE organization_id=?`, agent.OrganizationID).Scan(&organizationStatus); err != nil {
@@ -315,6 +331,17 @@ func (r *Repository) ApplyAgent(
 		return false, err
 	}
 	for _, event := range events {
+		if event.AggregateType == "agent" {
+			var payload map[string]any
+			if err := json.Unmarshal(event.Payload, &payload); err != nil {
+				return false, domain.ErrInvalidInput("invalid Agent event payload")
+			}
+			if payload == nil {
+				payload = map[string]any{}
+			}
+			payload["summary"] = profile.Summary
+			event.Payload, _ = json.Marshal(payload)
+		}
 		if err := insertJournal(ctx, tx, event); err != nil {
 			return false, err
 		}
@@ -369,7 +396,11 @@ func agentBundleMatches(ctx context.Context, tx *sql.Tx, principal *domain.Princ
 	if existingProfile.DefaultExecutionProfileID != nil {
 		existingDefault = *existingProfile.DefaultExecutionProfileID
 	}
-	return existingPrincipal.ID == principal.ID && existingPrincipal.Kind == principal.Kind &&
+	existingSummary, err := loadAgentSummary(ctx, tx, agent.ID)
+	if err != nil {
+		return false, err
+	}
+	return existingSummary == profile.Summary && existingPrincipal.ID == principal.ID && existingPrincipal.Kind == principal.Kind &&
 		existingPrincipal.DisplayName == principal.DisplayName && existingPrincipal.Status == principal.Status &&
 		existingAgent.PrincipalID == agent.PrincipalID && existingAgent.OrganizationID == agent.OrganizationID &&
 		existingAgent.DisplayName == agent.DisplayName && existingAgent.Status == agent.Status && existingAgent.Version == agent.Version &&

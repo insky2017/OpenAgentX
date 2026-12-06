@@ -114,6 +114,8 @@ func newHandler(state State, commands *controlplane.CommandService, authorizer r
 	h.mux.HandleFunc("GET "+openapi.ObserveExecutionOptionsPath, h.executionOptions)
 	h.mux.HandleFunc("GET "+openapi.ObserveNetworkProfilesPath, h.networkProfiles)
 	h.mux.HandleFunc("GET /api/observe/v1/events/stream", h.events)
+	h.mux.HandleFunc("POST "+openapi.ControlRegisterAgentPath, h.registerAgent)
+	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/initialize-session", h.initializeAgentSession)
 	h.mux.HandleFunc("POST /api/control/v1/tasks", h.createTask)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/messages", h.createMessage)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/cancel", h.cancelTask)
@@ -154,6 +156,9 @@ func panelRequirement(r *http.Request, write bool) requestauth.Requirement {
 	requirement := requestauth.Requirement{Role: domain.WebRoleViewer, Write: write}
 	if write {
 		switch {
+		case r.URL.Path == openapi.ControlRegisterAgentPath, strings.HasSuffix(r.URL.Path, "/initialize-session"):
+			requirement.Role = domain.WebRoleOwner
+			requirement.Scope = domain.CLIScopeConsoleControl
 		case r.URL.Path == openapi.ControlNetworkModeTestPath, r.URL.Path == openapi.ControlNetworkModePublishPath:
 			requirement.Role = domain.WebRoleOwner
 			requirement.Scope = domain.CLIScopeFleetLifecycle
@@ -206,7 +211,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	agents, err := h.state.ListAgents(r.Context(), 100)
+	agents, err := h.allDirectoryAgents(r.Context())
 	if err != nil {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
@@ -247,12 +252,52 @@ func (h *Handler) agents(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.session(w, r, false); !ok {
 		return
 	}
-	a, e := h.state.ListAgents(r.Context(), 100)
-	if e != nil {
-		http.Error(w, e.Error(), 500)
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, e := strconv.Atoi(raw)
+		if e != nil || n < 1 || n > 500 {
+			http.Error(w, "invalid Agent page limit", 400)
+			return
+		}
+		limit = n
+	}
+	cursor := r.URL.Query().Get("cursor")
+	if cursor != "" && domain.ValidateIdentifier("cursor", cursor) != nil {
+		http.Error(w, "invalid Agent cursor", 400)
 		return
 	}
-	writeJSON(w, a)
+	var a []domain.AgentIdentity
+	var err error
+	if page, ok := h.state.(agentPageState); ok {
+		a, err = page.ListAgentPage(r.Context(), cursor, limit+1)
+	} else {
+		a, err = h.state.ListAgents(r.Context(), limit+1)
+		if cursor != "" {
+			http.Error(w, "Agent pagination unavailable", 503)
+			return
+		}
+	}
+	if err != nil {
+		http.Error(w, "Agent directory unavailable", 503)
+		return
+	}
+	more := len(a) > limit
+	next := ""
+	if more {
+		a = a[:limit]
+		next = a[len(a)-1].ID
+	}
+	workers, err := h.state.ListLatestWorkers(r.Context(), 1000)
+	if err != nil {
+		http.Error(w, "Worker directory unavailable", 503)
+		return
+	}
+	tasks, err := h.state.ListTasks(r.Context(), "", 1000)
+	if err != nil {
+		http.Error(w, "Task directory unavailable", 503)
+		return
+	}
+	writeJSON(w, map[string]any{"agents": h.projectAgentReadiness(r.Context(), a, workers, tasks), "has_more": more, "next_cursor": next})
 }
 func (h *Handler) tasks(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.session(w, r, false); !ok {
@@ -1263,7 +1308,12 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 			if mode == consoleapi.ModeNormal {
 				stripDiagnostic(&model)
 			}
-			if model.AggregateType == "worker_instance" {
+			if model.AggregateType == "agent" {
+				model.Agent, projectionErr = h.agentDirectory(streamContext, ev.AggregateID)
+				if projectionErr != nil {
+					return
+				}
+			} else if model.AggregateType == "worker_instance" {
 				worker, projectionErr := h.workerEventSnapshot(streamContext, ev.AggregateID)
 				if projectionErr != nil {
 					return
@@ -1346,6 +1396,8 @@ func stripDiagnostic(event *openapi.JournalEventReadModel) {
 
 func (h *Handler) eventMatchesAgent(ctx context.Context, event domain.JournalEvent, agentID string) (bool, error) {
 	switch event.AggregateType {
+	case "agent":
+		return event.AggregateID == agentID, nil
 	case "task":
 		task, err := h.state.GetTask(ctx, event.AggregateID)
 		if err != nil {
@@ -1578,7 +1630,7 @@ func (h *Handler) runEventSnapshot(ctx context.Context, runID string) (*openapi.
 
 func observableAggregate(aggregateType string) bool {
 	switch aggregateType {
-	case "", "task", "run_attempt", "runtime", "worker_instance", "mailbox_item", "message", "approval_request":
+	case "", "agent", "task", "run_attempt", "runtime", "worker_instance", "mailbox_item", "message", "approval_request":
 		return true
 	default:
 		return false

@@ -119,6 +119,8 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx overview                          交互查看各 Agent 的任务与阻塞原因
   openagentx task <show|wait> AGENT TASK       查询或等待任务
   openagentx task cancel AGENT TASK --expected-version N
+  openagentx agent list [--json]               实时查看已登记领域负责人
+  openagentx agent create --help               热注册领域负责人，可选启动与打开
   openagentx agent --help                      查看单个 Agent 的管理命令
   openagentx fleet <init|workspace|up|status|down|force-stop>
   openagentx collaborate --help                 咨询领域 Agent，管理协作消息

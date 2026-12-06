@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	ControlRegisterAgentPath         = "/api/control/v1/agents/register"
 	ControlCreateTaskPath            = "/api/control/v1/tasks"
 	ControlCreateMessagePath         = "/api/control/v1/tasks/{task-id}/messages"
 	ControlCancelTaskPath            = "/api/control/v1/tasks/{task-id}/cancel"
@@ -445,4 +446,13 @@ func (r DecideApprovalRequest) Validate() error {
 type DecideApprovalResponse struct {
 	Decision domain.ApprovalDecision `json:"decision"`
 	Sequence int64                   `json:"sequence"`
+}
+
+type RegisterAgentRequest struct {
+	Definition domain.AgentDefinition `json:"definition"`
+}
+type RegisterAgentResponse struct {
+	AgentID  string `json:"agent_id"`
+	Created  bool   `json:"created"`
+	Replayed bool   `json:"replayed"`
 }

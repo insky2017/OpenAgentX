@@ -215,7 +215,7 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	}
 	principal := &domain.Principal{ID: definition.PrincipalID, Kind: domain.PrincipalAgent, DisplayName: definition.DisplayName, Status: domain.IdentityActive}
 	agent := &domain.AgentIdentity{ID: definition.AgentID, PrincipalID: definition.PrincipalID, OrganizationID: definition.OrganizationID, DisplayName: definition.DisplayName, Status: domain.AgentIdentityActive, Version: 1}
-	profile := &domain.AgentProfileRecord{AgentID: definition.AgentID, Version: 1, InstructionsPath: definition.Profile.InstructionsPath, WorkspaceRoot: definition.Profile.WorkspaceRoot, DefaultExecutionProfileID: definition.Profile.DefaultExecutionProfileID, Capabilities: definition.Profile.Capabilities}
+	profile := &domain.AgentProfileRecord{AgentID: definition.AgentID, Version: 1, InstructionsPath: definition.Profile.InstructionsPath, WorkspaceRoot: definition.Profile.WorkspaceRoot, DefaultExecutionProfileID: definition.Profile.DefaultExecutionProfileID, Capabilities: definition.Profile.Capabilities, Summary: definition.Profile.Summary}
 	events := []*domain.JournalEvent{
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "principal", principal.ID, "principal.created", map[string]any{"kind": domain.PrincipalAgent}),
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "agent", agent.ID, "agent.created", map[string]any{"display_name": agent.DisplayName, "profile_version": profile.Version}),
@@ -248,19 +248,7 @@ func agentUsage(writer io.Writer) {
 	fmt.Fprintf(writer, "Default database source: $%s > $%s > ~/.openagentx/data/openagentx.db\n", localprofile.EnvDatabasePath, localprofile.EnvHome)
 }
 
-type AgentDefinition struct {
-	Version        int    `yaml:"version"`
-	AgentID        string `yaml:"agent_id"`
-	PrincipalID    string `yaml:"principal_id"`
-	OrganizationID string `yaml:"organization_id"`
-	DisplayName    string `yaml:"display_name"`
-	Profile        struct {
-		InstructionsPath          string   `yaml:"instructions_path"`
-		WorkspaceRoot             string   `yaml:"workspace_root"`
-		DefaultExecutionProfileID *string  `yaml:"default_execution_profile_id,omitempty"`
-		Capabilities              []string `yaml:"capabilities"`
-	} `yaml:"profile"`
-}
+type AgentDefinition = domain.AgentDefinition
 
 func LoadAgentDefinition(path string) (*AgentDefinition, error) {
 	file, err := os.Open(path)
@@ -291,7 +279,7 @@ func LoadAgentDefinition(path string) (*AgentDefinition, error) {
 	}
 	principal := domain.Principal{ID: definition.PrincipalID, Kind: domain.PrincipalAgent, DisplayName: definition.DisplayName, Status: domain.IdentityActive}
 	agent := domain.AgentIdentity{ID: definition.AgentID, PrincipalID: definition.PrincipalID, OrganizationID: definition.OrganizationID, DisplayName: definition.DisplayName, Status: domain.AgentIdentityActive, Version: 1}
-	profile := domain.AgentProfileRecord{AgentID: definition.AgentID, Version: 1, InstructionsPath: definition.Profile.InstructionsPath, WorkspaceRoot: definition.Profile.WorkspaceRoot, DefaultExecutionProfileID: definition.Profile.DefaultExecutionProfileID, Capabilities: definition.Profile.Capabilities}
+	profile := domain.AgentProfileRecord{AgentID: definition.AgentID, Version: 1, InstructionsPath: definition.Profile.InstructionsPath, WorkspaceRoot: definition.Profile.WorkspaceRoot, DefaultExecutionProfileID: definition.Profile.DefaultExecutionProfileID, Capabilities: definition.Profile.Capabilities, Summary: definition.Profile.Summary}
 	if err := principal.Validate(); err != nil {
 		return nil, err
 	}

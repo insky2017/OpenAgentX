@@ -57,6 +57,8 @@ func (a *Adapter) ApplyPublishedSession(ctx context.Context, s domain.AgentSessi
 		return domain.ErrStaleVersion
 	}
 	a.publishedVersion = s.Version
+	a.state.InitialThreadID = ""
+	a.state.InitialStartPending = false
 	if a.joinedID == s.ThreadID {
 		return nil
 	}
