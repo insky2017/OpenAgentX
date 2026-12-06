@@ -409,7 +409,7 @@ func (rejectingCommandState) GetApprovalRequest(context.Context, string) (*domai
 	return nil, errors.New("unexpected GetApprovalRequest call")
 }
 
-func (rejectingCommandState) DecideApproval(context.Context, string, *domain.ApprovalDecision, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error) {
+func (rejectingCommandState) DecideApprovalAtVersion(context.Context, string, int64, *domain.ApprovalDecision, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error) {
 	return nil, nil, errors.New("unexpected DecideApproval call")
 }
 

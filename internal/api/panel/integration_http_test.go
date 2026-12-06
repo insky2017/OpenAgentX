@@ -255,8 +255,23 @@ func TestPanelHTTPNativeApprovalSuccessTraversesPayloadAndSettlement(t *testing.
 	httpClient := &http.Client{Jar: client}
 	var response openapi.DecideApprovalResponse
 	idem := "panel-approval-idem"
+	taskSnapshot, err := fixture.repository.GetTask(context.Background(), fixture.task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := fixture.repository.ListJournal(context.Background(), 0, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := panelPOST(t, httpClient, server.URL+"/api/control/v1/approvals/"+fixture.approval.ID+"/decisions", fixture.cookie, fixture.session.CSRFToken, "stale-approval",
+		openapi.DecideApprovalRequest{Meta: openapi.CommandMeta{IdempotencyKey: "stale-approval", ExpectedVersion: taskSnapshot.Version + 100}, DecidedBy: "human-owner", Decision: domain.ApprovalDecisionApprove}, nil)
+	stale.Body.Close()
+	after, err := fixture.repository.ListJournal(context.Background(), 0, 1000)
+	if err != nil || stale.StatusCode != http.StatusConflict || len(before) != len(after) {
+		t.Fatalf("stale approval status=%d audit changed=%v err=%v", stale.StatusCode, len(before) != len(after), err)
+	}
 	httpResponse := panelPOST(t, httpClient, server.URL+"/api/control/v1/approvals/"+fixture.approval.ID+"/decisions", fixture.cookie, fixture.session.CSRFToken, idem,
-		openapi.DecideApprovalRequest{Meta: openapi.CommandMeta{IdempotencyKey: idem, ExpectedVersion: 2}, DecidedBy: "human-owner", Decision: domain.ApprovalDecisionApprove}, &response)
+		openapi.DecideApprovalRequest{Meta: openapi.CommandMeta{IdempotencyKey: idem, ExpectedVersion: taskSnapshot.Version}, DecidedBy: "human-owner", Decision: domain.ApprovalDecisionApprove}, &response)
 	if httpResponse.StatusCode != http.StatusOK || response.Decision.ID == "" || response.Sequence <= 0 {
 		t.Fatalf("approval status=%d response=%+v", httpResponse.StatusCode, response)
 	}
