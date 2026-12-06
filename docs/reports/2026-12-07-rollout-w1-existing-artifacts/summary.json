@@ -1,0 +1,41 @@
+{
+  "implementation_commit": "46953f031ee42de77a76428db86e5d8c9d927b45",
+  "targeted": {
+    "exit_code": 0,
+    "elapsed_seconds": 62.35782790184021,
+    "argv": [
+      "PathIsolationTests",
+      "RolloutTests.test_private_installed_binary_permissions_check_backup_apply_and_rollback",
+      "RolloutTests.test_installed_binary_without_private_barrier_and_group_writable_candidate_rejected",
+      "RolloutTests.test_private_installed_web_group_permissions_check_backup_and_restore",
+      "RolloutTests.test_compact_failure_restores_final_database"
+    ],
+    "umask": "0002",
+    "source_sha256": {
+      "scripts/operations/oax-rollout": "f5f591cc10b68343122879baa11f78890d64121f1390f1e53a926e3bd6997b47",
+      "tests/operations/test_oax_rollout.py": "4b7f73ac0a7075e115c21bbff414d539fb6ffc663ebee081bc9285024b7c50eb",
+      "docs/operations/rollout.md": "488f611a1f4eb8fe40acef724effd1bdd9f5e3e03565398e23d82c164a035b59"
+    },
+    "source_unchanged": true
+  },
+  "targeted_test_count": 11,
+  "total_test_cases": 42,
+  "trigger": "host-check05/permission-diagnostic.json: installed openagentx0775 UID/GID1000 nlink1 under owned.local0700/bin0755; bytes unchanged; prior0755 summary is not current fact",
+  "allowed_existing_roles": [
+    "Web",
+    "CLI",
+    "rollout",
+    "verifier"
+  ],
+  "strict_roles": [
+    "candidate package",
+    "backup snapshot",
+    "database",
+    "credentials",
+    "generic secure/RequirePrivate"
+  ],
+  "production_actions": false,
+  "host_candidate06_check_pending": true,
+  "real_e2e_repeated": false,
+  "foreign_owner_test_boundary": "UID metadata simulated; actual paths, modes, symlink and hardlink exercised"
+}
