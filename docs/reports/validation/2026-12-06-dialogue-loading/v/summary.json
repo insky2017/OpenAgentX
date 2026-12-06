@@ -1,0 +1,437 @@
+{
+  "status": "PASS",
+  "source": {
+    "go": {
+      "argv": [
+        "/home/sky/tools/go/bin/go",
+        "version"
+      ],
+      "exit": 0,
+      "stdout": "go version go1.22.4 linux/amd64",
+      "stderr": ""
+    },
+    "node": {
+      "argv": [
+        "/home/sky/.nvm/versions/node/v20.19.4/bin/node",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "v20.19.4",
+      "stderr": ""
+    },
+    "npm": {
+      "argv": [
+        "/home/sky/.nvm/versions/node/v20.19.4/bin/node",
+        "/home/sky/.nvm/versions/node/v20.19.4/lib/node_modules/npm/bin/npm-cli.js",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "10.8.2",
+      "stderr": ""
+    },
+    "chromium": {
+      "argv": [
+        "/home/sky/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "Google Chrome for Testing 153.0.8010.12",
+      "stderr": ""
+    },
+    "agent_browser_cli": "not available in PATH; equivalent playwright-core real Chromium used after skill review",
+    "source_commit": "5ea20f4d7db7a667bda8edf246517f9fa53c8859",
+    "source_tree": "51606b69cd092767c998566e5a35ea508eb8ee11",
+    "validation_commit": "be2723477f5224cb25dc0055ec2fe9f84e746c72",
+    "validation_tree": "41c429c0ddf1fd02e1fe71a8a8b1f5c0d93ca28c",
+    "candidate_sha256": "0a38235e97a39be6ccb887bfccc0acced59c365a8e0ba0f4bef50661c72c607e",
+    "web_app_sha256": "b75c758f47b817544f65bc20f55ebb401c74000b40783d963cc508c32350f303"
+  },
+  "final_source_commit": "42378a07d0c396c185455eb74f66f3c580374052",
+  "final_source_tree": "2b4e5d84148834e416fda25aa932262a556529fd",
+  "final_go_binary": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/candidate/openagentx",
+  "final_go_sha256": "0a38235e97a39be6ccb887bfccc0acced59c365a8e0ba0f4bef50661c72c607e",
+  "final_web": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/candidate/web-steps",
+  "final_web_app_sha256": "9608e13f49e5bb46d7507b0fe0402b6deea3c2ca031dac7a3b6643fce48677c0",
+  "baseline": {
+    "source_commit": "b3c6a7073674e4e9f87f442c095a8c041aac78de",
+    "go_sha256": "a7b918e846cfb1b0bb4c05b0d29db489fca26f2d214ca26fe54e7efec3b66916"
+  },
+  "full_browser": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/https-candidate-08/browser-result.json",
+    "pass_count": 34
+  },
+  "performance": {
+    "baseline": [
+      {
+        "mobile": false,
+        "summaryMS": 4694,
+        "fullMS": 4766,
+        "summaryRequests": 16,
+        "fullRequests": 16,
+        "switchMS": 1154,
+        "returnDetailRequests": 8,
+        "firstDetails": [
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-7?limit=60",
+            "method": "GET",
+            "at": 1796566724543
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-6?limit=60",
+            "method": "GET",
+            "at": 1796566724544
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-5?limit=60",
+            "method": "GET",
+            "at": 1796566724544
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-4?limit=60",
+            "method": "GET",
+            "at": 1796566724545
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-3?limit=60",
+            "method": "GET",
+            "at": 1796566725383
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-2?limit=60",
+            "method": "GET",
+            "at": 1796566725384
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-1?limit=60",
+            "method": "GET",
+            "at": 1796566725384
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-0?limit=60",
+            "method": "GET",
+            "at": 1796566725384
+          }
+        ],
+        "connectedAtSummary": 1
+      },
+      {
+        "mobile": true,
+        "summaryMS": 3800,
+        "fullMS": 3861,
+        "summaryRequests": 16,
+        "fullRequests": 16,
+        "switchMS": 894,
+        "returnDetailRequests": 8,
+        "firstDetails": [
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-7?limit=60",
+            "method": "GET",
+            "at": 1796566732373
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-6?limit=60",
+            "method": "GET",
+            "at": 1796566732374
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-5?limit=60",
+            "method": "GET",
+            "at": 1796566732374
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-4?limit=60",
+            "method": "GET",
+            "at": 1796566732374
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-3?limit=60",
+            "method": "GET",
+            "at": 1796566733210
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-2?limit=60",
+            "method": "GET",
+            "at": 1796566733210
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-1?limit=60",
+            "method": "GET",
+            "at": 1796566733210
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-0?limit=60",
+            "method": "GET",
+            "at": 1796566733210
+          }
+        ],
+        "connectedAtSummary": 1
+      }
+    ],
+    "candidate": [
+      {
+        "mobile": false,
+        "summaryMS": 1192,
+        "firstCompleteMS": 1391,
+        "fullMS": 2209,
+        "summaryRequests": 12,
+        "fullRequests": 12,
+        "switchMS": 283,
+        "returnDetailRequests": 0,
+        "firstDetails": [
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-7?limit=0",
+            "method": "GET",
+            "at": 1796567052276
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-6?limit=0",
+            "method": "GET",
+            "at": 1796567052277
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-5?limit=0",
+            "method": "GET",
+            "at": 1796567052277
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-4?limit=0",
+            "method": "GET",
+            "at": 1796567052277
+          }
+        ],
+        "connectedAtSummary": 0
+      },
+      {
+        "mobile": true,
+        "summaryMS": 1122,
+        "firstCompleteMS": 1308,
+        "fullMS": 2121,
+        "summaryRequests": 12,
+        "fullRequests": 12,
+        "switchMS": 291,
+        "returnDetailRequests": 0,
+        "firstDetails": [
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-7?limit=0",
+            "method": "GET",
+            "at": 1796567062288
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-6?limit=0",
+            "method": "GET",
+            "at": 1796567062289
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-5?limit=0",
+            "method": "GET",
+            "at": 1796567062289
+          },
+          {
+            "path": "/api/observe/v1/tasks/orchestrator-4?limit=0",
+            "method": "GET",
+            "at": 1796567062289
+          }
+        ],
+        "connectedAtSummary": 0
+      }
+    ],
+    "wire_sizes": [
+      {
+        "limit": 0,
+        "accept_encoding": "identity",
+        "status": 200,
+        "content_encoding": null,
+        "wire_bytes": 3451,
+        "json_bytes": 3451,
+        "same_payload_gzip_bytes": 430
+      },
+      {
+        "limit": 0,
+        "accept_encoding": "gzip",
+        "status": 200,
+        "content_encoding": "gzip",
+        "wire_bytes": 435,
+        "json_bytes": 3451,
+        "same_payload_gzip_bytes": 430
+      },
+      {
+        "limit": 60,
+        "accept_encoding": "identity",
+        "status": 200,
+        "content_encoding": null,
+        "wire_bytes": 13620,
+        "json_bytes": 13620,
+        "same_payload_gzip_bytes": 853
+      },
+      {
+        "limit": 60,
+        "accept_encoding": "gzip",
+        "status": 200,
+        "content_encoding": "gzip",
+        "wire_bytes": 866,
+        "json_bytes": 13620,
+        "same_payload_gzip_bytes": 853
+      }
+    ],
+    "sse": {
+      "elapsed_seconds": 1.51961291115731,
+      "bytes": 2048,
+      "content_type": "text/event-stream",
+      "content_encoding": null,
+      "status": 200,
+      "starts_with_comment_or_event": true
+    },
+    "dependency_rounds_excluding_auth": {
+      "candidate_summary": 1,
+      "candidate_first_detail": 3,
+      "baseline_first_visible_complete": 5
+    },
+    "round_definition": "overview -> [SSE open baseline only] -> channel list -> detail batch(es); baseline channel has 8 tasks in 4+4 batches, candidate first page 4 in one batch; background waiting/delegated requests are parallel and excluded from serial chain"
+  },
+  "journal": {
+    "candidate_sha256": "0a38235e97a39be6ccb887bfccc0acced59c365a8e0ba0f4bef50661c72c607e",
+    "commands": [
+      {
+        "argv": [
+          "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/candidate/openagentx",
+          "admin",
+          "compact-journal",
+          "--db",
+          "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/compact-independent.db",
+          "--json",
+          "--confirm",
+          "--vacuum"
+        ],
+        "exit": 0,
+        "elapsed": 161.50586629472673
+      }
+    ],
+    "prior_interruption": "first orchestration process received SIGTERM after preview completed; resumed from verified unchanged private copy",
+    "success": true,
+    "before": {
+      "bytes": 1254543360,
+      "schema": 7,
+      "journal": {
+        "count": 3178528,
+        "max_sequence": 3245803,
+        "heartbeat": 3156181
+      },
+      "integrity": [
+        [
+          "ok"
+        ]
+      ]
+    },
+    "after": {
+      "bytes": 47558656,
+      "schema": 7,
+      "journal": {
+        "count": 112088,
+        "max_sequence": 3245803,
+        "heartbeat": 89741
+      },
+      "integrity": [
+        [
+          "ok"
+        ]
+      ]
+    },
+    "preview": {
+      "preview": true,
+      "total_events": 3178528,
+      "heartbeat_events": 3156181,
+      "removable_events": 3066440,
+      "deleted_events": 0,
+      "latest_sequence": 3245803,
+      "non_heartbeat_sha256": "d70b91291d6a531979acf03100fbb6be0e0c96b0f95d86ada21a4ce76cf4992b",
+      "vacuumed": false
+    },
+    "result": {
+      "preview": false,
+      "total_events": 3178528,
+      "heartbeat_events": 3156181,
+      "removable_events": 3066440,
+      "deleted_events": 3066440,
+      "latest_sequence": 3245803,
+      "non_heartbeat_sha256": "d70b91291d6a531979acf03100fbb6be0e0c96b0f95d86ada21a4ce76cf4992b",
+      "vacuumed": true
+    }
+  },
+  "gates": {
+    "original": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/gates.json",
+    "go_retest": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/gates-retest.json",
+    "final_web": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/web-steps-gates.json",
+    "superseded_go_hash_in_original_gates": true
+  },
+  "failures": [
+    {
+      "stage": "initial Web build",
+      "cause": "independent worktree missing npm dependencies; vite not found",
+      "resolution": "npm ci --ignore-scripts, preserving failure log"
+    },
+    {
+      "stage": "umask0002 maintenance tests",
+      "cause": "test TempDir not private; maintenance correctly refused",
+      "resolution": "explicit chmod0700 fixture, both umasks full retest passed"
+    },
+    {
+      "stage": "Worker reconnect tests both umasks",
+      "cause": "old journal-heartbeat-count expectation conflicts with silent pure renewal",
+      "resolution": "actual heartbeat time/lease growth and identity/ACK/no-premature-claim assertions; both full retests passed"
+    },
+    {
+      "stage": "https candidate01",
+      "cause": "fixture used unsupported health unhealthy",
+      "resolution": "valid degraded protocol state"
+    },
+    {
+      "stage": "https candidate02/03",
+      "cause": "overview carries result text; text locator did not prove detail completion",
+      "resolution": "smaller DOM outcome-note plus prearmed real response observation"
+    },
+    {
+      "stage": "https candidate04",
+      "cause": "desktop-created active SSE task changed mobile first-page mix",
+      "resolution": "SSE mutation moved after both cold baselines"
+    },
+    {
+      "stage": "https candidate05",
+      "cause": "scrolling button into view triggered independent auto-history before tap",
+      "resolution": "direct real DOM button click isolates button branch; top scroll branch and mobile channel/steps touch tested separately"
+    },
+    {
+      "stage": "https candidate06",
+      "cause": "401 fault test clicked already selected channel, so no request",
+      "resolution": "select inactive channel; 07 and 08 complete all34"
+    },
+    {
+      "stage": "compact orchestrator",
+      "cause": "SIGTERM source unresolved after completed preview",
+      "resolution": "retain exit143; strict all-field equality of unchanged copy then separate-session confirm; actual final outcome proved"
+    },
+    {
+      "stage": "compact first resume",
+      "cause": "JSON list vs sqlite tuple integrity representation",
+      "resolution": "persisted before/after JSON exactly equal; normalize representation then retain strict full comparison"
+    },
+    {
+      "stage": "UI screenshot review",
+      "cause": "lazy unloaded steps showed 0 steps",
+      "resolution": "42378a0 uses 展开加载/已载入N步; targeted desktop/mobile6 cases PASS"
+    }
+  ],
+  "boundaries": [
+    "isolated generated roles/tasks/worker protocol only; no model launched, no production task/service/database write",
+    "real daemon/TLS/browser; latency injections apply equally, one sample per device not public-site latency or hardware performance guarantee",
+    "logout 503 delay and observe401 are controlled browser transport faults; other APIs are real",
+    "button-pagination branch uses programmatic DOM click to avoid auto-scroll handler racing; mobile touch covered channel and step controls",
+    "same task payload for gzip comparison; raw JSON decrease74.66%, negotiated transfer decrease96.81%, not guaranteed85% raw reduction",
+    "SSE first block includes explicit1.5s network delay; no gzip/whole-response buffering",
+    "frozen ADR diff empty; final host protection remains root-agent responsibility",
+    "no memory secrets/cookie/CSRF/fencing content in evidence; private fixture stores remain mode0700 outside repository"
+  ],
+  "steps_browser": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/v/https-steps-final/steps-result.json",
+    "pass_count": 6
+  }
+}
