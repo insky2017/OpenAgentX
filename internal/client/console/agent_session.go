@@ -13,3 +13,9 @@ func (c *Client) ReadAgentSession(ctx context.Context, agentID, backendID string
 	_, err := c.do(ctx, http.MethodGet, "/api/console/v1/agents/"+url.PathEscape(agentID)+"/session", url.Values{"backend_id": {backendID}}, nil, &result, true, "", false)
 	return &result, err
 }
+
+func (c *Client) InitializeAgentSession(ctx context.Context, agentID string, req domain.InitialSessionRequest) (*domain.InitialSessionResponse, error) {
+	var result domain.InitialSessionResponse
+	_, err := c.do(ctx, http.MethodPost, "/api/control/v1/agents/"+url.PathEscape(agentID)+"/initialize-session", nil, req, &result, true, "", false)
+	return &result, err
+}

@@ -9,7 +9,10 @@ import (
 
 type readyAgent struct {
 	domain.AgentIdentity
-	Readiness openapi.AgentReadiness `json:"readiness"`
+	Summary       string                 `json:"summary"`
+	WorkspaceRoot string                 `json:"workspace_root"`
+	Capabilities  []string               `json:"capabilities"`
+	Readiness     openapi.AgentReadiness `json:"readiness"`
 }
 
 // Use the same generation-bound backend filtering as scheduling, not presence
@@ -32,7 +35,14 @@ func (h *Handler) projectAgentReadiness(ctx context.Context, agents []domain.Age
 			}
 		}
 		state := openapi.ProjectAgentReadiness(a.ID, worker, tasks, registered, h.now())
-		result = append(result, readyAgent{AgentIdentity: a, Readiness: state})
+		directory, _ := h.agentDirectory(ctx, a.ID)
+		entry := readyAgent{AgentIdentity: a, Readiness: state, Capabilities: []string{}}
+		if directory != nil {
+			entry.Summary = directory.Summary
+			entry.WorkspaceRoot = directory.WorkspaceRoot
+			entry.Capabilities = directory.Capabilities
+		}
+		result = append(result, entry)
 	}
 	return result
 }

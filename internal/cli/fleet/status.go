@@ -156,6 +156,7 @@ func ExecuteStatus(args []string, deps Dependencies) int {
 		}
 		fmt.Fprintf(deps.Out, "  %s  %s  %s\n    %s\n", agent.AgentID, workerStatusLabel(agent.WorkerStatus), next, statusCommandWithProfile(command, socket, credentials))
 	}
+	fmt.Fprintf(deps.Out, "领域目录  %s [--json]\n", statusCommandWithProfile("openagentx agent list", socket, credentials))
 	return 0
 }
 

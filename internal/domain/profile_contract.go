@@ -3,9 +3,12 @@ package domain
 import (
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type AgentProfileRecord struct {
+	Summary                   string    `json:"summary,omitempty"`
 	AgentID                   string    `json:"agent_id"`
 	Version                   int64     `json:"profile_version"`
 	InstructionsPath          string    `json:"instructions_path"`
@@ -17,6 +20,9 @@ type AgentProfileRecord struct {
 }
 
 func (p AgentProfileRecord) Validate() error {
+	if !ValidAgentSummary(p.Summary) {
+		return ErrInvalidInput("summary must be a single line of at most 240 Unicode characters")
+	}
 	if err := ValidateIdentifier("agent_id", p.AgentID); err != nil {
 		return err
 	}
@@ -42,4 +48,17 @@ func (p AgentProfileRecord) Validate() error {
 		seen[capability] = struct{}{}
 	}
 	return nil
+}
+
+// ValidAgentSummary bounds public directory text without changing stored prose.
+func ValidAgentSummary(s string) bool {
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > 240 {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return false
+		}
+	}
+	return true
 }

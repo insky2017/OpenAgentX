@@ -1,0 +1,79 @@
+{
+  "batch": "2026-12-06-rollout-dynamic-agents/w2",
+  "base_commit": "42765c3178763df08565e6bcb00104836479a392",
+  "source_tree_before_report": "4713bf82a3a02833486a8156c542562654978642",
+  "schema_version": 7,
+  "go_version": "go1.22.4 linux/amd64",
+  "results": {
+    "affected_go_test": "passed",
+    "affected_go_vet": "passed",
+    "final_go_test": "passed",
+    "final_boundary_test": "passed",
+    "final_cli_test": "passed",
+    "default_profile_layout": "passed",
+    "real_official_runtime_and_browser": "delegated_to_V_not_claimed_here",
+    "host_environment_write": "none"
+  },
+  "candidate": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/openagentx-final",
+    "sha256": "45ae5f3daba3f9bbf950e94345b37bfe8fa9fdf6f0a409769aea8ef521c945a8"
+  },
+  "evidence": [
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/affected-go-test.log",
+      "sha256": "c1e0db86aa33b6d1ee3ea9f92c97b4e6819af5654342010c657517c3489a08a8"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/affected-go-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/default-layout-test.log",
+      "sha256": "1227c6cb35730626d27714f9c8effc7318e40465ca449c0579619446a14fa2cb"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/final-boundary-test.log",
+      "sha256": "6052e4e0091a0731bbf934cea7ad1458e1300d9c8f5aca30214e7dea6ac901bb"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/final-cli-test.log",
+      "sha256": "40b3a3ac594aa364ab1966469eebc833c773d0ca6a8f7b630b870a67092b5b62"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/final-go-test.log",
+      "sha256": "4ec66de04226f640da18e4c52e2ab815165048f4d637a77b696185142b9e099a"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/final-go-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/first-default-layout-fixture-failure.log",
+      "sha256": "a420d9c4c4f8da186664a93be800d0f43299c31d28d0fc1e05c6d8777ab0e06c"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/first-new-tests.log",
+      "sha256": "4f48cfa2cf77e287f37d982e83f5bcdd2f810df342b4cb7c44befd6c7f7b1cd0"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/first-role-diagnostic.log",
+      "sha256": "c117ceae914312f4d46ead2995a8aad5d2c2dfc6c8d0426a0639c22a3d692354"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/new-boundary-tests.log",
+      "sha256": "6bcfdd2b16858550132c3fefda4dd8758da096490d526ed5029dd9c79b95f9a6"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/owner-identity-test.log",
+      "sha256": "3ef29ee8119e24bbc4b060588929f8e94c22e1915900dd420b148f87538857b7"
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/role-fixed-fixture-role-failure.log",
+      "sha256": "eb1ac93fd107f557952378a086fe22338bcbac59d12194848e5143e9865bbf50"
+    }
+  ],
+  "remaining_boundaries": [
+    "Real official Codex first-open, subsequent ask/dispatch and HTTPS browser verification belongs to V integration run.",
+    "Unknown thread/start denies claims/turns across restart; no blind reset/retry operation introduced."
+  ]
+}

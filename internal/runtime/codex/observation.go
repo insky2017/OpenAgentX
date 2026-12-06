@@ -43,7 +43,7 @@ func (a *Adapter) SetAdmissionListener(listener func()) {
 func (a *Adapter) ClaimReady() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.closed || a.unresolved {
+	if a.closed || a.unresolved || a.state.InitialStartPending || a.state.InitialThreadID != "" {
 		return false
 	}
 	if a.joinedID == "" {
@@ -65,7 +65,11 @@ func (a *Adapter) ClaimReady() bool {
 func (a *Adapter) CheckClaimReady(ctx context.Context) bool {
 	a.mu.Lock()
 	threadID, client := a.joinedID, a.client
+	bootstrapPending := a.state.InitialStartPending || a.state.InitialThreadID != ""
 	a.mu.Unlock()
+	if bootstrapPending {
+		return false
+	}
 	if threadID == "" {
 		return true
 	}

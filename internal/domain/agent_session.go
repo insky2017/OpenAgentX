@@ -3,7 +3,7 @@ package domain
 import "time"
 
 // AgentSession selects future work without changing any historical Task binding.
-// Version zero is a durable legacy bootstrap; only a completed handoff advances it.
+// Version zero is a durable legacy bootstrap; initial publication or a completed handoff advances it.
 type AgentSession struct {
 	AgentID       string    `json:"agent_id"`
 	BackendID     string    `json:"backend_id"`
@@ -33,4 +33,17 @@ func (r NewSessionRequest) Validate() error {
 		return ErrInvalidInput("expected session version cannot be negative")
 	}
 	return nil
+}
+
+// InitialSessionRequest creates only the first authoritative thread. Empty
+// ThreadID is a preflight; publication rechecks identity, lease and absence of work.
+type InitialSessionRequest struct {
+	BackendID  string `json:"backend_id"`
+	WorkerID   string `json:"worker_id"`
+	Generation int64  `json:"generation"`
+	ThreadID   string `json:"thread_id,omitempty"`
+}
+type InitialSessionResponse struct {
+	Session *AgentSession        `json:"session"`
+	Input   *AgentExecutionInput `json:"input,omitempty"`
 }

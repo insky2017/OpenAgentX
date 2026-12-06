@@ -183,5 +183,9 @@ func (r *Repository) GetAgent(ctx context.Context, agentID string) (*domain.Agen
 	if profile.UpdatedAt, err = parseTime(profileUpdated); err != nil {
 		return nil, nil, err
 	}
+	profile.Summary, err = loadAgentSummary(ctx, r.db, agent.ID)
+	if err != nil {
+		return nil, nil, err
+	}
 	return &agent, &profile, nil
 }

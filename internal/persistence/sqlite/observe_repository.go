@@ -10,10 +10,13 @@ import (
 )
 
 func (r *Repository) ListAgents(ctx context.Context, limit int) ([]domain.AgentIdentity, error) {
+	return r.ListAgentPage(ctx, "", limit)
+}
+func (r *Repository) ListAgentPage(ctx context.Context, after string, limit int) ([]domain.AgentIdentity, error) {
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("agent limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT agent_id, principal_id, organization_id, display_name, status, version, created_at, updated_at FROM agents ORDER BY agent_id LIMIT ?`, limit)
+	rows, err := r.db.QueryContext(ctx, `SELECT agent_id, principal_id, organization_id, display_name, status, version, created_at, updated_at FROM agents WHERE agent_id>? ORDER BY agent_id LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}

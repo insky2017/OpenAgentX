@@ -29,12 +29,14 @@ type RecoveryIdentity struct {
 	Generation int64  `json:"generation"`
 }
 type RecoveryReport struct {
+	InitializedSession *domain.AgentSession `json:"initialized_session,omitempty"`
 	RecoveryIdentity
 	codex.RecoveryObservation
 	BackendID       string `json:"backend_id"`
 	UncertainReason string `json:"uncertain_reason,omitempty"`
 }
 type recoveryRequest struct {
+	Initialize bool `json:"initialize,omitempty"`
 	RecoveryIdentity
 	Expected *codex.RecoveryTarget `json:"expected,omitempty"`
 }
@@ -47,6 +49,14 @@ func recoverySocket(socket string, id RecoveryIdentity) string {
 }
 
 func RequestRecovery(ctx context.Context, socket string, id RecoveryIdentity, expected *codex.RecoveryTarget) (RecoveryReport, error) {
+	return requestRecovery(ctx, socket, id, expected, false)
+}
+
+func RequestInitialSession(ctx context.Context, socket string, id RecoveryIdentity) (RecoveryReport, error) {
+	return requestRecovery(ctx, socket, id, nil, true)
+}
+
+func requestRecovery(ctx context.Context, socket string, id RecoveryIdentity, expected *codex.RecoveryTarget, initialize bool) (RecoveryReport, error) {
 	var out RecoveryReport
 	path := recoverySocket(socket, id)
 	info, err := os.Lstat(path)
@@ -65,7 +75,7 @@ func RequestRecovery(ctx context.Context, socket string, id RecoveryIdentity, ex
 		return c, nil
 	}}
 	defer tr.CloseIdleConnections()
-	body, _ := json.Marshal(recoveryRequest{id, expected})
+	body, _ := json.Marshal(recoveryRequest{RecoveryIdentity: id, Expected: expected, Initialize: initialize})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://unix/recovery", bytes.NewReader(body))
 	if err != nil {
 		return out, err
@@ -147,6 +157,38 @@ func (r *Runner) recoveryServer(session *api.WorkerSession, manager *ActiveRunMa
 		}
 		ctx, end := context.WithDeadline(ctx, attached.LeaseUntil)
 		defer end()
+		if input.Initialize {
+			if input.Expected != nil || attached.ActiveRun != nil || !manager.IsIdle() || r.draining.Load() || !slices.Contains(owner.Principal.Scopes, string(domain.CLIScopeConsoleControl)) {
+				http.Error(w, "initial session requires idle owner-controlled Worker", 409)
+				return
+			}
+			initial := domain.InitialSessionRequest{BackendID: backendID, WorkerID: id.WorkerID, Generation: id.Generation}
+			preview, e := client.InitializeAgentSession(ctx, id.AgentID, initial)
+			if e != nil || preview == nil || preview.Session == nil {
+				http.Error(w, "initial session preflight rejected", 409)
+				return
+			}
+			published := preview.Session
+			if published.ThreadID == "" {
+				published, e = adapter.InitializeSession(ctx, preview.Input, func(thread string) (*domain.AgentSession, error) {
+					initial.ThreadID = thread
+					result, err := client.InitializeAgentSession(ctx, id.AgentID, initial)
+					if err != nil {
+						return nil, err
+					}
+					return result.Session, nil
+				})
+			} else {
+				e = adapter.ApplyPublishedSession(ctx, *published)
+			}
+			if e != nil {
+				http.Error(w, "initial session unconfirmed; no model task dispatched", 409)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(RecoveryReport{RecoveryIdentity: id, BackendID: backendID, InitializedSession: published})
+			return
+		}
 		report := RecoveryReport{RecoveryIdentity: id, BackendID: backendID, RecoveryObservation: adapter.InspectRecovery(ctx)}
 		if report.Unresolved {
 			snapshot, e := client.TaskSnapshot(ctx, id.AgentID, report.TaskID)

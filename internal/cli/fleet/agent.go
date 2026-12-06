@@ -54,6 +54,12 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		return 0
 	}
 	command := args[0]
+	if command == "create" {
+		return executeAgentCreate(args[1:], deps)
+	}
+	if command == "list" {
+		return executeAgentList(args[1:], deps)
+	}
 	if command == "recover" {
 		return executeAgentRecover(args[1:], deps)
 	}
@@ -283,6 +289,8 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 }
 
 func agentUsage(w io.Writer) {
+	fmt.Fprintln(w, "       openagentx agent list [--json]  实时领域负责人目录")
+	fmt.Fprintln(w, "       openagentx agent create --id ID [--name NAME] --workspace DIR (--role TEXT|--role-file FILE) [--summary TEXT] [--runtime codex|agy] [--model MODEL] [--capabilities a,b] [--mkdir] [--start] [--open] [--json]")
 	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--web|--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
 	fmt.Fprintln(w, "       openagentx agent logs AGENT [-f] [-n 100]  查看本机 Worker 日志，加 -f 持续跟踪")
 	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")

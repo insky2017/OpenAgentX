@@ -46,6 +46,8 @@ type Config struct {
 
 // SessionState is private worker-owned handoff metadata, never public output.
 type SessionState struct {
+	InitialThreadID     string            `json:"initial_thread_id,omitempty"`
+	InitialStartPending bool              `json:"initial_start_pending,omitempty"`
 	AgentID             string            `json:"agent_id,omitempty"`
 	JoinedThreadID      string            `json:"joined_thread_id,omitempty"`
 	Endpoint            string            `json:"endpoint"`
@@ -693,6 +695,9 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	fail := func(err error) (openruntime.TurnHandle, error) { cancel(); return nil, err }
+	if a.state.InitialStartPending || a.state.InitialThreadID != "" {
+		return fail(errors.New("initial session publication is unresolved; explicit open/reconciliation required"))
+	}
 	if a.active != nil || a.starting {
 		return fail(errors.New("Codex worker already owns an active turn"))
 	}
