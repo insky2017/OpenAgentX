@@ -1,0 +1,73 @@
+{
+  "source_commit": "86a6e41",
+  "deployment": "not_deployed",
+  "production_database_mutated": false,
+  "tests": {
+    "six_package_go_tests": "passed",
+    "latest_focused_tests": "passed",
+    "cli_main_tests": "passed",
+    "vet": "passed",
+    "legacy_idle_wal_two_process_refusal": "passed",
+    "exclusive_lock_across_commit_vacuum": "passed",
+    "rollback_and_append_only_trigger_restore": "passed",
+    "preview_no_durable_row_changes": "passed",
+    "console_epoch_fence_and_draft_preservation": "passed"
+  },
+  "production_backup_copy_result": {
+    "all_business_and_nonheartbeat_hashes_equal": true,
+    "latest_sequence_unchanged": true,
+    "removed_events": 3066440,
+    "removed_heartbeat": 3066440,
+    "bytes_before": 1254543360,
+    "bytes_after": 47558656,
+    "bytes_reclaimed": 1206984704,
+    "integrity_ok": true
+  },
+  "preview": {
+    "preview": true,
+    "total_events": 3178528,
+    "heartbeat_events": 3156181,
+    "removable_events": 3066440,
+    "deleted_events": 0,
+    "latest_sequence": 3245803,
+    "non_heartbeat_sha256": "d70b91291d6a531979acf03100fbb6be0e0c96b0f95d86ada21a4ce76cf4992b",
+    "vacuumed": false
+  },
+  "compaction": {
+    "preview": false,
+    "total_events": 3178528,
+    "heartbeat_events": 3156181,
+    "removable_events": 3066440,
+    "deleted_events": 3066440,
+    "latest_sequence": 3245803,
+    "non_heartbeat_sha256": "d70b91291d6a531979acf03100fbb6be0e0c96b0f95d86ada21a4ce76cf4992b",
+    "vacuumed": true
+  },
+  "final_commit_idempotence": {
+    "preview": true,
+    "total_events": 112088,
+    "heartbeat_events": 89741,
+    "removable_events": 0,
+    "deleted_events": 0,
+    "latest_sequence": 3245803,
+    "non_heartbeat_sha256": "d70b91291d6a531979acf03100fbb6be0e0c96b0f95d86ada21a4ce76cf4992b",
+    "vacuumed": false
+  },
+  "artifacts": {
+    "compaction_tested_binary_sha256": "f4f1396773cd78ddc7d197407d39cb222b360820b5b0c918e03253a333d5000e",
+    "final_commit_binary_sha256": "7a1619510ad83f699efb6603609304d0e2bd7c5f772edb5300450f4592b1d7f5"
+  },
+  "first_failures": [
+    "Toolchain bin not on PATH; used /home/sky/tools/go/bin thereafter.",
+    "New heartbeat test initially referenced nonexistent BackendUnhealthy; corrected to BackendUnavailable.",
+    "New heartbeat assertion initially assumed 30 seconds while fixture configured 60 seconds; assertion now follows actual service lease."
+  ],
+  "boundaries": [
+    "All writes were isolated fixtures or a separate copy of the authorized read-only backup.",
+    "Legacy compaction uses known official heartbeat protocol invariants; the 30-second interval is only an additional conservative filter.",
+    "The large-copy run used a precommit binary whose compaction algorithm matches source commit; final commit binary confirms zero further candidates. Final merged verification belongs to V.",
+    "No live production restart, install, tmux, browser, Web or skill change.",
+    "Console refresh verified by reducer/TUI tests; no new live PTY trace in this subtask."
+  ],
+  "evidence_directory": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w3"
+}
