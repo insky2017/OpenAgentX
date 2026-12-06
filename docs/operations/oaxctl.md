@@ -24,6 +24,8 @@ OAXCTL_USER=owner oaxctl login
 
 ### 本机账号列表
 
+版本说明：本页新增的 `user list`、`approve/reject/cancel` 及审批任务版本校验对应 `be63f6c` 候选，截至 2026-12-06 本批验收尚未部署。使用前须确认本机 CLI、远端服务及 oaxctl 已安装相应版本；旧服务不能提供本批新增的审批版本保护。实际安装基线见[发布流水](../reports/RELEASE-HISTORY.md)，候选见[本批交付](../reports/validation/2026-12-06-engineering-ux/DELIVERY.md)。
+
 ```sh
 openagentx user list
 openagentx user list --db /path/to/openagentx.db --json
@@ -62,7 +64,10 @@ oaxctl show task-...
 oaxctl dispatch pay-service '请只读核对当前状态' --intent query --wait
 oaxctl say task-... '补充只读范围' --wait
 oaxctl wait task-... --timeout 900 --interval 30
-# 从 show 的 task.version 取版本，从 approvals 取 approval_request_id
+# 按 approvals[].task_id 找到目标任务的 approval_request_id
+oaxctl get /api/observe/v1/overview
+# 再从任务详情的 task.version 读取最新版本
+oaxctl show task-...
 oaxctl approve approval-... --expected-version 3
 oaxctl reject approval-... --expected-version 3
 oaxctl cancel task-... --expected-version 3

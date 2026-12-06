@@ -55,6 +55,8 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 
 手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。交互终端中的本机 owner 具备 `console.control` 且目标配置为本机受管 Codex 时，`openagentx agent open <id>` 默认直连原生窗口；缺窗通过预检后只创建目标窗口，已有原生窗口则安全跳转。`--native` 显式选择原生窗口，`--web` 选择浏览器；脚本及非 Codex 默认行为不变。`/quit` 返回 shell，`openagentx agent recover <id>` 可预览异常执行。[原生入口](docs/operations/codex-agent-entry.md) · [总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [统一版本与上线验收](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)
 
+版本说明：上述交互式默认原生入口、缺窗创建及 `--web`，以及下方新增指挥台体验，属于 `be63f6c` 候选。截至 2026-12-06 本批验收尚未部署；实际安装版本见[发布流水](docs/reports/RELEASE-HISTORY.md)，源码验收见[本批交付](docs/reports/validation/2026-12-06-engineering-ux/DELIVERY.md)。
+
 ```text
 OpenAgentX daemon
   ├─ Transactional SQLite + Event Journal
@@ -203,7 +205,9 @@ openagentx fleet force-stop --confirm-force-stop --confirm-active-run-uncertain
 
 ## 指挥台
 
-登录后直接进入在线总指挥或首个就绪专家的对话。顶部可切频道、查历史和待办，底部可发送或停止任务。每个频道的草稿在当前标签页刷新后可恢复；断网期间仅保留草稿，恢复后由用户发送。指挥台沿用 HTTPS、RBAC、CSRF、SSE 与 PWA 安装，静态资源由 `web/dist` 构建。[移动端和桌面使用实测](docs/reports/validation/2026-12-02-mobile-command/DELIVERY.md)
+登录后直接进入在线总指挥或首个就绪专家的对话。顶部可切频道、查历史和待办；owner/operator 可发送和控制任务，caller 仅可向总指挥派单、追问及补充，不能审批、停止或验收，viewer 全程只读。每个频道的草稿在当前标签页刷新后可恢复；断网期间仅保留草稿，恢复后由用户发送。指挥台沿用 HTTPS、RBAC、CSRF、SSE 与 PWA 安装，静态资源由 `web/dist` 构建。[移动端和桌面使用实测](docs/reports/validation/2026-12-02-mobile-command/DELIVERY.md)
+
+候选版频道按总指挥、待办、在线、离线排序；跨仓询问显示实际问题，完整内容可在“原文与复制”查看。问答/执行按账号和频道记忆，总指挥首次默认问答；其他频道新完成的任务以蓝点和页面标题提示，切入后清除，蓝点与待办数字角标分别显示。[候选验收与适用版本](docs/reports/validation/2026-12-06-engineering-ux/DELIVERY.md)
 
 ## 数据与发布
 
