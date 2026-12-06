@@ -87,7 +87,7 @@
     "跨域任务执行、真实 Worker/Runtime、生产部署和账户写入未在本批执行；浏览器确定性 fixture 不作为业务执行或后端 RBAC 证明。",
     "审批 expected_version 改用 task.version；后端事务 CAS 由 accounts 分支交付，主代理合并后负责真实 daemon 集成。",
     "npm audit 原锁文件 source-map-js 1.2.1、Vite 8.2.2 共 2 项 high；主代理裁决后置。触发为处理不可信 source map 或对外运行 Vite 开发服务器；最小处置是独立依赖升级验证，不在本批升级。",
-    "正式安装双 umask 构建及发布由主代理继续完成。"
+    "完整合流候选的双umask隔离验收、源码合入与Git推送由主代理完成；部署须另获用户批准"
   ],
   "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/web",
   "source_and_build_sha256": {
