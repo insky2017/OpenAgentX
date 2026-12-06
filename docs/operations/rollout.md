@@ -109,6 +109,8 @@ Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式
 
 从 OpenAgentX Worker/Guardian 托管 cgroup 执行写操作时，自动使用独立 `systemd-run --user` transient service；也可主动传 `--background`。调用返回 `status=accepted`、操作 ID 和 `receipt_path`，随后应结束当前调用方任务，让独立单元等待其排空。`accepted` 只是接收成功，不是发布成功。未结束的调用方会正常阻塞，超时退出；工具不自动取消自己的上游 Task。`--check` 永不后台化。
 
+受管操作者的 thread 若已在本次通过正式 `thread/read` 核验、归属原在线 Agent，且其服务由本次明确停止，或在本次 daemon 重启后被观察为失活，则仅在服务仍 inactive 且 MainPID=0 的窗口将它识别为“已知受管操作者已停止”。收据分别记录 `explicitly_stopped` 与 `observed_inactive_after_daemon_restart`，不把已停止 Runtime 伪报为空闲；无需重新扫描已消失的操作者端点。新 Worker 启动后撤销该识别，恢复官方 thread/read。未知外部 thread、未验证归属与原离线领域仍拒绝，继承的 operator thread 不会被清空。
+
 后台单元采用 `Type=exec`、`UMask=0077`、独立 control-group，不改写或安装宿主 unit，不借用现有 Worker/Guardian cgroup。所需环境通过变量名传给 systemd-run，不把凭据值放到参数或收据。
 
 ## 首次升级与 daemon-only 边界

@@ -858,6 +858,42 @@ while True: time.sleep(0.05)
         self.assertFalse(receipt['rollback']['succeeded'])
         self.assertTrue(all(x['status'] == 'waiting_offline' for x in receipt['checks']['worker_handoffs']))
 
+    def test_managed_operator_survives_observed_and_explicit_stop_windows(self):
+        write(self.root / 'control.json', {'stop_workers_on_new_daemon': True, 'network_recheck': True})
+        receipt = self.assert_success(self.run_mode('--apply', '--operator-thread', 'alpha-thread', '--operator-endpoint', 'unix://' + str(self.root / 'missing-external.sock')))
+        observations = receipt['checks']['managed_operator_stop_observations']
+        self.assertEqual(set(observations), {'explicitly_stopped', 'observed_inactive_after_daemon_restart'})
+        self.assertTrue(all(x['agent_id'] == 'alpha' for x in observations.values()))
+        self.assertEqual([x['status'] for x in receipt['checks']['worker_handoffs']], ['ready', 'ready'])
+
+    def test_stopped_operator_requires_verified_ownership_and_resumes_runtime_checks(self):
+        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', 'alpha-thread', '--operator-endpoint', 'unix://' + str(self.root / 'missing-external.sock')])
+        operation = rollout.Rollout(args)
+        operation.preflight()
+        identity = operation.runtime_identities['alpha']
+        operation.service('stop', 'alpha')
+        operation.temporarily_stopped.add('alpha')
+        self.assertEqual(operation.observe_drain(), [])
+        self.assertIn('explicitly_stopped', operation.receipt['checks']['managed_operator_stop_observations'])
+        operation.args.operator_thread = 'unknown-external-thread'
+        with self.assertRaises((OSError, rollout.RolloutError)):
+            operation.observe_drain()
+        operation.args.operator_thread = 'alpha-thread'
+        operation.runtime_identities.pop('alpha')
+        with self.assertRaises((OSError, rollout.RolloutError)):
+            operation.observe_drain()
+        operation.runtime_identities['alpha'] = identity
+        operation.stopped_by_operation.clear()
+        with self.assertRaises((OSError, rollout.RolloutError)):
+            operation.observe_drain()
+        operation.stopped_by_operation.add('alpha')
+        operation.service('start', 'alpha')
+        operation.temporarily_stopped.discard('alpha')
+        self.assertNotIn('alpha', operation.stopped_by_operation)
+        self.assertNotIn('alpha', operation.inactive_after_daemon_restart)
+        write(self.root / 'control.json', {'runtime': {'alpha': 'active'}})
+        self.assertIn({'kind': 'runtime', 'agent_id': 'alpha', 'status': 'active'}, operation.observe_drain())
+
     def test_worker_identity_change_during_lease_handoff_blocks_start(self):
         write(self.root / 'control.json', {'lease_delay': 20, 'lease_identity_changed': True})
         code, receipt = self.run_mode('--apply')

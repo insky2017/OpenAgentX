@@ -515,6 +515,9 @@ class Rollout:
         self.stopped = False
         self.restarted = []
         self.temporarily_stopped = set()
+        self.stopped_by_operation = set()
+        self.inactive_after_daemon_restart = set()
+        self.daemon_restart_performed = False
         self.writes_reopened = False
         self.observed_threads = set()
         self.runtime_identities = {}
@@ -555,7 +558,16 @@ class Rollout:
     def service(self, action, agent=None):
         unit = self.args.daemon_unit if agent is None else self.args.worker_unit_template.replace('{agent}', agent)
         require(UNIT.fullmatch(unit) and not unit.startswith('-'), 'invalid systemd unit name')
-        return run([self.args.systemctl, '--user', action, unit], timeout=self.args.service_timeout)
+        result = run([self.args.systemctl, '--user', action, unit], timeout=self.args.service_timeout)
+        if agent is None and action == 'restart':
+            self.daemon_restart_performed = True
+        if agent is not None:
+            if action == 'stop':
+                self.stopped_by_operation.add(agent)
+            elif action in ('start', 'restart'):
+                self.stopped_by_operation.discard(agent)
+                self.inactive_after_daemon_restart.discard(agent)
+        return result
 
     def unit_info(self, agent=None):
         unit = self.args.daemon_unit if agent is None else self.args.worker_unit_template.replace('{agent}', agent)
@@ -615,9 +627,11 @@ class Rollout:
         require(session.get('agent_id') == agent and session.get('thread_id') == tid, 'runtime/control-plane session mismatch')
         if not tid:
             require(state.get('state') == 'idle' and session.get('version') == 0 and not session.get('pending_task_id') and not self.api.attach(agent).get('active_run'), 'unbound runtime is not proven idle')
+        identity = (state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
+        status = thread_status(*identity)
         self.observed_threads.add(tid)
-        self.runtime_identities[agent] = (state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
-        return thread_status(state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
+        self.runtime_identities[agent] = identity
+        return status
 
     def all_tasks(self):
         current = self.api.agents()
@@ -662,7 +676,13 @@ class Rollout:
             if view.get('active_run'):
                 blocked.append({'kind': 'run', 'agent_id': agent})
             if agent in self.temporarily_stopped:
-                require(self.unit_info(agent)['ActiveState'] != 'active', 'stopped Worker restarted unexpectedly')
+                current = self.unit_info(agent)
+                require(current['ActiveState'] != 'active', 'stopped Worker restarted unexpectedly')
+                known = self.runtime_identities.get(agent)
+                kind = 'explicitly_stopped' if agent in self.stopped_by_operation else 'observed_inactive_after_daemon_restart' if agent in self.inactive_after_daemon_restart else None
+                if kind and current['MainPID'] == '0' and known and known[1] and known[1] == self.args.operator_thread:
+                    self.observed_threads.add(known[1])
+                    self.receipt['checks'].setdefault('managed_operator_stop_observations', {})[kind] = {'agent_id': agent, 'observed_at': now(), 'kind': kind, 'basis': 'previously verified official thread belongs to original online Agent; service currently inactive; runtime is not reported idle'}
                 continue
             if self.runtime(agent, info) != 'idle':
                 blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
@@ -1038,6 +1058,7 @@ class Rollout:
             stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
             require(not stopped.intersection(completed), 'rolled Worker exited before next step')
             interrupted.update(stopped)
+            self.inactive_after_daemon_restart.update(stopped)
             self.temporarily_stopped.update(stopped)
             self.receipt['checks']['daemon_interrupted_agents'] = sorted(interrupted)
             self.save()
@@ -1121,6 +1142,8 @@ class Rollout:
         for agent, info in self.original.items():
             if info['online'] and self.unit_info(agent)['ActiveState'] != 'active':
                 self.temporarily_stopped.add(agent)
+                if self.daemon_restart_performed:
+                    self.inactive_after_daemon_restart.add(agent)
         if self.unit_info()['ActiveState'] == 'active':
             self.drain(wait=False)
             return
@@ -1188,6 +1211,7 @@ class Rollout:
             self.wait_daemon_ready()
             stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
             self.temporarily_stopped.update(stopped)
+            self.inactive_after_daemon_restart.update(stopped)
             targets = sorted(stopped | (set(self.receipt['original_online_agents']) if db_restore or not automatic and mode != 'daemon-only' else set(self.restarted)))
             self.receipt['checks']['rollback_restarted_agents'] = targets
             for agent in targets:
