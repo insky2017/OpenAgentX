@@ -225,7 +225,7 @@ func runDaemon(args []string) int {
 		fmt.Fprintf(os.Stderr, "create network workflow service: %v\n", err)
 		return 1
 	}
-	service, err := controlplane.NewWorkerService(repository, broker, controlplane.WorkerServiceOptions{NetworkWorkflow: networkWorkflow})
+	service, err := controlplane.NewWorkerService(repository, broker, controlplane.WorkerServiceOptions{NetworkWorkflow: networkWorkflow, StopClaims: ctx.Done()})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create Worker service: %v\n", err)
 		return 1
