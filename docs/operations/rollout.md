@@ -72,13 +72,14 @@ package/
 | `--home` | `$OPENAGENTX_HOME`，否则 `~/.openagentx` |
 | `--bin-dir` | `~/.local/bin` |
 | `--socket` | `<home>/run/openagentx.sock` |
+| `--http-url` | `http://127.0.0.1:18100`，隔离验收须显式传随机端口 |
 | `--database` | `<home>/data/openagentx.db` |
 | `--web-dir` | `<home>/web` |
 | `--verifier` | `<home>/operations/verify_agent_readiness.py` |
 | `--state-dir` | `$XDG_STATE_HOME/openagentx/rollout`，否则 `~/.local/state/openagentx/rollout` |
 | `--backup-dir` | `<home>/rollback` |
 
-显式路径优先；不依赖部署机仓库或当前工作目录。正式控制面通过同 UID Unix socket 的 GET 接口观察，不创建 CLI/Web 会话。现有安装须能让本机 owner 读取正式 Console/Observe API；拒绝认证错误，不降级读库推断 Task 状态。
+显式路径优先；不依赖部署机仓库或当前工作目录。正式控制面通过同 UID Unix socket 的 GET 接口观察，不创建 CLI/Web 会话。现有安装须能让本机 owner 读取正式 Console API；拒绝认证错误，不降级读库推断 Task 状态。
 
 Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式 Session API 的 `backend_id=codex` 验证 thread 身份，再连接官方 Unix/loopback WebSocket，执行 `initialize`、`initialized` 和 `thread/read(includeTurns=false)`。不会执行 `thread/resume`、`thread/start`、`turn/start` 或读取任务正文。自定义 `state_dir`、backend ID 或工作目录时，用 `0600` JSON 映射：
 
@@ -98,7 +99,7 @@ Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式
 
 ## 排空、后台执行与并发边界
 
-所有任务分页均须读完；queued、dispatching、running、waiting_input、waiting_approval、cancel_requested 均阻塞。官方 Runtime 的 active 也阻塞；idle app-server 长期持有 writer 锁是正常状态，不能仅凭锁把它判作正在执行。
+逐个读取 inventory 中全部领域（包括离线领域）的 `GET /api/console/v1/agents/{agentID}/tasks?limit=100`，所有 cursor 分页均须读完，按 `task_id/status` 校验并拒绝重复项/未知状态；Agent 名单变化则拒绝继续。该入口沿用 viewer + console.read 权限，不扩展 Observe 接口鉴权。queued、dispatching、running、waiting_input、waiting_approval、cancel_requested 均阻塞。官方 Runtime 的 active 也阻塞；idle app-server 长期持有 writer 锁是正常状态，不能仅凭锁把它判作正在执行。
 
 写操作在所选 `<home>/rollout.lock` 上持有互斥锁，改变收据目录不会绕过同一安装的互斥；只读检查不创建或获取该锁。
 
@@ -110,11 +111,19 @@ Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式
 
 后台单元采用 `Type=exec`、`UMask=0077`、独立 control-group，不改写或安装宿主 unit，不借用现有 Worker/Guardian cgroup。所需环境通过变量名传给 systemd-run，不把凭据值放到参数或收据。
 
+## 本地 HTTP 工件验证
+
+`--check` 比较实际已安装 Web；切换后比较候选 Web，daemon-only 比较原 Web，回滚后比较快照 Web。对 `/`（对应 `index.html`）和 `/assets/app.js` 发起真实 GET，并将响应原始字节 SHA256 与对应工件哈希比较，不能只凭磁盘文件存在或 UDS 正常报成功。非 200、重定向、压缩响应或内容不符均失败；切换后的失败进入既有受控回滚流程，回滚也必须通过 HTTP 验证。收据保留每次探测的来源、时间、预期/实际哈希，包含首次不匹配证据。
+
+仅接受无凭据、query、fragment 的 loopback `http://` origin，直接连接已验证的回环地址，不使用代理环境、不跟随重定向；当前不扩展 HTTPS/CA 配置。私有进程夹具监听随机 TCP 端口并显式传入；真实验收也必须选择本次隔离 daemon 的 HTTP 地址。
+
 ## 备份、恢复与回执
 
 `<backup-dir>/<id>/snapshot.json` 记录原工件哈希、缺失状态、路径、原在线/离线名单及模式；原二进制、Web、就绪脚本和一致性数据库副本同目录保存。回滚前逐个复核 SHA256，不改变历史证据。原来不存在的维护工具和就绪脚本会恢复其缺失状态。
 
 日志压缩失败，仅在本次尚未重新开放写服务时，自动恢复本次停服后的最终数据库快照，并清除旧 WAL/SHM 后验证数据库和原在线服务。数据库已重新开放写入后，禁止覆盖旧快照，以免丢失新 Task/RunAttempt/Event 或重放业务；收据明确记录数据库恢复被拒绝，保留现场。历史 `--rollback` 只恢复工件，不撤销已经成功的心跳压缩，也不倒退业务数据库。
+
+坏 daemon 等待期间若原在线 Worker 因失租自行退出，失败回滚会恢复这些实际已停的原在线 Worker，不启动原离线项。daemon-only 的成功路径仍要求 PID/instance/generation 不变；失败恢复若重建进程，收据的 `rollback_restarted_agents` 和 `rollback.worker_identity_changed` 如实记录中断，原操作仍失败且非零。恢复前仍复核新任务，不为恢复强杀业务。
 
 每次写操作的 `<state-dir>/<id>/receipt.json` 使用 `0600` 临时文件、fsync 和原子 rename 更新，状态包括 checking、draining、backing_up、installing、restarting、verifying、rolling_back、succeeded、failed。回执包含阶段时间、原在线名单、备份路径、安装及进程状态、检查与回滚结果，不含凭据、完整 fencing、任务正文或原始 Runtime 输出。子命令非零、畸形 JSON、缺语义终态、就绪失败均失败关闭；自动回滚成功也保留原操作失败和非零退出码。
 
