@@ -123,7 +123,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx external --help                    管理外部宿主绑定与消息
 
 服务与底层
-  openagentx user <create|disable> --help       本机 owner 管理 viewer/caller 账号
+  openagentx user <list|create|disable> --help  本机查看账号；owner 管理 viewer/caller
   openagentx console [login|logout|attach]
   openagentx init [--db PATH]
   openagentx agent apply --file IDENTITY.yaml
