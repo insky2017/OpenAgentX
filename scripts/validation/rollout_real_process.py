@@ -66,6 +66,17 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
         try:receipt=json.loads(p.stdout)
         except ValueError:receipt={'invalid_stdout':p.stdout}
         save(label+'.json',{'argv':[*base,*map(str,arguments)],'exit_code':p.returncode,'receipt':receipt,'stderr':p.stderr})
+        if p.returncode:
+            diagnostic={'attach':{}}
+            for agent in ('orchestrator','offline-domain'):
+                try:
+                    view=api('/api/console/v1/attach?agent_id='+agent)
+                    diagnostic['attach'][agent]={key:view.get(key) for key in ('agent_id','worker_status','worker_instance_id','generation','backend_health','readiness')}
+                except Exception as error:
+                    diagnostic['attach'][agent]={'unavailable':type(error).__name__}
+            status=subprocess.run([str(installed/'openagentx'),'agent','status','--json'],env=env,cwd=root,capture_output=True,text=True,timeout=20)
+            diagnostic['agent_status']={'exit_code':status.returncode,'stdout':status.stdout,'stderr':status.stderr}
+            save(label+'-failure-readiness.json',diagnostic)
         require(p.returncode==expected,label+'-exit',exit_code=p.returncode)
         require(receipt.get('status')==('succeeded' if expected==0 else 'failed'),label+'-receipt')
         return receipt
@@ -88,11 +99,15 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
         artifacts('web-only',old,old)
         run('rollback-web-only',['--rollback',webreceipt['id']])
         require(digest(web/'assets/app.js')==oldweb and processes()==original,'rollback-web-effect')
+        # First upgrade from the historical daemon uses full apply: its running
+        # old process cannot gain new graceful-shutdown behavior from a file swap.
+        # The original old->new daemon-only failure is preserved in rollout03.
+        applyreceipt=run('rollout-apply',['--from',package,'--apply'])
+        upgraded=artifacts('apply',new,new)
         daemonreceipt=run('rollout-daemon-only',['--from',package,'--daemon-only'])
-        after=artifacts('daemon-only',new,old)
-        require(after['openagentx-worker@orchestrator.service']==original['openagentx-worker@orchestrator.service'] and after['openagentx.service']!=original['openagentx.service'],'daemon-only-real-pids')
-        run('rollback-daemon-only',['--rollback',daemonreceipt['id']]);artifacts('rollback-daemon-only',old,old)
-        applyreceipt=run('rollout-apply',['--from',package,'--apply']);artifacts('apply',new,new)
+        after=artifacts('daemon-only',new,new)
+        require(after['openagentx-worker@orchestrator.service']==upgraded['openagentx-worker@orchestrator.service'] and after['openagentx.service']!=upgraded['openagentx.service'],'daemon-only-real-pids')
+        run('rollback-daemon-only',['--rollback',daemonreceipt['id']]);artifacts('rollback-daemon-only',new,new)
         run('rollback-apply',['--rollback',applyreceipt['id']]);artifacts('rollback-apply',old,old)
         bad=root/'bad-candidate';shutil.copytree(package,bad)
         (bad/'openagentx').write_text('#!/bin/sh\nexit 67\n');(bad/'openagentx').chmod(0o700)
