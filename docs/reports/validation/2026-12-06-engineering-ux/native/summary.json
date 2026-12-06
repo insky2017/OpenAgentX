@@ -1,0 +1,54 @@
+{
+  "batch": "U3",
+  "baseline": "2f5b87e",
+  "branch": "eu20261206/native",
+  "candidate_sha256": "bb81b2d256e9314059e203cadb1fcdb73143046ffee99ecdf719b08637331183",
+  "result": "PASS",
+  "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/native",
+  "final_e2e": "e2e-e/report.json",
+  "checks": {
+    "noninteractive_default_link_only": true,
+    "same_profile_creation_lock_rejects_without_window": true,
+    "default_tty_session_missing_single_window": true,
+    "outside_existing_native_attach": true,
+    "overview_missing_window_preserves_split": true,
+    "existing_native_jump_preserves_processes": true,
+    "explicit_web_tty_compatibility": true,
+    "preflight_missing_config_no_window_residue": true
+  },
+  "versions": {
+    "tmux": "tmux 3.4",
+    "codex": "codex-cli 0.174.0"
+  },
+  "go_checks": [
+    "go-test-candidate.log",
+    "go-mode-compatibility.log"
+  ],
+  "first_failures": [
+    {
+      "round": "a",
+      "cause": "夹具请求遗漏 meta.idempotency_key；HTTP 400，修复夹具"
+    },
+    {
+      "round": "c",
+      "cause": "夹具 tmux set-option 不支持 =OAX 目标，改为唯一会话名 OAX"
+    }
+  ],
+  "superseded_evidence": "B/D 的 Web 兼容分支使用启动器记录器；最终 E 已移除，真实 xdg-open 仅访问本轮显式隔离 URL。",
+  "limits": [
+    "隔离运行态 R，未部署正式服务",
+    "仅模型上游为确定性 loopback Responses；未调用真实模型",
+    "Web 验证链接与调用兼容、未宣称浏览器视觉验收",
+    "跨 profile 并发建同名窗仍按已有身份校验拒绝歧义；同 profile 创建锁负控已通过"
+  ],
+  "cleanup": "cleanup.json",
+  "frozen_adrs_unchanged": true,
+  "harness_sha256": "ce607cdfed8008e5856ea57cf4f9add27a2dbbb349a2ca8d5f3e016a820876d3",
+  "model": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "high",
+    "approval_policy": "never",
+    "sandbox_mode": "danger-full-access",
+    "upstream": "loopback fixture only"
+  }
+}

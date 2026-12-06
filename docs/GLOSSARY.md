@@ -20,7 +20,7 @@
 | 领域负责人 | Domain Maintainer | 逻辑 `agent_id`、`identity.yaml`、`ROLE.md` | 长期驻守单一业务仓的固定逻辑身份、职责边界与持久会话记忆；`agent_id` 是系统内业务寻址的唯一标识。 |
 | Worker（后台） | Worker | `openagentx worker run`、[internal/worker](../internal/worker) | 24 小时常驻后台托管进程，替对应领域负责人守邮箱、接单排队、续约 lease 与转达中途插话。 |
 | 执行底座 | Harness | [internal/runtime/](../internal/runtime/)（Codex / Claude Code / AGY / ACP） | 套在大模型外部、真正执行工具调用、沙箱读写与循环推理的底层 Agent 程序本体，可按领域插拔替换；具体接入能力见下方说明。 |
-| 原生窗口（前台） | Native Terminal | `openagentx agent open <id> --native`、[internal/nativeterminal](../internal/nativeterminal) | 电脑端 tmux 中直连该负责人 Harness 的官方交互界面；退出只关前台，不影响后台 Worker 运行。 |
+| 原生窗口（前台） | Native Terminal | `openagentx agent open <id>`（符合交互条件时默认）、`--native`、[internal/nativeterminal](../internal/nativeterminal) | 电脑端 tmux 中直连该负责人 Harness 的官方交互界面；本机 owner 具备 `console.control` 且配置本机 Codex 时，交互式 `agent open` 默认进入，`--web` 明确打开工作台。仅为目标 Agent 创建缺失窗口；退出只关前台，不影响后台 Worker 运行。 |
 | 指挥台 | Command Center | [web/](../web/)（Web PWA） | 手机与桌面浏览器图形入口，用于随时找总指挥派单、查看全局进度、插话、审批与验收；操作受账号权限约束。 |
 | 指挥台 CLI | Control CLI | [clients/oaxctl](../clients/oaxctl) | 与 Web 指挥台共用同一套 HTTPS API 与 RBAC 的命令行客户端（零依赖 Python 单文件），用于远端机器、Termux、脚本或外部 AI 查状态、派单与追问。 |
 

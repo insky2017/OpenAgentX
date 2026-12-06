@@ -49,7 +49,14 @@ func readState(path string) (engineState, error) {
 	return s, err
 }
 
-func Open(ctx context.Context, o Options) error {
+func Open(ctx context.Context, o Options) error { return open(ctx, o, false) }
+
+// Check validates the same authority, publication lock and live endpoint as Open,
+// without starting a client or modifying a tmux window. Open checks again in the
+// destination pane, so this preview never grants authority across a race.
+func Check(ctx context.Context, o Options) error { return open(ctx, o, true) }
+
+func open(ctx context.Context, o Options, checkOnly bool) error {
 	cfg, err := worker.LoadProcessConfig(o.WorkerConfig)
 	if err != nil {
 		return err
@@ -128,6 +135,9 @@ func Open(ctx context.Context, o Options) error {
 	organization := ""
 	for _, a := range agents {
 		if a.AgentID == o.AgentID {
+			if checkOnly && a.WorkerStatus != domain.WorkerStatusOnline {
+				return errors.New("Worker 尚未在线，未创建原生终端")
+			}
 			organization = a.OrganizationID
 			break
 		}
@@ -148,5 +158,5 @@ func Open(ctx context.Context, o Options) error {
 	if current.PendingTaskID != "" {
 		return fmt.Errorf("Agent 正在交接新会话（Task %s）；请等待初始化结果后重开终端", current.PendingTaskID)
 	}
-	return openDirect(ctx, o, *backend, stateDir, state, current.ThreadID, lock)
+	return openDirect(ctx, o, *backend, stateDir, state, current.ThreadID, lock, checkOnly)
 }

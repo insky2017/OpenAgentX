@@ -130,7 +130,7 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 			other := run("new-window", "-P", "-F", "#{window_id}", "-t", "="+session, "-n", "unrelated", "sleep", "86400")
 			run("set-option", "-w", "-t", other, "automatic-rename", "off")
 			switch scenario {
-			case "same-identity", "other-identity":
+			case "exact-pane", "same-identity", "other-identity":
 				agent := "quote"
 				if scenario == "other-identity" {
 					agent = "risk"
@@ -170,7 +170,7 @@ func TestIsolatedTmuxNativeOpenIdentity(t *testing.T) {
 				return start()
 			}}
 			err := openAgentNative(ctx, agentOptions{id: "quote"}, deps)
-			success := scenario == "exact-pane" || scenario == "same-identity" || scenario == "non-oax"
+			success := scenario == "exact-pane" || scenario == "same-identity"
 			if success {
 				if err != nil || !called {
 					t.Fatalf("native dispatch rejected: called=%v err=%v", called, err)
@@ -260,7 +260,10 @@ func TestNativeStartFailurePreservesPaneOwnership(t *testing.T) {
 				}
 				return fmt.Errorf("fixture child exited")
 			}}
-			err := openAgentNative(ctx, agentOptions{id: "quote"}, deps)
+			startInPane, err := (fleetmodel.Workspace{Runner: runner, CurrentTarget: target}).PrepareNativeStart(ctx, "quote")
+			if err == nil {
+				err = deps.OpenNative(ctx, NativeOpenRequest{StartInPane: startInPane})
+			}
 			if err == nil {
 				t.Fatal("native failure reported success")
 			}
