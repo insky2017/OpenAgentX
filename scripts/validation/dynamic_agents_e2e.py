@@ -392,4 +392,5 @@ if __name__=='__main__':
     p.add_argument('--chromium',type=Path,default=Path('/home/sky/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome'))
     p.add_argument('--native-only',action='store_true',help='Target only first native session, reopen, restart and first real task')
     p.add_argument('--rollout-package',type=Path,help='Use --binary/--web as old baseline and exercise this fixed candidate package with real OAX processes')
+    p.add_argument('--existing-install-permissions',action='store_true',help='Only in the newly created private rollout fixture, exercise existing group-writable artifacts under its owner-only root')
     main(p.parse_args())

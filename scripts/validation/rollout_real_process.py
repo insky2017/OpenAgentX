@@ -93,6 +93,21 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
     old=digest(installed/'openagentx');new=digest(package/'openagentx');original=processes();oldweb=digest(web/'assets/app.js')
     try:
         require(old!=new,'baseline-and-candidate-distinct')
+        if getattr(a, 'existing_install_permissions', False):
+            # The harness creates root with exist_ok=False. Never change a
+            # supplied package or any path outside this fresh private fixture.
+            root_info = root.stat()
+            require(root_info.st_uid == os.getuid() and root_info.st_mode & 0o077 == 0, 'permission-fixture-private-root')
+            targets = [installed / 'openagentx', installed / 'oax-rollout', verifier, web, *web.rglob('*')]
+            require(not package.is_relative_to(root.resolve()) and all(not path.is_symlink() and path.resolve().is_relative_to(root.resolve()) for path in targets), 'permission-fixture-owned-paths')
+            modes = []
+            for path in targets:
+                before_hash = digest(path) if path.is_file() else None
+                mode = 0o775 if path.is_dir() or path in (installed / 'openagentx', installed / 'oax-rollout', verifier) else 0o664
+                path.chmod(mode)
+                require(not path.is_file() or digest(path) == before_hash, 'permission-fixture-artifact-bytes-kept')
+                modes.append({'path': str(path.relative_to(root)), 'mode': oct(path.stat().st_mode & 0o777), 'sha256': before_hash})
+            save('existing-install-permissions.json', {'private_root_mode': oct(root_info.st_mode & 0o777), 'artifacts': modes, 'candidate_untouched': True})
         before_dirs={str(x.relative_to(root)) for x in root.rglob('*') if x.is_dir()}
         checked=run('rollout-check',['--from',package,'--check'])
         require(checked['checks']['safe_to_apply'] is True,'real-check-idle')
