@@ -144,6 +144,15 @@ def ctl_fixture(root, args):
             return 0
         if value.get('lease_pending_until', 0) > time.monotonic():
             return 8
+        if not REAL_ADAPTER and unit == 'openagentx.service' and control(root).get('fail_bad_daemon') and 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text():
+            for agent in ('alpha', 'beta'):
+                worker = unit_state(root, 'openagentx-worker@' + agent + '.service')
+                if worker['active']:
+                    os.kill(worker['pid'], signal.SIGUSR1)
+            deadline = time.monotonic() + 1
+            while any((root / ('runtime-' + a + '.sock')).exists() for a in ('alpha', 'beta')) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            return 7
         component = 'daemon' if unit == 'openagentx.service' else unit.split('@')[1].split('.')[0]
         process_spec = control(root).get('process_commands', {}).get(unit)
         if REAL_ADAPTER and not process_spec:
@@ -389,6 +398,23 @@ def server_fixture(root, component):
     endpoint.chmod(0o600)
     if component != 'daemon':
         write(root / ('home/workers/codex/' + component + '/state.json'), {'agent_id': component, 'thread_id': component + '-thread', 'endpoint': 'unix://' + str(endpoint)})
+        def delayed_runtime_shutdown(signum, frame):
+            state = control(root)
+            hidden = endpoint.with_name(endpoint.name + '.waiting')
+            if state.get('runtime_shutdown_recovers'):
+                endpoint.rename(hidden)
+            else:
+                endpoint.unlink(missing_ok=True)
+            if state.get('runtime_shutdown_wait_for_probe'):
+                deadline = time.monotonic() + 10
+                while not (root / 'runtime-probe-observed').exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+            time.sleep(state.get('runtime_shutdown_delay', 1.2))
+            if state.get('runtime_shutdown_recovers'):
+                hidden.rename(endpoint)
+                return
+            os._exit(0)
+        signal.signal(signal.SIGUSR1, delayed_runtime_shutdown)
     try:
         server.serve_forever(poll_interval=0.1)
     finally:
@@ -610,6 +636,78 @@ class RolloutTests(unittest.TestCase):
         self.assertFalse(receipt['checks']['safe_to_apply'])
         self.assertEqual(len(receipt['checks']['blockers']), 2)
         self.assertEqual(self.fixture.actions(), [])
+
+    def test_failed_daemon_restart_waits_for_original_runtime_stop_or_recovery(self):
+        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
+        self.fixture.package()
+        original = rollout.digest(self.root / 'bin/openagentx')
+        for recovers in (False, True):
+            with self.subTest(runtime_recovers=recovers):
+                write(self.root / 'control.json', {'fail_bad_daemon': True, 'runtime_shutdown_delay': 0.1, 'runtime_shutdown_recovers': recovers, 'runtime_shutdown_wait_for_probe': True})
+                (self.root / 'runtime-probe-observed').unlink(missing_ok=True)
+                before = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
+                (self.root / 'actions.jsonl').write_text('')
+                args = rollout.arguments(['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--readiness-timeout', '4s', '--operator-thread', 'alpha-thread'])
+                actual_probe = rollout.thread_status
+                def observed_probe(*args):
+                    try:
+                        return actual_probe(*args)
+                    except FileNotFoundError:
+                        # The real socket lookup failed. Only then let the real
+                        # fixture process exit/recover, making this race exact.
+                        (self.root / 'runtime-probe-observed').write_text('observed')
+                        raise
+                with mock.patch.object(rollout, 'thread_status', observed_probe):
+                    receipt = rollout.Rollout(args).execute()
+                self.assertEqual(receipt['status'], 'failed', receipt)
+                self.assertEqual(receipt['error'], 'subprocess failed (exit 7)')
+                self.assertTrue(receipt['rollback']['succeeded'], receipt)
+                attempts = receipt['checks']['daemon_restart_attempts']
+                self.assertFalse(attempts[0]['command_succeeded'])
+                self.assertTrue(attempts[0]['observed_change'])
+                self.assertTrue(attempts[-1]['command_succeeded'])
+                waits = receipt['checks']['rollback_runtime_waits']
+                self.assertTrue(any(x['unknown_reads'] > 0 for x in waits), waits)
+                self.assertTrue(any(x['status'] == ('runtime_idle' if recovers else 'service_inactive') for x in waits), waits)
+                self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), original)
+                after = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
+                self.assertEqual(before == after, recovers)
+                if recovers:
+                    self.assertFalse(any(x['unit'].startswith('openagentx-worker@') for x in self.fixture.actions()))
+                print(json.dumps({'rollback_runtime_recovers': recovers, 'attempts': attempts, 'waits': waits}))
+
+    def test_unknown_original_runtime_timeout_does_not_restore_or_restart(self):
+        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
+        self.fixture.package()
+        write(self.root / 'control.json', {'fail_bad_daemon': True, 'runtime_shutdown_delay': 20})
+        candidate = rollout.digest(self.root / 'candidate/openagentx')
+        code, receipt = self.run_mode('--apply', '--readiness-timeout', '0.2s')
+        self.assertEqual(code, 1, receipt)
+        self.assertFalse(receipt['rollback']['succeeded'])
+        self.assertIn('Runtime remained unknown', receipt['rollback']['error'])
+        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), candidate)
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}])
+
+    def test_rollback_rejects_same_pid_with_changed_start_identity(self):
+        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
+        operation = rollout.Rollout(args)
+        operation.preflight()
+        operation.service('stop')
+        path = unit_file(self.root, 'openagentx-worker@alpha.service')
+        value = read(path)
+        value['started'] += 1
+        write(path, value)
+        before = self.fixture.actions()
+        try:
+            with self.assertRaisesRegex(rollout.RolloutError, 'original process identity changed'):
+                operation.rollback_gate()
+            write(path, dict(value, active=False, pid=0))
+            with self.assertRaisesRegex(rollout.RolloutError, 'stopped service start identity changed'):
+                operation.rollback_gate()
+            self.assertEqual(self.fixture.actions(), before)
+        finally:
+            value['started'] -= 1
+            write(path, value)
 
     def test_private_installed_web_group_permissions_check_backup_and_restore(self):
         self.root.chmod(0o750)

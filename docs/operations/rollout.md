@@ -162,3 +162,5 @@ python3 tests/operations/test_oax_rollout.py --materialize-adapter /private/syst
 在私有 `supervisor/control.json` 的 `process_commands` 中，以 unit 名映射 `{argv:[...],cwd:"...",env:{...},ready_socket:"可选Unix socket",log_file:"可选脱敏夹具日志"}`；预先建立 `supervisor/control/`。适配器记录真实 PID/start_ticks，show 核实进程仍存在且非 zombie，stop 使用 pidfd 并复核启动时间；不会向复用 PID 发送信号。`--systemctl /private/systemctl-adapter --detached-child` 仅用于此类显式隔离适配器，所有 CLI、库、Worker 配置和 Runtime 必须指向该隔离安装。正式默认 systemctl 路径还会核验 unit 的 `ExecStart` 与本次安装路径相符，拒绝“候选写隔离目录、服务却指向另一个安装”的组合。
 
 既有 Web 的只读校验和备份允许一个窄权限例外：若完整父链已验证安全、存在当前 UID 所有的0700祖先，当前 UID 所有的 Web 目录/单链接普通文件可以保留组可写权限。world-writable、symlink、外部 owner、缺私有祖先仍拒绝。此例外仅用于既有 Web 与其交换目标校验；候选包、二进制、凭据、快照验证及通用 RequirePrivate 不放宽。check/backup 不修改源权限；新备份副本先收紧目录0700、文件0600，再用严格校验验证，后续恢复使用该私有快照。
+
+若坏候选使 daemon restart 失败，收据分别保留命令是否成功与服务前后实际变化，不能将已停止旧 daemon 误报成重启成功。daemon 离线时，回滚门禁同时核对原 Worker MainPID 与启动时间；官方端点在退出过程中暂时消失时，仅在 readiness_timeout 内做只读等待，直到该原服务确认为 inactive/MainPID=0且启动时间不变，或原端点恢复并证明 idle。外部进程替换、active Runtime、持续未知均拒绝恢复；不强杀、不重新投递任务，也不跳过后续正式 offline 租约交接。
