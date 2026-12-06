@@ -346,6 +346,57 @@ class ProcessFixture:
                     pass
 
 
+class PathIsolationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='oax-path-isolation-')
+        self.root = Path(self.temp.name)
+        self.shared = self.root / 'group-writable'
+        self.shared.mkdir()
+        self.shared.chmod(0o775)
+        self.private = self.shared / 'batch'
+        self.private.mkdir(mode=0o700)
+        self.leaf = self.private / 'manifest.json'
+        self.leaf.write_text('{}')
+        self.leaf.chmod(0o600)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_owned_private_ancestor_is_effective_access_barrier(self):
+        self.root.chmod(0o700)
+        before = {p: p.stat().st_mode for p in (self.root, self.shared, self.private, self.leaf)}
+        self.assertEqual(rollout.secure(self.leaf, private=True), self.leaf)
+        self.assertEqual(rollout.secure(self.private, private=True, directory=True), self.private)
+        self.assertEqual(before, {p: p.stat().st_mode for p in before})
+
+    def test_unshielded_writable_ancestor_is_rejected(self):
+        self.root.chmod(0o755)
+        # The deeper 0700 batch does not protect its replaceable parent.
+        with self.assertRaisesRegex(rollout.RolloutError, 'writable path rejected'):
+            rollout.secure(self.leaf, private=True)
+
+    def test_barrier_does_not_relax_leaf_permissions_or_private_requirement(self):
+        self.root.chmod(0o700)
+        self.leaf.chmod(0o660)
+        with self.assertRaisesRegex(rollout.RolloutError, 'writable path rejected'):
+            rollout.secure(self.leaf)
+        self.leaf.chmod(0o644)
+        with self.assertRaisesRegex(rollout.RolloutError, 'private file permissions required'):
+            rollout.secure(self.leaf, private=True)
+        self.private.chmod(0o755)
+        with self.assertRaisesRegex(rollout.RolloutError, 'private file permissions required'):
+            rollout.secure(self.private, private=True, directory=True)
+
+    def test_barrier_does_not_allow_symlink_or_parent_traversal(self):
+        self.root.chmod(0o700)
+        alias = self.root / 'alias'
+        alias.symlink_to(self.shared, target_is_directory=True)
+        with self.assertRaisesRegex(rollout.RolloutError, 'symlink path rejected'):
+            rollout.secure(alias / 'batch/manifest.json')
+        with self.assertRaisesRegex(rollout.RolloutError, 'parent traversal path rejected'):
+            rollout.secure(self.private / '../batch/manifest.json')
+
+
 class RolloutTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='oax-rollout-')
