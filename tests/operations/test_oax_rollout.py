@@ -119,12 +119,21 @@ def ctl_fixture(root, args):
             signal.pidfd_send_signal(fd, signal.SIGTERM)
         finally:
             os.close(fd)
-        for _ in range(100):
-            proc = Path('/proc') / str(value['pid']) / 'stat'
-            if not proc.exists() or ') Z ' in proc.read_text():
+        stop_started = time.monotonic()
+        stop_deadline = stop_started + 30
+        while process_identity(value['pid']) == value['start_ticks']:
+            remaining = stop_deadline - time.monotonic()
+            if remaining <= 0:
                 break
-            time.sleep(0.01)
-        else:
+            time.sleep(min(0.05, remaining))
+        exited = process_identity(value['pid']) != value['start_ticks']
+        observation = {'unit': unit, 'pid': value['pid'], 'start_ticks': value['start_ticks'],
+                       'elapsed_seconds': time.monotonic() - stop_started,
+                       'timeout_seconds': 30, 'exited': exited, 'signal': 'SIGTERM'}
+        with (root / 'stop-observations.jsonl').open('a') as stream:
+            os.chmod(stream.name, 0o600)
+            stream.write(json.dumps(observation) + '\n')
+        if not exited:
             return 3
         value.update(active=False, pid=0)
         write(unit_file(root, unit), value)
@@ -632,17 +641,33 @@ class RolloutTests(unittest.TestCase):
         (state / 'control').mkdir(mode=0o700)
         adapter = state / 'systemctl'
         materialize_adapter(adapter, state)
-        write(state / 'control.json', {'process_commands': {'openagentx.service': {'argv': ['/bin/sleep', '30'], 'cwd': str(state)}}})
+        ready_file = state / 'ready'
+        child = """import os,pathlib,signal,sys,time
+def stop(signum, frame):
+ time.sleep(1.25)
+ raise SystemExit(0)
+signal.signal(signal.SIGTERM, stop)
+pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))
+while True: time.sleep(0.05)
+"""
+        write(state / 'control.json', {'process_commands': {'openagentx.service': {'argv': [sys.executable, '-c', child, str(ready_file)], 'cwd': str(state)}}})
+        def wait_handler(pid):
+            deadline = time.monotonic() + 5
+            while not ready_file.exists() or ready_file.read_text() != str(pid):
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.02)
         def ctl(action):
             return subprocess.run([str(adapter), '--user', action, 'openagentx.service'], check=True, capture_output=True, text=True, timeout=15)
         try:
             ctl('start')
             first = unit_state(state, 'openagentx.service')
+            wait_handler(first['pid'])
             self.assertTrue(first['active'])
             self.assertGreater(first['start_ticks'], 0)
             self.assertIn('MainPID=' + str(first['pid']), ctl('show').stdout)
             ctl('restart')
             second = unit_state(state, 'openagentx.service')
+            wait_handler(second['pid'])
             self.assertNotEqual(first['pid'], second['pid'])
             self.assertEqual(process_identity(first['pid']), None)
             corrupt = dict(second, start_ticks=second['start_ticks'] + 1)
@@ -653,6 +678,10 @@ class RolloutTests(unittest.TestCase):
         finally:
             ctl('stop')
         self.assertIn('MainPID=0', ctl('show').stdout)
+        observations = [json.loads(line) for line in (state / 'stop-observations.jsonl').read_text().splitlines()]
+        self.assertEqual(len(observations), 2)
+        self.assertTrue(all(item['exited'] and 1 <= item['elapsed_seconds'] < 30 and item['signal'] == 'SIGTERM' for item in observations))
+        print(json.dumps({'fixture_graceful_stop_observations': observations}))
 
     def test_service_binding_rejects_other_installation(self):
         args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--operator-thread', ''])
