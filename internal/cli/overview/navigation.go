@@ -129,6 +129,13 @@ func JumpToExistingNative(ctx context.Context, runner fleetmodel.CommandRunner, 
 }
 
 func (n *navigator) selectTarget(ctx context.Context, agentID string, target paneProof, nativeOnly bool) error {
+	if err := n.verifySelection(ctx, agentID, target, nativeOnly); err != nil {
+		return err
+	}
+	return n.switchTarget(ctx, target, nativeOnly)
+}
+
+func (n *navigator) verifySelection(ctx context.Context, agentID string, target paneProof, nativeOnly bool) error {
 	proofs, err := n.profileProcesses(ctx, target.pid, agentID, nativeOnly)
 	if err != nil {
 		return err
@@ -148,29 +155,20 @@ func (n *navigator) selectTarget(ctx context.Context, agentID string, target pan
 			return fmt.Errorf("目标前台进程已变化，请刷新后重试")
 		}
 	}
+	return nil
+}
+
+func (n *navigator) switchTarget(ctx context.Context, target paneProof, nativeOnly bool) error {
 	// Target an immutable pane handle, never a window index or bare Agent name.
 	args := []string{"switch-client", "-t", target.pane}
 	if nativeOnly {
-		output, err := n.runner.Run(ctx, "list-clients", "-F", "#{pane_id}\t#{client_name}")
+		client, err := NativeSourceClient(ctx, n.runner, n.sourcePane)
 		if err != nil {
 			return err
 		}
-		client := ""
-		for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
-			source, name, ok := strings.Cut(line, "\t")
-			if ok && source == n.sourcePane && name != "" {
-				if client != "" {
-					return fmt.Errorf("当前 pane 有多个 tmux 客户端，无法唯一定位调用者")
-				}
-				client = name
-			}
-		}
-		if client == "" {
-			return fmt.Errorf("当前 pane 没有可核验的 tmux 客户端，未切换已有窗口")
-		}
 		args = append(args, "-c", client)
 	}
-	if _, err = n.runner.Run(ctx, args...); err != nil {
+	if _, err := n.runner.Run(ctx, args...); err != nil {
 		return fmt.Errorf("无法切换当前 tmux 客户端；目标未启动或重建")
 	}
 	return nil
@@ -263,7 +261,7 @@ func (n *navigator) profileProcesses(ctx context.Context, pid int, agentID strin
 			continue
 		}
 		console := !nativeOnly && args[1] == "console" && args[2] == "attach" && flagValue(args[3:], "--agent") == agentID
-		native := args[1] == "agent" && (args[2] == "open" || args[2] == "resume") && args[3] == agentID && has(args[4:], "--native")
+		native := args[1] == "agent" && (args[2] == "open" || args[2] == "resume") && args[3] == agentID && (has(args[4:], "--native") || (args[2] == "open" && !has(args[4:], "--web") && !has(args[4:], "--console") && !has(args[4:], "--no-open")))
 		if !console && !native {
 			continue
 		}
@@ -382,4 +380,50 @@ func flagValue(args []string, name string) string {
 		}
 	}
 	return result
+}
+
+// NativeSourceClient resolves only the client displaying the foreground caller.
+func NativeSourceClient(ctx context.Context, runner fleetmodel.CommandRunner, pane string) (string, error) {
+	output, err := runner.Run(ctx, "list-clients", "-F", "#{pane_id}\t#{client_name}")
+	if err != nil {
+		return "", err
+	}
+	client := ""
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		source, name, ok := strings.Cut(line, "\t")
+		if ok && source == pane && name != "" {
+			if client != "" {
+				return "", fmt.Errorf("当前 pane 有多个 tmux 客户端，无法唯一定位调用者")
+			}
+			client = name
+		}
+	}
+	if client == "" {
+		return "", fmt.Errorf("当前 pane 没有可核验的 tmux 客户端，未创建或切换窗口")
+	}
+	return client, nil
+}
+
+// ExistingNativeTarget provides the same identity and process proof to an
+// outside-tmux caller, which must attach using the immutable returned pane ID.
+func ExistingNativeTarget(ctx context.Context, runner fleetmodel.CommandRunner, agentID, socket, credentials, workerDir string) (string, bool, error) {
+	if domain.ValidateIdentifier("agent_id", agentID) != nil || agentID == fleetmodel.OverviewWindow {
+		return "", false, fmt.Errorf("无效的 Agent 身份")
+	}
+	n := navigator{runner: runner, socket: socket, credentials: credentials, workerDir: workerDir}
+	w, err := n.findWindow(ctx, agentID)
+	if errors.Is(err, errNoAgentWindow) || errors.Is(err, fleetmodel.ErrSessionMissing) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	target, err := n.proveTarget(ctx, w, agentID)
+	if err != nil {
+		return "", false, err
+	}
+	if err := n.verifySelection(ctx, agentID, target, true); err != nil {
+		return "", false, err
+	}
+	return target.pane, true, nil
 }

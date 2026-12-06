@@ -12,7 +12,7 @@ import (
 	"openagentx/internal/worker"
 )
 
-func openDirect(ctx context.Context, o Options, backend worker.RuntimeBackendConfig, stateDir string, state engineState, threadID string, viewLock *os.File) error {
+func openDirect(ctx context.Context, o Options, backend worker.RuntimeBackendConfig, stateDir string, state engineState, threadID string, viewLock *os.File, checkOnly bool) error {
 	if threadID == "" {
 		return errors.New("此 Agent 尚无受管会话；首项任务建立 thread 后即可打开原生终端")
 	}
@@ -51,6 +51,21 @@ func openDirect(ctx context.Context, o Options, backend worker.RuntimeBackendCon
 	binary, _ := backend.Options["binary"].(string)
 	if binary == "" {
 		binary = "codex"
+	}
+	if checkOnly {
+		if _, err := exec.LookPath(binary); err != nil {
+			return err
+		}
+		if dir, _ := backend.Options["working_dir"].(string); dir != "" {
+			info, err := os.Stat(dir)
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() {
+				return errors.New("原生终端工作目录无效")
+			}
+		}
+		return nil
 	}
 	cmd := exec.CommandContext(ctx, binary, "resume", "--remote", state.Endpoint, "--no-alt-screen", threadID)
 	cmd.Dir, _ = backend.Options["working_dir"].(string)

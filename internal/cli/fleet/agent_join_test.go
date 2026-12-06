@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,6 +157,7 @@ func TestNativeOpenRequiresNativeOpenerAndPreservesManagedReferences(t *testing.
 	f := newFleetFixture(t)
 	deps := withDefaults(Dependencies{IsInteractive: func() bool { return true }})
 	deps.OpenNative = nil // Test the absent native opener fail-closed seam.
+	deps.Tmux = fleetmodel.ExecRunner{SocketName: fmt.Sprintf("oax-native-missing-%d", os.Getpid())}
 	o := agentOptions{id: "research", paths: fleetPaths{workerDir: f.workerDir, socket: f.socket, credentials: f.credentials}}
 	if err := openAgentNative(context.Background(), o, deps); err == nil {
 		t.Fatal("bare native launch accepted")
@@ -168,11 +170,11 @@ func TestNativeOpenRequiresNativeOpenerAndPreservesManagedReferences(t *testing.
 		}
 		return nil
 	}
-	if err := openAgentNative(context.Background(), o, deps); err != nil {
-		t.Fatal(err)
+	if err := openAgentNative(context.Background(), o, deps); err == nil {
+		t.Fatal("missing Worker preflight accepted")
 	}
-	if !called {
-		t.Fatal("native opener not called")
+	if called {
+		t.Fatal("native opener called outside a verified target pane")
 	}
 }
 

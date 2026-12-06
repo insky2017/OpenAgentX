@@ -41,7 +41,7 @@ type agentOptions struct {
 	registeredResume                                                                                                                            bool // Set only after authenticated existing-identity verification.
 	id, name, workspace, role, roleText, identity, workerSource, environmentSource, passwordFile, username, organization, webURL, binary, model string
 	timeout, wait                                                                                                                               time.Duration
-	console, noOpen, watch, configureOnly, jsonOutput                                                                                           bool
+	web, console, noOpen, watch, configureOnly, jsonOutput                                                                                      bool
 	runtime, threadID, endpoint, handoffFile                                                                                                    string
 	prepareOnly, native                                                                                                                         bool
 	paths                                                                                                                                       fleetPaths
@@ -82,22 +82,12 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 			fmt.Fprintln(deps.Err, "--native requires an interactive TTY")
 			return 2
 		}
-		if os.Getenv("TMUX") != "" {
-			defer returnNativePaneToShell(o, deps)
+		cleanup, err := prepareNativeTTY(o, deps)
+		if err != nil {
+			fmt.Fprintln(deps.Err, err)
+			return 1
 		}
-		if in, ok := deps.In.(*os.File); ok && term.IsTerminal(int(in.Fd())) {
-			fd := int(in.Fd())
-			tty, err := term.GetState(fd)
-			if err != nil {
-				fmt.Fprintf(deps.Err, "无法保存调用终端状态：%v\n", err)
-				return 1
-			}
-			defer func() {
-				if err := term.Restore(fd, tty); err != nil {
-					fmt.Fprintf(deps.Err, "无法恢复调用终端状态：%v\n", err)
-				}
-			}()
-		}
+		defer cleanup()
 	}
 	ctx := deps.Context
 	if ctx == nil {
@@ -164,6 +154,15 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	if err != nil {
 		fmt.Fprintf(deps.Err, "Agent：%s\n", sessionError(err, o.paths.socket, o.paths.credentials))
 		return 1
+	}
+	if defaultNativeMode(command, o, deps, session.Principal) {
+		o.native = true
+		cleanup, err := prepareNativeTTY(o, deps)
+		if err != nil {
+			fmt.Fprintln(deps.Err, err)
+			return 1
+		}
+		defer cleanup()
 	}
 	if o.native && (!roleAllowed(session.Principal.Roles, domain.WebRoleOwner) || !contains(session.Principal.Scopes, string(domain.CLIScopeConsoleControl))) {
 		fmt.Fprintln(deps.Err, "原生直连需要本机 owner 和 console.control 权限")
@@ -284,7 +283,7 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 }
 
 func agentUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
+	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--web|--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
 	fmt.Fprintln(w, "       openagentx agent logs AGENT [-f] [-n 100]  查看本机 Worker 日志，加 -f 持续跟踪")
 	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
 	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
@@ -324,6 +323,7 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 	f.StringVar(&o.endpoint, "endpoint", "", "Managed Codex app-server endpoint")
 	f.StringVar(&o.handoffFile, "handoff-file", "", "Existing Markdown handoff to snapshot privately")
 	f.BoolVar(&o.prepareOnly, "prepare", command == "join", "Prepare locally only; do not start or dispatch (join default)")
+	f.BoolVar(&o.web, "web", false, "Open browser workbench")
 	f.BoolVar(&o.native, "native", false, "直连 Worker 的 Codex 原生终端")
 	f.StringVar(&o.id, "id", o.id, "Stable Agent ID (default derived from name)")
 	f.StringVar(&o.name, "name", "", "Display name")
@@ -375,6 +375,12 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 		if o.runtime == "codex" {
 			o.binary = "codex"
 		}
+	}
+	if o.web && (o.native || o.console || o.noOpen) {
+		return o, fmt.Errorf("--web cannot combine --native/--console/--no-open")
+	}
+	if o.web && command != "open" && command != "resume" {
+		return o, fmt.Errorf("--web is only valid for open/resume")
 	}
 	if o.native && ((command != "open" && command != "resume") || o.console || o.noOpen) {
 		return o, fmt.Errorf("--native is only valid for open/resume and cannot combine --console/--no-open")

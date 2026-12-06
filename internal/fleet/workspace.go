@@ -792,3 +792,47 @@ func expectedWindowNames(manifest Manifest) map[string]struct{} {
 	}
 	return result
 }
+
+// CreateAgentWindow creates just one managed destination. Existing windows are
+// immutable here: callers must prove and jump to a live native view separately.
+func (w Workspace) CreateAgentWindow(ctx context.Context, agentID string) (string, error) {
+	if err := validateAgentWindowName(agentID); err != nil {
+		return "", err
+	}
+	if w.ConsoleCommand == nil || len(w.ConsoleCommand(agentID)) == 0 {
+		return "", fmt.Errorf("native command is required")
+	}
+	windows, err := w.Inspect(ctx)
+	missing := errors.Is(err, ErrSessionMissing)
+	if err != nil && !missing {
+		return "", err
+	}
+	if !missing {
+		if err := validateManagedInventory(windows); err != nil {
+			return "", err
+		}
+		for _, window := range windows {
+			if window.Name == agentID || window.AgentID.Value == agentID {
+				return "", fmt.Errorf("Agent 目标窗口已存在，未覆盖或替换任何 pane")
+			}
+		}
+	}
+	var id string
+	if missing {
+		args := []string{"new-session", "-d", "-P", "-F", windowIDFormat, "-s", SessionName, "-n", agentID}
+		output, e := w.Runner.Run(ctx, append(args, provisioningCommand...)...)
+		if e != nil {
+			return "", e
+		}
+		id, err = parseCreatedWindowID(output)
+	} else {
+		id, err = w.createWindow(ctx, agentID, "")
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := w.finishCreatedWindow(ctx, id, agentID); err != nil {
+		return "", err
+	}
+	return id, nil
+}

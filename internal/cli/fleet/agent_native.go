@@ -2,8 +2,10 @@ package fleet
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	"golang.org/x/term"
+	openapi "openagentx/internal/api"
 	"openagentx/internal/cli/overview"
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
@@ -98,20 +102,157 @@ func openAgentNative(ctx context.Context, o agentOptions, deps Dependencies) err
 			PaneLabel: fleetmodel.NativeTerminalLabel,
 			Warn:      func(err error) { fmt.Fprintf(deps.Err, "终端标签告警: %v\n", err) },
 		}
-		session, err := workspace.CurrentSession(ctx)
+		// Only the target window's pane 0 may start in place. In particular,
+		// a newly created CLI root must not create another window recursively.
+		location, err := deps.Tmux.Run(ctx, "display-message", "-p", "-t", pane, "#{session_name}\t#{window_name}\t#{pane_index}")
 		if err != nil {
 			return err
+		}
+		if strings.TrimSpace(location) == fleetmodel.SessionName+"\t"+o.id+"\t0" {
+			req.StartInPane, err = workspace.PrepareNativeStart(ctx, o.id)
+			if err != nil {
+				return err
+			}
+			return deps.OpenNative(ctx, req)
 		}
 		jumped, err := overview.JumpToExistingNative(ctx, deps.Tmux, pane, o.id, o.paths.socket, o.paths.credentials, o.paths.workerDir)
 		if err != nil || jumped {
 			return err
 		}
-		if session == fleetmodel.SessionName {
-			req.StartInPane, err = workspace.PrepareNativeStart(ctx, o.id)
-			if err != nil {
-				return err
+		// Resolve the exact calling client before creating a window.
+		if _, err := overview.NativeSourceClient(ctx, deps.Tmux, pane); err != nil {
+			return err
+		}
+	}
+	return createAgentNativeWindow(ctx, o, req, deps)
+}
+
+func defaultNativeMode(command string, o agentOptions, deps Dependencies, principal openapi.CLIPrincipal) bool {
+	return command == "open" && !o.native && !o.web && !o.console && !o.noOpen && deps.IsInteractive() &&
+		roleAllowed(principal.Roles, domain.WebRoleOwner) && contains(principal.Scopes, string(domain.CLIScopeConsoleControl)) && localNativeConfigured(o)
+}
+
+func localNativeConfigured(o agentOptions) bool {
+	cfg, err := worker.LoadProcessConfig(filepath.Join(o.paths.workerDir, o.id+".yaml"))
+	if err != nil || cfg.AgentID != o.id || cfg.Transport != domain.WorkerTransportUnix || filepath.Clean(cfg.UnixSocket) != filepath.Clean(o.paths.socket) {
+		return false
+	}
+	for _, backend := range cfg.RuntimeBackendConfig {
+		if backend.AdapterID == "codex-app-server" {
+			return true
+		}
+	}
+	return false
+}
+
+func createAgentNativeWindow(ctx context.Context, o agentOptions, req NativeOpenRequest, deps Dependencies) error {
+	pane := ""
+	if os.Getenv("TMUX") != "" {
+		pane = os.Getenv("TMUX_PANE")
+	}
+	// Existing destinations are never respawned or overwritten. Outside tmux,
+	// use the same native process/profile proof before attaching.
+	if pane == "" {
+		target, found, err := overview.ExistingNativeTarget(ctx, deps.Tmux, o.id, o.paths.socket, o.paths.credentials, o.paths.workerDir)
+		if err != nil {
+			return err
+		}
+		if found {
+			return attachNativeTarget(ctx, target, deps)
+		}
+	}
+	// Serialize cooperating creators for this profile without holding the native
+	// publication lock while the child starts. Never delete or replace a lock.
+	guard, err := os.OpenFile(req.WorkerConfig, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer guard.Close()
+	if info, err := guard.Stat(); err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("无效的 Worker 配置文件")
+	}
+	if err := syscall.Flock(int(guard.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return fmt.Errorf("此 Agent 的原生窗口正在创建，请稍后重试")
+	}
+	if err := nativeterminal.Check(ctx, req); err != nil {
+		return err
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	binary, err = filepath.EvalSymlinks(binary)
+	if err != nil {
+		return err
+	}
+	if err = fleetmodel.ValidateExecutableFile(binary); err != nil {
+		return err
+	}
+	workspace := fleetmodel.Workspace{Runner: deps.Tmux, PaneLabel: fleetmodel.NativeTerminalLabel,
+		ConsoleCommand: func(id string) []string {
+			return o.paths.authArgs([]string{binary, "agent", "open", id, "--native", "--socket", o.paths.socket,
+				"--file", o.paths.manifest, "--worker-dir", o.paths.workerDir, "--db", o.paths.database})
+		},
+	}
+	if _, err := workspace.CreateAgentWindow(ctx, o.id); err != nil {
+		return err
+	}
+	if err := syscall.Flock(int(guard.Fd()), syscall.LOCK_UN); err != nil {
+		return err
+	}
+	// The destination repeats native preflight and publishes its own lock.
+	// Wait for verified foreground identity, never infer success from creation.
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var last error
+	for {
+		if pane != "" {
+			jumped, err := overview.JumpToExistingNative(waitCtx, deps.Tmux, pane, o.id, o.paths.socket, o.paths.credentials, o.paths.workerDir)
+			if jumped {
+				return nil
+			}
+			last = err
+		} else {
+			target, found, err := overview.ExistingNativeTarget(waitCtx, deps.Tmux, o.id, o.paths.socket, o.paths.credentials, o.paths.workerDir)
+			if err == nil && found {
+				return attachNativeTarget(ctx, target, deps)
+			}
+			last = err
+		}
+		if err := deps.Wait(waitCtx, 100*time.Millisecond); err != nil {
+			return fmt.Errorf("原生窗口已创建但未核实就绪，保留窗口供检查：%w", errors.Join(err, last))
+		}
+	}
+}
+
+func attachNativeTarget(ctx context.Context, target string, deps Dependencies) error {
+	args := []string{"attach-session", "-t", target}
+	if runner, ok := deps.Tmux.(fleetmodel.ExecRunner); ok && runner.SocketName != "" {
+		args = append([]string{"-L", runner.SocketName}, args...)
+	}
+	cmd := exec.CommandContext(ctx, "tmux", args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = deps.In, deps.Out, deps.Err
+	return cmd.Run()
+}
+
+func prepareNativeTTY(o agentOptions, deps Dependencies) (func(), error) {
+	restore := func() {}
+	if in, ok := deps.In.(*os.File); ok && term.IsTerminal(int(in.Fd())) {
+		fd := int(in.Fd())
+		tty, err := term.GetState(fd)
+		if err != nil {
+			return nil, fmt.Errorf("无法保存调用终端状态：%w", err)
+		}
+		restore = func() {
+			if err := term.Restore(fd, tty); err != nil {
+				fmt.Fprintf(deps.Err, "无法恢复调用终端状态：%v\n", err)
 			}
 		}
 	}
-	return deps.OpenNative(ctx, req)
+	return func() {
+		restore()
+		if os.Getenv("TMUX") != "" {
+			returnNativePaneToShell(o, deps)
+		}
+	}, nil
 }
