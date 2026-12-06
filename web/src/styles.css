@@ -944,3 +944,13 @@ svg {
 .code-block .markdown-pre {
   padding-top: 38px;
 }
+
+.completion-unread {
+  width: 8px; height: 8px; border-radius: 50%; background: #287bc1; flex: none;
+}
+.delegated-tasks { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.delegated-tasks button { min-width: 0; width: 100%; flex-wrap: wrap; text-align: left; }
+.delegated-question {
+  flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--ink); min-width: 0;
+}

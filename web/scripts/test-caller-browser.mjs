@@ -15,6 +15,9 @@ const output = process.argv[2]
 if (!output) throw Error('Pass a directory for browser evidence')
 await fs.mkdir(output, { recursive: true })
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const engineering = process.argv.includes('--engineering')
+const inquiryPrefix = '本轮为 OpenAgentX 跨域只读询问。只核查事实并作答，必要时读取源码或资料；不要修改文件、配置、服务或派发写任务。只读是提示词软约束，并非 OS 沙箱保证。需要补充信息时直接说明；最终回复给出答案及可核对依据。\n\n问题：\n'
+const inquiryQuestion = '请核对行情接口的真实字段与错误边界。\n保留原始请求例子。'
 const agents = ['orchestrator', 'quote-service'].map(id => ({ id, organization_id: 'default' }))
 const workers = agents.map(({ id }) => ({
   agent_id: id, generation: 1, status: 'online', lease_until: new Date(Date.now() + 3600000),
@@ -37,8 +40,19 @@ const approvals = tasks.filter(t => t.status === 'waiting_approval').map(t => ({
 }))
 // A pending task can appear in the inbox before its approval request is available.
 for (const { id } of agents) addTask(id, 'waiting_approval', id + ' pending review')
+if (engineering) {
+  tasks[5].content = inquiryPrefix + inquiryQuestion
+  tasks[5].summary = inquiryPrefix.split('\n')[0]
+  tasks[5].parent_task_id = tasks[0].id
+  tasks[8].content = inquiryPrefix + '确认总指挥审批问题'
+  tasks[8].summary = inquiryPrefix.split('\n')[0]
+  agents.unshift(...['z-offline', 'b-ready', 'a-ready', 'c-waiting-offline'].map(id => ({ id, organization_id: 'default' })))
+  workers.push(...['a-ready', 'b-ready'].map(agent_id => ({ agent_id, generation: 1, status: 'online', lease_until: new Date(Date.now() + 3600000) })))
+  addTask('c-waiting-offline', 'waiting_input', 'offline waiting question')
+}
 const sessions = new Map()
 const streams = new Map()
+const journal = []
 const writes = []
 const cases = []
 const errors = []
@@ -73,12 +87,14 @@ const server = http.createServer(async (req, res) => {
   }
   if (!session) return json({}, 401)
   const role = session.principal.roles[0]
+  if (p === '/api/auth/v1/logout') { sessions.delete(req.headers.cookie); return json({}) }
   if (p === '/api/auth/v1/session') return json(session)
-  if (p === '/api/observe/v1/overview') return json({ agents, workers, tasks, approvals, live_after_sequence: 0 })
+  if (p === '/api/observe/v1/overview') return json({ agents, workers, tasks, approvals, live_after_sequence: journal.length })
   if (p === '/api/observe/v1/events/stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
     res.write(': connected\n\n')
     streams.set(role, res)
+    if (engineering) for (const event of journal) if (event.sequence > Number(url.searchParams.get('after_sequence') || 0)) res.write(event.frame)
     return
   }
   if (p === '/api/observe/v1/network-profiles') return json({ profiles: [] })
@@ -88,7 +104,7 @@ const server = http.createServer(async (req, res) => {
   }] })
   if (p === '/api/observe/v1/tasks') {
     const agent = url.searchParams.get('agent_id')
-    return json({ tasks: tasks.filter(t => !agent || t.target_agent_id === agent) })
+    return json({ tasks: tasks.filter(t => !agent || t.target_agent_id === agent).map(t => engineering ? { ...t, content: undefined } : t) })
   }
   const task = tasks.find(t => p === '/api/observe/v1/tasks/' + t.id)
   if (p.startsWith('/api/observe/v1/tasks/') && task) {
@@ -101,6 +117,15 @@ const server = http.createServer(async (req, res) => {
     const { meta, ...fields } = body
     writes.push({ role, path: p, ...fields, version: meta?.expected_version, csrf, idempotent })
     if (!csrf || !idempotent) return json({}, 403)
+    const approval = approvals.find(a => p === '/api/control/v1/approvals/' + a.approval_request_id + '/decisions')
+    if (approval) {
+      const task = tasks.find(t => t.id === approval.task_id)
+      if (meta.expected_version !== task.version) {
+        res.writeHead(409, { 'Content-Type': 'text/plain' })
+        return res.end('task version conflict')
+      }
+      return json({ decision: { approval_request_id: approval.approval_request_id, decision: body.decision } })
+    }
     if (p === '/api/control/v1/tasks') {
       const created = addTask(body.target_agent_id, 'queued', body.content, body.intent)
       return json({ task_id: created.id, task_status: created.status, task_version: 1, sequence: tasks.length })
@@ -117,7 +142,7 @@ const matchedControl = /^(批准|拒绝|停止|停止此任务|接受结果|需�
 const settingsControl = /添加新代理|测试连接|保存并应用/
 
 try {
-  for (const role of ['caller', 'owner', 'operator', 'viewer']) {
+  for (const role of engineering ? [] : ['caller', 'owner', 'operator', 'viewer']) {
     const mobile = role === 'caller'
     const ctx = await browser.newContext({
       viewport: mobile ? { width: 412, height: 915 } : { width: 1280, height: 900 },
@@ -204,14 +229,18 @@ try {
       const [direct, supplement, followup] = writes
       check('exact three allowed requests with correct destinations and CAS', writes.length === 3 &&
         direct.path === '/api/control/v1/tasks' && direct.target_agent_id === 'orchestrator' && !direct.new_session &&
-        direct.content === 'fixture retained draft' && !direct.parent_task_id &&
+        direct.content === 'fixture retained draft' && direct.intent === 'query' && !direct.parent_task_id &&
         supplement.path === '/api/control/v1/tasks/' + tasks[2].id + '/messages' && supplement.version === tasks[2].version &&
         followup.path === direct.path && followup.parent_task_id === tasks[0].id && followup.target_agent_id === 'orchestrator' && followup.continue_context &&
-        writes.every(w => w.csrf && w.idempotent))
+        writes.every(w => w.csrf && w.idempotent && !w.new_session))
+      await activate(page.locator('.mode.query'))
+      await compose.fill('fixture mutation')
+      await post('caller also sends explicit mutation', () => activate(button('发送')))
+      check('caller mutation preserves destination and session boundary', writes.at(-1).intent === 'mutation' && writes.at(-1).target_agent_id === 'orchestrator' && !writes.at(-1).new_session)
     } else {
       await switchTo('行情')
       if (role === 'viewer') {
-        check('viewer has read-only compose and controls', await compose.isDisabled() && await button('批准').isDisabled() && await button('停止').isDisabled() && await button('接受结果').isDisabled())
+        check('viewer has no compose or task controls', await compose.count() === 0 && await button(matchedControl).count() === 0 && await page.locator('.mode').count() === 0)
       } else {
         check(role + ' retains approval prompt', await page.locator('.task-state.waiting_approval').first().innerText() === '等待你审批')
         check(role + ' can control other-channel tasks', await compose.isEnabled() && await button('批准').isEnabled() &&
@@ -219,12 +248,193 @@ try {
         await compose.fill(role + ' fixture task')
         await post(role + ' sends to non-orchestrator', () => activate(button('发送')))
         check(role + ' request targets selected channel', writes.at(-1).target_agent_id === 'quote-service')
+        const pending = tasks.find(t => t.target_agent_id === 'quote-service' && t.status === 'waiting_approval')
+        const oldVersion = pending.version
+        pending.version += 5
+        const rejected = page.waitForResponse(r => r.url().includes('/decisions') && r.request().method() === 'POST')
+        await activate(button('批准'))
+        check(role + ' approval sends task version and rejects stale version', (await rejected).status() === 409 && writes.at(-1).version === oldVersion && writes.at(-1).version !== approvals.find(a => a.task_id === pending.id).expected_run_version)
+        await page.getByText('审批提交冲突，请核对最新版本后重试。', { exact: true }).waitFor()
+        await page.locator('.diagnostics').filter({ hasText: `任务 ${pending.id} · 版本 ${pending.version}` }).first().waitFor({ state: 'attached' })
+        check(role + ' conflict unlocks manual retry', await button('批准').isEnabled())
+        const accepted = page.waitForResponse(r => r.url().includes('/decisions') && r.request().method() === 'POST')
+        await activate(button('批准'))
+        check(role + ' retry uses refreshed task CAS with CSRF and idempotency', (await accepted).status() === 200 && writes.at(-1).version === pending.version && writes.at(-1).csrf && writes.at(-1).idempotent)
+        await page.getByText('已批准本次执行。', { exact: true }).waitFor()
+        if (role === 'operator') {
+          let failVersionRead = true
+          await page.route('**/api/observe/v1/overview', async route => {
+            const response = await route.fetch(), body = await response.json()
+            for (const task of body.tasks) if (task.id === pending.id) delete task.version
+            await route.fulfill({ response, json: body })
+          })
+          await page.route('**/api/observe/v1/tasks/' + pending.id + '?*', async route => {
+            const fallback = new URL(route.request().url()).searchParams.get('limit') === '1'
+            if (fallback && failVersionRead) return route.fulfill({ status: 503, body: 'fixture version read unavailable' })
+            const response = await route.fetch(), body = await response.json()
+            if (!fallback) delete body.task.version
+            await route.fulfill({ response, json: body })
+          })
+          await page.reload()
+          await page.getByText('已连接', { exact: true }).waitFor()
+          await page.locator('.entry.expert').first().waitFor()
+          const beforeReadFailure = writes.length
+          await activate(button('批准'))
+          await page.getByText('审批任务版本读取失败，请重试。', { exact: true }).waitFor()
+          check('missing task version read failure sends no approval POST', writes.length === beforeReadFailure && await button('批准').isEnabled())
+          failVersionRead = false
+          const recovered = page.waitForResponse(r => r.url().includes('/decisions') && r.request().method() === 'POST')
+          await activate(button('批准'))
+          check('missing task version is fetched before approval without guessing', (await recovered).ok() && writes.at(-1).version === pending.version && writes.length === beforeReadFailure + 1)
+        }
       }
       await activate(button('网络设置'))
       await page.getByText('实际生效:').waitFor()
-      check(role + ' settings permissions preserved', (await button('保存并应用').isEnabled()) === (role !== 'viewer'))
+      check(role + ' settings permissions preserved', role === 'viewer' ? await button(settingsControl).count() === 0 && await page.getByRole('radio').count() === 0 : await button('保存并应用').isEnabled())
     }
     await ctx.close()
+  }
+  if (engineering) {
+    let sequence = 0
+    const emit = (role, task, status, event_type = 'task.settled') => {
+      task.status = status
+      task.updated_at = new Date().toISOString()
+      const frame = `id: ${++sequence}\ndata: ${JSON.stringify({ event_type, aggregate_type: 'task', task: { ...task, task_id: task.id, agent_id: task.target_agent_id } })}\n\n`
+      journal.push({ sequence, frame })
+      streams.get(role)?.write(frame)
+    }
+    for (const viewport of [{ width: 390, height: 844 }, { width: 412, height: 915 }, { width: 1280, height: 900 }]) {
+      for (const role of ['owner', 'caller', 'viewer']) {
+        const mobile = viewport.width < 600, label = role + '-' + viewport.width
+        const ctx = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] })
+        const page = await ctx.newPage()
+        page.setDefaultTimeout(8000)
+        page.on('pageerror', err => errors.push(err.message))
+        const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
+        const activate = locator => mobile ? locator.tap() : locator.click()
+        const switchTo = async id => {
+          await activate(page.locator('.channel').filter({ hasText: id }))
+          await page.waitForFunction(() => !document.querySelector('.empty h3')?.textContent.includes('载入'))
+        }
+        const login = async (username = role) => {
+          await page.goto(origin)
+          await page.getByLabel('用户名').fill(username)
+          await page.getByLabel('密码').fill(fixturePassword)
+          await activate(button('登录'))
+          await page.getByText('已连接', { exact: true }).waitFor()
+          await page.locator('.entry.expert').first().waitFor()
+        }
+        await login()
+        check(label + ' initial historical terminal tasks create no unread', !await page.locator('.completion-unread').count() && !(await page.title()).includes('完工未读'))
+        const sorted = await page.locator('.channel').allTextContents()
+        check(label + ' exact sorting', ['总指挥','c-waiting-offline','行情','a-ready','b-ready','z-offline'].every((name, i) => sorted[i].includes(name)))
+        await page.locator('.delegated-question').filter({ hasText: '请核对行情接口' }).waitFor()
+        check(label + ' delegated child shows expert state and real question', (await page.locator('.delegated-tasks').innerText()).includes('行情') && !(await page.locator('.delegated-tasks').innerText()).includes('本轮为 OpenAgentX'))
+        if (role === 'owner') {
+          await page.locator('.delegated-tasks').first().scrollIntoViewIfNeeded()
+          await page.screenshot({ path: path.join(output, label + '-delegated.png') })
+        }
+        check(label + ' child row stays within bubble', await page.locator('.delegated-tasks button').evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().right <= n.closest('.bubble').getBoundingClientRect().right)))
+        check(label + ' pinned inquiry shows question only', (await page.locator('.pinned-todo').allTextContents()).some(x => x.includes('确认总指挥审批问题')))
+        await activate(button('历史记录'))
+        await page.locator('.history-list').getByText(inquiryQuestion, { exact: false }).waitFor()
+        check(label + ' history resolves summary-only inquiry', !(await page.locator('.history-list').innerText()).includes('本轮为 OpenAgentX'))
+        await activate(button('关闭抽屉'))
+        await switchTo('行情')
+        const inquiry = page.locator('#turn-' + tasks[5].id)
+        await inquiry.getByText('跨仓询问', { exact: true }).waitFor()
+        check(label + ' inquiry bubble hides fixed prefix', !(await inquiry.innerText()).includes('本轮为 OpenAgentX') && (await inquiry.innerText()).includes('请核对行情接口'))
+        await activate(inquiry.locator('summary').filter({ hasText: '原文与复制' }))
+        await activate(inquiry.getByRole('button', { name: '复制原文', exact: true }))
+        check(label + ' copied source keeps exact full prefix and question', await page.evaluate(() => navigator.clipboard.readText()) === tasks[5].content)
+        await activate(inquiry.getByRole('button', { name: '查看原文', exact: true }))
+        check(label + ' source details retain full content', await inquiry.locator('pre').innerText() === tasks[5].content)
+        await activate(inquiry.getByRole('button', { name: '返回渲染', exact: true }))
+        await page.reload()
+        await page.getByText('已连接', { exact: true }).waitFor()
+        check(label + ' sorting does not change URL selection', new URL(page.url()).searchParams.get('agent') === 'quote-service' && (await page.locator('.channel[aria-pressed=true]').innerText()).includes('行情'))
+        if (role === 'viewer') {
+          check(label + ' viewer has no input or write controls', !await page.locator('.compose').count() && !await button(matchedControl).count() && !await button('补充信息').count() && !await button('继续追问').count())
+          await activate(button('网络设置'))
+          await page.getByText('实际生效:').waitFor()
+          check(label + ' viewer network read only', !await button(settingsControl).count() && !await page.getByRole('radio').count())
+          await activate(button('关闭抽屉'))
+        } else if (role === 'caller') {
+          check(label + ' caller non-orchestrator read only', await page.getByLabel('消息', { exact: true }).isDisabled() && !await button(matchedControl).count() && !await button('补充信息').count())
+          await switchTo('总指挥')
+          check(label + ' caller orchestrator can compose with query default', await page.getByLabel('消息', { exact: true }).isEnabled() && await page.locator('.mode.query').count() === 1)
+          check(label + ' caller has no forbidden task actions', !await button(matchedControl).count() && !await page.locator('[name=new_session]').count())
+        } else {
+          const pending = tasks.find(t => t.target_agent_id === 'c-waiting-offline')
+          emit(role, pending, 'running', 'task.running')
+          await page.waitForFunction(() => document.querySelectorAll('.channel')[1]?.textContent.includes('行情'))
+          check(label + ' dynamic sorting preserves selected channel and URL', new URL(page.url()).searchParams.get('agent') === 'quote-service' && (await page.locator('.channel[aria-pressed=true]').innerText()).includes('行情'))
+          emit(role, pending, 'waiting_input', 'task.waiting_input')
+          await page.waitForFunction(() => document.querySelectorAll('.channel')[1]?.textContent.includes('c-waiting-offline'))
+          check(label + ' other agent keeps mutation default', await page.locator('.mode.mutation').count() === 1)
+          await activate(page.locator('.mode'))
+          await switchTo('总指挥')
+          check(label + ' orchestrator defaults query', await page.locator('.mode.query').count() === 1)
+          await activate(page.locator('.mode'))
+          await switchTo('行情')
+          check(label + ' independent channel mode retained', await page.locator('.mode.query').count() === 1)
+          await page.reload()
+          await page.getByText('已连接', { exact: true }).waitFor()
+          check(label + ' intent survives reload', await page.locator('.mode.query').count() === 1)
+          await switchTo('总指挥')
+          check(label + ' orchestrator mutation preference retained', await page.locator('.mode.mutation').count() === 1)
+          await activate(page.locator('.pinned-todo').getByRole('button', { name: '补充信息' }))
+          check(label + ' reply intent locked to task', await page.locator('.mode.query').isDisabled())
+          await activate(button('取消关联'))
+          const subject = tasks[5]
+          emit(role, subject, 'succeeded')
+          await page.locator('.completion-unread').waitFor()
+          check(label + ' completion dot distinct from todo and title count', (await page.title()).includes('1 完工未读') && await page.locator('.channel-count').count() > 0)
+          emit(role, subject, 'succeeded', 'run_attempt.finished')
+          await page.waitForTimeout(300)
+          check(label + ' repeated terminal snapshot not counted twice', (await page.title()).includes('1 完工未读'))
+          await switchTo('行情')
+          await page.waitForFunction(() => !document.title.includes('完工未读'))
+          check(label + ' visiting channel clears completion unread', !await page.locator('.completion-unread').count())
+          emit(role, subject, 'running', 'task.running')
+          emit(role, subject, 'failed')
+          await page.waitForTimeout(300)
+          check(label + ' active channel completion never unread', !await page.locator('.completion-unread').count())
+          await switchTo('总指挥')
+          emit(role, subject, 'running', 'task.running')
+          emit(role, subject, 'uncertain')
+          await page.locator('.completion-unread').waitFor()
+          check(label + ' uncertain completion also notifies', (await page.title()).includes('1 完工未读'))
+          await switchTo('行情')
+          await page.waitForFunction(() => !document.title.includes('完工未读'))
+          emit(role, subject, 'running', 'task.running')
+          await page.waitForTimeout(300)
+          await switchTo('总指挥')
+          await ctx.setOffline(true)
+          await page.getByText('当前离线，草稿已保留。恢复后可手动发送。', { exact: true }).waitFor()
+          emit(role, subject, 'failed')
+          await ctx.setOffline(false)
+          await page.getByText('已连接', { exact: true }).waitFor()
+          await page.locator('.completion-unread').waitFor()
+          check(label + ' offline completion replay adds unread after reconnect', (await page.title()).includes('1 完工未读'))
+          await switchTo('行情')
+          await page.waitForFunction(() => !document.title.includes('完工未读'))
+          subject.status = 'running'
+          await activate(button('退出'))
+          await button('登录').waitFor()
+          await login('caller')
+          check(label + ' preferences isolated by principal', await page.locator('.mode.query').count() === 1)
+          await activate(button('退出'))
+          await button('登录').waitFor()
+          await login('owner')
+          await switchTo('总指挥')
+          check(label + ' intent preference survives logout', await page.locator('.mode.mutation').count() === 1)
+        }
+        check(label + ' no horizontal viewport overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        await page.screenshot({ path: path.join(output, label + '.png') })
+        await ctx.close()
+      }
+    }
   }
   check('no renderer exceptions', !errors.length)
   await fs.writeFile(path.join(output, 'browser.json'), JSON.stringify({ browser: browser.version(), cases, writes, errors }, null, 2) + '\n')
