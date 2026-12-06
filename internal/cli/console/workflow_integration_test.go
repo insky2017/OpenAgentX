@@ -95,6 +95,14 @@ func runIsolatedWorkflow(t *testing.T, localOnly bool) {
 		t.Fatal(err)
 	}
 	tmuxSocket := fmt.Sprintf("oax9-%d-%d", os.Getpid(), time.Now().UnixNano())
+	// fleet workspace/up can create the server before the workflow reaches
+	// its terminal assertions. Register cleanup before any such command, so
+	// an earlier setup/readiness failure cannot leave this isolated server.
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = exec.CommandContext(ctx, tmuxBinary, "-L", tmuxSocket, "kill-server").Run()
+	})
 	writeWorkflowExecutable(t, filepath.Join(toolsDir, "tmux"), fmt.Sprintf("#!/bin/sh\nexec %s -L \"$OAX_TEST_TMUX_SOCKET\" \"$@\"\n", shellQuote(tmuxBinary)))
 	writeWorkflowExecutable(t, filepath.Join(toolsDir, "loginctl"), `#!/bin/sh
 if [ "$1" = "show-user" ] && [ "$3" = "--property=Linger" ] && [ "$4" = "--value" ]; then
@@ -274,10 +282,6 @@ runtime_backends:
 		}
 		return string(output)
 	}
-	t.Cleanup(func() {
-		command := exec.Command(tmuxBinary, "-L", tmuxSocket, "kill-server")
-		_ = command.Run()
-	})
 	tmux("select-window", "-t", "=OAX:=quote-service")
 	for range 2 {
 		tmux("split-window", "-d", "-t", "=OAX:=quote-service", "sleep", consoleTTYFixtureSentinelSeconds)
