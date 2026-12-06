@@ -1,0 +1,487 @@
+{
+  "batch": "2026-12-06-engineering-ux",
+  "result": "PASS",
+  "deployment": "not_authorized_not_performed",
+  "baseline_commit": "2f5b87ea5cc76e0df100b9310d55a6d4bd7d29d9",
+  "validated_product_commit": "be63f6c4e43660fe4357dc2a88a311626becd777",
+  "validated_source_tree": "f836055d5c207e3c7049293a89f352fc07320787",
+  "integration_branch": "eu20261206/integration",
+  "integration_worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-eu-20261206/integration",
+  "lines": [
+    {
+      "module": "fixtures",
+      "branch": "eu20261206/fixtures",
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-eu-20261206/fixtures",
+      "commit": "d8694033386f4577e22834d9dec6f31a3fc12997"
+    },
+    {
+      "module": "web",
+      "branch": "eu20261206/web",
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-eu-20261206/web",
+      "commit": "c5fef86f71d25d8142cb5dae8121c8d750722815"
+    },
+    {
+      "module": "accounts",
+      "branch": "eu20261206/accounts",
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-eu-20261206/accounts",
+      "commit": "6801ac0a4a8018128e85ab8cbe3e83d8b0699722"
+    },
+    {
+      "module": "native",
+      "branch": "eu20261206/native",
+      "worktree": "/home/sky/work/touzi/OneAxe/steadyflow/OpenAgentX-eu-20261206/native",
+      "commit": "37a0925b9dabd753e494a14aafb72f58052ff998"
+    }
+  ],
+  "merge_order": [
+    "baseline documentation",
+    "fixtures",
+    "web",
+    "accounts and approval CAS",
+    "web scope clarification",
+    "native",
+    "delivery and current usage documentation"
+  ],
+  "artifacts": {
+    "directory": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/candidate01",
+    "source_commit": "be63f6c4e43660fe4357dc2a88a311626becd777",
+    "source_tree": "f836055d5c207e3c7049293a89f352fc07320787",
+    "deployment_status": "not_deployed",
+    "artifacts": {
+      "oaxctl": "24e812adf7947a5971ee5a2cb85c02485107c178724ba8e5eadc8f9f14ac49e1",
+      "openagentx": "a7b918e846cfb1b0bb4c05b0d29db489fca26f2d214ca26fe54e7efec3b66916",
+      "web/assets/app.css": "d90390a449567c0d96810684750e20de86eed154f846d5c251e96e44cc52771a",
+      "web/assets/app.js": "f39347a40c12cc06619a6861a4527d0bc912a4f3981eef95281d2c797fd03ea4",
+      "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+      "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+      "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+      "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+      "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+      "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+      "web.tar.gz": "81e2e7533b0a734c3eceed59194f4eb2db7529dbdfe7a2a0f9bf86230549dea6"
+    }
+  },
+  "gates": {
+    "0002": [
+      {
+        "check": "go-test",
+        "argv": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:06:00.054402+00:00",
+        "elapsed_seconds": 72.2,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/go-test.log",
+        "sha256": "3c40501b7c20d4968c08ea287c7b96a0c3b38b05be6b50faad466adf9b45165c"
+      },
+      {
+        "check": "go-vet",
+        "argv": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:12.255093+00:00",
+        "elapsed_seconds": 1.974,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/go-vet.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "check": "release",
+        "argv": [
+          "./scripts/check-legacy-control-paths.sh",
+          "--release"
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:14.229962+00:00",
+        "elapsed_seconds": 0.216,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/release.log",
+        "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+      },
+      {
+        "check": "web-test",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "test"
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:14.446716+00:00",
+        "elapsed_seconds": 1.319,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/web-test.log",
+        "sha256": "8d2e5928f71b6de4cecd1e96ee30ffacdbb49197995d8b92ec967a8d1386be18"
+      },
+      {
+        "check": "web-build",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "run",
+          "build"
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:15.766387+00:00",
+        "elapsed_seconds": 3.634,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/web-build.log",
+        "sha256": "679832de8ca27b2187f699ad935a42c839f933b6b6c7b387e965ce53aa57ac23"
+      },
+      {
+        "check": "oaxops-test",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oaxops.py"
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:19.400994+00:00",
+        "elapsed_seconds": 5.081,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/oaxops-test.log",
+        "sha256": "b3b6ae6a87ef10411d0508277243dca4add571d764bb62e457eefd703458b5e7"
+      },
+      {
+        "check": "oaxctl-test",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/client/oaxctl_http_test.py"
+        ],
+        "umask": "0002",
+        "started_at": "2026-12-06T06:07:24.482785+00:00",
+        "elapsed_seconds": 7.286,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0002/oaxctl-test.log",
+        "sha256": "0285d55c00a8b40e48a33cac36c2599d1acdbfa057e1b73692d736a99c613c93"
+      }
+    ],
+    "0077": [
+      {
+        "check": "go-test",
+        "argv": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:09:05.928610+00:00",
+        "elapsed_seconds": 68.033,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/go-test.log",
+        "sha256": "fd51a28a010b7efaec1956c694803a1f8dbb86277322f33e2a8a0b4775c00691"
+      },
+      {
+        "check": "go-vet",
+        "argv": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:13.962219+00:00",
+        "elapsed_seconds": 1.322,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/go-vet.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "check": "release",
+        "argv": [
+          "./scripts/check-legacy-control-paths.sh",
+          "--release"
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:15.285038+00:00",
+        "elapsed_seconds": 0.216,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/release.log",
+        "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+      },
+      {
+        "check": "web-test",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "test"
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:15.501875+00:00",
+        "elapsed_seconds": 1.319,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/web-test.log",
+        "sha256": "994fed9ade4c2475a52d6a9aef885bc0dedd2622f3ba151b9f2b55b411078530"
+      },
+      {
+        "check": "web-build",
+        "argv": [
+          "npm",
+          "--prefix",
+          "web",
+          "run",
+          "build"
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:16.821330+00:00",
+        "elapsed_seconds": 1.673,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/web-build.log",
+        "sha256": "ca74b5b45dd67546351ceb02f2011a04c846c48a9bf238e75b500d7154a0465c"
+      },
+      {
+        "check": "oaxops-test",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/operations/test_oaxops.py"
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:18.495249+00:00",
+        "elapsed_seconds": 5.18,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/oaxops-test.log",
+        "sha256": "93a4412ef288082062426d2d2c6b488db83eff857e33637a492d93d09fc86bc7"
+      },
+      {
+        "check": "oaxctl-test",
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/client/oaxctl_http_test.py"
+        ],
+        "umask": "0077",
+        "started_at": "2026-12-06T06:10:23.676008+00:00",
+        "elapsed_seconds": 7.285,
+        "exit_code": 0,
+        "timed_out": false,
+        "log": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-0077/oaxctl-test.log",
+        "sha256": "7ad2a82dfa388f513b03b6d949556c98456137aa75e48610bcf31e0b398345ba"
+      }
+    ]
+  },
+  "e2e": {
+    "https": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-https01/result.json",
+      "sha256": "f81206b645a55ae3a5d65e01971bba4e451018ff22d68b81fe9e50d9c7797a0d",
+      "checks": 109,
+      "result": "PASS",
+      "binary_sha256": "a7b918e846cfb1b0bb4c05b0d29db489fca26f2d214ca26fe54e7efec3b66916",
+      "boundary": "CLI, PTY, real HTTP/HTTPS daemon and Worker protocol fixture; no model/browser"
+    },
+    "native": {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-native01/report.json",
+      "sha256": "e3b5f9c5220d55f24252ff1abfda0d48eada4b3cb2d28ca614f6a3ff1b0b9949",
+      "checks": {
+        "noninteractive_default_link_only": true,
+        "same_profile_creation_lock_rejects_without_window": true,
+        "default_tty_session_missing_single_window": true,
+        "outside_existing_native_attach": true,
+        "overview_missing_window_preserves_split": true,
+        "existing_native_jump_preserves_processes": true,
+        "explicit_web_tty_compatibility": true,
+        "preflight_missing_config_no_window_residue": true
+      },
+      "result": "PASS",
+      "binary_sha256": "a7b918e846cfb1b0bb4c05b0d29db489fca26f2d214ca26fe54e7efec3b66916",
+      "versions": {
+        "tmux": "tmux 3.4",
+        "codex": "codex-cli 0.174.0"
+      },
+      "boundary": "real CLI/daemon/Worker/official Codex/isolated tmux/PTY; deterministic loopback model only"
+    },
+    "browser": [
+      {
+        "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-browser01/browser.json",
+        "sha256": "fc762cb153acebbf0899d22688eace9ec4579371434bf3ccbde4433d81e5392b",
+        "checks": 160,
+        "renderer_errors": 0,
+        "browser": "153.0.8010.12"
+      },
+      {
+        "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/integrated-browser-roles01/browser.json",
+        "sha256": "0bfa3dd1bed049aff0a04af66e74b7f210f65cf2147cba54133871bd5a079fe6",
+        "checks": 46,
+        "renderer_errors": 0,
+        "browser": "153.0.8010.12"
+      }
+    ]
+  },
+  "production_checks": {
+    "installed_unchanged": true,
+    "web_unchanged": true,
+    "skills_unchanged": true,
+    "services_unchanged": true,
+    "panes_unchanged": true,
+    "history_unchanged": true,
+    "no_oaxops_runtime_units": true
+  },
+  "readiness": {
+    "orchestrator": {
+      "worker_status": "online",
+      "generation": 46,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "identity-service": {
+      "worker_status": "online",
+      "generation": 31,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "oneaxe-voice": {
+      "worker_status": "online",
+      "generation": 31,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "rhythm": {
+      "worker_status": "online",
+      "generation": 29,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "pay-service": {
+      "worker_status": "online",
+      "generation": 33,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "openagentx": {
+      "worker_status": "online",
+      "generation": 29,
+      "readiness": {
+        "ready": true,
+        "can_start_now": true,
+        "reason": "可开始工作"
+      }
+    },
+    "quote-service": {
+      "worker_status": "offline",
+      "generation": 55,
+      "readiness": {
+        "ready": false,
+        "can_start_now": false,
+        "reason": "后台未运行",
+        "next_action": "openagentx agent resume quote-service"
+      }
+    }
+  },
+  "history": {
+    "historical_count": 6717,
+    "frozen_adr_count": 9,
+    "changed": [],
+    "pass": true
+  },
+  "historical_manifest_expected_differences": [
+    {
+      "historical_manifest": "docs/reports/validation/2026-12-04-resident-ask/SHA256SUMS",
+      "manifest_sha256": "9791807304d674a645e3928058d43b86c89be9a2c40ddbf6f7ebe81e813c2d76",
+      "source_entries": [
+        {
+          "source_path": "scripts/validation/resident_ask_e2e.py",
+          "expected": "6a1d3a4e6d126fea852f787d3af2aab9942f21c2c5bf0531cf0adbaf084d7aff",
+          "actual": "e1eed6345ab8a7cde66ea29f9b588a051e073ec5cc4d98569c0b25cb5bb24c7c",
+          "matches": false
+        },
+        {
+          "source_path": "docs/plans/2026-12-04-resident-ask.md",
+          "expected": "1f76a722e236ae648b0a9d82d0df3ba1df96b049546452794997b50027a78d80",
+          "actual": "5a50ccee2c9509f23578c88390e350ad9c9ebeb6da71107717c4345eaa2f5d7d",
+          "matches": false
+        }
+      ]
+    },
+    {
+      "historical_manifest": "docs/reports/validation/2026-12-05-oaxops-native-event/SHA256SUMS",
+      "manifest_sha256": "522fbd72b2a203cdb0f2b5aa57ceb16aec3a016a23b2823a9031346942ee58fc",
+      "source_entries": [
+        {
+          "source_path": "scripts/operations/oaxops",
+          "expected": "e122fe9393e800773386ba141430100e88793fa88c524b0a273148cc9b926fab",
+          "actual": "14526273e3a9014e4006190a46a4f73ad4d10d2786b9f433196f0acfb0149595",
+          "matches": false
+        },
+        {
+          "source_path": "tests/operations/test_oaxops.py",
+          "expected": "eb14da38c284d522533c5f134d8d6ea65fbf0f382d0fd868ada3569ba9a84ee0",
+          "actual": "e4cfbad8c5e97a8d1a4fe6ec0dd19af5cb7d297f7f827166553e6332e8cd71f9",
+          "matches": false
+        },
+        {
+          "source_path": "scripts/validation/oaxops_native_event_e2e.py",
+          "expected": "e8374ead6eab3eda3dae1d0e4e5566562f9b3cd3dee4d62cf07d891681efde53",
+          "actual": "9ea05b4fe525d9e816aea3ba779618e285cbc302b6657855f1ca0a340f55b53f",
+          "matches": false
+        },
+        {
+          "source_path": "docs/operations/oaxops.md",
+          "expected": "6fd713a36f3a8ec1dc158e10feaef42afd30eca6c667e9680f0ab28a4ce470e0",
+          "actual": "f60d110355372b640f2a385beefcfc0d30773d9110e0a67345c0971c67f2bc39",
+          "matches": false
+        }
+      ]
+    }
+  ],
+  "independent_review": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/review01.json",
+    "sha256": "5a5e1f6e15ab542d6410994b3043b32f3f3bf04a0cdc915facc132fe9be80df0",
+    "blockers": []
+  },
+  "evidence_limits": [
+    "Native uses real CLI, daemon, Worker, official Codex, PTY and private tmux with deterministic loopback model upstream only",
+    "HTTPS runs the real daemon behind a real TLS proxy; Worker protocol fixture acknowledges and completes approvals, no model execution claim",
+    "Browser UX runs Chromium against the built static files and deterministic API/SSE fixture; real Go Auth/Panel TLS session evidence is separately recorded in the Web line",
+    "Only the OpenAgentX Worker executable is readable through /proc; other running executable identities are not newly claimed from installation hashes",
+    "No production account, task, foreground, service or installed artifact was changed"
+  ],
+  "deferred": [
+    {
+      "item": "existing npm source-map-js/Vite development dependency advisories",
+      "trigger": "handling untrusted source maps or exposing the Vite development server",
+      "action": "separate dependency upgrade and validation; this batch only builds static assets"
+    }
+  ]
+}

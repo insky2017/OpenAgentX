@@ -53,7 +53,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 
 `openagentx ask quote-service "分时曲线的数据点有哪些字段？"` 向在线专家的常驻主会话提交 query 任务并同步等待，忙时排队；离线、暂停或排空时拒绝。只读为提示词软约束。超时仅撤销仍 queued 的任务，已运行任务用回执 task_id 继续查询。[当前契约与待上线门禁](docs/plans/2026-12-04-resident-ask.md) · [原独立执行版历史验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
-手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。`openagentx agent open <id> --native` 将官方 Codex 终端直连该 Worker 的 app-server，`/quit` 返回当前 pane 的 shell。`openagentx agent recover <id>` 可预览异常执行。[总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [统一版本与上线验收](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)
+手机指挥台默认进入在线的总指挥。总指挥用 `openagentx ask` 向专家查事实，用 `openagentx dispatch` 派发正式任务。交互终端中的本机 owner 具备 `console.control` 且目标配置为本机受管 Codex 时，`openagentx agent open <id>` 默认直连原生窗口；缺窗通过预检后只创建目标窗口，已有原生窗口则安全跳转。`--native` 显式选择原生窗口，`--web` 选择浏览器；脚本及非 Codex 默认行为不变。`/quit` 返回 shell，`openagentx agent recover <id>` 可预览异常执行。[原生入口](docs/operations/codex-agent-entry.md) · [总指挥实测](docs/reports/validation/2026-12-03-step3-orchestrator/DELIVERY.md) · [统一版本与上线验收](docs/reports/validation/2026-12-03-unified-runtime/DELIVERY.md)
 
 ```text
 OpenAgentX daemon

@@ -78,6 +78,8 @@ openagentx agent open research --native
 
 `--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`。前台输入由官方 Codex 处理；后台派单继续使用 OAX Task/Run。
 
+本机 owner 具备 `console.control`、目标配置为本机受管 Codex，且当前为交互终端时，`agent open <id>` 默认采用上述原生入口；脚本、非 owner 及非 Codex 保留原行为。`--web` 显式打开或输出指挥台链接，与 `--native`、`--console`、`--no-open` 互斥。原生入口先核验配置、权限、Worker 和 endpoint：目标窗口缺失时仅创建该 Agent 的窗口，已有原生窗口则核验身份后切入；不会覆盖其他窗口或分屏。在目标窗口 pane 0 启动则原地绑定，不递归建窗。`agent resume <id> --native` 使用相同打开规则。
+
 新 Codex Agent 的代理优先保留既有私密 `<worker-dir>/<id>.env`；也可显式导入 `--environment-file`。无既有文件或显式来源时，从用户 `~/.config/mihomo/config.yaml` 的 `mixed-port` 读取本机代理端口并持久保存；不猜测固定端口。`NO_PROXY/no_proxy` 包含回环地址，保存 `CODEX_HOME` 和已提供的最小 OpenAI provider 环境，不修改全局 Codex 配置。
 
 标准说明位于 `skills/oax-join/SKILL.md`，`skills/openagentx-join/SKILL.md` 为薄兼容入口。唯一 helper 实现保留在 `skills/openagentx-join/scripts/prepare.py`，短名 `scripts` 通过仓库内相对软链共用，已有外部脚本调用仍兼容。两个 Skill 通过本页安装器显式链接到 Codex 发现目录，不会随普通 `agent join` 隐式安装。该技能用于一次准备，常驻监听由宿主承担，模型无需每轮 poll。

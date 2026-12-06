@@ -81,7 +81,7 @@ openagentx agent open <agent-id>
 
 向导只收集名称、工作目录和职责；复用 owner 身份，内部完成配置、单 Agent user-systemd 服务与当前代次的网络准备。浏览器入口不需要 tmux。已有 identity 可用 `agent add --identity /absolute/path/to/identity.yaml` 纳管。详见[一页日用说明](agy-daily-workflow.md)；本轮实际安装和验收状态见[执行记录](../reports/validation/2026-10-02-agy-workflow/EXECUTION-LOG.md)。
 
-底层 `agent apply`、`console login`、`fleet init/up/status/down` 仍供导入和诊断使用，不再要求普通用户逐一调用。只有选择 `agent open <agent-id> --console` 时需要 tmux。
+底层 `agent apply`、`console login`、`fleet init/up/status/down` 仍供导入和诊断使用，不再要求普通用户逐一调用。`--console` 与 Codex 原生窗口需要 tmux；符合本机 owner、`console.control` 及受管 Codex 条件的交互式 `agent open` 默认打开原生窗口。浏览器可显式使用 `--web`，AGY 与非交互调用的原行为保持不变。详见[原生入口](codex-agent-entry.md)。
 
 ## 0. 安装或测试前预检
 
