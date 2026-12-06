@@ -531,7 +531,9 @@ function Steps({ detail, load, disabled }) {
       if (!event.currentTarget.open) requested.current = false
       else expand()
     }}>
-      <summary>执行步骤与输出（{events.length}步）</summary>
+      <summary>执行步骤与输出（{detail.summaryOnly || (!events.length && detail.has_older_events)
+        ? '展开加载'
+        : `${detail.has_older_events ? '已载入' : ''}${events.length}步`}）</summary>
       {detail.has_older_events && (
         <button disabled={disabled} onClick={() => load('events', detail.task.id)}>
           加载更早步骤
