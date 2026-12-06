@@ -1,0 +1,29 @@
+{
+  "implementation_commit": "b7c788596a748cfe055a066f8a1e49f91e3144ea",
+  "result": "targeted_pass_real_e2e_pending",
+  "final_tests": {
+    "exit_code": 0,
+    "duration_seconds": 123.59105253219604,
+    "umask": "0002",
+    "tests": [
+      "test_check_is_read_only_and_busy_is_reported",
+      "test_first_apply_recovers_daemon_interrupted_workers_but_daemon_only_stays_strict",
+      "test_network_concurrent_change_and_unknown_post_fail_closed",
+      "test_missing_and_named_bindings_never_select_a_new_policy",
+      "test_rollback_restores_original_workers_exited_during_bad_daemon",
+      "test_compact_failure_restores_final_database",
+      "test_compact_success_and_historical_rollback_preserve_database"
+    ],
+    "source_unchanged": true,
+    "source_sha256": {
+      "scripts/operations/oax-rollout": "dff29281e5ef3cad350ad7a6d5330f4cf8efe569fb7f531d3c697c89ae5106e1",
+      "tests/operations/test_oax_rollout.py": "92283b59552ff150b19508ebd86574d337d42d2ee8bd41baecb0e058b15d0c47",
+      "docs/operations/rollout.md": "9433bf319902cd66b9b90c5adde11eb934c1ee53fc05f1a5759db85b24b9b1fa"
+    },
+    "boundary": "real-process HTTP/WS model; no real OpenAgentX network execution"
+  },
+  "evidence_dir": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/apply-network-fix",
+  "initial_matrix_is_final_commit_proof": false,
+  "production_mutations": false,
+  "frozen_adrs_modified": false
+}
