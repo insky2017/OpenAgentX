@@ -27,12 +27,14 @@ import (
 type State interface {
 	ListAgents(context.Context, int) ([]domain.AgentIdentity, error)
 	ListWorkers(context.Context, int) ([]domain.WorkerInstance, error)
+	ListLatestWorkers(context.Context, int) ([]domain.WorkerInstance, error)
 	ListTasks(context.Context, string, int) ([]domain.Task, error)
 	QueryTasks(context.Context, string, string, domain.TaskStatus, time.Time, time.Time, string, string, string, int) ([]domain.Task, error)
 	ListJournal(context.Context, int64, int) ([]domain.JournalEvent, error)
 	ListTaskJournal(context.Context, string, int64, int) ([]domain.JournalEvent, error)
 	ListTaskJournalBefore(context.Context, string, int64, int) ([]domain.JournalEvent, error)
 	ListTaskJournalRange(context.Context, string, int64, int64, int) ([]domain.JournalEvent, error)
+	HasTaskJournalThrough(context.Context, string, int64) (bool, error)
 	GetTask(context.Context, string) (*domain.Task, error)
 	ListMessages(context.Context, string) ([]domain.Message, error)
 	GetMessage(context.Context, string) (*domain.Message, error)
@@ -136,7 +138,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-	h.mux.ServeHTTP(w, r)
+	serveObserveJSON(h.mux, w, r)
 }
 func (h *Handler) session(w http.ResponseWriter, r *http.Request, write bool) (*requestauth.Principal, bool) {
 	requirement := panelRequirement(r, write)
@@ -209,7 +211,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	workers, err := h.state.ListWorkers(r.Context(), 100)
+	workers, err := h.state.ListLatestWorkers(r.Context(), 100)
 	if err != nil {
 		http.Error(w, "overview temporarily unavailable", http.StatusServiceUnavailable)
 		return
@@ -300,7 +302,10 @@ func (h *Handler) task(w http.ResponseWriter, r *http.Request) {
 	}
 	taskID := r.PathValue("taskID")
 	var events []domain.JournalEvent
-	if cursor.Mode == observeAfter {
+	var snapshotHasHistory bool
+	if cursor.Limit == 0 {
+		snapshotHasHistory, err = h.state.HasTaskJournalThrough(r.Context(), taskID, snapshotSequence)
+	} else if cursor.Mode == observeAfter {
 		events, err = h.state.ListTaskJournalRange(r.Context(), taskID, cursor.Sequence, snapshotSequence, cursor.Limit+1)
 	} else {
 		before := cursor.Sequence
@@ -366,7 +371,10 @@ func (h *Handler) task(w http.ResponseWriter, r *http.Request) {
 			readModel.LiveAfterSequence = lastEventSequence(projected)
 		}
 	} else {
-		readModel.HasOlderEvents = hasMore
+		readModel.HasOlderEvents = hasMore || snapshotHasHistory
+		if snapshotHasHistory {
+			readModel.HistoryBeforeSequence = snapshotSequence + 1
+		}
 		readModel.LiveAfterSequence = snapshotSequence
 		if hasMore && len(projected) > 0 {
 			readModel.HistoryBeforeSequence = projected[0].Sequence
@@ -428,10 +436,13 @@ func observeCursor(r *http.Request) (observationCursor, error) {
 	}
 	if value := r.URL.Query().Get("limit"); value != "" {
 		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > 499 {
+		if err != nil || parsed < 0 || parsed > 499 {
 			return observationCursor{}, fmt.Errorf("invalid limit")
 		}
 		cursor.Limit = parsed
+	}
+	if cursor.Limit == 0 && (r.URL.Query().Has("after_sequence") || r.URL.Query().Has("before_sequence")) {
+		return observationCursor{}, fmt.Errorf("limit=0 cannot be combined with an observation cursor")
 	}
 	return cursor, nil
 }

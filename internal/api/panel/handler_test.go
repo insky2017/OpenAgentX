@@ -1509,3 +1509,26 @@ func TestCLIBearerCannotReadUnfrozenObserveOrNetworkRoutes(t *testing.T) {
 		t.Fatalf("health unexpectedly required CLI auth: %d", healthResponse.Code)
 	}
 }
+
+func (s *testPanelState) ListLatestWorkers(context.Context, int) ([]domain.WorkerInstance, error) {
+	latest := map[string]domain.WorkerInstance{}
+	for _, w := range s.workers {
+		if old, ok := latest[w.AgentID]; !ok || w.Generation > old.Generation {
+			latest[w.AgentID] = w
+		}
+	}
+	result := make([]domain.WorkerInstance, 0, len(latest))
+	for _, w := range latest {
+		result = append(result, w)
+	}
+	return result, nil
+}
+
+func (s *testPanelState) HasTaskJournalThrough(_ context.Context, taskID string, through int64) (bool, error) {
+	for _, event := range s.journal {
+		if event.Sequence <= through && event.AggregateType == "task" && event.AggregateID == taskID {
+			return true, nil
+		}
+	}
+	return false, nil
+}

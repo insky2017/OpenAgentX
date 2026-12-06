@@ -117,3 +117,32 @@ func (r *Repository) ListPendingApprovals(ctx context.Context) ([]domain.Approva
 	}
 	return result, rows.Err()
 }
+
+// ListLatestWorkers returns at most one generation per Agent, independent of
+// how many historical Worker instances other Agents have accumulated.
+// ListWorkers retains its historical listing semantics for other consumers.
+func (r *Repository) ListLatestWorkers(ctx context.Context, limit int) ([]domain.WorkerInstance, error) {
+	if limit <= 0 || limit > 1000 {
+		return nil, domain.ErrInvalidInput("worker limit must be between 1 and 1000")
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT w.worker_instance_id, w.agent_id, w.generation,
+ w.transport, w.authenticated_principal, w.capabilities_json, w.status,
+ w.last_heartbeat_at, w.lease_until, w.fencing_token, w.started_at, w.updated_at
+ FROM agents a JOIN worker_instances w ON w.worker_instance_id=(
+ SELECT candidate.worker_instance_id FROM worker_instances candidate
+ WHERE candidate.agent_id=a.agent_id ORDER BY candidate.generation DESC LIMIT 1
+ ) ORDER BY a.agent_id LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list latest workers: %w", err)
+	}
+	defer rows.Close()
+	result := make([]domain.WorkerInstance, 0)
+	for rows.Next() {
+		worker, err := scanConsoleWorker(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, *worker)
+	}
+	return result, rows.Err()
+}

@@ -85,6 +85,47 @@ func (r *Repository) QueryTasks(
 	return tasks, nil
 }
 
+// Both branches seek a single aggregate using existing schema-v7 indexes. The
+// CROSS JOIN fixes the run branch's loop order: enumerate this task's runs,
+// then seek their events, never scan all runtime/run_attempt events.
+const taskJournalColumns = `e.sequence, e.event_id, e.organization_id,
+ e.aggregate_type, e.aggregate_id, e.event_type, e.actor_principal_id,
+ e.payload_json, e.created_at`
+
+func taskJournalPageSQL(bound, order string) string {
+	return `SELECT ` + taskJournalColumns + ` FROM event_journal e INDEXED BY idx_event_journal_aggregate
+ WHERE e.aggregate_type='task' AND e.aggregate_id=? AND ` + bound + `
+ UNION ALL
+ SELECT ` + taskJournalColumns + ` FROM run_attempts r INDEXED BY idx_run_attempts_task
+ CROSS JOIN event_journal e INDEXED BY idx_event_journal_aggregate
+ WHERE r.task_id=? AND e.aggregate_type IN ('run_attempt','runtime') AND e.aggregate_id=r.run_id AND ` + bound + `
+ ORDER BY sequence ` + order + ` LIMIT ?`
+}
+
+var taskJournalBeforeSQL = taskJournalPageSQL("e.sequence < ?", "DESC")
+var taskJournalRangeSQL = taskJournalPageSQL("e.sequence > ? AND e.sequence <= ?", "ASC")
+
+const taskJournalExistsSQL = `SELECT EXISTS (
+ SELECT 1 FROM event_journal e INDEXED BY idx_event_journal_aggregate
+ WHERE e.aggregate_type='task' AND e.aggregate_id=? AND e.sequence<=?
+ UNION ALL
+ SELECT 1 FROM run_attempts r INDEXED BY idx_run_attempts_task
+ CROSS JOIN event_journal e INDEXED BY idx_event_journal_aggregate
+ WHERE r.task_id=? AND e.aggregate_type IN ('run_attempt','runtime') AND e.aggregate_id=r.run_id AND e.sequence<=?
+)`
+
+// HasTaskJournalThrough checks history without loading or decoding event bodies.
+func (r *Repository) HasTaskJournalThrough(ctx context.Context, taskID string, throughSequence int64) (bool, error) {
+	if taskID == "" || throughSequence < 0 {
+		return false, domain.ErrInvalidInput("invalid task journal snapshot")
+	}
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, taskJournalExistsSQL, taskID, throughSequence, taskID, throughSequence).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check task journal history: %w", err)
+	}
+	return exists, nil
+}
+
 // ListTaskJournalBefore returns the newest events below beforeSequence in
 // chronological order. beforeSequence must be positive and is exclusive.
 func (r *Repository) ListTaskJournalBefore(ctx context.Context, taskID string, beforeSequence int64, limit int) ([]domain.JournalEvent, error) {
@@ -97,17 +138,7 @@ func (r *Repository) ListTaskJournalBefore(ctx context.Context, taskID string, b
 	if limit <= 0 || limit > 501 {
 		return nil, domain.ErrInvalidInput("task journal limit must be between 1 and 501")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT e.sequence, e.event_id, e.organization_id,
-		e.aggregate_type, e.aggregate_id, e.event_type, e.actor_principal_id,
-		e.payload_json, e.created_at
-		FROM event_journal e
-		WHERE e.sequence < ? AND (
-			(e.aggregate_type = 'task' AND e.aggregate_id = ?) OR
-			(e.aggregate_type IN ('run_attempt','runtime') AND EXISTS (
-				SELECT 1 FROM run_attempts r WHERE r.run_id = e.aggregate_id AND r.task_id = ?
-			))
-		)
-		ORDER BY e.sequence DESC LIMIT ?`, beforeSequence, taskID, taskID, limit)
+	rows, err := r.db.QueryContext(ctx, taskJournalBeforeSQL, taskID, beforeSequence, taskID, beforeSequence, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list task journal history: %w", err)
 	}
@@ -135,17 +166,7 @@ func (r *Repository) ListTaskJournalRange(ctx context.Context, taskID string, af
 	if limit <= 0 || limit > 500 {
 		return nil, domain.ErrInvalidInput("task journal range limit must be between 1 and 500")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT e.sequence, e.event_id, e.organization_id,
-		e.aggregate_type, e.aggregate_id, e.event_type, e.actor_principal_id,
-		e.payload_json, e.created_at
-		FROM event_journal e
-		WHERE e.sequence > ? AND e.sequence <= ? AND (
-			(e.aggregate_type = 'task' AND e.aggregate_id = ?) OR
-			(e.aggregate_type IN ('run_attempt','runtime') AND EXISTS (
-				SELECT 1 FROM run_attempts r WHERE r.run_id = e.aggregate_id AND r.task_id = ?
-			))
-		)
-		ORDER BY e.sequence ASC LIMIT ?`, afterSequence, throughSequence, taskID, taskID, limit)
+	rows, err := r.db.QueryContext(ctx, taskJournalRangeSQL, taskID, afterSequence, throughSequence, taskID, afterSequence, throughSequence, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list task journal range: %w", err)
 	}

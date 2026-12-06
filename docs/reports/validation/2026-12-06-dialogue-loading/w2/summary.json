@@ -1,0 +1,105 @@
+{
+  "batch": "2026-12-06-dialogue-loading",
+  "workstream": "W2 Observe、SQLite 与 gzip",
+  "baseline_commit": "b3c6a7073674e4e9f87f442c095a8c041aac78de",
+  "source_internal_tree": "cc4cb4946567e5b156d429c74509c4f8a818ca6b",
+  "status": "W2 范围内检查通过；合流独立验收待进行",
+  "go_version": "go1.22.4 linux/amd64",
+  "schema_changed": false,
+  "commands": [
+    {
+      "argv": "go test ./internal/api/... ./internal/persistence/sqlite -count=1",
+      "timeout_seconds": 180,
+      "exit_code": 0,
+      "evidence": "go-test-packages.txt"
+    },
+    {
+      "argv": "go vet ./internal/api/... ./internal/persistence/sqlite",
+      "timeout_seconds": 120,
+      "exit_code": 0,
+      "evidence": "go-vet.txt"
+    },
+    {
+      "argv": "go test ./internal/persistence/sqlite -run TestObserveJournalQueryPlans -count=1 -v",
+      "exit_code": 0,
+      "evidence": "query-plans.txt"
+    },
+    {
+      "argv": "OAX_OBSERVE_BENCH_DB=<private readonly backup> go test ./internal/persistence/sqlite -run '^$' -bench BenchmarkObserveJournalSnapshot -benchtime=10x -count=1",
+      "exit_code": 0,
+      "evidence": "production-query-benchmark-v2.txt"
+    },
+    {
+      "argv": "python3 compare_snapshot_queries.py",
+      "exit_code": 0,
+      "evidence": "all-tasks-query-comparison.json"
+    }
+  ],
+  "go_benchmark_ms": {
+    "old_history": 6.668391,
+    "new_history": 0.229753,
+    "old_range": 7.053888,
+    "new_range": 0.247384,
+    "snapshot_exists": 0.047924
+  },
+  "snapshot_equivalence": {
+    "tasks": 186,
+    "equal": 186,
+    "limit": 6,
+    "watermark": 3245803
+  },
+  "evidence_directory": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2",
+  "limitations": [
+    "未部署，未写入正式运行状态。",
+    "W2 未进行真实浏览器和 HTTPS 端到端验收，等待合流独立验证。",
+    "Go 基准选择最新有 Run 的一个任务、每项 10 次；不能代表整页耗时。",
+    "多 Run 分支仍对该任务匹配事件排序；已消除全类型事件扫描。"
+  ],
+  "failures": [
+    {
+      "kind": "tool_environment",
+      "detail": "验证命令初次执行时 PATH 缺少 go/gofmt；补充 /home/sky/tools/go/bin 后完成。没有测试断言失败。"
+    },
+    {
+      "kind": "checksum_workdir",
+      "detail": "首次清单校验误在仓库根执行而未找到 SHA256SUMS；应在本报告目录执行。"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/all-tasks-query-comparison.json",
+      "sha256": "7c5016a83207cbade62bec607c65b4a1397c0cf6c52b2a705ea76dea62cf47e2",
+      "bytes": 2119
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/compare_snapshot_queries.py",
+      "sha256": "56bc12b2545174cb3c82cfa29ad9df02726ece36e7665e8aa699e4ee180cf9e3",
+      "bytes": 3241
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/go-test-packages.txt",
+      "sha256": "ac55edea654dbe6daaa5655b1efae9ee476d0d2453ae8c07639f499d029058a0",
+      "bytes": 358
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/go-vet.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/production-query-benchmark-v2.txt",
+      "sha256": "235e3a9750075fbc6073674cae483ca86194f5640d7b879dbdeaa1fb24e96a5c",
+      "bytes": 759
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/production-query-benchmark.txt",
+      "sha256": "020e2d02a4dd6d9b0bb6d895598beb35a6cce488f9fe1c4afc30046ed35cb5f4",
+      "bytes": 538
+    },
+    {
+      "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-dialogue-loading/w2/query-plans.txt",
+      "sha256": "f92ad0b248b5fb472059cbf6ca64dffa1717d3f5877dcf8086ddb4ad54244bf3",
+      "bytes": 2367
+    }
+  ]
+}
