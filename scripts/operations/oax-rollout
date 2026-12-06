@@ -80,11 +80,11 @@ def secure(path, private=False, directory=False, as_ancestor=False):
     return path
 
 
-def secure_existing_web(path, directory=False):
-    """Read an existing Web leaf shielded by a previously private ancestor.
+def secure_existing_artifact(path, directory=False):
+    """Read a known installed artifact inside a previously private ancestor.
 
-    This exception is never used for candidate packages, binaries, credentials
-    or snapshot validation. A writable hardlink could expose the same inode
+    Only installed Web/CLI/rollout/verifier callers use this exception; never
+    candidates, database, credentials or snapshot validation. A writable hardlink could expose the same inode
     through another path, so only singly linked regular files qualify.
     """
     path = Path(path).absolute()
@@ -95,16 +95,16 @@ def secure_existing_web(path, directory=False):
         return secure(path, directory=directory)
     secure(path.parent, directory=True, as_ancestor=True)
     isolated = any(parent.lstat().st_uid == os.getuid() and stat.S_IMODE(parent.lstat().st_mode) & 0o777 == 0o700 for parent in path.parents)
-    require(isolated and not st.st_mode & 0o002, 'writable existing Web lacks private isolation')
+    require(isolated and not st.st_mode & 0o002, 'writable existing installation artifact lacks private isolation')
     require(stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode) and st.st_nlink == 1,
-            'unexpected existing Web type or linked writable file')
+            'unexpected existing artifact type or linked writable file')
     return path
 
 
 def validate_existing_web(root):
-    secure_existing_web(root, directory=True)
+    secure_existing_artifact(root, directory=True)
     for path in Path(root).rglob('*'):
-        secure_existing_web(path, directory=path.is_dir())
+        secure_existing_artifact(path, directory=path.is_dir())
 
 
 def load_json(path, private=False):
@@ -429,9 +429,12 @@ def operator_status(args):
     return states[0]
 
 
-def atomic_file(source, target, mode):
+def atomic_file(source, target, mode, installed_artifact=False):
     target = Path(target)
+    secure(source)
     secure(target.parent, directory=True)
+    if target.exists() or target.is_symlink():
+        (secure_existing_artifact if installed_artifact else secure)(target)
     temp = target.with_name('.' + target.name + '.' + uuid.uuid4().hex)
     try:
         with Path(source).open('rb') as src, temp.open('xb') as dst:
@@ -448,7 +451,7 @@ def atomic_file(source, target, mode):
 def atomic_web(source, target):
     """Linux renameat2 exchange keeps the live directory reachable at every point."""
     target = Path(target)
-    secure_existing_web(target, directory=True)
+    secure_existing_artifact(target, directory=True)
     temp = target.with_name('.' + target.name + '.' + uuid.uuid4().hex)
     shutil.copytree(source, temp)
     try:
@@ -758,7 +761,7 @@ class Rollout:
         validate_existing_web(self.args.web_dir)
         secure(self.args.database)
         checkpoint_schema(self.args.database)
-        secure(Path(self.args.bin_dir) / 'openagentx')
+        secure_existing_artifact(Path(self.args.bin_dir) / 'openagentx')
         if self.args.source:
             self.manifest = validate_package(self.args.source)
             self.receipt['source_commit'] = self.manifest['source_commit']
@@ -771,8 +774,8 @@ class Rollout:
         self.receipt['checks']['package_valid'] = bool(self.manifest)
         self.receipt['checks']['installed_sha256'] = {'openagentx': digest(Path(self.args.bin_dir) / 'openagentx'), **{'web/' + p.relative_to(self.args.web_dir).as_posix(): digest(p) for p in Path(self.args.web_dir).rglob('*') if p.is_file()}}
         for name, path in (('oax-rollout', Path(self.args.bin_dir) / 'oax-rollout'), ('verify_agent_readiness.py', Path(self.args.verifier))):
-            if path.exists():
-                secure(path)
+            if path.exists() or path.is_symlink():
+                secure_existing_artifact(path)
                 self.receipt['checks']['installed_sha256'][name] = digest(path)
         if self.args.systemctl == 'systemctl':
             running = {'daemon': digest(Path('/proc') / self.receipt['checks']['daemon']['MainPID'] / 'exe')}
@@ -794,16 +797,18 @@ class Rollout:
         files = {}
         for name in ('openagentx', 'oax-rollout'):
             source = Path(self.args.bin_dir) / name
-            if source.exists():
-                secure(source)
+            if source.exists() or source.is_symlink():
+                secure_existing_artifact(source)
                 shutil.copy2(source, folder / name)
                 os.chmod(folder / name, 0o700)
+                secure(folder / name, private=True)
                 files[name] = digest(folder / name)
         verifier = Path(self.args.verifier)
-        if verifier.exists():
-            secure(verifier)
+        if verifier.exists() or verifier.is_symlink():
+            secure_existing_artifact(verifier)
             shutil.copy2(verifier, folder / 'verify_agent_readiness.py')
             os.chmod(folder / 'verify_agent_readiness.py', 0o700)
+            secure(folder / 'verify_agent_readiness.py', private=True)
             files['verify_agent_readiness.py'] = digest(folder / 'verify_agent_readiness.py')
         validate_existing_web(self.args.web_dir)
         shutil.copytree(self.args.web_dir, folder / 'web', symlinks=True)
@@ -841,9 +846,9 @@ class Rollout:
             self.expected_web = self.manifest['files']
         if self.args.mode != 'web-only':
             for name in ('openagentx', 'oax-rollout'):
-                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755)
+                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
             mkdir_private(Path(self.args.verifier).parent)
-            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755)
+            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
 
     def wait_ready(self, expected, same_workers=False):
         deadline = time.monotonic() + self.args.readiness_timeout
@@ -1180,9 +1185,9 @@ class Rollout:
             atomic_web(Path(self.args.source) / 'web', self.args.web_dir)
             self.expected_web = self.manifest['files']
             for name in ('openagentx', 'oax-rollout'):
-                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755)
+                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
             mkdir_private(Path(self.args.verifier).parent)
-            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755)
+            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
 
     def rollback_gate(self):
         for agent, info in self.original.items():
@@ -1265,12 +1270,12 @@ class Rollout:
         if mode != 'web-only':
             for name in ('openagentx', 'oax-rollout'):
                 if name in snap['files']:
-                    atomic_file(folder / name, Path(self.args.bin_dir) / name, 0o755)
+                    atomic_file(folder / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
             if 'verify_agent_readiness.py' in snap['files']:
-                atomic_file(folder / 'verify_agent_readiness.py', self.args.verifier, 0o755)
+                atomic_file(folder / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
             for name, target in (('oax-rollout', Path(self.args.bin_dir) / 'oax-rollout'), ('verify_agent_readiness.py', Path(self.args.verifier))):
-                if snap.get('present', {}).get(name) is False and target.exists():
-                    secure(target)
+                if snap.get('present', {}).get(name) is False and (target.exists() or target.is_symlink()):
+                    secure_existing_artifact(target)
                     target.unlink()
                     sync_dir(target.parent)
         if mode != 'daemon-only':
