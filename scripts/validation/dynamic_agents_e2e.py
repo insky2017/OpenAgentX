@@ -5,6 +5,7 @@ Only the Responses model and host service manager transport are fixtures. The
 CLI, registration, Worker, tools, tasks, sessions, journal and browser are real.
 Run only on an owned candidate, never an installed user profile.
 """
+from contextlib import closing
 import argparse
 import hashlib
 import http.client
@@ -132,7 +133,7 @@ def main(a):
         return data
 
     def counts():
-        with sqlite3.connect((profile/'data/openagentx.db').as_uri()+'?mode=ro',uri=True) as db:
+        with closing(sqlite3.connect((profile/'data/openagentx.db').as_uri()+'?mode=ro',uri=True)) as db, db:
             return {table:db.execute('SELECT count(*) FROM '+table).fetchone()[0] for table in ('tasks','run_attempts','agent_sessions')}
 
     def start_worker(agent):
@@ -231,7 +232,7 @@ def main(a):
         cli('init',['init'])
         for role in ('caller','viewer','operator','agent-manager'):
             cli('user-'+role,['user','create','--username',role,'--role','caller' if role=='caller' else 'viewer'])
-        with sqlite3.connect(profile/'data/openagentx.db') as db:
+        with closing(sqlite3.connect(profile/'data/openagentx.db')) as db, db:
             db.execute('UPDATE web_users SET roles_json=? WHERE username=?',('["operator"]','operator'))
         result['fixture_exception']='operator role seeded only in isolated DB before daemon start; all business mutations use formal APIs'
         workspace=private_work/'orchestrator';workspace.mkdir()
@@ -243,7 +244,7 @@ def main(a):
             offline=private_work/'offline';offline.mkdir();(offline/'ROLE.md').write_text('Offline isolated domain. Never start during rollout.\n')
             cli('prepare-offline',['agent','join','--id','offline-domain','--name','离线验收','--workspace',str(offline),'--role',str(offline/'ROLE.md'),'--model','gpt-6-astra','--runtime-binary',str(a.codex),'--prepare'])
             cli('apply-offline',['agent','apply','--file',str(profile/'workers/identities/offline-domain.yaml')])
-        with sqlite3.connect(profile/'data/openagentx.db') as db:
+        with closing(sqlite3.connect(profile/'data/openagentx.db')) as db, db:
             db.execute('UPDATE web_users SET principal_id=?,roles_json=? WHERE username=?',('agent-orchestrator','["owner"]','agent-manager'))
         result['fixture_exception'] += '; agent-manager web credential maps to the real isolated agent principal solely to probe the human-owner transaction gate'
         daemon=s.start('daemon',[str(installed),'serve','--http-addr',f'127.0.0.1:{s.port}','--web-dir',str(installed_web)])
@@ -332,7 +333,7 @@ def main(a):
         command='python3 -c '+shlex.quote(code)
         nested=run('resident-discover-ask',['ask','orchestrator','Use a shell tool to run this command:\n'+command+'\nDo not set --from, task IDs or other environment variables. Return only the answer from that JSON.','--timeout','3m'])
         parent=re.search(r'ask task_id: (\S+)',nested.stderr)[1];settle('orchestrator',parent)
-        with sqlite3.connect((profile/'data/openagentx.db').as_uri()+'?mode=ro',uri=True) as db:
+        with closing(sqlite3.connect((profile/'data/openagentx.db').as_uri()+'?mode=ro',uri=True)) as db, db:
             children=db.execute('SELECT task_id,target_agent_id,status FROM tasks WHERE parent_task_id=?',(parent,)).fetchall()
         require(len(children)==1 and children[0][1:]==(dynamic_id,'succeeded'),'resident-dynamic-ask-parent-chain',children=children)
         require(daemon.poll() is None and orchestrator.poll() is None,'resident-pids-kept-after-tools')
