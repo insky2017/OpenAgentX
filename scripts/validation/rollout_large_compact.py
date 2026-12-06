@@ -5,6 +5,7 @@ The original backup is only read. A controlled candidate runs the real compact
 command and then exits nonzero to exercise pre-reopen database recovery.
 """
 import argparse
+from contextlib import closing
 import hashlib
 import http.client
 import json
@@ -25,7 +26,7 @@ BUSINESS=('tasks','run_attempts','messages','mailbox_items','session_bindings','
 
 def snapshot(path):
     result={}
-    with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as db:
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
         for table in BUSINESS:
             rows=db.execute('SELECT * FROM '+table+' ORDER BY rowid')
             h=hashlib.sha256();count=0
@@ -100,7 +101,8 @@ def main(a):
         check('source-is-large',database.stat().st_size>1_000_000_000)
         bad=root/'fail-after-real-compact';shutil.copytree(package,bad)
         marker=root/'real-compact-before-injected-failure.json'
-        wrapper='#!/usr/bin/python3\nimport os,sys,subprocess\nfrom pathlib import Path\nreal='+repr(str(package/'openagentx'))+'\nif sys.argv[1:3]==["admin","compact-journal"]:\n p=subprocess.run([real,*sys.argv[1:]],capture_output=True,text=True)\n sys.stdout.write(p.stdout);sys.stderr.write(p.stderr)\n if p.returncode==0:\n  Path('+repr(str(marker))+').write_text(p.stdout)\n  sys.exit(70)\n sys.exit(p.returncode)\nos.execv(real,[real,*sys.argv[1:]])\n'
+        diagnostic=root/'real-compact-child-result.json'
+        wrapper='#!/usr/bin/python3\nimport os,sys,subprocess,json\nfrom pathlib import Path\nreal='+repr(str(package/'openagentx'))+'\nif sys.argv[1:3]==["admin","compact-journal"]:\n p=subprocess.run([real,*sys.argv[1:]],capture_output=True,text=True)\n Path('+repr(str(diagnostic))+').write_text(json.dumps({"exit_code":p.returncode,"stdout":p.stdout,"stderr":p.stderr}))\n sys.stdout.write(p.stdout);sys.stderr.write(p.stderr)\n if p.returncode==0:\n  Path('+repr(str(marker))+').write_text(p.stdout)\n  sys.exit(70)\n sys.exit(p.returncode)\nos.execv(real,[real,*sys.argv[1:]])\n'
         (bad/'openagentx').write_text(wrapper);(bad/'openagentx').chmod(0o700)
         manifest=json.loads((bad/'manifest.json').read_text());manifest['files']['openagentx']=digest(bad/'openagentx');(bad/'manifest.json').write_text(json.dumps(manifest));(bad/'manifest.json').chmod(0o600)
         failed=run('compact-injected-postcommit-failure',['--from',bad,'--compact-journal'],1)
