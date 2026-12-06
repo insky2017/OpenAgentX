@@ -106,3 +106,19 @@ test('nonadvancing live cursor fails closed and keeps original watermark', async
   assert.match(store.view('a').error, /同步失败/)
   assert.equal(store.view('a').details[0].live_after_sequence, 100)
 })
+
+
+test('local logout rejects reseeding and new reads while remote logout is pending or failed', async () => {
+  const t = task('private')
+  const { store, calls } = fixture(url => url.pathname.endsWith('/tasks') ? { tasks: [t] } : detail(t))
+  await store.load('a')
+  store.identify('')
+  const before = calls.length
+  store.seed('a', [t])
+  await store.load('a')
+  assert.equal(store.channels.size, 0)
+  assert.equal(calls.length, before)
+  assert.deepEqual(store.view('a', [t]).details, [])
+  store.identify('next-user')
+  assert.deepEqual(store.view('a').details, [])
+})

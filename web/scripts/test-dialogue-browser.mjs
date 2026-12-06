@@ -12,6 +12,9 @@ if (!output) throw Error('Pass evidence directory')
 await fs.mkdir(output, { recursive: true })
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const requests = [], results = [], errors = [], streams = new Set()
+const logoutOnly = process.argv.includes('--logout')
+let finishLogout
+const logoutGate = new Promise(resolve => { finishLogout = resolve })
 let sequence = 100, sseReady = false, unauthorized = false, account = 'viewer-a'
 const agents = ['orchestrator', 'quote-service'].map(id => ({ id, organization_id: 'default' }))
 const tasks = agents.flatMap(({ id }) => Array.from({ length: 8 }, (_, i) => ({
@@ -38,7 +41,10 @@ const server = http.createServer(async (req, res) => {
     return
   }
   requests.push({ path: p, query: url.search, method: req.method, time: Date.now() })
-  if (p === '/api/auth/v1/logout') { account = ''; return json({}) }
+  if (p === '/api/auth/v1/logout') {
+    if (logoutOnly) { await logoutGate; return json({ error: 'isolated logout failure' }, 503) }
+    account = ''; return json({})
+  }
   if (p === '/api/auth/v1/login') { account = 'viewer-b'; unauthorized = false }
   if (p.startsWith('/api/auth/')) return account ? json({ principal: { user_id: account, username: account, roles: ['viewer'] }, csrf_token: 'fixture-only' }) : json({}, 401)
   if (unauthorized) return json({}, 401)
@@ -77,6 +83,28 @@ try {
   const page = await context.newPage(); page.setDefaultTimeout(6000)
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('http://127.0.0.1:' + server.address().port)
+  if (logoutOnly) {
+    await page.locator('.entry.you').filter({ hasText: '完整问题 orchestrator 7' }).waitFor()
+    sseReady = true; for (const res of streams) startSSE(res)
+    await page.getByText('已连接', { exact: true }).waitFor()
+    const pendingDetail = page.waitForRequest(request => request.url().includes('/tasks/quote-service-7?'))
+    await page.locator('.channel').filter({ hasText: '行情' }).click()
+    await pendingDetail
+    await page.getByRole('button', { name: '退出', exact: true }).click()
+    await page.getByText('本地已退出，正在结束服务端会话…').waitFor()
+    check('logout clears visible dialogue before server response', await page.locator('.entry').count() === 0)
+    check('server logout request is still sent', requests.some(request => request.path.endsWith('/logout') && request.method === 'POST'))
+    check('login is held until pending remote logout resolves', await page.getByRole('button', { name: '登录', exact: true }).isDisabled())
+    const readCount = requests.filter(request => request.path.startsWith('/api/observe/')).length
+    await page.waitForTimeout(1000)
+    check('late detail replies cannot restore old dialogue', await page.locator('.entry').count() === 0)
+    check('pending logout cannot start new observe reads', requests.filter(request => request.path.startsWith('/api/observe/')).length === readCount)
+    finishLogout()
+    await page.getByRole('alert').filter({ hasText: '服务端退出未获确认' }).waitFor()
+    check('failed remote logout keeps local session ended', await page.locator('.entry').count() === 0 && await page.getByLabel('用户名').isVisible())
+    check('failure is explicit and permits intentional new login', await page.getByRole('button', { name: '登录', exact: true }).isEnabled())
+    await page.screenshot({ path: path.join(output, 'logout-failure.png') })
+  } else {
   await page.locator('.entry.you').filter({ hasText: '摘要 orchestrator' }).first().waitFor()
   check('overview summary paints while SSE headers are withheld', !sseReady)
   await page.screenshot({ path: path.join(output, '01-summary-before-sse.png') })
@@ -125,6 +153,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.locator('.entry.you').filter({ hasText: 'viewer-b' }).first().waitFor()
   check('next principal cannot see prior full dialogue', !(await page.locator('.conversation').textContent()).includes('viewer-a'))
+  }
   check('no business mutation requests', !requests.some(r => r.path.startsWith('/api/control/')))
   check('no browser exceptions', errors.length === 0)
   await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ boundary: 'Chromium with isolated loopback API fixture, not production HTTPS/API verification', results, requests, errors }, null, 2))
@@ -133,6 +162,7 @@ try {
   await fs.writeFile(path.join(output, 'failure.json'), JSON.stringify({ message: error.message, results, requests, errors }, null, 2))
   throw error
 } finally {
+  finishLogout()
   await context?.close(); await browser.close()
   for (const res of streams) res.destroy()
   await new Promise(resolve => server.close(resolve))

@@ -156,7 +156,7 @@ function MarkdownContent({ value, original, compact = false }) {
   )
 }
 
-function Login({ onLogin }) {
+function Login({ onLogin, logoutState }) {
   const [username, setUsername] = useState('owner')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -164,6 +164,7 @@ function Login({ onLogin }) {
 
   const submit = async (event) => {
     event.preventDefault()
+    if (logoutState === 'pending') return
     setError('')
     setSubmitting(true)
     try {
@@ -205,8 +206,10 @@ function Login({ onLogin }) {
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
         />
+        {logoutState === 'pending' && <p role="status">本地已退出，正在结束服务端会话…</p>}
+        {logoutState === 'failed' && <p className="error" role="alert">本地已退出，服务端退出未获确认。旧对话已清除，请稍后重新登录。</p>}
         {error && <p className="error">{error}</p>}
-        <button className="primary" type="submit" disabled={submitting}>
+        <button className="primary" type="submit" disabled={submitting || logoutState === 'pending'}>
           {submitting ? '登录中...' : '登录'}
         </button>
       </form>
@@ -660,11 +663,26 @@ function chatRows(details) {
 }
 function App() {
   const [session, updateSession] = useState(null)
+  const [logoutState, setLogoutState] = useState('')
   const dialogueStore = useMemo(() => new ChannelFeedStore(api), [])
   const setSession = useCallback(value => {
     dialogueStore.identify(value?.principal ? draftStorageKey(value.principal) : '')
+    if (value?.principal) setLogoutState('')
     updateSession(value)
   }, [dialogueStore])
+  const logout = useCallback(async currentSession => {
+    // Fence all reads and unmount the old principal before awaiting the server.
+    setSession(false)
+    setLogoutState('pending')
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 15000)
+    try {
+      await api('/api/auth/v1/logout', { method: 'POST', signal: controller.signal, headers: { 'X-CSRF-Token': currentSession.csrf_token } })
+      setLogoutState('')
+    } catch (error) {
+      setLogoutState(error.status === 401 ? '' : 'failed')
+    } finally { clearTimeout(timeout) }
+  }, [setSession])
   const [online, setOnline] = useState(navigator.onLine)
   const [installState, setInstallState] = useState(
     isStandalone() ? 'installed' : isIOS() ? 'manual' : 'hidden',
@@ -733,13 +751,13 @@ function App() {
     }
   }
   if (session === null) return <main className="loading">正在连接指挥台…</main>
-  if (!session) return <Login onLogin={setSession} />
+  if (!session) return <Login onLogin={setSession} logoutState={logoutState} />
   return (
     <CommandCenter
       key={draftStorageKey(session.principal)}
       session={session}
       dialogueStore={dialogueStore}
-      setSession={setSession}
+      onLogout={logout}
       online={online}
       installState={installState}
       installPWA={installPWA}
@@ -747,7 +765,7 @@ function App() {
   )
 }
 
-function CommandCenter({ session, dialogueStore, setSession, online, installState, installPWA }) {
+function CommandCenter({ session, dialogueStore, onLogout, online, installState, installPWA }) {
   const inquiryCache = useMemo(() => new Map(), [])
   const [data, setData] = useState({ agents: [], workers: [], tasks: [], approvals: [] })
   const [connection, setConnection] = useState('connecting')
@@ -1333,15 +1351,7 @@ function CommandCenter({ session, dialogueStore, setSession, online, installStat
     const timer = setTimeout(reloadNetwork, 2000)
     return () => clearTimeout(timer)
   }, [drawer, online, network, networkBusy, reloadNetwork])
-  const logout = async () => {
-    dialogueStore.clear()
-    try {
-      await api('/api/auth/v1/logout', { method: 'POST', headers: { 'X-CSRF-Token': session.csrf_token } })
-      setSession(false)
-    } catch {
-      setError('退出失败，请重试。')
-    }
-  }
+  const logout = () => onLogout(session)
   const streamLabel = connected ? '已连接' : online ? '连接中' : '已离线'
   return (
     <InquiryCache.Provider value={inquiryCache}><main className="command-center">

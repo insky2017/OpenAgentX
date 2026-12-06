@@ -1,0 +1,17 @@
+{
+  "parent": "8dcd8b7",
+  "source_objects": {
+    "web/src": "78230e3eb24dea88ae958bfc98fe10e5fe394855",
+    "web/scripts": "fc364e9425c2fd74dc22703c5d0a627a8b74c51d"
+  },
+  "issue": "logout cleared details but retained principal and mounted CommandCenter until remote response; old overview summaries could reseed cache",
+  "fix": "End local session and principal synchronously; remote logout remains CSRF-authenticated, timeout 15 seconds; pending/failed states stay on login screen; unauthenticated store refuses seed/view",
+  "observation_tests": {
+    "passed": 24,
+    "failed": 0
+  },
+  "build": "PASS",
+  "chromium_logout_checks": 9,
+  "first_failure": null,
+  "boundary": "Real Chromium with loopback fixture; delayed detail and delayed 503 logout; no complete browser matrix rerun; remote timeout path not separately exercised"
+}

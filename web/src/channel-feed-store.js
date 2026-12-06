@@ -32,6 +32,7 @@ export class ChannelFeedStore {
     return this.channels.get(agent)
   }
   seed(agent, tasks) {
+    if (!this.principal) return
     const entry = this.entry(agent)
     for (const task of channelSummaries(tasks, agent)) {
       const old = entry.summaries.get(task.id)
@@ -39,6 +40,7 @@ export class ChannelFeedStore {
     }
   }
   view(agent, tasks = []) {
+    if (!this.principal) return { details: [], more: false, loading: false, error: '' }
     const entry = this.channels.get(agent)
     const summaries = entry?.summaries.size ? [...entry.summaries.values()] : channelSummaries(tasks, agent)
     const details = new Map(summaries.map(task => [task.id, summaryDetail(task)]))
