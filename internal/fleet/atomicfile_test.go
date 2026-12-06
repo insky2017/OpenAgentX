@@ -68,6 +68,9 @@ func TestWriteExactFileAtomicRejectsSymlinkAndBroadPermissions(t *testing.T) {
 	if err := os.WriteFile(broad, []byte("same"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(broad, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := WriteExactFileAtomic(broad, []byte("same"), AtomicFileOptions{}); err == nil {
 		t.Fatal("broad permissions accepted")
 	}
@@ -92,6 +95,9 @@ func TestReadSecureFileUsesOpenedRegularFileAndRejectsUnsafeInputs(t *testing.T)
 	}
 	broad := filepath.Join(directory, "broad")
 	if err := os.WriteFile(broad, []byte("source"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(broad, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ReadSecureFile(broad, SecureFileOptions{MaximumBytes: 32, RequirePrivate: true}); err == nil {
