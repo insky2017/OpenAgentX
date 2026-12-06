@@ -311,7 +311,7 @@ def wait_task(client, task_id, timeout, interval, quiet):
 def main():
     parser = argparse.ArgumentParser(prog="oaxctl", description="OpenAgentX remote HTTPS control client")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("login", "whoami", "agents", "tasks", "dispatch", "say", "show", "wait", "get"):
+    for name in ("login", "whoami", "agents", "tasks", "dispatch", "say", "show", "wait", "get", "approve", "reject", "cancel"):
         command = commands.add_parser(name)
         if name in ("dispatch", "say"):
             command.add_argument("target")
@@ -322,6 +322,10 @@ def main():
                 command.add_argument("--intent", choices=("query", "mutation"), default="query")
             else:
                 command.add_argument("--expected-version", type=int, help="required when retrying with --key")
+        elif name in ("approve", "reject", "cancel"):
+            command.add_argument("target", help="approval request ID" if name != "cancel" else "task ID")
+            command.add_argument("--expected-version", type=int, required=True, help="version from the task detail; preserve on retry")
+            command.add_argument("--key", help="stable idempotency key for manual retry")
         elif name in ("show", "wait"):
             command.add_argument("target")
         elif name == "get":
@@ -338,6 +342,8 @@ def main():
     args = parser.parse_args()
     if hasattr(args, "timeout") and (args.timeout < 0 or args.interval <= 0):
         parser.error("--timeout must be nonnegative and --interval must be positive")
+    if args.command in ("approve", "reject", "cancel") and args.expected_version <= 0:
+        parser.error("--expected-version must be positive")
     try:
         client = Client()
         if args.command == "login":
@@ -397,6 +403,27 @@ def main():
             client.activity()
             if args.wait:
                 return wait_task(client, args.target, args.timeout, args.interval, args.quiet)
+        elif args.command in ("approve", "reject", "cancel"):
+            key = args.key or "oaxctl-" + args.command + "-" + uuid.uuid4().hex
+            body = {"meta": {"idempotency_key": key, "expected_version": args.expected_version}}
+            if args.command == "cancel":
+                path = f"/api/control/v1/tasks/{quote_id(args.target)}/cancel"
+            else:
+                path = f"/api/control/v1/approvals/{quote_id(args.target)}/decisions"
+                body["decision"] = args.command
+            print(f"{args.command} idempotency_key={key} expected_version={args.expected_version}", file=sys.stderr, flush=True)
+            result = client.write(path, body, key)
+            if args.command == "cancel":
+                task = result.get("task") if isinstance(result, dict) else None
+                confirmed = isinstance(task, dict) and task.get("id") == args.target and task.get("status") in ("cancel_requested", "canceled")
+            else:
+                decision = result.get("decision") if isinstance(result, dict) else None
+                confirmed = (isinstance(decision, dict) and decision.get("approval_request_id") == args.target
+                             and decision.get("decision") == args.command and bool(decision.get("approval_decision_id"))
+                             and decision.get("state") in ("persisted", "applied", "superseded"))
+            if not confirmed:
+                raise ClientError("unconfirmed control response; write outcome may be unknown; check server state before retrying with the same key and payload")
+            emit({"idempotency_key": key, "expected_version": args.expected_version, **result})
         elif args.command == "show":
             emit(task_detail(client, args.target))
         elif args.command == "wait":

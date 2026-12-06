@@ -3,8 +3,10 @@ package admincli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -146,5 +148,68 @@ func TestUserCLIRejectsRolesPlaintextArgumentsAndInvalidPasswords(t *testing.T) 
 	}
 	if _, err = r.InitialLocalOwner(context.Background()); err != nil {
 		t.Fatal("initial local owner was affected")
+	}
+}
+
+// Local listing is a security boundary: safe projection and no implicit initialization.
+func TestUserListSafeProjectionAndReadOnly(t *testing.T) {
+	path := initializedUserDatabase(t)
+	var out, stderr bytes.Buffer
+	if code := ExecuteUser([]string{"create", "--username", "reader", "--display-name", "只读访客", "--role", "viewer", "--db", path}, userTestDependencies(t, []string{testUserOwnerPassword, "ViewerPass12", "ViewerPass12"}, &out, &stderr)); code != 0 {
+		t.Fatal(stderr.String())
+	}
+	if code := ExecuteUser([]string{"disable", "--username", "reader", "--db", path}, userTestDependencies(t, []string{testUserOwnerPassword}, &out, &stderr)); code != 0 {
+		t.Fatal(stderr.String())
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, jsonFlag := range []bool{false, true} {
+		out.Reset()
+		stderr.Reset()
+		args := []string{"list", "--db", path}
+		if jsonFlag {
+			args = append(args, "--json")
+		}
+		code := ExecuteUser(args, Dependencies{Out: &out, Err: &stderr, ReadPassword: func(string) (string, error) { t.Fatal("list must not read passwords"); return "", nil }})
+		if code != 0 {
+			t.Fatalf("list exit=%d stderr=%s", code, stderr.String())
+		}
+		for _, secret := range []string{"password", "argon2id", testUserOwnerPassword, "ViewerPass12"} {
+			if strings.Contains(out.String()+stderr.String(), secret) {
+				t.Fatal("listing leaked credential material")
+			}
+		}
+		if jsonFlag {
+			var rows []map[string]json.RawMessage
+			if err := json.Unmarshal(out.Bytes(), &rows); err != nil || len(rows) != 2 {
+				t.Fatalf("invalid safe account list: %v", err)
+			}
+			for _, row := range rows {
+				if len(row) != 6 {
+					t.Fatal("unexpected output fields")
+				}
+				for _, field := range []string{"username", "display_name", "roles", "status", "created_at", "updated_at"} {
+					if _, ok := row[field]; !ok {
+						t.Fatalf("missing field %s", field)
+					}
+				}
+			}
+			if string(rows[1]["status"]) != `"disabled"` || string(rows[1]["display_name"]) != `"只读访客"` {
+				t.Fatal("disabled account metadata missing")
+			}
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("list changed database")
+	}
+	missing := filepath.Join(t.TempDir(), "absent", "missing.db")
+	if code := ExecuteUser([]string{"list", "--db", missing}, Dependencies{Out: &out, Err: &stderr}); code == 0 {
+		t.Fatal("missing database accepted")
+	}
+	if _, err := os.Stat(filepath.Dir(missing)); !os.IsNotExist(err) {
+		t.Fatal("listing created database directory")
 	}
 }
