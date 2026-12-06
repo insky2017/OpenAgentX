@@ -4,6 +4,7 @@ Service management is an owned process adapter. No HTTP, Runtime, task or
 readiness result is mocked. /proc artifacts are independently checked here.
 """
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -37,7 +38,7 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
     for unit,p in (('openagentx.service',daemon),('openagentx-worker@orchestrator.service',worker)):
         ticks=int(Path(f'/proc/{p.pid}/stat').read_text().rsplit(')',1)[1].split()[19])
         f=supervisor/'control'/(unit+'.json');f.write_text(json.dumps({'active':True,'pid':p.pid,'start_ticks':ticks,'generation':1,'started':time.monotonic_ns()}));f.chmod(0o600)
-    base=[sys.executable,str(tool),'--home',str(profile),'--bin-dir',str(installed),'--socket',str(s.socket),'--database',str(profile/'data/openagentx.db'),'--web-dir',str(web),'--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(root/'deny-systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','90s','--service-timeout','30s','--detached-child','--json']
+    base=[sys.executable,str(tool),'--home',str(profile),'--bin-dir',str(installed),'--socket',str(s.socket),'--database',str(profile/'data/openagentx.db'),'--web-dir',str(web),'--http-url',f'http://127.0.0.1:{s.port}','--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(root/'deny-systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','90s','--service-timeout','30s','--detached-child','--json']
     guard=root/'deny-systemd-run';guard.write_text('#!/bin/sh\nexit 97\n');guard.chmod(0o700)
     env=dict(s.env);env.pop('CODEX_THREAD_ID',None);env.pop('OPENAGENTX_OPERATOR_ENDPOINT',None)
 
@@ -52,6 +53,12 @@ def execute(a,s,daemon,worker,api,wait,settle,save,require):
         pids=processes();actual={k:digest(Path('/proc')/str(pid)/'exe') for k,pid in pids.items()}
         require(actual['openagentx.service']==expected_daemon and actual['openagentx-worker@orchestrator.service']==expected_worker,label+'-running-artifacts',pids=pids,sha256=actual)
         require(not state('openagentx-worker@offline-domain.service')['active'],label+'-offline-not-started')
+        connection=http.client.HTTPConnection('127.0.0.1',s.port,timeout=10)
+        try:
+            connection.request('GET','/assets/app.js');response=connection.getresponse();body=response.read()
+            actual_http=hashlib.sha256(body).hexdigest()
+            require(response.status==200 and actual_http==digest(web/'assets/app.js'),label+'-http-served-artifact',http_status=response.status,sha256=actual_http)
+        finally:connection.close()
         return pids
 
     def run(label,arguments,expected=0):

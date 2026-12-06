@@ -18,7 +18,7 @@ record={'tool':name,'argv':args,'boundary':'private transport; real child proces
 with (root/'host-commands.jsonl').open('a') as out:out.write(json.dumps(record)+'\n')
 if name=='tmux':
     if '-L' in args or '-S' in args:raise SystemExit('explicit tmux selector forbidden inside fixture adapter')
-    os.execv('/usr/bin/tmux',['/usr/bin/tmux','-L',cfg['tmux_name'],*args])
+    os.execv('/usr/bin/tmux',['/usr/bin/tmux','-f','/dev/null','-L',cfg['tmux_name'],*args])
 if name!='systemctl' or len(args)<2 or args[0]!='--user':raise SystemExit('host service command denied')
 if args==['--user','daemon-reload']:raise SystemExit(0)
 if len(args)<3 or not re.fullmatch(r'openagentx-worker@(?:v-dynamic-[0-9a-f]{8}|v-open)\.service',args[2]):

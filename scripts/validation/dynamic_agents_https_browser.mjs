@@ -14,9 +14,9 @@ try{
  for(const mobile of [false,true]){
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'})
   contexts.push(context)
-  const page=await context.newPage();pages.push({page,mobile,context});page.setDefaultTimeout(30000)
+  const page=await context.newPage();const observed={page,mobile,context,documents:0};pages.push(observed);page.setDefaultTimeout(30000)
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('request',r=>{if(r.url().startsWith(cfg.url+'/api/'))requests.push({mobile,path:r.url().slice(cfg.url.length),method:r.method()})})
+  page.on('request',r=>{if(r.resourceType()==='document')observed.documents++;if(r.url().startsWith(cfg.url+'/api/'))requests.push({mobile,path:r.url().slice(cfg.url.length),method:r.method()})})
   await page.goto(cfg.url)
   await page.getByLabel('用户名',{exact:true}).fill('owner')
   await page.getByLabel('密码',{exact:true}).fill(cfg.password)
@@ -29,7 +29,8 @@ try{
   await page.screenshot({path:path.join(out,(mobile?'mobile':'desktop')+'-before.png')})
  }
  fs.writeFileSync(path.join(out,'browser-ready.json'),JSON.stringify({ready:true}))
- for(const {page,mobile,context,sentinel,selected} of pages){
+ for(const observed of pages){
+  const {page,mobile,context,sentinel,selected}=observed
   const channel=page.locator('.channel').filter({hasText:cfg.display_name})
   await channel.waitFor({timeout:180000})
   check('page_not_reloaded_'+mobile,await page.evaluate(()=>window.__vNoReload)===sentinel)
@@ -41,6 +42,13 @@ try{
   const width=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}))
   check('no_horizontal_overflow_'+mobile,width.scroll<=width.viewport+1,width)
   await page.screenshot({path:path.join(out,(mobile?'mobile':'desktop')+'-dynamic.png')})
+  const deadline=Date.now()+180000
+  while(!fs.existsSync(path.join(out,'creation-complete.json'))){if(Date.now()>deadline)throw Error('CLI creation checkpoint timeout');await page.waitForTimeout(100)}
+  await channel.getByText('就绪',{exact:true}).waitFor()
+  check('created_worker_becomes_ready_without_reload_'+mobile,true)
+  check('single_document_navigation_'+mobile,observed.documents===1,{documentNavigations:observed.documents})
+  check('ready_page_same_document_'+mobile,await page.evaluate(()=>window.__vNoReload)===sentinel)
+  await page.screenshot({path:path.join(out,(mobile?'mobile':'desktop')+'-ready.png')})
   await context.setOffline(true)
   await page.getByText('已离线',{exact:true}).waitFor()
   const send=page.getByRole('button',{name:'发送',exact:true})

@@ -74,7 +74,7 @@ def main(a):
         raise TimeoutError('isolated checkpoint deadline')
 
     def run(label, args, timeout=180):
-        argv = [str(a.binary), *map(str,args)]
+        argv = [str(installed), *map(str,args)]
         r = subprocess.run(argv,env=s.env,cwd=root,capture_output=True,text=True,timeout=timeout)
         entry = {'argv':argv,'exit_code':r.returncode,'stdout':r.stdout,'stderr':r.stderr,'timeout_seconds':timeout}
         save(label+'.json',entry)
@@ -83,7 +83,7 @@ def main(a):
         return r
 
     def cli(label,args):
-        child=pexpect.spawn(str(a.binary),list(map(str,args)),env=s.env,cwd=str(root),encoding='utf-8',timeout=40,dimensions=(36,130))
+        child=pexpect.spawn(str(installed),list(map(str,args)),env=s.env,cwd=str(root),encoding='utf-8',timeout=40,dimensions=(36,130))
         transcript=[]
         try:
             while True:
@@ -96,7 +96,7 @@ def main(a):
         finally:
             if child.isalive():child.terminate(force=True)
             child.close()
-            save(label+'.json',{'argv':[str(a.binary),*map(str,args)],'exit_code':child.exitstatus,'transcript':''.join(transcript)})
+            save(label+'.json',{'argv':[str(installed),*map(str,args)],'exit_code':child.exitstatus,'transcript':''.join(transcript)})
         require(child.exitstatus==0,label)
 
     def api(path, body=None, headers=None, want=200, tcp=False):
@@ -144,7 +144,7 @@ def main(a):
 
     def native(label,argv):
         before=counts();calls=len(model.records)
-        child=pexpect.spawn(str(a.binary),list(map(str,argv)),env=s.env,cwd=str(private_work),encoding='utf-8',codec_errors='replace',dimensions=(42,150),timeout=1)
+        child=pexpect.spawn(str(installed),list(map(str,argv)),env=s.env,cwd=str(private_work),encoding='utf-8',codec_errors='replace',dimensions=(42,150),timeout=1)
         text=[];deadline=time.monotonic()+120;seen=False
         try:
             while time.monotonic()<deadline:
@@ -168,11 +168,14 @@ def main(a):
             return state['thread_id']
         finally:
             if child.isalive():
-                child.sendcontrol('c')
+                # Detach only this fixture's tmux client, retaining its resident
+                # native pane for the next real open/profile-identity check.
+                context=json.loads((root/'host-context.json').read_text())
+                subprocess.run(['/usr/bin/tmux','-L',context['tmux_name'],'detach-client','-s','OAX'],capture_output=True,timeout=10)
                 try:child.expect(pexpect.EOF,timeout=4)
                 except pexpect.TIMEOUT:child.terminate(force=True)
             child.close()
-            save(label+'-pty.json',{'argv':[str(a.binary),*map(str,argv)],'transcript':''.join(text),'exit_code':child.exitstatus,'signal':child.signalstatus})
+            save(label+'-pty.json',{'argv':[str(installed),*map(str,argv)],'transcript':''.join(text),'exit_code':child.exitstatus,'signal':child.signalstatus})
 
     def install_adapter():
         context={'root':str(root),'home':str(fixture_home),'binary':str(installed),'profile':str(profile),'tmux_name':'oax-dynamic-v-'+uuid.uuid4().hex[:10]}
@@ -208,6 +211,8 @@ def main(a):
         localbin=fixture_home/'.local/bin';localbin.mkdir(parents=True)
         installed=localbin/'openagentx';shutil.copyfile(a.binary,installed);installed.chmod(0o700)
         installed_web=root/'installed-web';shutil.copytree(a.web,installed_web)
+        installed_web.chmod(0o700)
+        for copied in installed_web.rglob('*'):copied.chmod(0o700 if copied.is_dir() else 0o600)
         # HOME remains a user home; this is the private child profile, not shell state.
         for name in ('xdg-config','xdg-state','xdg-runtime','codex-home'):(root/name).mkdir(mode=0o700)
         s.env.update(HOME=str(fixture_home),OPENAGENTX_HOME=str(profile),XDG_CONFIG_HOME=str(root/'xdg-config'),XDG_STATE_HOME=str(root/'xdg-state'),
@@ -295,6 +300,7 @@ def main(a):
         dynamic=private_work/'dynamic';dynamic.mkdir();dynamic.chmod(0o775);(dynamic/'fact.txt').write_text('FACT=RESIDENT_INQUIRY_OK\n')
         create=['agent','create','--id',dynamic_id,'--name','V 热注册','--workspace',str(dynamic),'--role','Only work in this isolated directory. Read fact.txt when asked.','--summary','独立热注册事实核查与受控交办','--model','gpt-6-astra','--runtime-binary',str(a.codex),'--capabilities','coding','--start','--json']
         run('hot-create',create)
+        (browserout/'creation-complete.json').write_text(json.dumps({'created':True,'agent_id':dynamic_id}))
         require(daemon.poll() is None and orchestrator.poll() is None,'resident-processes-unchanged',**baseline)
         directory=json.loads(run('hot-list',['agent','list','--json']).stdout)
         require(any(x['agent_id']==dynamic_id and x['summary']=='独立热注册事实核查与受控交办' for x in directory['agents']),'live-directory')
@@ -330,9 +336,11 @@ def main(a):
             children=db.execute('SELECT task_id,target_agent_id,status FROM tasks WHERE parent_task_id=?',(parent,)).fetchall()
         require(len(children)==1 and children[0][1:]==(dynamic_id,'succeeded'),'resident-dynamic-ask-parent-chain',children=children)
         require(daemon.poll() is None and orchestrator.poll() is None,'resident-pids-kept-after-tools')
+        resident_thread=json.loads((profile/'workers/codex/orchestrator/state.json').read_text())['thread_id']
+        require(resident_thread==baseline['state'],'resident-original-thread-kept')
         open_sequence()
         require(daemon.poll() is None and orchestrator.poll() is None,'daemon-orchestrator-kept-through-native')
-        result['after']={'daemon_pid':daemon.pid,'orchestrator_pid':orchestrator.pid,'counts':counts()}
+        result['after']={'daemon_pid':daemon.pid,'orchestrator_pid':orchestrator.pid,'thread_id':resident_thread,'counts':counts()}
         result['status']='PASS'
     except BaseException as error:
         result['status']='ABORTED' if isinstance(error,KeyboardInterrupt) else 'FAIL';result['error']=type(error).__name__+': '+str(error)
