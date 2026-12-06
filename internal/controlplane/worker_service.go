@@ -70,6 +70,9 @@ type WorkerServiceOptions struct {
 	RunLease        time.Duration
 	Planner         TurnPlanner
 	NetworkWorkflow *NetworkWorkflowService
+	// StopClaims ends idle long polls with a definitive empty receipt during
+	// daemon shutdown. It never cancels a storage operation already in progress.
+	StopClaims <-chan struct{}
 }
 
 type WorkerService struct {
@@ -84,6 +87,7 @@ type WorkerService struct {
 	runLease        time.Duration
 	planner         TurnPlanner
 	networkWorkflow *NetworkWorkflowService
+	stopClaims      <-chan struct{}
 }
 
 // Reconcile runs the shared startup and periodic lease-expiry recovery.
@@ -129,6 +133,7 @@ func NewWorkerService(state WorkerState, broker WakeupBroker, options WorkerServ
 		newSessionToken: options.NewSessionToken, workerLease: options.WorkerLease,
 		tokenLifetime: options.TokenLifetime, mailboxLease: options.MailboxLease,
 		runLease: options.RunLease, planner: options.Planner, networkWorkflow: options.NetworkWorkflow,
+		stopClaims: options.StopClaims,
 	}, nil
 }
 
@@ -359,13 +364,16 @@ func (s *WorkerService) ClaimMailbox(ctx context.Context, principalID string, to
 	}
 	wait := time.Duration(request.WaitSeconds) * time.Second
 	deadline := time.Now().Add(wait)
+	claim := func(payload map[string]any) (*domain.MailboxItem, error) {
+		if s.claimsStopped() {
+			return nil, nil
+		}
+		guard.CheckedAt = s.now().UTC()
+		return s.state.TryClaimMailbox(ctx, guard, request.WorkCapacity,
+			guard.CheckedAt.Add(s.mailboxLease), s.event("mailbox", "mailbox.claimed", principalID, "", "", payload))
+	}
 	for {
-		now := s.now().UTC()
-		guard.CheckedAt = now
-		event := s.event("mailbox", "mailbox.claimed", principalID, "", "", map[string]any{
-			"worker_instance_id": guard.WorkerInstanceID,
-		})
-		item, err := s.state.TryClaimMailbox(ctx, guard, request.WorkCapacity, now.Add(s.mailboxLease), event)
+		item, err := claim(map[string]any{"worker_instance_id": guard.WorkerInstanceID})
 		if err != nil || item != nil || wait == 0 {
 			return item, err
 		}
@@ -376,15 +384,17 @@ func (s *WorkerService) ClaimMailbox(ctx context.Context, principalID string, to
 		wakeup, unsubscribe := s.broker.Subscribe(AgentMailboxTopic(guard.AgentID))
 		// Recheck after subscribing so a commit between the previous query and
 		// subscription cannot be lost.
-		guard.CheckedAt = s.now().UTC()
-		item, err = s.state.TryClaimMailbox(ctx, guard, request.WorkCapacity,
-			guard.CheckedAt.Add(s.mailboxLease), s.event("mailbox", "mailbox.claimed", principalID, "", "", nil))
+		item, err = claim(nil)
 		if err != nil || item != nil {
 			unsubscribe()
 			return item, err
 		}
 		timer := time.NewTimer(remaining)
 		select {
+		case <-s.stopClaims:
+			stopAndDrainTimer(timer)
+			unsubscribe()
+			return nil, nil
 		case <-ctx.Done():
 			stopAndDrainTimer(timer)
 			unsubscribe()
@@ -395,10 +405,17 @@ func (s *WorkerService) ClaimMailbox(ctx context.Context, principalID string, to
 			continue
 		case <-timer.C:
 			unsubscribe()
-			guard.CheckedAt = s.now().UTC()
-			return s.state.TryClaimMailbox(ctx, guard, request.WorkCapacity,
-				guard.CheckedAt.Add(s.mailboxLease), s.event("mailbox", "mailbox.claimed", principalID, "", "", nil))
+			return claim(nil)
 		}
+	}
+}
+
+func (s *WorkerService) claimsStopped() bool {
+	select {
+	case <-s.stopClaims:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -786,6 +803,9 @@ func (s *WorkerService) ClaimWorkerCommand(ctx context.Context, principalID stri
 	wait := time.Duration(request.WaitSeconds) * time.Second
 	deadline := time.Now().Add(wait)
 	claim := func() (*domain.WorkerCommand, error) {
+		if s.claimsStopped() {
+			return nil, nil
+		}
 		guard.CheckedAt = s.now().UTC()
 		return s.state.ClaimWorkerCommand(ctx, guard, guard.CheckedAt.Add(s.mailboxLease),
 			s.event("worker_command", "worker_command.claimed", principalID, "", "", nil))
@@ -809,6 +829,10 @@ func (s *WorkerService) ClaimWorkerCommand(ctx context.Context, principalID stri
 		}
 		timer := time.NewTimer(remaining)
 		select {
+		case <-s.stopClaims:
+			stopAndDrainTimer(timer)
+			unsubscribe()
+			return nil, nil
 		case <-ctx.Done():
 			stopAndDrainTimer(timer)
 			unsubscribe()

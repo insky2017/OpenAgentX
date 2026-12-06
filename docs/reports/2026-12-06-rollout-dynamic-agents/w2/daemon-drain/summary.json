@@ -1,0 +1,63 @@
+{
+  "base_commit": "db6b71a2edcd0c12196c68dd1a90345155dd0c2a",
+  "source_tree_before_report": "7483ff3b2a5011105c6133533d6ca8673d0bda8f",
+  "result": "PASS",
+  "protocol": "200 empty receipt only for idle uncommitted claim; preserve committed receipt",
+  "worker_eof_policy_changed": false,
+  "real_e2e": {
+    "status": "PASS",
+    "rounds": [
+      {
+        "old_daemon_pid": 1437441,
+        "new_daemon_pid": 1439127,
+        "shutdown_seconds": 0.032,
+        "daemon_absent_seconds": 2,
+        "worker_pid": 1437458,
+        "worker_instance_id": "worker-6e278240-e441-4aed-a18f-bd2090d89d3e",
+        "generation": 1,
+        "new_heartbeat_observed": true
+      },
+      {
+        "old_daemon_pid": 1439127,
+        "new_daemon_pid": 1440063,
+        "shutdown_seconds": 0.032,
+        "daemon_absent_seconds": 2,
+        "worker_pid": 1437458,
+        "worker_instance_id": "worker-6e278240-e441-4aed-a18f-bd2090d89d3e",
+        "generation": 1,
+        "new_heartbeat_observed": true
+      }
+    ],
+    "binary_sha256": "33eacb0b028c7e46d4594de2185a6dd3f12675336ce1c67e7ea6b3eccda4ffb0",
+    "production_touched": false,
+    "post_restart_task": {
+      "task_id": "task-d001d07d-bd38-44bc-9f7d-aaf5e51f011d",
+      "run_id": "run-069fa61b-2184-41c6-b3ef-2e8eccb0ace8",
+      "status": "succeeded",
+      "result": "RESIDENT_INQUIRY_OK",
+      "worker_instance_id": "worker-6e278240-e441-4aed-a18f-bd2090d89d3e",
+      "generation": 1
+    },
+    "worker_pid": 1437458,
+    "official_codex_version": "codex-cli 0.174.0",
+    "cleanup": [
+      {
+        "pid": 1437441,
+        "exit_code": 0
+      },
+      {
+        "pid": 1437458,
+        "exit_code": 0
+      },
+      {
+        "pid": 1439127,
+        "exit_code": 0
+      },
+      {
+        "pid": 1440063,
+        "exit_code": 0
+      }
+    ]
+  },
+  "rollout_full_suite": "pending V candidate03"
+}
