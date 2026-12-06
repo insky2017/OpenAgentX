@@ -26,8 +26,13 @@ Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双�
 | `GET /api/observe/v1/overview` | `agents`、`workers`、`tasks` 等总览投影 |
 | `GET /api/observe/v1/tasks?limit=20&agent_id=...` | `tasks` 列表；每项含 `id`、`status`、`target_agent_id`、`summary` |
 | `GET /api/observe/v1/tasks/{task_id}?after_sequence=0&limit=100` | `task`、`events`、`live_after_sequence`、`has_more_live_events` |
+| `GET /api/observe/v1/tasks/{task_id}?limit=0` | 无事件正文的详情快照，保留任务、消息、Run、验收与水位；`has_older_events` 表示是否可展开事件 |
 
 详情 `task.version` 是追加消息的并发版本。详情查询采用 `after_sequence` 时按事件序号增量读取；如 `has_more_live_events=true`，继续使用已收到的最后序号读取。等待中的 `waiting_input` 和审批状态不是任务成功。任务终态为 `succeeded`、`failed`、`canceled`、`uncertain`；只有 `succeeded` 可称执行成功，业务效果还要另行核实。
+
+详情省略 `limit` 时仍默认读取 200 条事件；`limit=0` 仅用于无游标快照，与 `after_sequence` / `before_sequence` 同传返回 400。此时 `events=[]`，`snapshot_sequence` 与 `live_after_sequence` 相同；存在历史时返回 `history_before_sequence`，展开可用 `?before_sequence=<该值>&limit=60`，或重新读取 `?limit=60`。历史分页保持正序输出，不能用历史游标覆盖实时续接游标。
+
+Observe JSON 支持 `Accept-Encoding: gzip`，响应声明 `Vary: Accept-Encoding`；`/api/observe/v1/events/stream` 完全绕过压缩，仍为实时 SSE。`overview.workers` 只含每个 Agent 的最新 Worker 实例，不作为历代实例列表。纯续租心跳只更新权威投影，不产生 SSE 事件；观察端可低频刷新投影时间，状态、健康及网络变化仍通过事件通知。
 
 ## 控制接口
 

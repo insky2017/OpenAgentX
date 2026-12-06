@@ -53,6 +53,8 @@ flowchart TB
 
 SQLite 状态表是权威读取源，Event Journal 用于审计和 SSE 回放。相关状态、Mailbox、RunAttempt、WorkerCommand 与事件在事务中保持一致，唤醒通知只加速读取持久待办。Worker 的身份、generation、lease、fencing 与任务归属共同约束写入；对提交结果不确定的请求不能因断线自动重放。
 
+Worker 的纯常规续租在同一事务更新心跳和租约时间，不追加重复的 `worker.heartbeat`；状态、健康、网络绑定等变化仍留事件。Web/Console 低频读取权威投影更新租约显示，不把“未收到心跳事件”判为掉线。历史心跳回收只由[离线维护命令](operations/journal-maintenance.md)显式执行，保留状态锚点、全部非心跳事件与最高序号；日常服务不自动清理账本。
+
 取消与审批绑定具体任务版本、Run 和有效期，失效的控制消息不能转用到下一轮；取消不撤销已经发生的文件或外部副作用。`uncertain` 保留待核验事实，执行成功也不替代独立业务验收。
 
 ## 认证与权限
@@ -66,6 +68,8 @@ SQLite 状态表是权威读取源，Event Journal 用于审计和 SSE 回放。
 | 异步协作绑定 | 新签发 `managed` 凭据有效至撤销；`external` 默认 30 天。旧有限期限凭据不自动延长，轮换仍核验绑定代次 |
 
 账号角色为 `owner`、`operator`、`caller`、`viewer`。`caller` 只具有观察能力和向 `orchestrator` 派单/追问的特例，不满足通用 operator 写权限，不能新建会话、取消、审批、验收或管理设置；完整边界见[RBAC 对照](GLOSSARY.md#人类与外部调用角色rbac)。PWA 离线禁写、不自动重放，静态缓存不保存敏感 API 或 SSE 响应。
+
+指挥台在会话和频道就绪后读取最新 4 条对话，不等待 SSE 握手；总览摘要先显示，详情逐条补齐。频道缓存仅驻留当前页面内存，按登录主体隔离；登出、主体切换或 401 清空并阻止旧请求回写。终态且未变化的任务复用详情，执行步骤展开后再加载事件；增量观察和历史分页各自保存游标。Observe JSON 可协商 Gzip，SSE 保持无缓冲推送。协议详见[HTTP 契约](api/http-client.md)，本批源码与未部署边界见[优化方案](plans/2026-12-06-dialogue-loading.md)。
 
 ## Harness 与 Guardian 边界
 

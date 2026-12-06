@@ -195,6 +195,8 @@ openagentx fleet force-stop --confirm-force-stop --confirm-active-run-uncertain
 
 登录后直接进入在线总指挥或首个就绪专家的对话。顶部可切频道、查历史和待办；owner/operator 可发送和控制任务，caller 仅可向总指挥派单、追问及补充，不能审批、停止或验收，viewer 全程只读。每个频道的草稿在当前标签页刷新后可恢复；断网期间仅保留草稿，恢复后由用户发送。指挥台沿用 HTTPS、RBAC、CSRF、SSE 与 PWA 安装，静态资源由 `web/dist` 构建。[移动端和桌面使用实测](docs/reports/validation/2026-12-02-mobile-command/DELIVERY.md)
 
+对话先显示最近 4 条，可加载更早记录；切回看过的频道先显示内存缓存，再同步更新。执行步骤展开时加载，退出登录会清空对话缓存。[载入与事件接口](docs/api/http-client.md#观察接口) · [离线账本维护](docs/operations/journal-maintenance.md)。这些是当前源码能力，正式安装版本以部署记录为准。
+
 候选版频道按总指挥、待办、在线、离线排序；跨仓询问显示实际问题，完整内容可在“原文与复制”查看。问答/执行按账号和频道记忆，总指挥首次默认问答；其他频道新完成的任务以蓝点和页面标题提示，切入后清除，蓝点与待办数字角标分别显示。[候选验收与适用版本](docs/reports/validation/2026-12-06-engineering-ux/DELIVERY.md)
 
 ## 数据与发布
