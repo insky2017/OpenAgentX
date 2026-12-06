@@ -166,6 +166,10 @@ def validate_package(root):
     return manifest
 
 
+class NetworkUncertain(RolloutError):
+    pass
+
+
 class API:
     def __init__(self, path):
         self.path = str(path)
@@ -184,6 +188,37 @@ class API:
             raw = response.read(8 * 1024 * 1024 + 1)
             require(len(raw) <= 8 * 1024 * 1024, 'API response too large')
             return json.loads(raw)
+        finally:
+            conn.close()
+
+    def post_network(self, path, body):
+        require(path in ('/api/control/v1/network-bindings/mode/tests', '/api/control/v1/network-bindings/mode/publish'), 'unsupported network write')
+        conn = http.client.HTTPConnection('localhost', timeout=10)
+        sent = False
+        try:
+            conn.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            conn.sock.settimeout(10)
+            conn.sock.connect(self.path)
+            peer = struct.unpack('3i', conn.sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            require(peer[1] == os.getuid(), 'control-plane peer UID mismatch')
+            sent = True
+            conn.request('POST', path, body=json.dumps(body), headers={'Content-Type': 'application/json', 'Accept': 'application/json', 'Idempotency-Key': body['meta']['idempotency_key']})
+            response = conn.getresponse()
+            if 400 <= response.status < 500:
+                raise RolloutError('network command rejected (HTTP %d)' % response.status)
+            if response.status != 200:
+                raise NetworkUncertain('network command outcome uncertain (HTTP %d)' % response.status)
+            raw = response.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                raise NetworkUncertain('network command response too large; outcome uncertain')
+            result = json.loads(raw)
+            if not isinstance(result, dict) or not isinstance(result.get('receipt'), dict):
+                raise NetworkUncertain('network command receipt malformed; outcome uncertain')
+            return result['receipt']
+        except (OSError, http.client.HTTPException, ValueError):
+            if sent:
+                raise NetworkUncertain('network command outcome uncertain; no retry permitted') from None
+            raise
         finally:
             conn.close()
 
@@ -486,6 +521,8 @@ class Rollout:
         self.original = {}
         self.runtime_map = {}
         self.expected_web = {}
+        self.network_baseline = {}
+        self.network_uncertain = False
         self.receipt = {'format_version': 1, 'id': args.operation_id or dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + uuid.uuid4().hex[:12],
                         'mode': args.mode, 'status': 'checking', 'started_at': now(), 'updated_at': now(),
                         'source_commit': None, 'original_online_agents': [], 'backup_dir': None, 'steps': [],
@@ -665,6 +702,7 @@ class Rollout:
             self.manifest = validate_package(self.args.source)
             self.receipt['source_commit'] = self.manifest['source_commit']
         self.original = self.inventory()
+        self.capture_network()
         self.verify_service_bindings()
         self.receipt['original_online_agents'] = sorted(a for a, v in self.original.items() if v['online'])
         self.receipt['checks']['services'] = self.original
@@ -817,20 +855,170 @@ class Rollout:
             raw = raw.lstrip()[end:]
         require(all(values.get(a, {}).get('ready') is True and values[a].get('can_start_now') is True for a in online), 'restored CLI readiness failed')
 
+    @staticmethod
+    def network_choice(binding):
+        return {key: binding.get(key, '' if key in ('mode', 'profile_id') else 0)
+                for key in ('mode', 'profile_id', 'profile_version', 'policy_version', 'version')}
+
+    def network_overview(self):
+        value = self.api.get('/api/observe/v1/network-profiles')
+        require(isinstance(value, dict) and (value.get('bindings') is None or isinstance(value['bindings'], list))
+                and (value.get('mode_tests') is None or isinstance(value['mode_tests'], list)), 'malformed network overview')
+        bindings = {}
+        for binding in value.get('bindings') or []:
+            require(isinstance(binding, dict), 'malformed network binding')
+            key = (binding.get('agent_id'), binding.get('backend_id'))
+            require(all(isinstance(x, str) and IDENTIFIER.fullmatch(x) for x in key)
+                    and key not in bindings and type(binding.get('version')) is int and binding['version'] > 0,
+                    'invalid/duplicate network binding')
+            bindings[key] = binding
+        return bindings, value.get('mode_tests') or []
+
+    def capture_network(self):
+        bindings, _ = self.network_overview()
+        self.network_baseline = {key: self.network_choice(value) for key, value in bindings.items()
+                                 if key[0] in self.original and self.original[key[0]]['online']}
+        self.receipt['checks']['original_network_bindings'] = [dict(agent_id=a, backend_id=b, **choice)
+                                                               for (a, b), choice in sorted(self.network_baseline.items())]
+
+    @staticmethod
+    def network_applied(binding, view):
+        return (binding.get('desired_status') == 'applied'
+                and binding.get('applied_worker_id') == view.get('worker_instance_id')
+                and binding.get('applied_generation') == view.get('generation')
+                and binding.get('applied_binding_revision') == binding.get('version')
+                and all(binding.get('applied_' + key, '' if key in ('mode', 'profile_id') else 0) == binding.get(key, '' if key in ('mode', 'profile_id') else 0)
+                        for key in ('mode', 'profile_id', 'profile_version', 'policy_version')))
+
+    def revalidate_network(self, agent, previous=None):
+        require(not self.network_uncertain, 'network outcome uncertain; further network commands blocked')
+        require(agent in self.receipt['original_online_agents'], 'network recovery requires originally online Worker')
+        previous = previous or self.original[agent]
+        deadline = time.monotonic() + self.args.readiness_timeout
+        while True:
+            view = self.api.attach(agent)
+            health = view.get('backend_health') or {}
+            if view.get('worker_status') == 'online' and view.get('worker_instance_id') and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0) and view['worker_instance_id'] != previous.get('worker_instance_id') and health and all(v == 'healthy' for v in health.values()):
+                break
+            require(time.monotonic() < deadline, 'Worker runtime health timed out before network recovery')
+            time.sleep(min(1, max(0, deadline - time.monotonic())))
+        identity = {key: view[key] for key in ('worker_instance_id', 'generation')}
+        for backend in sorted(health):
+            key = (agent, backend)
+            baseline = self.network_baseline.get(key)
+            bindings, _ = self.network_overview()
+            binding = bindings.get(key)
+            require(baseline and binding, 'existing published network binding required; no policy selected')
+            require(self.network_choice(binding) == baseline, 'network binding changed concurrently')
+            if self.network_applied(binding, view):
+                continue
+            require(baseline['mode'] in ('inherit', 'direct') and not baseline['profile_id'] and not baseline['profile_version'], 'named network profile requires explicit workbench recovery')
+            item = dict(agent_id=agent, backend_id=backend, **identity, mode=baseline['mode'], original_revision=baseline['version'], status='testing')
+            self.receipt['checks'].setdefault('network_revalidations', []).append(item)
+            self.save()
+            token = 'rollout-' + hashlib.sha256((self.receipt['id'] + ':' + agent + ':' + backend + ':' + str(identity['generation'])).encode()).hexdigest()
+            def command(phase, payload):
+                self.drain(wait=False)
+                current = self.api.attach(agent)
+                require(all(current.get(k) == v for k, v in identity.items()), 'Worker changed during network recovery')
+                current_bindings, _ = self.network_overview()
+                require(key in current_bindings and self.network_choice(current_bindings[key]) == baseline, 'network binding changed before command')
+                payload.update(meta={'idempotency_key': token + '-' + phase, 'expected_version': baseline['version']}, **identity)
+                item['status'] = phase + '_requested'
+                self.save()
+                try:
+                    return self.api.post_network('/api/control/v1/network-bindings/mode/' + phase, payload)
+                except NetworkUncertain:
+                    self.network_uncertain = True
+                    item['status'] = phase + '_uncertain'
+                    self.save()
+                    raise
+            test = command('tests', {'agent_id': agent, 'backend_id': backend, 'mode': baseline['mode']})
+            test_id = test.get('test_id')
+            if not isinstance(test_id, str) or not test_id:
+                self.network_uncertain = True
+                item['status'] = 'tests_uncertain'
+                self.save()
+                raise NetworkUncertain('network test receipt lacks identity; outcome uncertain')
+            item['test_id'] = test_id
+            while True:
+                bindings, tests = self.network_overview()
+                require(key in bindings and self.network_choice(bindings[key]) == baseline, 'network binding changed during test')
+                matches = [t for t in tests if isinstance(t, dict) and t.get('test_id') == test_id]
+                require(len(matches) <= 1, 'duplicate network test identity')
+                state = matches[0].get('state') if matches else 'pending'
+                require(state in ('pending', 'claimed', 'succeeded'), 'network test failed/stale/unknown')
+                if state == 'succeeded':
+                    test_view = matches[0]
+                    require(all(test_view.get(k) == v for k, v in dict(agent_id=agent, backend_id=backend, mode=baseline['mode'], binding_revision=baseline['version'], **identity).items()), 'network test target mismatch')
+                    break
+                require(time.monotonic() < deadline, 'network test timed out')
+                time.sleep(min(1, max(0, deadline - time.monotonic())))
+            published = command('publish', {'test_id': test_id})
+            revision, policy = published.get('binding_revision'), published.get('policy_version')
+            if revision != baseline['version'] + 1 or type(policy) is not int or policy <= 0:
+                self.network_uncertain = True
+                item['status'] = 'publish_uncertain'
+                self.save()
+                raise NetworkUncertain('network publish receipt malformed; outcome uncertain')
+            baseline = dict(baseline, version=revision, policy_version=policy)
+            self.network_baseline[key] = baseline
+            while True:
+                bindings, _ = self.network_overview()
+                require(key in bindings and self.network_choice(bindings[key]) == baseline, 'network binding changed after publish')
+                current = self.api.attach(agent)
+                require(all(current.get(k) == v for k, v in identity.items()), 'Worker changed after publish')
+                if self.network_applied(bindings[key], current):
+                    break
+                require(time.monotonic() < deadline, 'network application timed out')
+                time.sleep(min(1, max(0, deadline - time.monotonic())))
+            item.update(status='applied', applied_revision=revision, policy_version=policy)
+            self.save()
+
     def restart(self):
         if self.args.mode == 'web-only':
             return
         self.drain(wait=False)
         self.changed = True
         self.service('restart')
-        self.wait_ready(self.receipt['original_online_agents'], same_workers=True)
         if self.args.mode == 'daemon-only':
+            self.wait_ready(self.receipt['original_online_agents'], same_workers=True)
             return
+        self.wait_daemon_ready()
+        completed, interrupted = [], set()
         for agent in self.receipt['original_online_agents']:
+            stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
+            require(not stopped.intersection(completed), 'rolled Worker exited before next step')
+            interrupted.update(stopped)
+            self.temporarily_stopped.update(stopped)
+            self.receipt['checks']['daemon_interrupted_agents'] = sorted(interrupted)
+            self.save()
+            # Console tasks are checked for every Agent. Only a service proven
+            # stopped is excluded from live Runtime reads; remaining and newly
+            # rolled Workers still undergo the normal official thread gate.
             self.drain(wait=False)
             self.restarted.append(agent)
+            previous = self.api.attach(agent)
             self.service('restart', agent)
-            self.wait_ready(self.receipt['original_online_agents'])
+            self.temporarily_stopped.discard(agent)
+            self.revalidate_network(agent, previous)
+            completed.append(agent)
+            self.wait_ready(completed)
+
+    def wait_daemon_ready(self):
+        deadline = time.monotonic() + self.args.readiness_timeout
+        while True:
+            try:
+                require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active after restart')
+                agents = self.api.agents()
+                require({item.get('agent_id') for item in agents} == set(self.original), 'Agent inventory changed after daemon restart')
+                self.probe_http('http_daemon_ready')
+                self.receipt['checks']['daemon_ready_at'] = now()
+                self.save()
+                return
+            except (OSError, http.client.HTTPException):
+                require(time.monotonic() < deadline, 'daemon UDS/HTTP readiness timed out')
+                time.sleep(min(2, max(0, deadline - time.monotonic())))
 
     def compact(self, folder):
         self.drain(wait=False)
@@ -868,8 +1056,13 @@ class Rollout:
         check_database(self.args.database)
         self.writes_reopened = True
         self.service('start')
+        self.wait_daemon_ready()
         for agent in self.receipt['original_online_agents']:
+            self.drain(wait=False)
             self.service('start', agent)
+            self.temporarily_stopped.discard(agent)
+            self.revalidate_network(agent)
+            self.wait_ready([agent])
         self.stopped = False
         self.temporarily_stopped.clear()
 
@@ -951,15 +1144,18 @@ class Rollout:
             if not db_restore:
                 self.rollback_gate()
             self.service('restart')
+            self.wait_daemon_ready()
             stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
             self.temporarily_stopped.update(stopped)
             targets = sorted(stopped | (set(self.receipt['original_online_agents']) if db_restore or not automatic and mode != 'daemon-only' else set(self.restarted)))
             self.receipt['checks']['rollback_restarted_agents'] = targets
             for agent in targets:
                 self.drain(wait=False)
+                previous = self.api.attach(agent)
                 self.service('restart', agent)
                 self.temporarily_stopped.discard(agent)
-                self.wait_ready([a for a in self.receipt['original_online_agents'] if a not in self.temporarily_stopped])
+                self.revalidate_network(agent, previous)
+                self.wait_ready([agent])
         self.temporarily_stopped.clear()
         self.verify(web_only=mode == 'web-only', same_workers=mode == 'daemon-only' and not self.receipt['checks'].get('rollback_restarted_agents'))
         identities = {a: self.api.attach(a) for a in self.receipt['original_online_agents']}

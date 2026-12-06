@@ -172,7 +172,7 @@ def ctl_fixture(root, args):
                     probe = socket.socket(socket.AF_UNIX)
                     probe.connect(str(endpoint))
                     probe.close()
-                    if component == 'daemon' and not process_spec and control(root).get('stop_workers_on_bad_daemon') and 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text():
+                    if component == 'daemon' and not process_spec and ((control(root).get('stop_workers_on_bad_daemon') and 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text()) or (control(root).get('stop_workers_on_new_daemon') and '# NEW\n' in (root / 'bin/openagentx').read_text())):
                         for agent in ('alpha', 'beta'):
                             code = ctl_fixture(root, ['--user', 'stop', 'openagentx-worker@' + agent + '.service'])
                             if code:
@@ -185,6 +185,20 @@ def ctl_fixture(root, args):
     return 0
 
 
+def network_fixture(root):
+    values = read(root / 'network.json')
+    if values is None or not control(root).get('network_recheck'):
+        bindings = []
+        for agent in ('alpha', 'beta'):
+            unit = unit_state(root, 'openagentx-worker@' + agent + '.service')
+            bindings.append({'agent_id': agent, 'backend_id': 'codex', 'mode': 'inherit', 'version': 1, 'policy_version': 1,
+                             'desired_status': 'applied', 'applied_worker_id': agent + '-' + str(unit['generation']),
+                             'applied_generation': unit['generation'], 'applied_mode': 'inherit', 'applied_policy_version': 1,
+                             'applied_binding_revision': 1})
+        values = {'bindings': bindings, 'mode_tests': []}
+    return values
+
+
 class FixtureHTTP(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -194,13 +208,16 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
         route = urlsplit(self.path)
         query = parse_qs(route.query)
         state = control(root)
-        if route.path == '/api/console/v1/agents':
+        if route.path == '/api/observe/v1/network-profiles':
+            obj = network_fixture(root)
+        elif route.path == '/api/console/v1/agents':
             obj = {'agents': [{'agent_id': a, 'workspace_root': str(root / 'workspace')} for a in ('alpha', 'beta', 'gamma')], 'has_more': False}
         elif route.path == '/api/console/v1/attach':
             a = query['agent_id'][0]
             unit = unit_state(root, 'openagentx-worker@' + a + '.service')
             bad = 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text()
-            obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['active'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad, 'can_start_now': unit['active'] and not bad, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad else 'unhealthy'}}
+            network_ready = not state.get('network_recheck') or any(b['agent_id'] == a and b.get('applied_generation') == unit['generation'] and b.get('desired_status') == 'applied' for b in network_fixture(root)['bindings'])
+            obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['active'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad else 'unhealthy'}}
         elif route.path.endswith('/session'):
             a = route.path.split('/')[-2]
             obj = {'agent_id': a, 'backend_id': 'codex', 'thread_id': '' if a in state.get('empty_threads', []) else a + '-thread', 'version': 0}
@@ -221,6 +238,53 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
         raw = json.dumps(obj).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+    def do_POST(self):
+        root, state = self.server.root, control(self.server.root)
+        obj = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        values = network_fixture(root)
+        with (root / 'network-commands.jsonl').open('a') as stream:
+            os.chmod(stream.name, 0o600)
+            stream.write(json.dumps({'path': self.path, 'body': obj}) + '\n')
+        if self.headers.get('Idempotency-Key') != obj['meta']['idempotency_key']:
+            self.send_error(400)
+            return
+        if state.get('network_reject'):
+            self.send_error(403)
+            return
+        if self.path.endswith('/tests'):
+            binding = next(b for b in values['bindings'] if b['agent_id'] == obj['agent_id'])
+            if binding['version'] != obj['meta']['expected_version']:
+                self.send_error(409)
+                return
+            test = dict(obj, test_id='test-' + obj['agent_id'] + '-' + str(obj['generation']), state='succeeded', binding_revision=obj['meta']['expected_version'])
+            values['mode_tests'].append(test)
+            result = {'test_id': test['test_id']}
+            if state.get('network_concurrent'):
+                binding['version'] += 1
+        elif self.path.endswith('/publish'):
+            test = next(t for t in values['mode_tests'] if t['test_id'] == obj['test_id'])
+            binding = next(b for b in values['bindings'] if b['agent_id'] == test['agent_id'])
+            if binding['version'] != obj['meta']['expected_version']:
+                self.send_error(409)
+                return
+            binding.update(version=binding['version'] + 1, policy_version=binding['policy_version'] + 1,
+                           applied_worker_id=obj['worker_instance_id'], applied_generation=obj['generation'])
+            binding.update(applied_binding_revision=binding['version'], applied_policy_version=binding['policy_version'])
+            result = {'binding_revision': binding['version'], 'policy_version': binding['policy_version']}
+        else:
+            self.send_error(404)
+            return
+        write(root / 'network.json', values)
+        if state.get('network_uncertain'):
+            self.close_connection = True
+            return
+        raw = json.dumps({'receipt': result}).encode()
+        self.send_response(200)
         self.send_header('Content-Length', str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -368,6 +432,7 @@ class ProcessFixture:
         (self.root / 'actions.jsonl').write_text('')
         (self.root / 'actions.jsonl').chmod(0o600)
         self.http_url = 'http://127.0.0.1:' + str(read(self.root / 'http-endpoint.json')['port'])
+        write(self.root / 'network.json', network_fixture(self.root))
 
     def binary(self, path, version):
         path.write_text('#!' + sys.executable + '\nimport sys,runpy\n# ' + version + '\nsys.argv=' + repr([str(HERE), '--fixture', 'cli', str(self.root), version]) + '+sys.argv[1:]\nrunpy.run_path(' + repr(str(HERE)) + ',run_name="__main__")\n')
@@ -536,7 +601,7 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(code, 1, receipt)
         self.assertTrue(receipt['rollback']['succeeded'], receipt)
         self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}] * 2)
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': unit} for unit in ('openagentx.service', 'openagentx-worker@alpha.service', 'openagentx.service', 'openagentx-worker@alpha.service')])
 
     def test_compact_failure_restores_final_database(self):
         write(self.root / 'control.json', {'compact_fail': True})
@@ -743,6 +808,63 @@ while True: time.sleep(0.05)
                 self.assertEqual(receipt['checks']['rollback_restarted_agents'], ['alpha', 'beta'])
                 self.assertEqual(receipt['rollback']['worker_identity_changed'], ['alpha', 'beta'])
                 self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+
+    def test_first_apply_recovers_daemon_interrupted_workers_but_daemon_only_stays_strict(self):
+        write(self.root / 'control.json', {'stop_workers_on_new_daemon': True, 'network_recheck': True})
+        code, failed = self.run_mode('--daemon-only')
+        self.assertEqual(code, 1, failed)
+        self.assertTrue(failed['rollback']['succeeded'], failed)
+        self.assertEqual(failed['rollback']['worker_identity_changed'], ['alpha', 'beta'])
+        (self.root / 'actions.jsonl').write_text('')
+        receipt = self.assert_success(self.run_mode('--apply'))
+        self.assertEqual(receipt['checks']['daemon_interrupted_agents'], ['alpha', 'beta'])
+        self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
+        self.assertEqual([x['mode'] for x in receipt['checks']['network_revalidations']], ['inherit', 'inherit'])
+        self.assertTrue(receipt['checks']['http_daemon_ready']['assets/app.js']['matched'])
+        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+        self.assertEqual(self.fixture.actions(), [
+            {'action': 'restart', 'unit': 'openagentx.service'},
+            {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'},
+            {'action': 'stop', 'unit': 'openagentx-worker@beta.service'},
+            {'action': 'restart', 'unit': 'openagentx-worker@alpha.service'},
+            {'action': 'restart', 'unit': 'openagentx-worker@beta.service'},
+        ])
+
+    def test_network_concurrent_change_and_unknown_post_fail_closed(self):
+        for flag in ('network_concurrent', 'network_uncertain', 'network_reject'):
+            with self.subTest(flag=flag):
+                # Each subcase gets an independent install, since the previous
+                # case deliberately leaves a failed recovery for inspection.
+                with tempfile.TemporaryDirectory(prefix='oax-network-boundary-') as directory:
+                    fixture = ProcessFixture(directory)
+                    try:
+                        write(fixture.root / 'control.json', {'network_recheck': True, flag: True})
+                        code, receipt = fixture.run('--apply', '--from', str(fixture.root / 'candidate'))
+                        self.assertEqual(code, 1, receipt)
+                        commands = [json.loads(line) for line in (fixture.root / 'network-commands.jsonl').read_text().splitlines()]
+                        self.assertTrue(all(c['path'].endswith('/tests') for c in commands), commands)
+                        self.assertFalse(receipt['rollback']['succeeded'])
+                        if flag == 'network_uncertain':
+                            self.assertEqual(len(commands), 1)
+                            self.assertEqual(receipt['checks']['network_revalidations'][0]['status'], 'tests_uncertain')
+                    finally:
+                        fixture.close()
+
+    def test_missing_and_named_bindings_never_select_a_new_policy(self):
+        write(self.root / 'control.json', {'network_recheck': True})
+        values = network_fixture(self.root)
+        values['bindings'][0].update(mode='named', profile_id='original-profile', profile_version=3)
+        write(self.root / 'network.json', values)
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('named network', receipt['error'])
+        self.assertFalse((self.root / 'network-commands.jsonl').exists())
+        values['bindings'] = []
+        write(self.root / 'network.json', values)
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('published network binding required', receipt['error'])
+        self.assertFalse((self.root / 'network-commands.jsonl').exists())
 
     def test_default_test_commands_cannot_reach_systemd(self):
         for name in ('systemctl', 'systemd-run'):

@@ -20,7 +20,7 @@ oax-rollout --from /absolute/package --apply --compact-journal --background --js
 | `--check` | 严格只读：校验包、现有工件哈希、数据库检查点 schema、服务、全部分页任务及官方 Runtime；不 mkdir、不创建锁/收据/登录会话、不脱离、不启动模型。观察成功时退出 0，是否可立即操作另看 `checks.safe_to_apply`。 |
 | `--web-only` | 仅切换 Web；daemon 和 Worker 的进程及启动时间保持不变。 |
 | `--daemon-only` | 更新 CLI、运维工具及随包就绪脚本，只重启 daemon。原 Worker 必须自动恢复在线，PID、instance、generation 不变；Web 不动。 |
-| `--apply` | 更新工件、重启 daemon，验证原 Worker 重连，再逐个重启原在线 Worker，每个就绪后才继续。原离线 Worker 不启动。 |
+| `--apply` | 更新工件、重启 daemon，先验证 daemon 的 UDS 与 HTTP，再按原在线名单逐个恢复或重启 Worker，每个完成后验证已滚动子集。原离线 Worker 不启动。 |
 | `--rollback [ID]` | 从最近或指定完整快照恢复本次模式对应的工件及原在线服务名单；在线名单已变化则拒绝，避免擅自拉起或关闭领域。历史回滚不回退数据库。 |
 | `--compact-journal` | 先在线一致性备份及 integrity_check，排空后逐个停止原在线 Worker、停止 daemon，再制作停服后的最终一致性快照，执行正式 `openagentx admin compact-journal --confirm --vacuum --json`，检查完整性并恢复原在线服务。可独立执行，也可配合 `--from`/`--apply` 升级。 |
 
@@ -110,6 +110,16 @@ Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式
 从 OpenAgentX Worker/Guardian 托管 cgroup 执行写操作时，自动使用独立 `systemd-run --user` transient service；也可主动传 `--background`。调用返回 `status=accepted`、操作 ID 和 `receipt_path`，随后应结束当前调用方任务，让独立单元等待其排空。`accepted` 只是接收成功，不是发布成功。未结束的调用方会正常阻塞，超时退出；工具不自动取消自己的上游 Task。`--check` 永不后台化。
 
 后台单元采用 `Type=exec`、`UMask=0077`、独立 control-group，不改写或安装宿主 unit，不借用现有 Worker/Guardian cgroup。所需环境通过变量名传给 systemd-run，不把凭据值放到参数或收据。
+
+## 首次升级与 daemon-only 边界
+
+部分旧 daemon 会在停止时直接关闭尚未提交的 Mailbox Claim 长轮询，旧 Worker 收到 EOF 后按不确定写保护退出。替换磁盘二进制不能改变已经运行的旧进程行为；因此首次升级应使用 `--apply`，需要日志维护时使用 `--apply --compact-journal`。新版 daemon 部署后，才可验证同 PID 平滑的 `--daemon-only`。
+
+apply 在 daemon 的 UDS/HTTP 就绪后，登记本次中断后实际已停的原在线 Worker（`checks.daemon_interrupted_agents`），按原名单逐个恢复或重启；每步仍完整检查全部领域任务和存活 Runtime，出现新任务则停止并进入受控回滚。daemon-only 的成功条件不变，旧版本不满足时保留非零失败和回滚后的身份变化，不冒称无中断。
+
+恢复后的 Worker 如果尚未应用网络绑定，工具只对本次重启的原在线 Worker 调用既有正式网络 test→publish。preflight 记录原 published mode/profile 与版本；本机 owner 权限、当前 Worker instance/generation 和绑定版本 CAS 均由正式接口核验。工具保留 inherit/direct 原选择，生成协议规定的新 policy/revision 并等到当前代 applied；原来已 applied 的绑定不写。缺失绑定、命名 profile、外部并发改版均拒绝，不替用户选策略。此流程也覆盖失败回滚恢复的 Worker，正常 daemon-only、check、web-only 不写网络。
+
+网络 POST 使用操作 ID、Agent、backend、generation 派生的稳定幂等键。响应丢失或畸形时收据记录 `*_uncertain`，本次不再提交网络命令，自动恢复若因此受阻则明确失败并保留现场；不能把重试当作成功。`checks.network_revalidations` 保存 test ID、身份、原/新 revision 与结果，不保存网络策略内容或凭据。
 
 ## 本地 HTTP 工件验证
 
