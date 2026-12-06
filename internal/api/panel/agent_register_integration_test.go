@@ -190,6 +190,9 @@ func TestHotRegisterRealUDSCLIAndSSE(t *testing.T) {
 	common := []string{"--socket", socket, "--db", db, "--file", filepath.Join(root, "fleet.yaml"), "--worker-dir", filepath.Join(root, "workers")}
 	args := append([]string{"create", "--id", "second", "--workspace", workspace, "--role", "Own the isolated fixture.", "--summary", "Dynamic owner", "--runtime", "codex", "--model", "test-model", "--json"}, common...)
 	// Manifest parent must be private even under permissive process umask.
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
 	if code := fleetcli.ExecuteAgent(args, cliDeps); code != 0 {
 		t.Fatalf("CLI create=%d %s", code, stderr.String())
 	}
