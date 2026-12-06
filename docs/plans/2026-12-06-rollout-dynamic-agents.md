@@ -20,6 +20,7 @@
 - safe drain通过正式API分页查全部在途任务及准确runtime thread/read includeTurns=false。writer锁本身可能由idle app-server长期持有，不能当作active turn；需结合官方状态/身份，无法确认则fail closed。不要thread/resume或turn/start做探测。检查到busy等待，超时在任何安装/停服前安全退出。现有协议无全组织准入冻结：使用两次排空核查、破坏动作前复查及异常停止/回滚，收据明确 admission_fence=false；不得把会停止Worker的pause/drain用于daemon-only。无法确认官方runtime状态时拒绝切换。
 - cgroup托管实际操作必须systemd-run独立单元。继承在途当前Task时前台不可边等自身排空边永远保持任务：结构化receipt和后台返回方式必须说明，非--force不绕排空。check绝不脱离。
 - 备份原二进制/Web/原在线与离线状态、数据库(维护时必须一致性backup+integrity)；web原子交换必须不留下不可恢复空目录。daemon-only严格不重启Worker，重连失败回滚；apply只滚动原在线Worker，离线不启动。回滚恢复同一快照、强验证就绪，回滚失败仍非0记录阶段，不掩盖原失败。schema7不捆绑迁移。显式历史rollback仅恢复工件与服务名单，不回退数据库。compact失败只允许在本次尚未重新开放业务写入前恢复停服后的最终一致性备份；恢复写入后不得覆盖数据库，保留失败现场，避免丢新账本或重放Task。
+- daemon 停机唤醒尚未提交的 Mailbox/WorkerCommand 长轮询，返回正式空结果；已开始存储操作的结果完整返回，Worker 对未知写 EOF 的拒绝策略保持。旧运行进程不因替换磁盘工件而获得新行为，首次升级验全量 apply，新版就绪后验 daemon-only 同 PID。异常退出的 Worker 不伪造 released 或继承网络证据，恢复时只能经本机 owner 正式 test/publish 和原绑定版本 CAS 重新验证既有选择。
 - 同批真实进程夹具优先于宿主systemd临时单元。单测默认隔离systemctl/systemd-run。W1需要readiness脚本随包可用，而不是依赖部署机仓库cwd。
 
 ## 文件分工与验收

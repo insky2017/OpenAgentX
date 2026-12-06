@@ -18,6 +18,7 @@ go build -o bin/openagentx ./cmd/openagentx
 | 入口 | 验证内容与边界 |
 | --- | --- |
 | `dynamic_agents_e2e.py` + `dynamic_agents_https_browser.mjs` | 隔离 HOME、真实 daemon/常驻 Codex Worker、HTTPS 与 Chromium，验证 owner 热注册、默认私有脚手架、实时目录、新频道职责摘要与动态问答；检查原 daemon/Worker 不重启、权限拒绝与首次原生窗口。服务管理使用 `dynamic_agents_host_adapter.py` 启动隔离进程，模型上游可用确定性夹具，不能据此宣称已操作宿主 systemd。 |
+| `daemon_restart_e2e.py` | 隔离真实 daemon/官方 Codex Worker，连续两轮优雅重启并保留 daemon 缺席窗口，验证 Worker PID/实例/代际不变，以及恢复后正式任务与工具执行。上游模型使用确定性本地夹具。 |
 | `rollout_real_process.py` + `rollout_large_compact.py` | 在隔离真实 daemon/Worker 与私有备份副本中验证分级发布、排空保护、故障回滚及离线压缩；所有服务编排使用显式隔离进程监督器，不操作宿主单元。 |
 | `tests/operations/test_oax_rollout.py` | 默认拦截宿主服务管理命令，在隔离进程夹具中验证只读预检、分级切换、排空拒绝、自动回滚及离线维护。实际宿主发布须使用经过验收的候选包，按[发布指南](../../docs/operations/rollout.md)执行；测试通过不代表已部署。 |
 | `dialogue_https_acceptance.py` + `dialogue_https_browser.mjs` | 独立真实 daemon、流式 HTTPS 代理与 Chromium，验证摘要首屏、频道缓存、按需步骤/历史分页、SSE、权限和退出缓存隔离；通过正式 Worker 协议核对纯续租静默与有意义心跳事件。`--variant baseline/candidate` 比较相同延迟夹具，不代表公网时延；仅使用自建账号与测试数据，不连接正式服务或模型。 |
