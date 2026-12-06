@@ -117,6 +117,10 @@ Runtime 默认读取私有 `<home>/workers/codex/<agent>/state.json`，以正式
 
 apply 在 daemon 的 UDS/HTTP 就绪后，登记本次中断后实际已停的原在线 Worker（`checks.daemon_interrupted_agents`），按原名单逐个恢复或重启；每步仍完整检查全部领域任务和存活 Runtime，出现新任务则停止并进入受控回滚。daemon-only 的成功条件不变，旧版本不满足时保留非零失败和回滚后的身份变化，不冒称无中断。
 
+每个需要重启的原在线 Worker 采用 stop→正式 offline→单次 start：停服后继续按同一旧 instance/generation 读取 Console，等待正式状态变为 offline，并确认服务没有自行重启；仅进程退出不代表租约可交接。等待以 `--readiness-timeout` 为界，保持全任务与存活 Runtime 排空检查，超时不尝试注册、不强制回收租约。`checks.worker_handoffs` 记录等待、offline 确认、单次启动及就绪阶段。新 Worker 若实际退出立即失败，不通过反复注册掩盖结果。
+
+网络重核前要求新 instance、递增 generation、正式在线以及实际官方 Runtime 空闲。Console 的 backend health 在网络尚未 applied 时会投影为 unavailable，因此不把它作为重核的先决条件；正式网络 test 自身核验 Runtime/传输健康，applied 后仍必须通过最终 Console healthy/readiness。
+
 恢复后的 Worker 如果尚未应用网络绑定，工具只对本次重启的原在线 Worker 调用既有正式网络 test→publish。preflight 记录原 published mode/profile 与版本；本机 owner 权限、当前 Worker instance/generation 和绑定版本 CAS 均由正式接口核验。工具保留 inherit/direct 原选择，生成协议规定的新 policy/revision 并等到当前代 applied；原来已 applied 的绑定不写。缺失绑定、命名 profile、外部并发改版均拒绝，不替用户选策略。此流程也覆盖失败回滚恢复的 Worker，正常 daemon-only、check、web-only 不写网络。
 
 网络 POST 使用操作 ID、Agent、backend、generation 派生的稳定幂等键。响应丢失或畸形时收据记录 `*_uncertain`，本次不再提交网络命令，自动恢复若因此受阻则明确失败并保留现场；不能把重试当作成功。`checks.network_revalidations` 保存 test ID、身份、原/新 revision 与结果，不保存网络策略内容或凭据。

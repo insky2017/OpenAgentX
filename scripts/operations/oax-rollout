@@ -890,18 +890,66 @@ class Rollout:
                 and all(binding.get('applied_' + key, '' if key in ('mode', 'profile_id') else 0) == binding.get(key, '' if key in ('mode', 'profile_id') else 0)
                         for key in ('mode', 'profile_id', 'profile_version', 'policy_version')))
 
+    def start_worker(self, agent, stop=True):
+        require(agent in self.receipt['original_online_agents'], 'Worker handoff requires originally online Agent')
+        previous = self.api.attach(agent)
+        self.drain(wait=False)
+        if stop:
+            # Explicit stop also cancels a pending supervisor Restart=on-failure.
+            # An exited process can still own a valid control-plane lease.
+            self.service('stop', agent)
+        self.temporarily_stopped.add(agent)
+        item = {'agent_id': agent, 'previous_instance': previous.get('worker_instance_id'),
+                'previous_generation': previous.get('generation'), 'status': 'waiting_offline', 'started_at': now()}
+        self.receipt['checks'].setdefault('worker_handoffs', []).append(item)
+        self.save()
+        deadline = time.monotonic() + self.args.readiness_timeout
+        while True:
+            require(self.unit_info(agent)['ActiveState'] != 'active', 'Worker restarted during lease handoff')
+            self.drain(wait=False)
+            view = self.api.attach(agent)
+            require(view.get('worker_status') in ('bootstrapping', 'online', 'degraded', 'draining', 'offline'), 'unknown Worker lease status')
+            if view.get('worker_instance_id'):
+                require(view.get('worker_instance_id') == previous.get('worker_instance_id')
+                        and view.get('generation') == previous.get('generation'), 'Worker identity changed during lease handoff')
+            else:
+                require(view.get('worker_status') == 'offline', 'missing live Worker lease identity')
+            item['observed_status'] = view['worker_status']
+            item['lease_until'] = view.get('lease_until')
+            self.save()
+            if view['worker_status'] == 'offline':
+                break
+            require(time.monotonic() < deadline, 'previous Worker lease did not become offline before timeout')
+            time.sleep(min(1, max(0, deadline - time.monotonic())))
+        item.update(status='offline_confirmed', offline_confirmed_at=now())
+        self.save()
+        self.drain(wait=False)
+        self.service('start', agent)
+        self.temporarily_stopped.discard(agent)
+        item.update(status='started_once', started_once_at=now())
+        self.save()
+        self.revalidate_network(agent, previous)
+        self.wait_ready([agent])
+        item.update(status='ready', ready_at=now())
+        self.save()
+
     def revalidate_network(self, agent, previous=None):
         require(not self.network_uncertain, 'network outcome uncertain; further network commands blocked')
         require(agent in self.receipt['original_online_agents'], 'network recovery requires originally online Worker')
         previous = previous or self.original[agent]
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
+            require(self.unit_info(agent)['ActiveState'] == 'active', 'started Worker exited before network recovery')
             view = self.api.attach(agent)
             health = view.get('backend_health') or {}
-            if view.get('worker_status') == 'online' and view.get('worker_instance_id') and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0) and view['worker_instance_id'] != previous.get('worker_instance_id') and health and all(v == 'healthy' for v in health.values()):
+            if view.get('worker_status') == 'online' and view.get('worker_instance_id') and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0) and view['worker_instance_id'] != previous.get('worker_instance_id') and isinstance(health, dict) and health:
                 break
-            require(time.monotonic() < deadline, 'Worker runtime health timed out before network recovery')
+            require(time.monotonic() < deadline, 'new Worker identity timed out before network recovery')
             time.sleep(min(1, max(0, deadline - time.monotonic())))
+        # Console health is filtered by network application, so it cannot be
+        # the prerequisite for testing that same binding. Verify the actual
+        # official Runtime is idle; the formal test checks raw backend health.
+        self.drain(wait=False)
         identity = {key: view[key] for key in ('worker_instance_id', 'generation')}
         for backend in sorted(health):
             key = (agent, backend)
@@ -998,10 +1046,7 @@ class Rollout:
             # rolled Workers still undergo the normal official thread gate.
             self.drain(wait=False)
             self.restarted.append(agent)
-            previous = self.api.attach(agent)
-            self.service('restart', agent)
-            self.temporarily_stopped.discard(agent)
-            self.revalidate_network(agent, previous)
+            self.start_worker(agent)
             completed.append(agent)
             self.wait_ready(completed)
 
@@ -1058,11 +1103,7 @@ class Rollout:
         self.service('start')
         self.wait_daemon_ready()
         for agent in self.receipt['original_online_agents']:
-            self.drain(wait=False)
-            self.service('start', agent)
-            self.temporarily_stopped.discard(agent)
-            self.revalidate_network(agent)
-            self.wait_ready([agent])
+            self.start_worker(agent, stop=False)
         self.stopped = False
         self.temporarily_stopped.clear()
 
@@ -1150,12 +1191,7 @@ class Rollout:
             targets = sorted(stopped | (set(self.receipt['original_online_agents']) if db_restore or not automatic and mode != 'daemon-only' else set(self.restarted)))
             self.receipt['checks']['rollback_restarted_agents'] = targets
             for agent in targets:
-                self.drain(wait=False)
-                previous = self.api.attach(agent)
-                self.service('restart', agent)
-                self.temporarily_stopped.discard(agent)
-                self.revalidate_network(agent, previous)
-                self.wait_ready([agent])
+                self.start_worker(agent)
         self.temporarily_stopped.clear()
         self.verify(web_only=mode == 'web-only', same_workers=mode == 'daemon-only' and not self.receipt['checks'].get('rollback_restarted_agents'))
         identities = {a: self.api.attach(a) for a in self.receipt['original_online_agents']}

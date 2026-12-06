@@ -136,10 +136,14 @@ def ctl_fixture(root, args):
         if not exited:
             return 3
         value.update(active=False, pid=0)
+        if unit != 'openagentx.service' and control(root).get('lease_delay'):
+            value['lease_pending_until'] = time.monotonic() + control(root)['lease_delay']
         write(unit_file(root, unit), value)
     if action in ('start', 'restart'):
         if value['active']:
             return 0
+        if value.get('lease_pending_until', 0) > time.monotonic():
+            return 8
         component = 'daemon' if unit == 'openagentx.service' else unit.split('@')[1].split('.')[0]
         process_spec = control(root).get('process_commands', {}).get(unit)
         if REAL_ADAPTER and not process_spec:
@@ -217,7 +221,10 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             unit = unit_state(root, 'openagentx-worker@' + a + '.service')
             bad = 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text()
             network_ready = not state.get('network_recheck') or any(b['agent_id'] == a and b.get('applied_generation') == unit['generation'] and b.get('desired_status') == 'applied' for b in network_fixture(root)['bindings'])
-            obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['active'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad else 'unhealthy'}}
+            lease_active = unit.get('lease_pending_until', 0) > time.monotonic()
+            obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] or lease_active else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['generation'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad and network_ready else 'unavailable'}}
+            if state.get('lease_identity_changed') and lease_active and not unit['active']:
+                obj.update(worker_instance_id='unexpected-worker', generation=unit['generation'] + 1)
         elif route.path.endswith('/session'):
             a = route.path.split('/')[-2]
             obj = {'agent_id': a, 'backend_id': 'codex', 'thread_id': '' if a in state.get('empty_threads', []) else a + '-thread', 'version': 0}
@@ -590,7 +597,7 @@ class RolloutTests(unittest.TestCase):
 
     def test_apply_rolls_online_only(self):
         self.assert_success(self.run_mode('--apply'))
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': unit} for unit in ('openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service')])
+        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}] + [{'action': action, 'unit': 'openagentx-worker@' + agent + '.service'} for agent in ('alpha', 'beta') for action in ('stop', 'start')])
         self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
 
     def test_bad_candidate_recovers_old_artifacts(self):
@@ -601,7 +608,7 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(code, 1, receipt)
         self.assertTrue(receipt['rollback']['succeeded'], receipt)
         self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': unit} for unit in ('openagentx.service', 'openagentx-worker@alpha.service', 'openagentx.service', 'openagentx-worker@alpha.service')])
+        self.assertEqual(self.fixture.actions(), 2 * [{'action': 'restart', 'unit': 'openagentx.service'}, {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'}, {'action': 'start', 'unit': 'openagentx-worker@alpha.service'}])
 
     def test_compact_failure_restores_final_database(self):
         write(self.root / 'control.json', {'compact_fail': True})
@@ -826,9 +833,41 @@ while True: time.sleep(0.05)
             {'action': 'restart', 'unit': 'openagentx.service'},
             {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'},
             {'action': 'stop', 'unit': 'openagentx-worker@beta.service'},
-            {'action': 'restart', 'unit': 'openagentx-worker@alpha.service'},
-            {'action': 'restart', 'unit': 'openagentx-worker@beta.service'},
+            {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'},
+            {'action': 'start', 'unit': 'openagentx-worker@alpha.service'},
+            {'action': 'stop', 'unit': 'openagentx-worker@beta.service'},
+            {'action': 'start', 'unit': 'openagentx-worker@beta.service'},
         ])
+
+    def test_stopped_process_waits_for_official_offline_before_single_start(self):
+        write(self.root / 'control.json', {'lease_delay': 0.3, 'network_recheck': True})
+        receipt = self.assert_success(self.run_mode('--apply'))
+        handoffs = receipt['checks']['worker_handoffs']
+        self.assertEqual([x['status'] for x in handoffs], ['ready', 'ready'])
+        self.assertTrue(all(x['previous_generation'] == 1 and x['observed_status'] == 'offline' and x['offline_confirmed_at'] <= x['started_once_at'] for x in handoffs))
+        starts = [x['unit'] for x in self.fixture.actions() if x['action'] == 'start']
+        self.assertEqual(starts, ['openagentx-worker@alpha.service', 'openagentx-worker@beta.service'])
+        self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
+
+    def test_active_lease_timeout_never_attempts_registration(self):
+        write(self.root / 'control.json', {'lease_delay': 20})
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('lease did not become offline', receipt['error'])
+        self.assertFalse(any(x['action'] == 'start' for x in self.fixture.actions()))
+        self.assertFalse(receipt['rollback']['succeeded'])
+        self.assertTrue(all(x['status'] == 'waiting_offline' for x in receipt['checks']['worker_handoffs']))
+
+    def test_worker_identity_change_during_lease_handoff_blocks_start(self):
+        write(self.root / 'control.json', {'lease_delay': 20, 'lease_identity_changed': True})
+        code, receipt = self.run_mode('--apply')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('identity changed during lease handoff', receipt['error'])
+        self.assertFalse(any(x['action'] == 'start' for x in self.fixture.actions()))
+        first = receipt['checks']['worker_handoffs'][0]
+        self.assertEqual(first['previous_instance'], 'alpha-1')
+        self.assertEqual(first['previous_generation'], 1)
+        self.assertEqual(first['status'], 'waiting_offline')
 
     def test_network_concurrent_change_and_unknown_post_fail_closed(self):
         for flag in ('network_concurrent', 'network_uncertain', 'network_reject'):
