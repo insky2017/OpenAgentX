@@ -1,0 +1,99 @@
+{
+  "status": "verified_source_candidate_not_deployed",
+  "schema_version": 7,
+  "baseline_commit": "42765c3178763df08565e6bcb00104836479a392",
+  "candidate": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/candidate06",
+  "candidate_source_commit": "0676c2bf3dda3e45ae7aedb206af1ea2b1568ffb",
+  "candidate_source_tree": "974d18cf877bfe87eab2fa342d3e0fe76e3f2912",
+  "manifest_sha256": "7d6da175780a6413b0f36c13a38e9aac7862032b09924c0f66ebb00fadde65c2",
+  "artifact_sha256": {
+    "oax-rollout": "f5f591cc10b68343122879baa11f78890d64121f1390f1e53a926e3bd6997b47",
+    "openagentx": "8ab476a3914fe491e734e85e35b7cdfbfb7207972360d84d991944fd500f64ac",
+    "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+    "web/assets/app.css": "ddb25662e11e7a9313677a15fccc15c8b9166bcbf8210895b317d7850a5f77cf",
+    "web/assets/app.js": "729eac7bbc57855d3cb43a75792e792403c8d6877baab57aaffea431af87c226",
+    "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577"
+  },
+  "implementation_commits": {
+    "w1_initial": "a92d22038266375ae4ff54715f47b2d9ddabadc8",
+    "w1_final": "46953f031ee42de77a76428db86e5d8c9d927b45",
+    "w2_initial": "e8dae034c4d1729382b27531e5f99afedcb75d0a",
+    "w2_native_persistence": "bbe9e3381b11353065f465cbda1bde485addef97",
+    "w2_daemon_drain": "00fbd2f49f33ccea55a270df1ec017447931b9a7",
+    "w3_initial": "bbf23f1005a940caddc5a3a7f242760534be5a97",
+    "w3_metadata_guard": "9187f38e332e35df5768fe213ea363d81113a391",
+    "independent_fixture": "6a37d4ad26531cec5aa7cef96c1baa493e4e508c",
+    "independent_report": "88abc138b4383b9f1f784b1639b86200b0779369"
+  },
+  "independent_report": "verification/DELIVERY.md",
+  "verification": {
+    "umasks": [
+      "0002",
+      "0077"
+    ],
+    "matrix03": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix03/summary.json",
+    "matrix06": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/summary.json",
+    "reused_gate_count": 12,
+    "reexecuted_gate_count": 4,
+    "rollout_tests_each_umask": 42,
+    "rollout": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-rollout07",
+    "compact_large": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-compact07",
+    "compact_online_worker": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-compact-live04",
+    "dynamic_and_browser_same_artifacts": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-dynamic03",
+    "identity_proof": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-candidate06-verification.json",
+    "all_final_exit_codes_zero": true
+  },
+  "host_check": {
+    "status": "succeeded",
+    "exit_code": 0,
+    "package_valid": true,
+    "service_bindings_verified": true,
+    "installed_matches_running": true,
+    "safe_to_apply": false,
+    "blockers": [
+      {
+        "kind": "runtime",
+        "agent_id": "openagentx",
+        "status": "active"
+      }
+    ],
+    "original_online_agents": [
+      "identity-service",
+      "oneaxe-voice",
+      "openagentx",
+      "orchestrator",
+      "pay-service",
+      "rhythm"
+    ],
+    "quote_service": "offline",
+    "evidence": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/host-check06-host",
+    "temporary_unit_collected": true
+  },
+  "protection_comparison": {
+    "protected": [],
+    "installed": [],
+    "web": [],
+    "services": [],
+    "panes_changed": false,
+    "new_test_units": false,
+    "new_test_tmux": [],
+    "database_inode_changed": false
+  },
+  "protected_file_count": 6982,
+  "audit_sha256": "d5f24ff4a8beadae1baa5e1da275c247257932f2e11bc3d7dee0fddc0545d7df",
+  "deployment_performed": false,
+  "admission_fence": false,
+  "boundaries": [
+    "模型上游确定性夹具，官方Codex与工具真实执行。",
+    "隔离服务使用真实进程适配器；未覆盖宿主manager全部自动重启竞态。",
+    "现有正式环境只读检查；当前openagentx active，不能立即停服。",
+    "首次旧到新使用apply；同Worker身份daemon-only仅新到新验证。",
+    "AGY未做真实后端E2E。"
+  ],
+  "publication_receipt": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/publication.json"
+}

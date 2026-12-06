@@ -1,0 +1,12 @@
+0a36cae7875b51b8d2668dd35f0c5ef80eb64a5cc1b787c751e7da0eaf0ee30d  DELIVERY.md
+94ff45ffdc4a8df3f5e8b11e8088fb62dab81dba033cdf1575b3b79a216676bb  summary.json
+71838180eb43abd08843e8a0c80117bff4da74b7f52935d522ee1a2581b52051  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/candidate06-build.json
+7d6da175780a6413b0f36c13a38e9aac7862032b09924c0f66ebb00fadde65c2  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/candidate06/manifest.json
+f7b4af8f63d3e14d1c20beb45cf7bd44c71fd2a345c1972975a11b8d866d84c1  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/final-product-identity.json
+5dc62d430f5967172d566139f234c26f17a2d6759ca0963e3e12a42063e39884  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/host-check06-host/invocation.json
+7d69e10ef766bb34a3473819889ec1012dc4772de73e59e5ef96b033ad28a997  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/host-check06-host/stdout.json
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/host-check06-host/stderr.log
+ef0b4af651edb467f576ea0a072b0c6983cde8c69e6c3942d2d4fe09acea5da5  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/before.json
+5a0efd03ce0620c9aee1ed827ec3c7598675a6ce1d58664a2ea55b6357987218  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/after-prepublication.json
+b9e2cc3a93afb0945986781513a90155b888b74c793b59f0ddd1db052329b950  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-candidate06-verification.json
+968f4386e840bc5983529982042454cd14ceeda213a3bb8b7106829132a14f40  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/v/final-matrix06/summary.json
