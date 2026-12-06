@@ -25,6 +25,9 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 		return 0
 	}
 	command := args[0]
+	if command == "list" {
+		return listUsers(args[1:], deps)
+	}
 	if command != "create" && command != "disable" {
 		userUsage(deps.Err)
 		return 2
@@ -138,6 +141,8 @@ func validUserText(value string) bool {
 
 func userUsage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: openagentx user create --username NAME [--display-name NAME] --role viewer|caller [--owner-username owner] [--db PATH]")
+	fmt.Fprintln(w, "       openagentx user list [--db PATH] [--json]")
 	fmt.Fprintln(w, "       openagentx user disable --username NAME [--owner-username owner] [--db PATH]")
-	fmt.Fprintln(w, "需要现有 human owner 的密码；新密码隐藏输入两次，至少 12 个字符。仅能禁用单一 viewer/caller 角色的 human 账号（包括已有账号），不修改 owner。")
+	fmt.Fprintln(w, "list 本机只读列出账号，不要求密码，不创建或迁移数据库，不读取密码哈希。")
+	fmt.Fprintln(w, "create/disable 需要现有 human owner 的密码；新密码隐藏输入两次，至少 12 个字符。仅能禁用单一 viewer/caller 角色的 human 账号（包括已有账号），不修改 owner。")
 }

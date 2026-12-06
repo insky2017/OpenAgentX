@@ -74,7 +74,7 @@ Idempotency-Key: <稳定操作键>
 }
 ```
 
-`expected_version` 必须为正数，并应来自刚读取的 `task.version`。追加普通消息不等于审批决定；审批有独立的 `/api/control/v1/approvals/{approvalID}/decisions` 接口。取消也有独立的 `/api/control/v1/tasks/{taskID}/cancel` 接口，必须发送相应请求体及幂等元数据。`oaxctl` 当前仅实现任务派发和普通消息追加，不暴露审批、取消命令。
+`expected_version` 必须为正数，并应来自刚读取的 `task.version`。追加普通消息不等于审批决定；审批有独立的 `/api/control/v1/approvals/{approvalID}/decisions` 接口。取消也有独立的 `/api/control/v1/tasks/{taskID}/cancel` 接口，必须发送相应请求体及幂等元数据。`oaxctl approve APPROVAL_ID` / `reject APPROVAL_ID` / `cancel TASK_ID` 均需显式 `--expected-version TASK_VERSION`，支持 `--key` 保持重试元数据；审批与取消需要 owner/operator。
 
 ## 重试与等待
 

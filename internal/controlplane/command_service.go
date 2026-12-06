@@ -21,7 +21,7 @@ type CommandState interface {
 	CreateMessage(context.Context, int64, *domain.Message, *domain.MailboxItem, *domain.JournalEvent) (*domain.CreateMessageResult, error)
 	RequestTaskCancel(context.Context, string, int64, string, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error)
 	GetApprovalRequest(context.Context, string) (*domain.ApprovalRequest, error)
-	DecideApproval(context.Context, string, *domain.ApprovalDecision, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error)
+	DecideApprovalAtVersion(context.Context, string, int64, *domain.ApprovalDecision, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error)
 }
 
 type CommandService struct {
@@ -230,7 +230,7 @@ func (s *CommandService) DecideApproval(ctx context.Context, principal, requestI
 	now := s.now().UTC()
 	decision := &domain.ApprovalDecision{ID: commandID("approval-decision"), ApprovalRequestID: requestID, DecidedBy: principal, Decision: req.Decision, IdempotencyKey: req.Meta.IdempotencyKey}
 	item := &domain.MailboxItem{ID: commandID("mailbox"), State: domain.MailboxStatePending, CreatedAt: now}
-	result, createdItem, err := s.state.DecideApproval(ctx, requestID, decision, item, commandEvent(requestID, "approval.decided", principal, "approval_request", nil, now), commandEvent(item.ID, "mailbox.approval_created", principal, "mailbox_item", nil, now))
+	result, createdItem, err := s.state.DecideApprovalAtVersion(ctx, requestID, req.Meta.ExpectedVersion, decision, item, commandEvent(requestID, "approval.decided", principal, "approval_request", nil, now), commandEvent(item.ID, "mailbox.approval_created", principal, "mailbox_item", nil, now))
 	if err != nil {
 		return nil, err
 	}

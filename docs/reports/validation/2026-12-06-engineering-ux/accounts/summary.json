@@ -1,0 +1,147 @@
+{
+  "result": "PASS",
+  "case_count": 109,
+  "source_base": "2f5b87e",
+  "cas_fix": "5e4bd8e",
+  "candidate": {
+    "path": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/accounts/candidate-openagentx",
+    "sha256": "741fc37fe2ee29c8d32a958adac4d707302c06664baff0c356454df8bc827ef3",
+    "embedded_vcs_revision": "b8cf11bca277d687cc114e588b09b4c1b1a10e80",
+    "vcs_note": "Go 1.22.4 nested worktree metadata uses outer repository; SHA identifies tested artifact; root will bind final merged sources with manifest"
+  },
+  "oaxctl_sha256": "24e812adf7947a5971ee5a2cb85c02485107c178724ba8e5eadc8f9f14ac49e1",
+  "harness_sha256": "74d27543b7e88c4f5c483cc7506585b8208dfd081a1de9af5e46599416b9eec8",
+  "runtime_scope": "isolated real daemon + HTTPS + oaxctl + Worker protocol fixture; no model or production deployment",
+  "schema_version": 7,
+  "started_at": "2026-12-06T06:00:26.013382+00:00",
+  "finished_at": "2026-12-06T06:00:43.440493+00:00",
+  "cleanup": {
+    "daemon_stopped": true,
+    "exit_code": 0
+  },
+  "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-06-engineering-ux/accounts",
+  "private_fixture": "/tmp/oax-accounts-dexojoud",
+  "tools": {
+    "go": "go1.22.4 linux/amd64",
+    "python": "3.12.3",
+    "openssl": "3.0.13"
+  },
+  "evidence": {
+    "acceptance-1/result.json": {
+      "sha256": "888123f55e370e445b461bb6a854ebbc59d05819fffbc8a54b984eab8d7dbbc6",
+      "result": "FAIL",
+      "case_count": 42
+    },
+    "acceptance-2/result.json": {
+      "sha256": "e85f832af5559f0bbf290af2afc142ea9ec9aa106afe3b055eb27beb806cd3d3",
+      "result": "PASS",
+      "case_count": 101
+    },
+    "acceptance-delivery/result.json": {
+      "sha256": "f81fe19419d0b36eac54065cb100d0e629281ed2ec695afdd2ea50a182d252fb",
+      "result": "PASS",
+      "case_count": 109
+    },
+    "acceptance-final/result.json": {
+      "sha256": "4b30171b9d0dcd741d90d31b43283352c8dd9e40da83acbcb08f301c99ff1211",
+      "result": "PASS",
+      "case_count": 109
+    },
+    "stale-probe-1/result.json": {
+      "sha256": "4affc21aa95d8ad2bf5abd6b0f099422294f15071bc9f851324feb14df00e6c7",
+      "result": "FAIL",
+      "case_count": 28
+    },
+    "stale-probe-2/result.json": {
+      "sha256": "b776aaebf97e8d442d70f5040737aa4d0cda396753018f9e964dfba10f399089",
+      "result": "FAIL",
+      "case_count": 28
+    },
+    "stale-probe-3/result.json": {
+      "sha256": "205bd4e9385ce8ee12179dae2e55d22b1bacb671578338e2aca26af9b0a148de",
+      "result": "FAIL",
+      "case_count": 27
+    },
+    "stale-probe-4/result.json": {
+      "sha256": "08e2e64bebd82b9bcd1031440c07e018b45d1f3a6ad1ddc72861cbb3e68d33e8",
+      "result": "FAIL",
+      "case_count": 27
+    },
+    "stale-probe-5/result.json": {
+      "sha256": "94de1edd4eb1f437276bd06cf3dd3e351776ef067849d4b43e91254681eeb4c2",
+      "result": "FAIL",
+      "case_count": 31
+    },
+    "targeted-go.log": {
+      "sha256": "b523d3c7eba0c5b89f292a02c3782f886c8b53844708d03f77289413f9b2d944"
+    },
+    "targeted-go-final.log": {
+      "sha256": "4c228e665bc0cb312dd9e8dbb686c8db461f14b82ddceba6d01476253deaa82f"
+    },
+    "list-projection-go.log": {
+      "sha256": "2073857d2e14b4d5b1a084e03513e71985994fa5dc05e55c0bc18cb5dc46c22c"
+    },
+    "list-projection-go-final.log": {
+      "sha256": "9ca7088b481385b7035f7e957533c825ac5a7b2f8199cab8511e40faf7908604"
+    },
+    "oaxctl-http-final.log": {
+      "sha256": "d0f233550be197014a710c42c8de434be97df256c1b438d303f8a99fa64392ed"
+    }
+  },
+  "first_failures": [
+    {
+      "path": "acceptance-1/result.json",
+      "failure": {
+        "type": "RuntimeError",
+        "message": "claim_owner-reject"
+      },
+      "stale_probe": null
+    },
+    {
+      "path": "stale-probe-1/result.json",
+      "failure": {
+        "type": "KeyError",
+        "message": "'id'"
+      },
+      "stale_probe": null
+    },
+    {
+      "path": "stale-probe-2/result.json",
+      "failure": {
+        "type": "RuntimeError",
+        "message": "worker_protocol_422 {\"code\":\"UNSUPPORTED_CAPABILITY\",\"message\":\"runtime capability is unavailable\"}\n"
+      },
+      "stale_probe": null
+    },
+    {
+      "path": "stale-probe-3/result.json",
+      "failure": {
+        "type": "RuntimeError",
+        "message": "worker_protocol_400 {\"code\":\"INVALID_REQUEST\",\"message\":\"unverified network probe requires a fixed diagnostic\"}\n"
+      },
+      "stale_probe": null
+    },
+    {
+      "path": "stale-probe-4/result.json",
+      "failure": {
+        "type": "KeyError",
+        "message": "'test_id'"
+      },
+      "stale_probe": null
+    },
+    {
+      "path": "stale-probe-5/result.json",
+      "failure": {
+        "type": "RuntimeError",
+        "message": "worker_protocol_400 {\"code\":\"INVALID_REQUEST\",\"message\":\"invalid JSON request body\"}\n"
+      },
+      "stale_probe": {
+        "exit_code": 0,
+        "task_version": 3,
+        "sent_version": 103,
+        "persisted_decisions": 1
+      }
+    }
+  ],
+  "product_commit": "1e218c01f786d4d3d14bac6caf466b84450fec86"
+}

@@ -84,6 +84,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if body["meta"].get("expected_version") != 2:
                 return self.respond({}, 400)
             return self.respond({"task_id": "task-1", "task_status": "waiting_input", "task_version": 3, "sequence": 2})
+        if self.path in ("/api/control/v1/approvals/approval-1/decisions", "/api/control/v1/tasks/task-1/cancel"):
+            if body["meta"].get("expected_version") != 2:
+                return self.respond({}, 409)
+            if body["meta"]["idempotency_key"] == "empty-response":
+                return self.respond({})
+            return self.respond({"decision": {"approval_request_id": "approval-1", "approval_decision_id": "decision-1", "state": "persisted", "decision": body.get("decision")}} if "/approvals/" in self.path else {"task": {"id": "task-1", "status": "canceled"}})
         return self.respond({}, 404)
 
 
@@ -136,6 +142,39 @@ class OaxctlHTTPTest(unittest.TestCase):
         waiting = self.run_cli("wait", "task-1", "--timeout", "0")
         self.assertEqual(waiting.returncode, 3, waiting.stderr)
         self.assertEqual(len([call for call in Handler.calls if call[0] == "POST"]), before)
+
+    def test_approval_cancel_csrf_version_and_stable_retry(self):
+        for action in ("approve", "reject", "cancel"):
+            target = "task-1" if action == "cancel" else "approval-1"
+            self.assertEqual(self.run_cli(action, target).returncode, 2)
+            self.assertEqual(self.run_cli(action, target, "--expected-version", "0").returncode, 2)
+            self.assertEqual(Handler.calls, [])
+        for action in ("approve", "reject", "cancel"):
+            target = "task-1" if action == "cancel" else "approval-1"
+            args = (action, target, "--expected-version", "2", "--key", action+"-same-key")
+            for _ in range(2):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(action+"-same-key", result.stderr)
+            suffix = "/cancel" if action == "cancel" else "/decisions"
+            calls = [c for c in Handler.calls if c[0] == "POST" and c[1].endswith(suffix)][-2:]
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[0][2], calls[1][2])
+            self.assertEqual(calls[0][2]["meta"], {"idempotency_key": action+"-same-key", "expected_version": 2})
+            self.assertEqual(header(calls[-1], "Idempotency-Key"), action+"-same-key")
+            self.assertEqual(header(calls[-1], "X-CSRF-Token"), "csrf-"+str(Handler.csrf_number))
+            if action != "cancel":
+                self.assertEqual(calls[0][2]["decision"], action)
+
+    def test_control_empty_success_is_unconfirmed_and_not_retried(self):
+        for action in ("approve", "reject", "cancel"):
+            target = "task-1" if action == "cancel" else "approval-1"
+            before = len(Handler.calls)
+            result = self.run_cli(action, target, "--expected-version", "2", "--key", "empty-response")
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("unconfirmed control response", result.stderr)
+            self.assertEqual(len([c for c in Handler.calls[before:] if c[0] == "POST" and c[1].startswith("/api/control/")]), 1)
 
     def test_switching_origin_never_sends_previous_cookie(self):
         self.assertEqual(self.run_cli("login").returncode, 0)

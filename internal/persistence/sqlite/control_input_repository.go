@@ -319,6 +319,22 @@ func settleInactiveCancellation(ctx context.Context, tx *sql.Tx, task *domain.Ta
 
 func (r *Repository) DecideApproval(ctx context.Context, requestID string, decision *domain.ApprovalDecision, item *domain.MailboxItem,
 	decisionEvent *domain.JournalEvent, mailboxEvent *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error) {
+	return r.decideApproval(ctx, requestID, 0, decision, item, decisionEvent, mailboxEvent)
+}
+
+// DecideApprovalAtVersion enforces the caller's task snapshot in the same
+// transaction as the decision, mailbox delivery and journal. A persisted replay
+// is resolved before CAS so retrying the original command stays idempotent.
+func (r *Repository) DecideApprovalAtVersion(ctx context.Context, requestID string, expectedVersion int64, decision *domain.ApprovalDecision, item *domain.MailboxItem,
+	decisionEvent *domain.JournalEvent, mailboxEvent *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error) {
+	if expectedVersion <= 0 {
+		return nil, nil, domain.ErrInvalidInput("expected task version is required")
+	}
+	return r.decideApproval(ctx, requestID, expectedVersion, decision, item, decisionEvent, mailboxEvent)
+}
+
+func (r *Repository) decideApproval(ctx context.Context, requestID string, expectedVersion int64, decision *domain.ApprovalDecision, item *domain.MailboxItem,
+	decisionEvent *domain.JournalEvent, mailboxEvent *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error) {
 	if decision == nil {
 		return nil, nil, domain.ErrInvalidInput("approval decision is required")
 	}
@@ -359,6 +375,15 @@ func (r *Repository) DecideApproval(ctx context.Context, requestID string, decis
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, err
+	}
+	if expectedVersion > 0 {
+		var taskVersion int64
+		if err := tx.QueryRowContext(ctx, `SELECT version FROM tasks WHERE task_id=?`, request.TaskID).Scan(&taskVersion); err != nil {
+			return nil, nil, err
+		}
+		if taskVersion != expectedVersion {
+			return nil, nil, domain.ErrStaleVersion
+		}
 	}
 	if request.State != domain.ApprovalRequestPending {
 		return nil, nil, domain.ErrApprovalStale
