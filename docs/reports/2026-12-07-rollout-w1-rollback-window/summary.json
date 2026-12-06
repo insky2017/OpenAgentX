@@ -1,0 +1,66 @@
+{
+  "implementation_commit": "0525a67df8c60afe6bf9c6d42e5912b69ac48a91",
+  "tool_sha256": "ad09d2677cde33e20f212ac03a7da9384fe0df0b4e9a5a3e423c5c24288c0f99",
+  "first_targeted": {
+    "exit_code": 1,
+    "elapsed_seconds": 36.32334327697754,
+    "tests": [
+      "test_failed_daemon_restart_waits_for_original_runtime_stop_or_recovery",
+      "test_unknown_original_runtime_timeout_does_not_restore_or_restart",
+      "test_rollback_rejects_same_pid_with_changed_start_identity"
+    ],
+    "tool_sha256": "612b09b7cb1686e2786e43b5560192d0b549fa70db2455af6f35292b49ca00a6"
+  },
+  "deterministic_retest": {
+    "exit_code": 0,
+    "elapsed_seconds": 39.32925987243652,
+    "tests": [
+      "test_failed_daemon_restart_waits_for_original_runtime_stop_or_recovery",
+      "test_unknown_original_runtime_timeout_does_not_restore_or_restart",
+      "test_rollback_rejects_same_pid_with_changed_start_identity"
+    ],
+    "tool_sha256": "ad09d2677cde33e20f212ac03a7da9384fe0df0b4e9a5a3e423c5c24288c0f99"
+  },
+  "real_mini": {
+    "exit_code": 0,
+    "elapsed_seconds": 130.97121167182922,
+    "tool_sha256": "ad09d2677cde33e20f212ac03a7da9384fe0df0b4e9a5a3e423c5c24288c0f99",
+    "source_unchanged": true
+  },
+  "real_original_operation_exit_code": 1,
+  "real_original_operation_error": "subprocess failed (exit 7)",
+  "real_rollback": {
+    "attempted": true,
+    "succeeded": true,
+    "worker_identity_changed": [
+      "orchestrator"
+    ]
+  },
+  "restored_binary_sha256": "0a38235e97a39be6ccb887bfccc0acced59c365a8e0ba0f4bef50661c72c607e",
+  "original_task_run_hashes": {
+    "tasks": {
+      "rows": 1,
+      "sha256": "f3de5e05a0caef8e44c8b3b0f395945c15424620cdad31f7acb94eb907881b36"
+    },
+    "run_attempts": {
+      "rows": 1,
+      "sha256": "56f72dd13869b59d659dbf9cdf1aad3791e3d1420e4247503cac2f59c1b5fd60"
+    }
+  },
+  "subsequent_run_count": 1,
+  "real_unknown_runtime_reads": 0,
+  "cleanup": [
+    {
+      "unit": "openagentx-worker@orchestrator.service",
+      "exit_code": 0
+    },
+    {
+      "unit": "openagentx.service",
+      "exit_code": 0
+    }
+  ],
+  "total_test_cases": 40,
+  "full_final_matrix_pending": true,
+  "manager_boundary": "private adapter does not simulate actual systemd Restart=on-failure/3s or activating; unknown states remain rejected; first formal deployment requires Guardian/manual fallback",
+  "production_writes": false
+}
