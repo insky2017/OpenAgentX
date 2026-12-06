@@ -1,0 +1,42 @@
+{
+  "implementation_commit": "59ff40a33068931a49aadf12f3f990c80c986e6c",
+  "tool_sha256": "bcd139c204684928254f914ed4a6600862fbd3811a8f48c40e8fb4d1a0514f08",
+  "real_minimal_chain": {
+    "exit_code": 0,
+    "elapsed_seconds": 139.80209946632385
+  },
+  "targeted": {
+    "exit_code": 0,
+    "elapsed_seconds": 146.61494660377502,
+    "tests": [
+      "test_check_is_read_only_and_busy_is_reported",
+      "test_stopped_process_waits_for_official_offline_before_single_start",
+      "test_active_lease_timeout_never_attempts_registration",
+      "test_first_apply_recovers_daemon_interrupted_workers_but_daemon_only_stays_strict",
+      "test_bad_candidate_recovers_old_artifacts",
+      "test_network_concurrent_change_and_unknown_post_fail_closed",
+      "test_compact_failure_restores_final_database",
+      "test_compact_success_and_historical_rollback_preserve_database"
+    ],
+    "umask": "0002",
+    "source_sha256": {
+      "scripts/operations/oax-rollout": "bcd139c204684928254f914ed4a6600862fbd3811a8f48c40e8fb4d1a0514f08",
+      "tests/operations/test_oax_rollout.py": "dc44943a8776597ad99ca6e5911786a0411acb4351768a25a69c006f5786d639",
+      "docs/operations/rollout.md": "18b5ce94cacb8271883caa89c05cc9ae14d9bd64bc64f5113a9920c560ca7081"
+    },
+    "source_unchanged": true,
+    "real_probe_tool_matches": true
+  },
+  "identity_race": {
+    "exit_code": 0,
+    "elapsed_seconds": 10.795252799987793,
+    "tool_sha256": "bcd139c204684928254f914ed4a6600862fbd3811a8f48c40e8fb4d1a0514f08",
+    "tests_sha256": "65c25471d3d45a802b47657df5f7fa4ffffd6971ce88e7544c47d9b32638b671"
+  },
+  "total_test_cases_after_change": 32,
+  "evidence_dir": "/home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w1/lease-handoff-fix",
+  "real_boundary": "candidate03 real Go binary + exact final patched tool; real daemon, Worker and official Codex; model upstream and process supervisor isolated fixtures; one old-to-new apply and subsequent task only",
+  "full_candidate04_matrix_pending": true,
+  "production_writes": false,
+  "frozen_adr_changes": false
+}
