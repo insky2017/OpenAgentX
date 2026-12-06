@@ -1,0 +1,17 @@
+a62fca9d1df684cac3e1b4fad744c0d5a16e1751a2677b3de86927b6d04e0167  DELIVERY.md
+29aa6c733edc2ebd83dd2a151ec7848a805589af1abfdc15fd0fd0dd43b5b6bf  summary.json
+72e50f288e97f05f8688a443568fd3107a7e30857b418482156ea712034f323c  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow_probe.py
+94c5c7c561a2bcb916cdf05956fb5c4146f71fc5a03b0e0aefc0bdba76082698  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow_stack_probe.py
+90991d75f6573cb8f7dca04e1a0ed2d205ce413ee9e5f47ad753a4cdf92aaeb7  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow_0077_probe.py
+e105189ec907fa6852396f342f23e2e80c8b02fad1f83fe988007840ae7ea09a  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback01/direct-probe-observation.json
+9c3b4a23d42fda1cac714e9c227e2606dc44ef261e654a424277120a1ac689e3  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback01/result.json
+89bc5ae10cdc39e584ca068f0eba6f3f39ae5ca103eb589c57f0745fe9b9eb89  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback01/0002/stdout
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback01/0002/stderr
+8f79743b48a13e45477a31a70f495839a2d4f95902532a5b17273ca735be89f7  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback01/guard-cleanup.jsonl
+cc5cbd625e709f0664fb0d21d265d18ac10c0d984e7cf2886e0264a9ee7234a7  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback02/result.json
+42bd54dde6bb2ee4780133b1da5761c30c7dcb7e4e92caccc3cc7d271e748f84  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback02/0002/stdout
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback02/0002/stderr
+01f91a5c243e1cd43445467863a48d0d14342c74953f92a6569500c2cdbcbcbb  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback03/result.json
+c607860044b42e1596ab08a5efa7928cf62ab4e7b9bd00f6ce007fb34b8fb535  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback03/0077/stdout
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback03/0077/stderr
+160116ecf02b369c4fcb015c9f2720d11f027b2dde9b4cc932a85d7b94c657fa  /home/sky/.local/state/openagentx/validation/2026-12-06-rollout-dynamic-agents/w2/workflow-loopback03/cleanup-observation.json

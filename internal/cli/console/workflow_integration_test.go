@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -168,6 +169,18 @@ esac
 			t.Fatal(err)
 		}
 		environment = append(environment, "CODEX_HOME="+codexHome)
+		// Exercise the real curl transport for both mode-test and publication
+		// against a stable local endpoint. This lifecycle case never runs a model.
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodHead {
+				t.Errorf("lifecycle fixture received unexpected upstream method %s", r.Method)
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		}))
+		t.Cleanup(upstream.Close)
+		environment = append(environment, "OPENAI_BASE_URL="+upstream.URL)
 		config := fmt.Sprintf(`version: 1
 agent_id: quote-service
 transport: unix
