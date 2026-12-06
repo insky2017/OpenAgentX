@@ -6,6 +6,7 @@ command and then exits nonzero to exercise pre-reopen database recovery.
 """
 import argparse
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -62,13 +63,15 @@ def main(a):
     env={k:v for k,v in os.environ.items() if not k.startswith(('OPENAGENTX_','OAX_','CODEX_','AGY_','DBUS_','TMUX')) and not any(s in k.lower() for s in ('token','secret','password','cookie','proxy','credential'))}
     for d in ('xdg-config','xdg-state','xdg-runtime','codex'):(root/d).mkdir()
     env.update(OPENAGENTX_HOME=str(profile),OPENAGENTX_SOCKET_PATH=str(uds),XDG_CONFIG_HOME=str(root/'xdg-config'),XDG_STATE_HOME=str(root/'xdg-state'),XDG_RUNTIME_DIR=str(root/'xdg-runtime'),CODEX_HOME=str(root/'codex'),DBUS_SESSION_BUS_ADDRESS='unix:path='+str(root/'xdg-runtime/no-bus'))
-    command={'argv':[str(binarydir/'openagentx'),'serve','--db',str(database),'--socket',str(uds),'--http-addr','127.0.0.1:0','--web-dir',str(web)],'cwd':str(root),'env':env,'ready_socket':str(uds),'log_file':str(root/'daemon.log')}
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1',0));http_port=reservation.getsockname()[1]
+    command={'argv':[str(binarydir/'openagentx'),'serve','--db',str(database),'--socket',str(uds),'--http-addr',f'127.0.0.1:{http_port}','--web-dir',str(web)],'cwd':str(root),'env':env,'ready_socket':str(uds),'log_file':str(root/'daemon.log')}
     (supervisor/'control.json').write_text(json.dumps({'process_commands':{'openagentx.service':command}}));(supervisor/'control.json').chmod(0o600)
     deny=root/'deny';deny.mkdir()
     for name in ('systemctl','systemd-run','tmux'):
         f=deny/name;f.write_text('#!/bin/sh\nexit 97\n');f.chmod(0o700)
     env['PATH']=str(deny)+':'+env.get('PATH','')
-    base=[sys.executable,str(package/'oax-rollout'),'--home',str(profile),'--bin-dir',str(binarydir),'--socket',str(uds),'--database',str(database),'--web-dir',str(web),'--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(deny/'systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','30s','--service-timeout','30s','--compact-timeout','10m','--detached-child','--json']
+    base=[sys.executable,str(package/'oax-rollout'),'--home',str(profile),'--bin-dir',str(binarydir),'--socket',str(uds),'--database',str(database),'--web-dir',str(web),'--http-url',f'http://127.0.0.1:{http_port}','--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(deny/'systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','30s','--service-timeout','30s','--compact-timeout','10m','--detached-child','--json']
     report={'status':'RUNNING','source_backup':str(a.backup),'source_backup_sha256':original_hash,'candidate_manifest':json.loads((package/'manifest.json').read_text()),'cases':[]}
 
     def save(name,obj):(out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
@@ -81,9 +84,18 @@ def main(a):
         save(label+'.json',{'argv':[*base,*map(str,args)],'exit_code':p.returncode,'elapsed_seconds':time.monotonic()-begin,'receipt':receipt,'stderr':p.stderr})
         check(label+'-exit',p.returncode==expected)
         return receipt
+    def http_artifact(label):
+        connection=http.client.HTTPConnection('127.0.0.1',http_port,timeout=10)
+        try:
+            connection.request('GET','/assets/app.js');response=connection.getresponse();data=response.read()
+            value=hashlib.sha256(data).hexdigest()
+            check(label+'-http-artifact',response.status==200 and value==digest(web/'assets/app.js'))
+            save(label+'-http.json',{'url':f'http://127.0.0.1:{http_port}/assets/app.js','status':response.status,'sha256':value})
+        finally:connection.close()
 
     try:
         subprocess.run([str(adapter),'--user','start','openagentx.service'],env=env,check=True,timeout=30)
+        http_artifact('initial')
         before=snapshot(database);save('before.json',before)
         check('source-is-large',database.stat().st_size>1_000_000_000)
         bad=root/'fail-after-real-compact';shutil.copytree(package,bad)
@@ -98,6 +110,7 @@ def main(a):
         check('restored-business-identical',all(restored[t]==before[t] for t in BUSINESS))
         check('restored-journal-and-watermark-identical',restored['journal']==before['journal'])
         check('restored-integrity',restored['integrity']=='ok')
+        http_artifact('restored')
         succeeded=run('compact-success',['--compact-journal'])
         check('compact-receipt-success',succeeded['status']=='succeeded')
         after=snapshot(database);save('after.json',after)
@@ -106,6 +119,7 @@ def main(a):
         check('compact-watermark-not-rewound',after['journal']['max_sequence']>=before['journal']['max_sequence'] and after['journal']['sqlite_sequence']>=before['journal']['sqlite_sequence'])
         check('compact-shrank-large-db',after['database_bytes']<before['database_bytes']/2 and after['journal']['rows']<before['journal']['rows'])
         check('compact-integrity',after['integrity']=='ok')
+        http_artifact('compacted')
         # Historical rollback must preserve the already compacted database.
         run('historical-artifact-rollback',['--rollback',succeeded['id']])
         historical=snapshot(database);save('historical-rollback.json',historical)
