@@ -22,7 +22,7 @@ Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双�
 
 | 请求 | 主要响应 |
 | --- | --- |
-| `GET /api/observe/v1/agents` | Agent 对象数组；含 `agent_id`、`organization_id`、`display_name` |
+| `GET /api/observe/v1/agents` | `agents` 数组；含身份、`summary`、`workspace_root`、`capabilities` 与 `readiness`，分页字段以响应为准 |
 | `GET /api/observe/v1/overview` | `agents`、`workers`、`tasks` 等总览投影 |
 | `GET /api/observe/v1/tasks?limit=20&agent_id=...` | `tasks` 列表；每项含 `id`、`status`、`target_agent_id`、`summary` |
 | `GET /api/observe/v1/tasks/{task_id}?after_sequence=0&limit=100` | `task`、`events`、`live_after_sequence`、`has_more_live_events` |
@@ -33,6 +33,10 @@ Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双�
 详情省略 `limit` 时仍默认读取 200 条事件；`limit=0` 仅用于无游标快照，与 `after_sequence` / `before_sequence` 同传返回 400。此时 `events=[]`，`snapshot_sequence` 与 `live_after_sequence` 相同；存在历史时返回 `history_before_sequence`，展开可用 `?before_sequence=<该值>&limit=60`，或重新读取 `?limit=60`。历史分页保持正序输出，不能用历史游标覆盖实时续接游标。
 
 Observe JSON 支持 `Accept-Encoding: gzip`，响应声明 `Vary: Accept-Encoding`；`/api/observe/v1/events/stream` 完全绕过压缩，仍为实时 SSE。`overview.workers` 只含每个 Agent 的最新 Worker 实例，不作为历代实例列表。纯续租心跳只更新权威投影，不产生 SSE 事件；观察端可低频刷新投影时间，状态、健康及网络变化仍通过事件通知。
+
+普通 SSE 推送 `agent.created` / `agent.updated` 的安全 `agent` 目录对象，可用 `agent_id` 与 `version` 合并新增频道、更新显示名和职责摘要；不含 ROLE 正文或凭据，也不能据此推定 Worker 已就绪。断线重连后用总览核对权威状态。
+
+`POST /api/control/v1/agents/register` 是本机 UDS 专用管理入口，由 `openagentx agent create` 调用；远程 HTTP/HTTPS 即使使用 owner 也返回 403，不能由 Web 或 `oaxctl` 创建负责人。本机还需 active human owner 与 `console.control` 权限。相同定义幂等成功，冲突拒绝覆盖；CLI 文件准备和注册事务的恢复边界见[共享契约](../plans/2026-12-06-rollout-dynamic-agents.md)。
 
 ## 控制接口
 

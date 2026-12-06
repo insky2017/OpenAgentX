@@ -9,7 +9,7 @@
 - 不新增schema版本/破坏性列。摘要持久化复用受控agent创建/更新事件元数据，不能伪装capability；可基于既有文件配置，需保证重启后读一致。ROLE首段fallback仅有界、合法普通文件、拒绝私密路径及明显secret/env文本，异常返回空，不使API失败。
 - overview.agents及GET /api/observe/v1/agents中每项保留现字段，附加 summary:string,workspace_root:string,capabilities:string[]；agent_id/display_name/readiness既有契约不变。agent list --json输出 {agents:[上述安全目录项]}，不要求owner以外的读调用升级权限。
 - normal SSE支持 aggregate_type=agent,event_type=agent.created/agent.updated，附 agent:{agent_id,display_name,summary,workspace_root,capabilities,status,version}，不含凭据/原始ROLE。先提交事务后发布，幂等重放不重复事件。Console/前端应可刷新注册目录。
-- create只写私有workers/identities文件和fleet，不污染业务仓库。文件系统与热注册不能假装跨介质原子：先保护已有文件，持锁、原子rename/幂等；API响应不确定保留可核验恢复标记，禁止盲删已被后台采用文件。--start只启动目标，--open复用正式安全native入口，不隐藏启动模型任务。若空thread初始化需额外范围先反馈主代理。
+- create只写私有workers/identities文件和fleet，不污染业务仓库。文件系统与热注册不能假装跨介质原子：先保护已有文件，持锁、原子rename/幂等；API响应不确定保留可核验恢复标记，禁止盲删已被后台采用文件。--start只启动目标，--open复用正式安全native入口，不隐藏启动模型任务。首次create --open的空thread初始化已纳入本批：实例绑定UDS请求在Worker准入锁内核owner、lease/generation与无活动任务；官方thread/start只建空会话，正式 POST /api/control/v1/agents/{agentID}/initialize-session 事务CAS发布agent_sessions并审计，不创建Task/Run或调用模型。既有权威thread幂等复用；响应不确定与未发布候选同时阻断初始化重试及普通StartTurn，重启后仍保留保护。
 
 ## oax-rollout
 

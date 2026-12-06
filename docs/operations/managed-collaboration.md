@@ -19,7 +19,7 @@ openagentx ask pay-domain "支付回调有哪些字段？"
 ## 一次接入
 
 1. 用 `agent add --runtime codex ...` 新建领域负责人；已有 CLI 按[Codex 接入指南](codex-agent-entry.md)交接，确认旧宿主结束当前轮并释放 thread writer 后再 resume；idle 或停止 turn 本身不证明 writer 已释放。
-2. 核验 `agent status <id>` 可开始工作。新登记身份由首项正式 Task 建立主 thread；迁入身份复用已核验的原 thread，不以打开窗口代替任务初始化。
+2. 核验 `agent status <id>` 可开始工作。新登记身份可由首项正式 Task 建立主 thread，也可由本机 owner 显式执行 `agent create --open` 无模型初始化空 thread；迁入身份复用已核验的原 thread。创建会话或打开窗口不代表已完成业务任务。
 3. 有主 thread 后可用 `agent open <id> --native` 打开官方前台，日常用 `ask` 查事实、`dispatch` 派单。后台自行等待，无需模型定时检查收件箱。
 
 ## 可选：原有异步协作协议

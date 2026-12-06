@@ -76,7 +76,7 @@ openagentx agent open research --native
 
 首次 resume 会按现有管理入口注册身份，可能需要本地 owner 密码；可用 `--password-file` 指向私密文件。成功登记后保留输入指纹，后续 resume 不重复注册。只有 Worker、网络和 readiness 全部通过后，才持久启用该 Agent 的 Fleet 条目，供后续批量启动；失败保留禁用状态。当前 CLI 不应在仍执行自己的 turn 时调用 resume 来接管自己。
 
-`--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家由首项正式任务建立 thread。需要状态面板时使用 `--console`。前台输入由官方 Codex 处理；后台派单继续使用 OAX Task/Run。
+`--native` 在核实本机 owner、Worker 私有 socket 和原 thread 后，打开官方 Codex 终端。新登记的专家可由首项正式任务建立 thread；一键创建时显式使用 `agent create --open`，则经正式权限与会话发布校验创建空 thread，不启动模型轮次或业务任务。需要状态面板时使用 `--console`。前台输入由官方 Codex 处理；后台派单继续使用 OAX Task/Run。
 
 本机 owner 具备 `console.control`、目标配置为本机受管 Codex，且当前为交互终端时，`agent open <id>` 默认采用上述原生入口；脚本、非 owner 及非 Codex 保留原行为。`--web` 显式打开或输出指挥台链接，与 `--native`、`--console`、`--no-open` 互斥。原生入口先核验配置、权限、Worker 和 endpoint：目标窗口缺失时仅创建该 Agent 的窗口，已有原生窗口则核验身份后切入；不会覆盖其他窗口或分屏。在目标窗口 pane 0 启动则原地绑定，不递归建窗。`agent resume <id> --native` 使用相同打开规则。
 
