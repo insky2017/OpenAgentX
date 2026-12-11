@@ -104,8 +104,7 @@ func (h *Handler) pullNetworkWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.NetworkWorkPullRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if !matchPathID(r.PathValue("workerID"), body.WorkerInstanceID) {
@@ -136,8 +135,7 @@ func (h *Handler) ackNetworkWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.NetworkWorkAckRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if err := service.AcknowledgeNetworkWork(r.Context(), principal, token, r.PathValue("workID"), body); err != nil {
@@ -160,8 +158,7 @@ func (h *Handler) pullNetworkBindings(response http.ResponseWriter, request *htt
 		return
 	}
 	var body openapi.NetworkBindingPullRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if !matchPathID(request.PathValue("workerID"), body.WorkerInstanceID) {
@@ -182,8 +179,7 @@ func (h *Handler) release(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.WorkerReleaseRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if !matchPathID(r.PathValue("workerID"), body.WorkerInstanceID) {
@@ -203,8 +199,7 @@ func (h *Handler) releasedAckCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.ControlAckRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if err := h.service.AcknowledgeReleasedWorkerCommand(r.Context(), principal, token, r.PathValue("commandID"), body); err != nil {
@@ -220,8 +215,7 @@ func (h *Handler) claimCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.ControlClaimRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if !matchPathID(r.PathValue("workerID"), body.WorkerInstanceID) {
@@ -246,8 +240,7 @@ func (h *Handler) ackCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body openapi.ControlAckRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &body); err != nil {
-		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(w, r, &body) {
 		return
 	}
 	if err := h.service.AcknowledgeWorkerCommand(r.Context(), principal, token, r.PathValue("commandID"), body); err != nil {
@@ -264,8 +257,20 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 	response.Header().Set("Referrer-Policy", "no-referrer")
 	response.Header().Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 	response.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-	request.Body = http.MaxBytesReader(response, request.Body, 1<<20)
+	request.Body = http.MaxBytesReader(response, request.Body, openapi.DefaultMaxRequestBodyBytes)
 	h.mux.ServeHTTP(response, request)
+}
+
+func (h *Handler) decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if err := openapi.DecodeStrictJSON(r.Body, dst); err != nil {
+		if openapi.IsRequestBodyTooLarge(err) {
+			h.writeJSON(w, http.StatusRequestEntityTooLarge, openapi.ErrorResponse{Code: openapi.ErrorInvalidRequest, Message: "request body too large"})
+			return false
+		}
+		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
+		return false
+	}
+	return true
 }
 
 func (h *Handler) register(response http.ResponseWriter, request *http.Request) {
@@ -275,8 +280,7 @@ func (h *Handler) register(response http.ResponseWriter, request *http.Request) 
 		return
 	}
 	var body openapi.RegisterRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if binding, ok := h.principal.(AgentBindingResolver); ok {
@@ -305,8 +309,7 @@ func (h *Handler) heartbeat(response http.ResponseWriter, request *http.Request)
 		return
 	}
 	var body openapi.HeartbeatRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if !matchPathID(request.PathValue("workerID"), body.WorkerInstanceID) {
@@ -326,8 +329,7 @@ func (h *Handler) claimMailbox(response http.ResponseWriter, request *http.Reque
 		return
 	}
 	var body openapi.ClaimRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if !matchPathID(request.PathValue("workerID"), body.WorkerInstanceID) {
@@ -365,8 +367,7 @@ func (h *Handler) acceptMailbox(response http.ResponseWriter, request *http.Requ
 		return
 	}
 	var body openapi.AcceptRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if err := h.service.AcceptMailbox(request.Context(), principal, token, request.PathValue("itemID"), body); err != nil {
@@ -382,8 +383,7 @@ func (h *Handler) beginAttempt(response http.ResponseWriter, request *http.Reque
 		return
 	}
 	var body openapi.BeginAttemptRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	result, err := h.service.BeginAttempt(request.Context(), principal, token, request.PathValue("itemID"), body)
@@ -400,8 +400,7 @@ func (h *Handler) resolveMailboxPayload(response http.ResponseWriter, request *h
 		return
 	}
 	var body openapi.MailboxPayloadRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	result, err := h.service.ResolveMailboxPayload(request.Context(), principal, token, request.PathValue("itemID"), body)
@@ -418,8 +417,7 @@ func (h *Handler) appendEvents(response http.ResponseWriter, request *http.Reque
 		return
 	}
 	var body openapi.EventBatch
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if err := h.service.AppendEvents(request.Context(), principal, token, request.PathValue("runID"), body); err != nil {
@@ -435,8 +433,7 @@ func (h *Handler) finishRun(response http.ResponseWriter, request *http.Request)
 		return
 	}
 	var body openapi.FinishRunRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &body); err != nil {
-		h.writeError(response, domain.ErrInvalidInput("invalid JSON request body"))
+	if !h.decodeBody(response, request, &body) {
 		return
 	}
 	if err := h.service.Finish(request.Context(), principal, token, request.PathValue("runID"), body); err != nil {

@@ -1102,7 +1102,7 @@ func agentLink(ctx context.Context, o agentOptions, deps Dependencies) (string, 
 			return "", fmt.Errorf("无法确定工作台地址；使用 --web-url 或 OPENAGENTX_WEB_URL")
 		}
 		fields := strings.Fields(output)
-		address := ":18100"
+		address := "127.0.0.1:18100"
 		for i, s := range fields {
 			if strings.HasPrefix(s, "--http-addr=") {
 				address = strings.TrimPrefix(s, "--http-addr=")

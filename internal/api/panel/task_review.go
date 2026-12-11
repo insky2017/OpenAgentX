@@ -18,8 +18,8 @@ func (h *Handler) reviewTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.ReviewTaskRequest
-	if err := openapi.DecodeStrictJSON(r.Body, &req); err != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {

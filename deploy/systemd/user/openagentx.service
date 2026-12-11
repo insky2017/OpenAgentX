@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-Environment=OPENAGENTX_HTTP_ADDR=0.0.0.0:18100
+Environment=OPENAGENTX_HTTP_ADDR=127.0.0.1:18100
 EnvironmentFile=-%h/.openagentx/openagentx.env
 WorkingDirectory=%h/.openagentx
 ExecStart=%h/.local/bin/openagentx serve --db %h/.openagentx/data/openagentx.db --socket %h/.openagentx/run/openagentx.sock --http-addr ${OPENAGENTX_HTTP_ADDR} --web-dir %h/.openagentx/web

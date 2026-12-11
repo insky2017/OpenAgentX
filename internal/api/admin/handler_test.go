@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -197,5 +198,15 @@ func TestLifecycleRoutesSeparateGracefulAndForceStop(t *testing.T) {
 	owner.handler.ServeHTTP(confirmedResponse, confirmed)
 	if confirmedResponse.Code != http.StatusOK || owner.state.command.Kind != domain.WorkerCommandForceStop {
 		t.Fatalf("confirmed force stop status=%d command=%+v", confirmedResponse.Code, owner.state.command)
+	}
+
+	oversized := `{"meta":{"idempotency_key":"` + strings.Repeat("k", int(openapi.MaxSmallControlBodyBytes)+64) + `","expected_version":7},"expected_generation":7}`
+	overReq := httptest.NewRequest(http.MethodPost, "/api/admin/v1/workers/worker-7/drain", strings.NewReader(oversized))
+	overReq.AddCookie(owner.cookie)
+	overReq.Header.Set("X-CSRF-Token", owner.session.CSRFToken)
+	overRec := httptest.NewRecorder()
+	owner.handler.ServeHTTP(overRec, overReq)
+	if overRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized admin drain status=%d, want 413", overRec.Code)
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -131,7 +133,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx console [login|logout|attach]
   openagentx init [--db PATH]
   openagentx agent apply --file IDENTITY.yaml
-  openagentx serve [--db PATH] [--socket PATH] [--http-addr :18100] [--web-dir web/dist]
+  openagentx serve [--db PATH] [--socket PATH] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers]
   openagentx worker run --config AGENT.yaml
   openagentx schema verify [--db PATH]
   openagentx admin compact-journal [--db PATH] [--confirm] [--vacuum] [--json]  离线预览或压缩心跳日志
@@ -336,7 +338,9 @@ func runDaemon(args []string) int {
 		fmt.Fprintf(os.Stderr, "create CLI Console attach handler: %v\n", err)
 		return 1
 	}
-	webAuthHandler := apiauth.NewHandler(authManager)
+	webAuthHandler := apiauth.NewHandlerWithOptions(authManager, apiauth.HandlerOptions{
+		TrustProxyHeaders: options.trustProxyHeaders,
+	})
 	cliAuthHandler, err := apiauth.NewCLIHandler(cliAuthService)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create CLI auth handler: %v\n", err)
@@ -355,38 +359,68 @@ func runDaemon(args []string) int {
 	}
 	// Agent communication is local UDS only; no additional public listener.
 	unixMux.Handle(externalapi.Prefix, externalHandler)
-	server, err := unixhttp.NewServer(*socketPath, unixMux, slog.Default())
+	server, err := unixhttp.NewServer(*socketPath, openapi.LimitRequestBody(openapi.DefaultMaxRequestBodyBytes, unixMux), slog.Default())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create Unix server: %v\n", err)
 		return 1
 	}
-	webFS, err := os.Open(filepath.Clean(*webDir))
+	cleanWebDir := filepath.Clean(*webDir)
+	webDirInfo, err := os.Stat(cleanWebDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "open web directory: %v\n", err)
 		return 1
 	}
-	defer webFS.Close()
-	webMux := newWebMux(webAuthHandler, webAdminHandler, webConsoleHandler, webPanelHandler, staticHandler(filepath.Clean(*webDir)))
+	if !webDirInfo.IsDir() {
+		fmt.Fprintf(os.Stderr, "open web directory: %s is not a directory\n", cleanWebDir)
+		return 1
+	}
+	webMux := newWebMux(webAuthHandler, webAdminHandler, webConsoleHandler, webPanelHandler, staticHandler(cleanWebDir))
+	httpServer, webListener, err := listenWebServer(*httpAddr, openapi.LimitRequestBody(openapi.DefaultMaxRequestBodyBytes, webMux))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "listen web panel %s: %v\n", *httpAddr, err)
+		return 1
+	}
+	webErrors := make(chan error, 1)
+	go func() {
+		if err := httpServer.Serve(webListener); err != nil && err != http.ErrServerClosed {
+			slog.Error("web panel stopped", "error", err)
+			webErrors <- err
+			cancel()
+		}
+	}()
+	startErr := server.Start(ctx)
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelShutdown()
+	_ = httpServer.Shutdown(shutdownCtx)
+	select {
+	case webErr := <-webErrors:
+		fmt.Fprintf(os.Stderr, "web panel stopped: %v\n", webErr)
+		return 1
+	default:
+	}
+	if startErr != nil {
+		fmt.Fprintf(os.Stderr, "daemon stopped: %v\n", startErr)
+		return 1
+	}
+	return 0
+}
+
+func listenWebServer(addr string, handler http.Handler) (*http.Server, net.Listener, error) {
+	if strings.TrimSpace(addr) == "" {
+		return nil, nil, fmt.Errorf("web listen address cannot be empty")
+	}
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, nil, err
+	}
 	httpServer := &http.Server{
-		Addr:              *httpAddr,
-		Handler:           webMux,
+		Addr:              addr,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       40 * time.Second,
 		IdleTimeout:       90 * time.Second,
 	}
-	go func() {
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("web panel stopped", "error", err)
-		}
-	}()
-	if err := server.Start(ctx); err != nil {
-		fmt.Fprintf(os.Stderr, "daemon stopped: %v\n", err)
-		return 1
-	}
-	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancelShutdown()
-	_ = httpServer.Shutdown(shutdownCtx)
-	return 0
+	return httpServer, listener, nil
 }
 
 func newUnixMux(worker, cliAuthentication, console, admin, panelHandler http.Handler) *http.ServeMux {
@@ -415,6 +449,7 @@ func newWebMux(authentication, admin, console, panelHandler, static http.Handler
 
 type serveOptions struct {
 	dbPath, networkSecretDir, socketPath, httpAddr, webDir       string
+	trustProxyHeaders                                            bool
 	workerHTTPSAddr, workerMTLSCA, workerMTLSCert, workerMTLSKey string
 	workerBindings                                               bindingFlags
 }
@@ -428,8 +463,9 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 	flags.Var(&databaseFlag, "db", localprofile.PathUsage(localprofile.DatabasePath, "Target SQLite database path"))
 	flags.StringVar(&options.networkSecretDir, "network-secret-dir", "", "Network secret directory (default: <absolute-db-path>.network-secrets)")
 	flags.Var(&socketFlag, "socket", localprofile.PathUsage(localprofile.SocketPath, "Unix Socket path"))
-	flags.StringVar(&options.httpAddr, "http-addr", ":18100", "Private HTTP listen address for Web Panel")
+	flags.StringVar(&options.httpAddr, "http-addr", "127.0.0.1:18100", "Private HTTP listen address for Web Panel")
 	flags.StringVar(&options.webDir, "web-dir", "web/dist", "Built Web Panel directory")
+	flags.BoolVar(&options.trustProxyHeaders, "trust-proxy-headers", false, "Trust CF-Connecting-IP / X-Forwarded-For headers from loopback reverse proxy for login rate limiting")
 	flags.StringVar(&options.workerHTTPSAddr, "worker-https-addr", "", "Optional HTTPS listen address for remote Workers")
 	flags.StringVar(&options.workerMTLSCA, "worker-mtls-ca", "", "Remote Worker mTLS client CA PEM")
 	flags.StringVar(&options.workerMTLSCert, "worker-mtls-cert", "", "Remote Worker mTLS server certificate PEM")
@@ -459,7 +495,7 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 }
 
 func serveUsage(writer io.Writer) {
-	fmt.Fprintln(writer, "Usage: openagentx serve [--db <path>] [--socket <path>] [--http-addr :18100] [--web-dir web/dist]")
+	fmt.Fprintln(writer, "Usage: openagentx serve [--db <path>] [--socket <path>] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers]")
 	fmt.Fprintf(writer, "Default database source: $%s > $%s > ~/.openagentx/data/openagentx.db\n", localprofile.EnvDatabasePath, localprofile.EnvHome)
 	fmt.Fprintf(writer, "Default socket source: $%s > $%s > ~/.openagentx/run/openagentx.sock\n", localprofile.EnvSocketPath, localprofile.EnvHome)
 }
@@ -529,35 +565,59 @@ func loadAuthManager(ctx context.Context, source webUserSource) (*webAuth.Manage
 
 func staticHandler(directory string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path := filepath.Clean(r.URL.Path)
-		if path == "." || path == "/" {
-			path = "/index.html"
+		reqPath := filepath.Clean("/" + r.URL.Path)
+		if reqPath == "." || reqPath == "/" {
+			reqPath = "/index.html"
 		}
-		if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(path))); err != nil {
-			path = "/index.html"
+		target := filepath.Join(directory, filepath.FromSlash(reqPath))
+		if info, err := os.Stat(target); err != nil || info.IsDir() {
+			reqPath = "/index.html"
+			target = filepath.Join(directory, filepath.FromSlash(reqPath))
 		}
-		r.URL.Path = path
+		file, err := os.Open(target)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-		content, err := os.ReadFile(filepath.Join(directory, filepath.FromSlash(path)))
-		if err != nil {
-			http.NotFound(w, r)
-			return
+		if contentType := staticContentType(reqPath); contentType != "" {
+			w.Header().Set("Content-Type", contentType)
 		}
-		if filepath.Ext(path) == ".html" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		} else if filepath.Ext(path) == ".js" {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		} else if filepath.Ext(path) == ".css" {
-			w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		} else if filepath.Ext(path) == ".webmanifest" {
-			w.Header().Set("Content-Type", "application/manifest+json")
-		}
-		_, _ = w.Write(content)
+		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 	})
+}
+
+func staticContentType(path string) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".html":
+		return "text/html; charset=utf-8"
+	case ".js", ".mjs":
+		return "text/javascript; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".webmanifest":
+		return "application/manifest+json"
+	case ".svg":
+		return "image/svg+xml"
+	case ".png":
+		return "image/png"
+	case ".ico":
+		return "image/x-icon"
+	case ".json":
+		return "application/json"
+	default:
+		return mime.TypeByExtension(filepath.Ext(path))
+	}
 }
 
 func runSchema(args []string) int {

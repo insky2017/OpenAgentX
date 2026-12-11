@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 )
@@ -101,5 +102,43 @@ func TestRoleHierarchy(t *testing.T) {
 				t.Fatalf("RequireRole() error=%v allowed=%v", err, testCase.allowed)
 			}
 		})
+	}
+}
+
+func TestLoginConcurrentSlotLimitReturnsBusyAndReleases(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	manager := NewManager(Config{
+		MaxConcurrentLogins: 1,
+		VerifyPassword: func(encoded, password string) bool {
+			close(entered)
+			<-release
+			return encoded == password
+		},
+	})
+	if err := manager.AddUser(User{ID: "owner-1", Username: "owner", Roles: []Role{RoleOwner}, PasswordDigest: "secret"}); err != nil {
+		t.Fatal(err)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := manager.Login("owner", "secret")
+		firstDone <- err
+	}()
+	<-entered
+
+	if _, err := manager.Login("owner", "secret"); !errors.Is(err, ErrLoginBusy) {
+		t.Fatalf("second concurrent login err=%v, want ErrLoginBusy", err)
+	}
+
+	close(release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first login err=%v", err)
+	}
+
+	// Verify slot is released after first login returns.
+	manager.verifyPassword = func(encoded, password string) bool { return encoded == password }
+	if session, err := manager.Login("owner", "secret"); err != nil || session == nil {
+		t.Fatalf("post-release login session=%v err=%v", session, err)
 	}
 }
