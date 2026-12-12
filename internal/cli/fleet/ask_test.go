@@ -14,7 +14,45 @@ import (
 
 	"openagentx/internal/api"
 	"openagentx/internal/domain"
+	"openagentx/internal/runtime/codex"
 )
+
+func TestSharedDaemonInquiryUsesOnlyCallingThread(t *testing.T) {
+	for _, name := range []string{"OPENAGENTX_AGENT_ID", "OPENAGENTX_TASK_CONTEXT", "OPENAGENTX_ACTIVE_TASK_ID"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("CODEX_HOME", t.TempDir())
+	endpoint, err := codex.DaemonEndpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := askOptions{paths: fleetPaths{workerDir: t.TempDir()}}
+	agents := []domain.ConsoleAgentOption{{AgentID: "alpha"}, {AgentID: "beta"}}
+	save := func(agent, thread string) {
+		dir := filepath.Join(o.paths.workerDir, "codex", agent)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(codex.SessionState{AgentID: agent, Endpoint: endpoint, ThreadID: thread, JoinedThreadID: thread, State: "running", TaskID: "task-" + agent, RunID: "run-" + agent})
+		if err := os.WriteFile(filepath.Join(dir, "state.json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("alpha", "thread-a")
+	save("beta", "thread-b")
+	t.Setenv("CODEX_THREAD_ID", "thread-b")
+	if source, task, run, err := workerInquirySource(o, agents); err != nil || source != "beta" || task != "task-beta" || run != "run-beta" {
+		t.Fatalf("wrong worker context %s %s %s %v", source, task, run, err)
+	}
+	save("alpha", "thread-b")
+	if _, _, _, err := workerInquirySource(o, agents); err == nil {
+		t.Fatal("accepted ambiguous thread owner")
+	}
+	t.Setenv("CODEX_THREAD_ID", "personal")
+	if source, parent, run, err := workerInquirySource(o, agents); err != nil || source != "" || parent != "" || run != "" {
+		t.Fatal("personal thread inherited a Worker")
+	}
+}
 
 func TestAskInputAndOptionContract(t *testing.T) {
 	t.Setenv("OPENAGENTX_CREDENTIALS_PATH", "")

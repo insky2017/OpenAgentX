@@ -19,7 +19,9 @@ import (
 	api "openagentx/internal/api"
 	consoleclient "openagentx/internal/client/console"
 	"openagentx/internal/domain"
+	"openagentx/internal/fleet"
 	"openagentx/internal/localprofile"
+	"openagentx/internal/runtime/codex"
 )
 
 const askQuestionLimit = 64 << 10
@@ -175,7 +177,7 @@ func runAsk(o askOptions, deps Dependencies) error {
 	if organization == "" {
 		return fmt.Errorf("未登记的目标 Agent %q", o.target)
 	}
-	source, parent, run, err := inquirySource(o.from)
+	source, parent, run, err := workerInquirySource(o, options)
 	if err != nil {
 		return err
 	}
@@ -274,10 +276,64 @@ func settleInquiryWait(client inquiryClient, agent, taskID string, cause error) 
 	return fmt.Errorf("已停止等待 task_id=%s；未中断执行，未重发，请查看任务状态: %w", taskID, cause)
 }
 
+// The managed daemon also hosts unrelated personal threads. Only bind an
+// exact, unique Worker thread, using one atomic snapshot for identity and Run.
+func workerInquirySource(o askOptions, agents []domain.ConsoleAgentOption) (string, string, string, error) {
+	tid := os.Getenv("CODEX_THREAD_ID")
+	if tid == "" || os.Getenv("OPENAGENTX_TASK_CONTEXT") != "" || os.Getenv("OPENAGENTX_AGENT_ID") != "" {
+		return inquirySource(o.from)
+	}
+	endpoint, err := codex.DaemonEndpoint()
+	if err != nil {
+		return "", "", "", err
+	}
+	var match []byte
+	for _, agent := range agents {
+		if domain.ValidateIdentifier("agent_id", agent.AgentID) != nil || filepath.Base(agent.AgentID) != agent.AgentID {
+			continue
+		}
+		path := filepath.Join(o.paths.workerDir, "codex", agent.AgentID, "state.json")
+		raw, err := fleet.ReadSecureFile(path, fleet.SecureFileOptions{MaximumBytes: askQuestionLimit, RequirePrivate: true})
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		var s codex.SessionState
+		if err != nil || json.Unmarshal(raw, &s) != nil {
+			return "", "", "", errors.New("无法核实本机 Codex 会话归属")
+		}
+		if s.Endpoint != endpoint || (s.ThreadID != tid && s.JoinedThreadID != tid) {
+			continue
+		}
+		if s.State == "idle" && s.JoinedThreadID != tid {
+			continue
+		}
+		if match != nil || s.AgentID != agent.AgentID || (s.ThreadID != tid && s.State != "idle") {
+			return "", "", "", errors.New("当前 Codex 会话的 Worker 归属不明确")
+		}
+		match = raw
+	}
+	if match == nil {
+		return inquirySource(o.from)
+	}
+	return resolveInquirySource(o.from, match)
+}
+
 // A long-lived app-server inherits a stable path, never a frozen Task ID.
 // Read the Worker-owned atomically replaced context at every invocation; the
 // server independently resolves and checks its active Run inside admission.
 func inquirySource(from string) (string, string, string, error) {
+	var raw []byte
+	if path := os.Getenv("OPENAGENTX_TASK_CONTEXT"); path != "" {
+		var err error
+		raw, err = readAskQuestionFile(path)
+		if err != nil {
+			return "", "", "", errors.New("无法读取当前 Worker 任务上下文")
+		}
+	}
+	return resolveInquirySource(from, raw)
+}
+
+func resolveInquirySource(from string, raw []byte) (string, string, string, error) {
 	source := os.Getenv("OPENAGENTX_AGENT_ID")
 	parent, run := os.Getenv("OPENAGENTX_ACTIVE_TASK_ID"), ""
 	if source != "" && from != "" && source != from {
@@ -286,11 +342,7 @@ func inquirySource(from string) (string, string, string, error) {
 	if source == "" {
 		source = from
 	}
-	if path := os.Getenv("OPENAGENTX_TASK_CONTEXT"); path != "" {
-		raw, err := readAskQuestionFile(path)
-		if err != nil {
-			return "", "", "", errors.New("无法读取当前 Worker 任务上下文")
-		}
+	if raw != nil {
 		var state struct {
 			AgentID string `json:"agent_id"`
 			TaskID  string `json:"task_id"`

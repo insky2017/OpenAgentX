@@ -200,10 +200,14 @@ func (a *Adapter) Descriptor(ctx context.Context) (openruntime.AdapterDescriptor
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	modes := []string{"inherit", "direct"}
+	if isDaemonEndpoint(a.config.Endpoint) {
+		modes = modes[:1]
+	}
 	return openruntime.AdapterDescriptor{AdapterID: AdapterID, BackendType: "codex", Version: "1", SessionHandoff: true, LaunchProtocol: "app-server", Models: append([]string(nil), a.config.Models...), ModelReasoningEfforts: cloneModelEfforts(a.modelEfforts),
 		ReasoningModes: []domain.ReasoningMode{domain.ReasoningBackendDefault, domain.ReasoningEffort}, SessionModes: []domain.SessionMode{domain.SessionModeNew, domain.SessionModeResume},
 		Steer: openruntime.SteerNative, Approval: openruntime.ApprovalNative, Cancel: openruntime.CancelNative, Permissions: []string{"never", "on-request"}, Sandboxes: []string{"read-only", "workspace-write", "danger-full-access"},
-		NetworkModes: []string{"inherit", "direct"}, Streams: true, MaxConcurrency: 1, DefaultTimeout: a.config.Timeout, BackendOptionsJSON: json.RawMessage(`{"type":"object","additionalProperties":false}`), RuntimeIdentity: a.config.RuntimeIdentity}, nil
+		NetworkModes: modes, Streams: true, MaxConcurrency: 1, DefaultTimeout: a.config.Timeout, BackendOptionsJSON: json.RawMessage(`{"type":"object","additionalProperties":false}`), RuntimeIdentity: a.config.RuntimeIdentity}, nil
 }
 
 func (a *Adapter) Validate(_ context.Context, s domain.ExecutionSpec) error {
@@ -281,6 +285,9 @@ func (a *Adapter) Health(ctx context.Context) error {
 			a.mu.Unlock()
 			return err
 		}
+		if client.daemonPID > 0 && a.state.State == "restored_unconfirmed" && a.observation.status == "idle" {
+			a.state.State = "idle"
+		}
 	}
 	err = a.writeStateLocked()
 	a.mu.Unlock()
@@ -338,9 +345,26 @@ func (a *Adapter) ApplyNetworkPolicy(p domain.NetworkPolicy) error {
 func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
 	a.mu.Lock()
 	cfg := a.config
+	client := a.client
 	a.mu.Unlock()
-	if cfg.Endpoint != "" || (cfg.Network.Mode != "" && cfg.Network.Mode != domain.NetworkInherit) {
+	if cfg.Network.Mode != "" && cfg.Network.Mode != domain.NetworkInherit {
 		return nil, domain.ErrUnsupportedCapability
+	}
+	if cfg.Endpoint != "" {
+		// Probe the verified daemon's effective network, not the Worker's.
+		if client == nil || client.daemonPID <= 0 {
+			return nil, domain.ErrUnsupportedCapability
+		}
+		select {
+		case <-client.Done():
+			return nil, domain.ErrAgentNotReady
+		default:
+		}
+		raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", client.daemonPID))
+		if err != nil {
+			return nil, err
+		}
+		return runtimenetwork.Environment(strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"), cfg.Network, AdapterID, cfg.Binary)
 	}
 	return runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
 }
@@ -349,7 +373,9 @@ func (a *Adapter) CloneForNetworkProbe(p domain.NetworkPolicy) (openruntime.Agen
 	a.mu.Lock()
 	cfg := a.config
 	a.mu.Unlock()
-	cfg.Endpoint = ""
+	if !isDaemonEndpoint(cfg.Endpoint) {
+		cfg.Endpoint = ""
+	}
 	cfg.ThreadID = ""
 	cfg.StateDir = ""
 	cfg.HandoffFile = ""
@@ -558,6 +584,9 @@ func (a *Adapter) writeStateLocked() error {
 	if a.process != nil && a.process.Process != nil {
 		a.state.PID = a.process.Process.Pid
 		a.state.ProcessStart = a.processIdentity.StartTime
+	} else if !a.unresolved && a.client != nil && a.client.daemonPID > 0 {
+		a.state.PID = a.client.daemonPID
+		a.state.ProcessStart = 0
 	}
 	data, err := json.MarshalIndent(a.state, "", "  ")
 	if err != nil {

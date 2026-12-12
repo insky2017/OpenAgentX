@@ -94,6 +94,16 @@ func RunWorkerProcess(ctx context.Context, configPath string) error {
 			if _, specified := backendConfig.Options["state_dir"]; !specified {
 				backendConfig.Options["state_dir"] = filepath.Join(configDir, "codex", processConfig.AgentID)
 			}
+			if os.Getenv("OPENAGENTX_CODEX_SHARED_DAEMON") == "1" {
+				endpoint, err := codex.DaemonEndpoint()
+				if err != nil {
+					return err
+				}
+				if current, ok := backendConfig.Options["endpoint"]; ok && current != endpoint {
+					return fmt.Errorf("Codex endpoint conflicts with the shared daemon")
+				}
+				backendConfig.Options["endpoint"] = endpoint
+			}
 		}
 		if backendConfig.Network.ConfigFile != "" && !filepath.IsAbs(backendConfig.Network.ConfigFile) {
 			backendConfig.Network.ConfigFile = filepath.Join(configDir, backendConfig.Network.ConfigFile)

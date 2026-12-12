@@ -41,6 +41,7 @@ type RPCClient struct {
 	workerSettingThread string
 	workerSetting       frozenSettings
 	conn                *websocket.Conn
+	daemonPID           int // external peer only, never a Worker child
 	writeMu             sync.Mutex
 	mu                  sync.Mutex
 	next                uint64
@@ -56,12 +57,18 @@ type RPCClient struct {
 func DialRPC(ctx context.Context, endpoint string) (*RPCClient, error) {
 	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second, Proxy: nil}
 	target := endpoint
+	var peerPID int
 	if strings.HasPrefix(endpoint, "unix://") {
 		path := strings.TrimPrefix(endpoint, "unix://")
 		if !strings.HasPrefix(path, "/") {
 			return nil, errors.New("Codex Unix endpoint requires an absolute socket path")
 		}
 		dialer.NetDialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			if isDaemonEndpoint(endpoint) {
+				conn, pid, err := dialVerifiedSocket(ctx, path, true)
+				peerPID = pid
+				return conn, err
+			}
 			return (&net.Dialer{}).DialContext(ctx, "unix", path)
 		}
 		target = "ws://localhost"
@@ -88,6 +95,7 @@ func DialRPC(ctx context.Context, endpoint string) (*RPCClient, error) {
 	// a finite bound on this private/local transport without truncating history.
 	conn.SetReadLimit(128 << 20)
 	c := &RPCClient{conn: conn, pending: map[string]chan RPCMessage{}, subs: map[uint64]rpcSubscription{}, done: make(chan struct{})}
+	c.daemonPID = peerPID
 	go c.readLoop()
 	return c, nil
 }

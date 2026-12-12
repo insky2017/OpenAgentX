@@ -8,7 +8,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -162,17 +164,30 @@ func (s *socketLease) release() {
 	_ = s.lock.Close()
 }
 
-// VerifyManagedSocket checks kernel peer credentials before exposing the
-// official server to a foreground client.
-func VerifyManagedSocket(ctx context.Context, stateDir, endpoint string, pid int) error {
-	path, err := ManagedSocketPath(stateDir)
-	if err != nil {
-		return err
+// DaemonEndpoint is the stable socket published by the user's Codex daemon.
+// A missing daemon must never cause a Worker to start a second server.
+func DaemonEndpoint() (string, error) {
+	home := os.Getenv("CODEX_HOME")
+	if home == "" {
+		base, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		home = filepath.Join(base, ".codex")
 	}
-	if endpoint != "unix://"+path || pid <= 0 {
-		return errors.New("Codex endpoint differs from the registered local listener")
+	if !filepath.IsAbs(home) {
+		return "", errors.New("CODEX_HOME must be absolute")
 	}
-	if err = checkSocketDirectory(filepath.Dir(path)); err != nil {
+	return "unix://" + filepath.Join(home, "app-server-control", "app-server-control.sock"), nil
+}
+
+func isDaemonEndpoint(endpoint string) bool {
+	want, err := DaemonEndpoint()
+	return err == nil && endpoint == want
+}
+
+func verifySocketPath(path string) error {
+	if err := checkSocketDirectory(filepath.Dir(path)); err != nil {
 		return err
 	}
 	fi, err := os.Lstat(path)
@@ -186,25 +201,72 @@ func VerifyManagedSocket(ctx context.Context, stateDir, endpoint string, pid int
 	if node == nil {
 		return errors.New("Codex socket target absent")
 	}
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "unix", path)
+	return nil
+}
+
+// VerifyManagedSocket checks kernel peer credentials before exposing the
+// official server to a foreground client.
+func VerifyManagedSocket(ctx context.Context, stateDir, endpoint string, pid int) error {
+	if pid <= 0 {
+		return errors.New("missing Codex listener PID")
+	}
+	path := strings.TrimPrefix(endpoint, "unix://")
+	shared := isDaemonEndpoint(endpoint)
+	if !shared {
+		if expected, err := ManagedSocketPath(stateDir); err != nil || endpoint != "unix://"+expected {
+			return errors.New("Codex endpoint differs from the registered local listener")
+		}
+	}
+	conn, actual, err := dialVerifiedSocket(ctx, path, shared)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
+	if actual != pid {
+		return errors.New("Codex socket peer differs from the recorded app-server process")
+	}
+	return nil
+}
+
+// Use the connected peer, not a cached PID file. The daemon can be upgraded
+// independently of the Worker and must never enter its child process tracker.
+func dialVerifiedSocket(ctx context.Context, path string, shared bool) (net.Conn, int, error) {
+	if err := verifySocketPath(path); err != nil {
+		return nil, 0, err
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
+	if err != nil {
+		return nil, 0, err
+	}
+	pid, err := socketPeerPID(conn)
+	if err == nil && shared {
+		cmd, readErr := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		args := strings.Split(string(cmd), "\x00")
+		if readErr != nil || len(args) < 3 || args[1] != "app-server" || !slices.Contains(args, "--managed-daemon") {
+			err = errors.New("expected the Codex managed daemon")
+		}
+	}
+	if err != nil {
+		conn.Close()
+		return nil, 0, err
+	}
+	return conn, pid, nil
+}
+
+func socketPeerPID(conn net.Conn) (int, error) {
 	raw, err := conn.(*net.UnixConn).SyscallConn()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var cred *unix.Ucred
 	var sysErr error
 	if err = raw.Control(func(fd uintptr) {
 		cred, sysErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
 	}); err != nil {
-		return err
+		return 0, err
 	}
-	if sysErr != nil || cred == nil || cred.Uid != uint32(os.Geteuid()) || int(cred.Pid) != pid {
-		return errors.New("Codex socket peer differs from the recorded app-server process")
+	if sysErr != nil || cred == nil || cred.Uid != uint32(os.Geteuid()) || cred.Pid <= 0 {
+		return 0, errors.New("invalid Codex socket peer")
 	}
-	return nil
+	return int(cred.Pid), nil
 }
