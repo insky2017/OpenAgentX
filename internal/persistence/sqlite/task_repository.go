@@ -44,6 +44,23 @@ func (r *Repository) CreateTaskWithNewSession(ctx context.Context, task *domain.
 	return r.createTask(ctx, task, message, item, event, nil, request, nil)
 }
 func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialMessage *domain.Message, mailboxItem *domain.MailboxItem, event *domain.JournalEvent, binding *domain.SessionBinding, newSession *domain.NewSessionRequest, inquiry *domain.InquiryContext) (*CreateTaskResult, error) {
+	c, err := r.beginTaskCommand(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer c.tx.Rollback()
+	result, err := c.createTask(ctx, task, initialMessage, mailboxItem, event, binding, newSession, inquiry)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.commit(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (c *taskCommandTx) createTask(ctx context.Context, task *domain.Task, initialMessage *domain.Message, mailboxItem *domain.MailboxItem, event *domain.JournalEvent, binding *domain.SessionBinding, newSession *domain.NewSessionRequest, inquiry *domain.InquiryContext) (*CreateTaskResult, error) {
+	r, tx := c.repo, c.tx
 	if task == nil || mailboxItem == nil {
 		return nil, domain.ErrInvalidInput("task and mailbox item are required")
 	}
@@ -114,11 +131,6 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 		return nil, err
 	}
 
-	tx, err := r.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
 	var externalTarget int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM external_session_bindings WHERE mode='external' AND agent_id=? AND state='active'`, task.TargetAgentID).Scan(&externalTarget); err != nil {
 		return nil, err
@@ -287,12 +299,7 @@ func (r *Repository) createTask(ctx context.Context, task *domain.Task, initialM
 	if err := insertJournal(ctx, tx, event); err != nil {
 		return nil, err
 	}
-	if err := r.inject(FaultBeforeCommit); err != nil {
-		return nil, err
-	}
-	if err := commit(tx); err != nil {
-		return nil, err
-	}
+	c.changed = true
 	return &CreateTaskResult{Task: *task, MailboxItem: *mailboxItem, Event: *event, TargetBusy: busy}, nil
 }
 
@@ -332,7 +339,11 @@ func insertMessage(ctx context.Context, tx *sql.Tx, message *domain.Message) err
 }
 
 func (r *Repository) GetTask(ctx context.Context, taskID string) (*domain.Task, error) {
-	task, err := scanTask(r.db.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE task_id = ?`, taskID))
+	return getTask(ctx, r.db, taskID)
+}
+
+func getTask(ctx context.Context, q sessionQuery, taskID string) (*domain.Task, error) {
+	task, err := scanTask(q.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE task_id = ?`, taskID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrTaskNotFound
 	}
@@ -420,15 +431,34 @@ func (r *Repository) CreateMessage(
 	mailboxItem *domain.MailboxItem,
 	event *domain.JournalEvent,
 ) (*CreateMessageResult, error) {
+	c, err := r.beginTaskCommand(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer c.tx.Rollback()
+	result, err := c.CreateMessage(ctx, expectedTaskVersion, message, mailboxItem, event)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.commit(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (c *taskCommandTx) CreateMessage(
+	ctx context.Context,
+	expectedTaskVersion int64,
+	message *domain.Message,
+	mailboxItem *domain.MailboxItem,
+	event *domain.JournalEvent,
+) (*CreateMessageResult, error) {
+	r, tx := c.repo, c.tx
 	if expectedTaskVersion <= 0 || message == nil || mailboxItem == nil {
 		return nil, domain.ErrInvalidInput("expected task version, message, and mailbox item are required")
 	}
 	now := r.now().UTC()
-	tx, err := r.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
+
 	task, err := scanTask(tx.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE task_id = ?`, message.TaskID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrTaskNotFound
@@ -531,12 +561,7 @@ func (r *Repository) CreateMessage(
 	if err := insertJournal(ctx, tx, event); err != nil {
 		return nil, err
 	}
-	if err := r.inject(FaultBeforeCommit); err != nil {
-		return nil, err
-	}
-	if err := commit(tx); err != nil {
-		return nil, err
-	}
+	c.changed = true
 	return &CreateMessageResult{Task: *task, Message: *message, MailboxItem: *mailboxItem, Event: *event}, nil
 }
 

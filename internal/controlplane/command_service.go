@@ -11,21 +11,19 @@ import (
 
 	"github.com/google/uuid"
 	"openagentx/internal/api"
+	"openagentx/internal/controlplane/commandtx"
 	"openagentx/internal/domain"
 )
 
 // CommandState is the transactional input surface used by the human/API control plane.
 type CommandState interface {
-	CreateTask(context.Context, *domain.Task, *domain.Message, *domain.MailboxItem, *domain.JournalEvent) (*domain.CreateTaskResult, error)
-	GetTask(context.Context, string) (*domain.Task, error)
-	CreateMessage(context.Context, int64, *domain.Message, *domain.MailboxItem, *domain.JournalEvent) (*domain.CreateMessageResult, error)
-	RequestTaskCancel(context.Context, string, int64, string, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.Task, *domain.MailboxItem, error)
+	commandtx.Tasks
 	GetApprovalRequest(context.Context, string) (*domain.ApprovalRequest, error)
 	DecideApprovalAtVersion(context.Context, string, int64, *domain.ApprovalDecision, *domain.MailboxItem, *domain.JournalEvent, *domain.JournalEvent) (*domain.ApprovalDecision, *domain.MailboxItem, error)
 }
 
 type CommandService struct {
-	state  CommandState
+	state  commandtx.Tasks
 	broker WakeupBroker
 	now    func() time.Time
 }
@@ -223,14 +221,18 @@ func (s *CommandService) DecideApproval(ctx context.Context, principal, requestI
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
-	request, err := s.state.GetApprovalRequest(ctx, requestID)
+	state, ok := s.state.(CommandState)
+	if !ok {
+		return nil, domain.ErrUnsupportedCapability
+	}
+	request, err := state.GetApprovalRequest(ctx, requestID)
 	if err != nil {
 		return nil, err
 	}
 	now := s.now().UTC()
 	decision := &domain.ApprovalDecision{ID: commandID("approval-decision"), ApprovalRequestID: requestID, DecidedBy: principal, Decision: req.Decision, IdempotencyKey: req.Meta.IdempotencyKey}
 	item := &domain.MailboxItem{ID: commandID("mailbox"), State: domain.MailboxStatePending, CreatedAt: now}
-	result, createdItem, err := s.state.DecideApprovalAtVersion(ctx, requestID, req.Meta.ExpectedVersion, decision, item, commandEvent(requestID, "approval.decided", principal, "approval_request", nil, now), commandEvent(item.ID, "mailbox.approval_created", principal, "mailbox_item", nil, now))
+	result, createdItem, err := state.DecideApprovalAtVersion(ctx, requestID, req.Meta.ExpectedVersion, decision, item, commandEvent(requestID, "approval.decided", principal, "approval_request", nil, now), commandEvent(item.ID, "mailbox.approval_created", principal, "mailbox_item", nil, now))
 	if err != nil {
 		return nil, err
 	}

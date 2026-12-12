@@ -10,6 +10,7 @@ OpenAgentX 是面向异构 Agent Runtime 的组织协作控制面。daemon 持�
 | --- | --- | --- |
 | 本机服务、Agent 与终端管理 | `openagentx` | [安装与使用](docs/operations/openagentx-user-install-guide.md) |
 | 手机或远程查询、派发任务 | `oaxctl` | [远程客户端](docs/operations/oaxctl.md) |
+| 从已授权的外部应用指挥和接力 | `/mcp` | [内置 OAuth 与 MCP](docs/operations/mcp.md) |
 | 日常确定性升级、回滚与账本维护 | `oax-rollout` | [发布与回滚](docs/operations/rollout.md) |
 | 疑难诊断、异常恢复与跨重启协助 | `oaxops` / Guardian | [宿主运维](docs/operations/oaxops.md) |
 

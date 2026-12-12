@@ -142,15 +142,29 @@ func (r *Repository) CancelQueuedTask(ctx context.Context, taskID string, versio
 
 func (r *Repository) requestTaskCancel(ctx context.Context, taskID string, expectedVersion int64, requestedBy string,
 	item *domain.MailboxItem, taskEvent, mailboxEvent *domain.JournalEvent, onlyQueued bool) (*domain.Task, *domain.MailboxItem, error) {
+	c, err := r.beginTaskCommand(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer c.tx.Rollback()
+	result, createdItem, err := c.requestTaskCancel(ctx, taskID, expectedVersion, requestedBy, item, taskEvent, mailboxEvent, onlyQueued)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := c.commit(); err != nil {
+		return nil, nil, err
+	}
+	return result, createdItem, nil
+}
+
+func (c *taskCommandTx) requestTaskCancel(ctx context.Context, taskID string, expectedVersion int64, requestedBy string,
+	item *domain.MailboxItem, taskEvent, mailboxEvent *domain.JournalEvent, onlyQueued bool) (*domain.Task, *domain.MailboxItem, error) {
+	r, tx := c.repo, c.tx
 	if expectedVersion <= 0 {
 		return nil, nil, domain.ErrInvalidInput("expected task version is required")
 	}
 	now := r.now().UTC()
-	tx, err := r.begin(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer tx.Rollback()
+
 	task, err := scanTask(tx.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE task_id=?`, taskID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, domain.ErrTaskNotFound
@@ -246,12 +260,7 @@ func (r *Repository) requestTaskCancel(ctx context.Context, taskID string, expec
 	} else if err != nil {
 		return nil, nil, fmt.Errorf("find active run for cancel: %w", err)
 	}
-	if err := r.inject(FaultBeforeCommit); err != nil {
-		return nil, nil, err
-	}
-	if err := commit(tx); err != nil {
-		return nil, nil, err
-	}
+	c.changed = true
 	return task, createdItem, nil
 }
 

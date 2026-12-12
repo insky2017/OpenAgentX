@@ -20,11 +20,16 @@ func (h *Handler) agentDirectory(ctx context.Context, id string) (*openapi.Agent
 		return nil, err
 	}
 	caps := append([]string{}, p.Capabilities...)
-	summary := p.Summary
-	if summary == "" {
-		summary = roleSummary(p.InstructionsPath)
-	}
+	summary := DirectorySummary(p)
 	return &openapi.AgentDirectorySnapshot{AgentID: a.ID, DisplayName: a.DisplayName, Status: a.Status, Version: a.Version, Summary: summary, WorkspaceRoot: p.WorkspaceRoot, Capabilities: caps}, nil
+}
+
+// DirectorySummary is shared by the Web and external command projections.
+func DirectorySummary(p *domain.AgentProfileRecord) string {
+	if p.Summary != "" {
+		return p.Summary
+	}
+	return roleSummary(p.InstructionsPath)
 }
 
 // Legacy ROLE fallback is bounded, best effort and deliberately conservative.

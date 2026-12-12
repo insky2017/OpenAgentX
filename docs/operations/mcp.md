@@ -1,0 +1,34 @@
+# 从外部应用指挥 OpenAgentX
+
+具备远程 MCP 能力的应用可以和内置总指挥平级工作。授权前请确认信任该应用。唯一范围 `oax.full` 能读取整个组织的任务与结果，也能直接向各领域下达真实变更、追问、取消和验收。仅拥有完整指挥权限的 `owner`、`operator` 可授权。`caller`、`viewer` 继续使用原有入口。高风险审批、账号管理和宿主运维留在原入口。
+
+## 启用与连接
+
+1. MCP 默认关闭。在已有 `openagentx serve` 的 Web 监听参数上加 `--mcp-issuer https://agentx.example.org`。该参数只接受规范 HTTPS 源，含非默认端口时须一致，无路径和末尾斜线。使用现有 SQLite 和 Web 登录，首次启用增加专用表，保留 schema v7。不需要另装身份服务。
+2. HTTP 监听限受信网络，例如 `--http-addr 127.0.0.1:18100`。在同一个 HTTPS 域名转发 Web、`/mcp`、`/oauth/` 和 `/.well-known/`，保留外部 Host、Origin、Authorization 和 MCP 协议头，关闭缓存，避免访问日志记录查询串、请求体和认证头。不要转发本机控制套接字。
+3. 在外部应用填写 `https://agentx.example.org/mcp`。使用 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 无状态 JSON POST，协商 `2025-11-25`，兼容 `2025-06-18` 和 `2025-03-26`。服务不提供独立 GET 事件流。
+4. 通过浏览器在 OpenAgentX 登录，核对应用名称、回调地址、组织和授权范围后选择允许或拒绝。动态注册的名称由应用自报。访问 `/oauth/grants` 可单独撤销授权。撤销后原令牌与续期失效，已派单的任务继续运行。
+
+[资源与授权服务发现](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) 位于 `/.well-known/oauth-protected-resource/mcp`（亦可去掉末尾 `/mcp`）及 `/.well-known/oauth-authorization-server`。客户端用 `/oauth/register` 动态注册，公共客户端显式指定 `token_endpoint_auth_method=none`。授权和兑换采用 `/oauth/authorize`、`/oauth/token`、授权码、PKCE S256 与精确匹配的回调地址。授权、兑换及刷新均携带完整 `resource=https://agentx.example.org/mcp`。访问令牌有效 15 分钟，允许刷新时刷新令牌有效 30 天并随使用轮换。客户端串行刷新并原子保存新令牌，撤销用 `/oauth/revoke`。不要把令牌传给模型或放进 URL。
+
+也可用 `--mcp-clients /absolute/private/clients.json` 预注册。文件由服务用户持有，权限 `0600`，相同登记可重载。机密客户端可用 `client_secret_basic` 或 `client_secret_post` 并在私有文件内提供 `client_secret`。暂不解析 CIMD。
+
+```json
+[{"client_id":"desk","client_name":"工作台","redirect_uris":["https://client.example.org/callback"],"token_endpoint_auth_method":"none"}]
+```
+
+## 派单与跨应用接力
+
+| 工具 | 操作 |
+| --- | --- |
+| `oax_list_maintainers`、`oax_get_maintainer` | 查看职责和就绪状态。详情传 `agent_id`。忙碌可排队，离线或暂停不能接单。 |
+| `oax_dispatch` | 明确传 `target`、`content`、`intent`（`query` 或 `mutation`）和 `idempotency_key`。指定负责人直接派单。两种意图都会创建真实任务，查询意图不提供系统级只读隔离。 |
+| `oax_list_tasks` | 可按 `target`、`status` 和 `source`（`local` 非 MCP、`mcp` 全部 MCP、或应用 ID）过滤。两个列表均用 `limit` 和 `cursor` 翻页，下一页取 `next_cursor`。 |
+| `oax_get_task`、`oax_wait_task` | 传 `task_id`，返回版本、进度、关联项、结果和完成依据。等待默认 10 秒，`timeout_seconds` 上限 30。需补充、需审批、终态或到期即返回。断开等待不取消工作。 |
+| `oax_reply` | 传 `content` 向原目标补充。若原任务已结束，创建关联任务，查看 `new_task` 和新 ID。 |
+| `oax_cancel_task` | 请求取消。以实际状态为准，运行中可能先返回 `cancel_requested`，不会撤销既有副作用。 |
+| `oax_review_task` | 另传 `run_id`、`run_version` 和 `decision`（`accepted` 或 `rejected`），可加 `note`。仅验收结果。 |
+
+后面三项均须传 `task_id`、最新 `expected_version` 和独立的 `idempotency_key`。写入回执按授权记录与操作隔离。响应丢失时在原授权下原样重发，同键改内容报冲突。换应用请按任务编号或来源找回原任务，重新读取版本后再决定下一步。不要在另一授权下重发原派单。
+
+受理回执仅表示已入账。结合任务 `status`、`completion_basis`、`outcome_state` 与 `review` 核实执行及验收。即使 Run 正常结束，业务效果缺少独立证据时仍可能是 `uncertain`。先核对实际结果，避免自动重做。

@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"openagentx/internal/domain"
 )
@@ -15,14 +14,27 @@ import (
 // Reviews are small immutable records in the existing transactional journal.
 // A new schema or a second task lifecycle is unnecessary.
 func (r *Repository) ReviewTaskResult(ctx context.Context, expectedVersion int64, review domain.TaskReview) (*domain.TaskReview, error) {
-	tx, err := r.begin(ctx)
+	c, err := r.beginTaskCommand(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer c.tx.Rollback()
+	result, err := c.ReviewTaskResult(ctx, expectedVersion, review)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.commit(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (c *taskCommandTx) ReviewTaskResult(ctx context.Context, expectedVersion int64, review domain.TaskReview) (*domain.TaskReview, error) {
+	r, tx := c.repo, c.tx
+
 	var payload string
 	var sequence int64
-	err = tx.QueryRowContext(ctx, `SELECT payload_json, sequence FROM event_journal WHERE event_id=? AND event_type='task.result_reviewed'`, review.ID).Scan(&payload, &sequence)
+	err := tx.QueryRowContext(ctx, `SELECT payload_json, sequence FROM event_journal WHERE event_id=? AND event_type='task.result_reviewed'`, review.ID).Scan(&payload, &sequence)
 	if err == nil {
 		var old domain.TaskReview
 		if err := json.Unmarshal([]byte(payload), &old); err != nil {
@@ -94,12 +106,7 @@ func (r *Repository) ReviewTaskResult(ctx context.Context, expectedVersion int64
 	if err := insertJournal(ctx, tx, event); err != nil {
 		return nil, err
 	}
-	if err := r.inject(FaultBeforeCommit); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit result review: %w", err)
-	}
+	c.changed = true
 	review.Sequence = event.Sequence
 	return &review, nil
 }
