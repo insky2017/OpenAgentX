@@ -1,0 +1,184 @@
+{
+  "control_pid": 223586,
+  "daemon_pid": 4177892,
+  "remote": "connected",
+  "sha256": "5f3e4604502c51b1d211e12b5c9074f2273975c0bbce253a351264e245657c64",
+  "services": {
+    "identity-service": {
+      "pid": 227330,
+      "prior_generation": 33,
+      "generation": 34,
+      "instance": "worker-8656fabb-5183-4350-8927-f04fefb45f28",
+      "fencing_digest": "7688b6ef5255",
+      "network_revision": 12,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    },
+    "orchestrator": {
+      "pid": 227390,
+      "prior_generation": 48,
+      "generation": 50,
+      "instance": "worker-d176acab-0e17-448a-886c-fe12aaa984b6",
+      "fencing_digest": "29db0c6782db",
+      "network_revision": 10,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    },
+    "pay-service": {
+      "pid": 227403,
+      "prior_generation": 35,
+      "generation": 37,
+      "instance": "worker-29700e7a-d83f-439a-8519-d2fe1b5e033f",
+      "fencing_digest": "6208ef0f7750",
+      "network_revision": 13,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    },
+    "openagentx": {
+      "pid": 227350,
+      "prior_generation": 31,
+      "generation": 33,
+      "instance": "worker-c8cbdb95-c973-491a-8fbb-2b76f0ad03e7",
+      "fencing_digest": "2858dcd1057d",
+      "network_revision": 12,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    },
+    "oneaxe-voice": {
+      "pid": 227374,
+      "prior_generation": 33,
+      "generation": 35,
+      "instance": "worker-b689c43b-505f-4458-b414-1a9b52b426c2",
+      "fencing_digest": "c837649cce43",
+      "network_revision": 12,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    },
+    "rhythm": {
+      "pid": 223921,
+      "prior_generation": 31,
+      "generation": 33,
+      "instance": "worker-5324c94f-3563-455a-ba56-90e2d5687d85",
+      "fencing_digest": "2858dcd1057d",
+      "network_revision": 14,
+      "network_mode": "inherit",
+      "writer_pid": 4177892,
+      "same_thread": true,
+      "second_client": true,
+      "live_connection": true,
+      "tmux_concurrent_resume": true,
+      "tmux_exit": 0
+    }
+  },
+  "time": "2026-12-12T21:53:59.400120+08:00",
+  "production_commit": "e520d02681f230053f66b341a63425e0914a3d02",
+  "main_commit": "7b01714fb73b68005e22e8f40f7b4e00e4e1edac",
+  "schema_version": 7,
+  "fleet_version": 1,
+  "codex_version": "0.177.3",
+  "quote_service": "offline",
+  "web_app_js_sha256": "c0dc8b55a68baf85e76d1289e852651bef0fcb6b70435d6f37d02f69e6b6ca70",
+  "deployment": [
+    {
+      "id": "20261212T134518Z-97f9cd65b646",
+      "status": "failed",
+      "source_commit": "c1c25270a91410bdf907ddfbce96477c0de61861",
+      "error": "FileNotFoundError (details suppressed)",
+      "original_online_agents": [
+        "identity-service",
+        "oneaxe-voice",
+        "openagentx",
+        "orchestrator",
+        "pay-service",
+        "rhythm"
+      ],
+      "rollback": {
+        "attempted": true,
+        "succeeded": false,
+        "error": "service state unknown"
+      }
+    },
+    {
+      "id": "20261212T135037Z-2fe0bbe63d15",
+      "status": "succeeded",
+      "source_commit": "e520d02681f230053f66b341a63425e0914a3d02",
+      "error": null,
+      "original_online_agents": [],
+      "rollback": {
+        "attempted": false,
+        "succeeded": false
+      }
+    }
+  ],
+  "remote_logs": [
+    {
+      "phase": "rollout",
+      "start": "2026-12-12T21:45:18+08:00",
+      "end": "2026-12-12T21:52:36+08:00",
+      "seconds": 438,
+      "lines": 4,
+      "http_409": 0,
+      "already_online": 0
+    },
+    {
+      "phase": "ready",
+      "start": "2026-12-12T21:52:36+08:00",
+      "end": "2026-12-12T21:53:59+08:00",
+      "seconds": 83,
+      "lines": 0,
+      "http_409": 0,
+      "already_online": 0
+    }
+  ],
+  "evidence_path": "/home/sky/.local/state/openagentx/validation/2026-12-12-codex-shared",
+  "phone_ui_tested": false,
+  "model_turn_started": false,
+  "evidence_sha256": {
+    "apply.json": "2250778182a1d910034ef1b6394a7c5b405cb91b89d2a261f96bcec099e6ff30",
+    "apply2.json": "6f8787954c7198f8f2440cb74a7688afdab61f64619bbc29e5b989bf07843f7b",
+    "post-check.json": "680eb649126e1bd24c78c1bc02aac8fa34de1db35ca2d77c3a8be24064a2c3a2",
+    "verified.json": "79ae741d7c98158f39e8631fe60d0e49d59a9a00d9365ae99051b3bf07b79cc4",
+    "pkg2/manifest.json": "32ef362062de1fae75e7aba16b494eb549a16cf472cfe2b0bb64903af78491d1",
+    "production-fixed.log": "15c27a3c6e81c3bc759e83f05d0efc56f3b13f1e3f1cb39724963cab43147094",
+    "main-fixed.log": "f11282179eb39ae1759d14a9c6292ba4360b7f5a2d7214246d6a9e44e7c0de65",
+    "final-ready.log": "3db79c1f2297d91a1279a06a2f0abbcf51bfb5a8e30e35e7bba496b8712234c8",
+    "remote-log-counts.json": "a4f9df0ad394c85e74bb38fbc606bdabd53af2d8fc37a1cf21c216f4c2247b5b",
+    "50-shared-codex.conf": "e61580a09053ea9f0e7abfa155574dbe80144a5087844cee5f66605f86ad90bf",
+    "verify.py": "101f0616fd2e820ef55863a96ca1297f03f2eb51fe4518b5bfffa5722bf3e016",
+    "tmux_check.py": "c9555d73a4ebbedbc5c448b428260b5d2a303287fa4a5642b6077706aeb76005",
+    "last-legacy.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "isolated2.log": "400d8d9c2bf0fb740eeafe552877cb7763c08e42b1ca0f9a13c871f6293200d3",
+    "cache-migration.log": "0031ab05f1e817d846065692bf9f6f1f1f06f6b3fd35e1bdcb2d8b865cf599a7",
+    "tmux-identity-service.json": "4355842bdad3cd6ba9217fee163dc1b35d047070b2a4054932792d38f8cc77fd",
+    "tmux-orchestrator.json": "d6ae8f7953494f41d107c3d6433968edf4682497b02a52402d7b70ec17d18ff2",
+    "tmux-pay-service.json": "58a219cfec09f73d3910b30e026f921deac0295f4f5313667b62440f36f60da8",
+    "tmux-openagentx.json": "ee2e8ff0bcce118f3872e74e778d74a2190ffbc746c6715a8f977b79fd8b41cf",
+    "tmux-oneaxe-voice.json": "f132d663d7304a7a763a1f8868f105f5f253474367135b31a9884b6f6e808fb6",
+    "tmux-rhythm.json": "b0be38a16d15b4602810078d644ffdd9d76cde68ac0317a5e0b1989c266fdf09"
+  }
+}
