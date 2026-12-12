@@ -1,0 +1,200 @@
+{
+  "base": "986988b431d37bb92569490883e9097054d7ea27",
+  "oauth_mcp_commit": "1a0166e71217c6003fa0942ec9ad16ae57000088",
+  "router_commit": "27efbc4fa9ddee8dfdab88e178ed0667dc70c47b",
+  "product_tree": "e9a07158e5ece1cc092197b46d28966485386550",
+  "adr_tree": "45a944a859ddbd403f81de93bcc5e95f8a5d8fcb",
+  "delivery": "仅本地源码与隔离验证，未部署或发布",
+  "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-12-mcp-986988b",
+  "sha256": {
+    "candidate/openagentx": "77bbb94a7c44603a46fec5462b918cf0957d5940ac24fb4b24b566eaffaa44bc",
+    "v/final/result.json": "5ce3d7aff7aa7a9e0f862c257876862b8e6664ccf37043a1fa2954feefed3f81",
+    "v/attempts.json": "dec073771eed6eeee3e3adb334a06fb60de3d2bc14cbd49286b2034deaf8a37c",
+    "v/web/dist/assets/app.js": "729eac7bbc57855d3cb43a75792e792403c8d6877baab57aaffea431af87c226",
+    "final-race.log": "f8097ab85754534cce2447130b262eb408ea866b3cf412ef6b2b81d250522f4a",
+    "stage1.log": "1b183372e080dafeaed7534a14ff3d922b43ff757b93fb0c555d74c020e66dd7",
+    "stage1-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stage1-release.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "stage1-race.log": "236da521c38fc75054f65a7d5940e6f51e1d6f3fc5b99ab9a4e264b9fa4b3449",
+    "status.log": "432f9d9edd17585ab32b7802873d23c69c6a6e09411824f23adcbdb0c682d872",
+    "rebuild.log": "e507d89d1bff352094cad33612bae77f9fb8f138ef6a02ed2e3694a03523867f",
+    "iso/test-env": "6dbd2898f8a9700793b65175e418beba85ff6d50267bd92d4ecfc16d545f7086",
+    "vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "test.log": "c1b3b7f849c28dc6e215bac2b01223421c8eb4e7f75a31244438d44dfb256b7a",
+    "test-retry.log": "380f15155d7f0ba483e4a24c8f647c3e2021ecf87a22c09e83af6bd5bc3daf0d",
+    "test-final.log": "2f5d209a194decf0f4c2b87580fa3d0a479efaf36f8b395ba005ddb6f677cd55",
+    "all-split-tmp.log": "4b48f078ff9b27d33d992a3ee4b998ff0373bf4df570500adc79fb0239f10839",
+    "all-utf8.log": "b055c950879163d4080b1e86a61b450c883bdee912ccb83d6985892e01ba7209"
+  },
+  "gate_attempts_exit": {
+    "vet": 0,
+    "release": 0,
+    "test": 1,
+    "test-retry": 1,
+    "test-final": 1,
+    "all-split-tmp": 1,
+    "all-utf8": 0
+  },
+  "final_test_log": "all-utf8.log",
+  "packages_ok": 43,
+  "packages_without_tests": 8,
+  "race": {
+    "passed": 18,
+    "exit": 0
+  },
+  "isolated_e2e": {
+    "status": "PASS",
+    "seconds": 111.71,
+    "checks": [
+      "cli_init_and_workers",
+      "browser",
+      "discovery",
+      "dynamic_registration",
+      "login_then_deny",
+      "reuse_login_then_allow",
+      "independent_mobile_touch_grant",
+      "single_winner_concurrent_refresh",
+      "sdk_initialize_and_list",
+      "directory_no_model_or_task",
+      "cross_client_read",
+      "independent_keys",
+      "terminal_reply_cas_replay",
+      "task_page_target_status_source",
+      "lost_response_mutation_once",
+      "cross_client_review_once",
+      "restart_refresh_no_duplicate",
+      "explicit_dispatch_skips_router_and_consultation_creates_no_task",
+      "auto_clarification_no_task",
+      "independent_routing_during_running_task",
+      "two_domains_one_delivery_each",
+      "duplicate_mutation_requires_clarification",
+      "router_503_does_not_block_explicit_dispatch",
+      "wait_timeout_busy_queue_reply_cancel",
+      "revocation_during_wait",
+      "running_cancel_receipt_and_outcome",
+      "existing_web_login_sse_offline_reconnect",
+      "caller_target_control",
+      "old_web_and_cli_to_mcp",
+      "workers_still_online"
+    ],
+    "worker_fixture": {
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "approval": "never",
+      "sandbox": "danger-full-access",
+      "api": "loopback Responses",
+      "adapter": "codex-app-server",
+      "auth": "empty private CODEX_HOME"
+    },
+    "browser": {
+      "name": "browser",
+      "elapsed": 41.11,
+      "chromium": "153.0.8010.12",
+      "playwright": "1.66.0"
+    },
+    "sdk": {
+      "name": "sdk_initialize_and_list",
+      "elapsed": 44.18,
+      "protocol": "2025-11-25",
+      "sdk": "1.26.0",
+      "clients": 2
+    },
+    "clean": true,
+    "process_teardown": [
+      {
+        "role": "serve",
+        "cleanup_signal_sent": true,
+        "exit": 0
+      },
+      {
+        "role": "worker",
+        "cleanup_signal_sent": true,
+        "exit": 1
+      },
+      {
+        "role": "worker",
+        "cleanup_signal_sent": true,
+        "exit": 1
+      },
+      {
+        "role": "serve",
+        "cleanup_signal_sent": true,
+        "exit": 0
+      },
+      {
+        "role": "worker",
+        "cleanup_signal_sent": true,
+        "exit": 0
+      }
+    ],
+    "examples": {
+      "cross_client_read": {
+        "task_id": "task-e8d91699-73dd-4a0e-8eb0-bb850b03b602",
+        "version": 3,
+        "target": "pay",
+        "status": "succeeded",
+        "completion_basis": "query_result_delivered",
+        "run_id": "run-312f2dd2-18b9-4f10-b31c-900c972c05a4",
+        "run_status": "succeeded",
+        "generation": 1,
+        "mail": [
+          {
+            "kind": "task",
+            "state": "accepted"
+          }
+        ],
+        "events": [
+          "task.created",
+          "task.mcp_command",
+          "task.running",
+          "task.settled"
+        ]
+      },
+      "lost_response_mutation_once": {
+        "task_id": "task-229afe68-f62a-47e4-a64e-41ec35782eb5",
+        "version": 3,
+        "target": "pay",
+        "status": "uncertain",
+        "completion_basis": "",
+        "run_id": "run-c7a02c02-a896-4e74-aeb8-7c6db609eb2c",
+        "run_status": "succeeded",
+        "generation": 1,
+        "mail": [
+          {
+            "kind": "task",
+            "state": "accepted"
+          }
+        ],
+        "events": [
+          "task.created",
+          "task.mcp_command",
+          "task.running",
+          "task.settled"
+        ]
+      },
+      "two_domains_one_delivery_each": {
+        "route": "route-0e2f1a0f-d127-4f84-9be6-0901c4d9bfcb",
+        "children": [
+          "task-54adb817-7b9d-47fd-8e6a-25c2fe273100",
+          "task-26aea0a6-82c8-47ce-9947-c54f600a36cb"
+        ]
+      },
+      "revocation_during_wait": {
+        "wait": 401,
+        "old_access": 401,
+        "renewal": 400,
+        "other_app": "running"
+      },
+      "running_cancel_receipt_and_outcome": {
+        "requested": "cancel_requested",
+        "final": "canceled",
+        "run": "canceled"
+      },
+      "caller_target_control": {
+        "pay": 403,
+        "orchestrator": 200
+      }
+    }
+  }
+}
