@@ -423,6 +423,9 @@ func (a *Adapter) startServerLocked() error {
 	if err != nil {
 		return err
 	}
+	// Worker sockets share CODEX_HOME with the user's daemon. Keep the saved
+	// Remote Control preference from enrolling this local server as another host.
+	env = append(env, "CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED=1")
 	listener, err := acquireSocket(a.config.StateDir)
 	if err != nil {
 		return err
