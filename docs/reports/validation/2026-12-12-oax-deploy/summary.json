@@ -1,0 +1,301 @@
+{
+  "commit": "0d872da9ccdee4d074e47b7737c48914c6fac0f9",
+  "input_sha256": "1f722c85df2bd6035c6009b20fb9c460ea1f4ce31cfa8153fdba966082890df6",
+  "adr_tree": "45a944a859ddbd403f81de93bcc5e95f8a5d8fcb",
+  "operation": "20261212T143408198274Z-1f64bc5f8a15",
+  "command": "oax-deploy",
+  "status": "succeeded",
+  "start": "2026-12-12T14:34:08.198335+00:00",
+  "end": "2026-12-12T14:35:44.457009+00:00",
+  "schema": 7,
+  "installed": {
+    "openagentx": "6e0775a35f02a01e2438a8cfc19ddc2487f91199d15a1d4d876d47eca2af28c2",
+    "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+    "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "web/assets/app.js": "729eac7bbc57855d3cb43a75792e792403c8d6877baab57aaffea431af87c226",
+    "web/assets/app.css": "ddb25662e11e7a9313677a15fccc15c8b9166bcbf8210895b317d7850a5f77cf",
+    "oax-deploy": "84cd385457de6cad6fa28a65e7408b8dea244ce322a4d29fadd2d4ceee5f61fe",
+    "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3"
+  },
+  "before_binary_sha256": "5f3e4604502c51b1d211e12b5c9074f2273975c0bbce253a351264e245657c64",
+  "daemon": [
+    "223586",
+    "508236"
+  ],
+  "codex_pid": 4177892,
+  "remote": "connected",
+  "offline": [
+    "quote-service"
+  ],
+  "workers": {
+    "identity-service": {
+      "before": {
+        "pid": "227330",
+        "instance": "worker-8656fabb-5183-4350-8927-f04fefb45f28",
+        "generation": 34,
+        "fence": "7688b6ef5255",
+        "thread": "abfa6d1abbcf6fce",
+        "network": [
+          "inherit",
+          34,
+          "applied",
+          12,
+          13
+        ]
+      },
+      "after": {
+        "pid": "508450",
+        "instance": "worker-8c6aa2c0-c800-4940-b9ca-d26cc5c0effc",
+        "generation": 35,
+        "fence": "6208ef0f7750",
+        "thread": "abfa6d1abbcf6fce",
+        "network": [
+          "inherit",
+          35,
+          "applied",
+          12,
+          13
+        ]
+      }
+    },
+    "oneaxe-voice": {
+      "before": {
+        "pid": "227374",
+        "instance": "worker-b689c43b-505f-4458-b414-1a9b52b426c2",
+        "generation": 35,
+        "fence": "c837649cce43",
+        "thread": "4bfacdd14a8b7ac5",
+        "network": [
+          "inherit",
+          35,
+          "applied",
+          12,
+          12
+        ]
+      },
+      "after": {
+        "pid": "508832",
+        "instance": "worker-53be3be5-a13d-42cc-a97f-632da2e9ba18",
+        "generation": 36,
+        "fence": "3e1e967e9b79",
+        "thread": "4bfacdd14a8b7ac5",
+        "network": [
+          "inherit",
+          36,
+          "applied",
+          12,
+          12
+        ]
+      }
+    },
+    "openagentx": {
+      "before": {
+        "pid": "227350",
+        "instance": "worker-c8cbdb95-c973-491a-8fbb-2b76f0ad03e7",
+        "generation": 33,
+        "fence": "2858dcd1057d",
+        "thread": "a4391363f6b7f23a",
+        "network": [
+          "inherit",
+          33,
+          "applied",
+          12,
+          12
+        ]
+      },
+      "after": {
+        "pid": "509186",
+        "instance": "worker-f1941a5b-d1fa-4a2a-895d-b943fa34ffeb",
+        "generation": 34,
+        "fence": "02d20bbd7e39",
+        "thread": "a4391363f6b7f23a",
+        "network": [
+          "inherit",
+          34,
+          "applied",
+          12,
+          12
+        ]
+      }
+    },
+    "orchestrator": {
+      "before": {
+        "pid": "227390",
+        "instance": "worker-d176acab-0e17-448a-886c-fe12aaa984b6",
+        "generation": 50,
+        "fence": "29db0c6782db",
+        "thread": "0775578b0a90908e",
+        "network": [
+          "inherit",
+          50,
+          "applied",
+          10,
+          11
+        ]
+      },
+      "after": {
+        "pid": "509875",
+        "instance": "worker-b402db35-2ad4-4154-be63-c618e97159b6",
+        "generation": 51,
+        "fence": "ad5736686512",
+        "thread": "0775578b0a90908e",
+        "network": [
+          "inherit",
+          51,
+          "applied",
+          10,
+          11
+        ]
+      }
+    },
+    "pay-service": {
+      "before": {
+        "pid": "227403",
+        "instance": "worker-29700e7a-d83f-439a-8519-d2fe1b5e033f",
+        "generation": 37,
+        "fence": "6208ef0f7750",
+        "thread": "df4b238dc656c302",
+        "network": [
+          "inherit",
+          37,
+          "applied",
+          13,
+          13
+        ]
+      },
+      "after": {
+        "pid": "510373",
+        "instance": "worker-2d32d640-3a5c-4af0-8e5d-6d4dba997db6",
+        "generation": 38,
+        "fence": "39fa9ec190ee",
+        "thread": "df4b238dc656c302",
+        "network": [
+          "inherit",
+          38,
+          "applied",
+          13,
+          13
+        ]
+      }
+    },
+    "rhythm": {
+      "before": {
+        "pid": "223921",
+        "instance": "worker-5324c94f-3563-455a-ba56-90e2d5687d85",
+        "generation": 33,
+        "fence": "2858dcd1057d",
+        "thread": "d6398ab5538b1fff",
+        "network": [
+          "inherit",
+          33,
+          "applied",
+          14,
+          14
+        ]
+      },
+      "after": {
+        "pid": "511011",
+        "instance": "worker-2403f105-f0bd-4c62-8abc-1b258c0b6a4f",
+        "generation": 34,
+        "fence": "02d20bbd7e39",
+        "thread": "d6398ab5538b1fff",
+        "network": [
+          "inherit",
+          34,
+          "applied",
+          14,
+          14
+        ]
+      }
+    }
+  },
+  "live": {
+    "old_pids_absent": true,
+    "current_processes": [
+      "508236",
+      "508450",
+      "508832",
+      "509186",
+      "509875",
+      "510373",
+      "511011"
+    ],
+    "journal_lines": 16,
+    "conflict_lines": 0,
+    "systemd_restarts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "router_configured": false
+  },
+  "public": {
+    "/.well-known/oauth-authorization-server": {
+      "code": 200,
+      "matched": true
+    },
+    "/.well-known/oauth-protected-resource/mcp": {
+      "code": 200,
+      "matched": true
+    },
+    "/.well-known/oauth-protected-resource": {
+      "code": 200,
+      "matched": true
+    },
+    "/mcp": {
+      "code": 401,
+      "matched": true
+    },
+    "/assets/app.js": {
+      "code": 200,
+      "matched": true
+    },
+    "/": {
+      "code": 200,
+      "matched": true
+    }
+  },
+  "isolated": {
+    "deploy_tests": 37,
+    "real_process_checks": 61,
+    "mcp_direct": 25,
+    "mcp_with_router": 31
+  },
+  "evidence_root": "/home/sky/.local/state/openagentx/validation/2026-12-12-oax-deploy",
+  "evidence_sha256": {
+    "receipt.json": "003e487586b283fa5602ff690f842b99c8b26f613f261fa27f7f4c15cd97b176",
+    "before.json": "dbebdded295f7d81e70873d21253febc221f9e8bc6ca3cb2475e1974f3ea321d",
+    "after.json": "ec0a5701bbccc6588176eaca6678405e8a17377f05ee149bbea7a7080140b3a7",
+    "public1.json": "fc8e82378b338b2756f00258cf7982074559fae0ee8aaedb27cfaad377d0b2b3",
+    "live-checks.json": "2077329a79c7f5e443c7e7beee6cab441b933a92678dadffdca658c45e746e0c",
+    "readiness.log": "aaaffffe1d5a6b0317ef6eae54e181551fc0f7c1a839b0350987677469d06a75",
+    "production.log": "a0adb45e6b64472542961e64056e1c46ea98e3a47ff2acd32352f2e0bc9d223a",
+    "test2-summary": "e4553d2209f852de877149bb896bcbbf28613133bf70c01a0561f10f999bc256",
+    "test2-0.log": "0412d14f02ae2a4bcc5832721bd8e4b9ad50726c08f4c856efc0a2e0c21aeab0",
+    "test2-1.log": "0eeec899ec3ba1650fea22e472aae4e355d61d3cf1ed8504e76e1602528940e1",
+    "test2-2.log": "c78a143c607218efeffbd67b648738569485bacbad139d239ff5e249ccbe7fff",
+    "test2-3.log": "d43873445c5b3b8342035bf4fb3da392c818f90ada88ace5b14d4a1b53bd4329",
+    "test2-4.log": "e00cfc4902626e9f21e3221c373191aa511ae845930db672483d677924dd8ec3",
+    "gotest.log": "ab552fb07b42166e189baa0c973d02443cc4a797c7701cf6f4c5f6b3689ed03a",
+    "legacy.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "direct/result.json": "eef4b7a53b9c54fdc7db95582849a6c94048b0e4624772ffb7a7ed602918bf8c",
+    "mcp1/result.json": "86d05d9e6f55bf33411d17c397fb3e08c84419c157e68623ff8dcbb6bf1ae125",
+    "mcp2/result.json": "20b64dca4607bf0b58274e7219ebd70cf2370889278ea617efaa731c60f9c672",
+    "mcp3/result.json": "4ebdb576ebcfd78bbb053699cae15723565fd615d2df69ebf1945fb413db44e6",
+    "e2e1-evidence/result.json": "3d127e1aa4ea927eb74e2689721e33d9fa1ff60ebf7abc16af0ed7c6994ad3fa",
+    "e2e2-evidence/result.json": "d89f0678af6d521c8285350996a80396c60e86dd39e280895c40ec0bc6aa4c6b",
+    "e2e2-evidence/deploy-suite.json": "facaef1e15b67836b2c6959a2e13325b6957c51745aab55b4308e79c2d76f8dc",
+    "e2e2-evidence/deploy-cleanup.json": "9da48584251f3a6769fd89f2d0d2f470425bc7c6bf98bfdba5aeb08a86bbaa02",
+    "e2e2-evidence/deploy-bad-auto-rollback.json": "3b11a97950a5953c27b58066f6a744134b2734d333c76276695ce3d4d0403fa3",
+    "build3/package/manifest.json": "7cf6e15bcfba033a198fb33830b1b7d4857dd8d7037f7e7ae6e7011a753bb450",
+    "60-mcp.conf": "addf0af1ac8a4c6687055848c96d38537ace82bc9deb3eab746f09e27de5d05d"
+  }
+}

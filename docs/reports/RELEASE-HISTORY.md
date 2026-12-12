@@ -2,6 +2,10 @@
 
 以下逐批保留 2026-12-03 仓库基线中的交付、当时的执行约定和未决项。当前规则见[仓库指南](../../AGENTS.md)。
 
+## 4090 全量部署与 MCP 直连（2026-12-12 22:35）
+
+`oax-deploy` 从主线 `0d872da` 构建并完成整批停启。CLI、中枢及原在线六个 Worker 均为 `6e0775a3…`，Web 为 `729eac7b…`。六个会话及共享 Codex daemon 保留，Quote 维持离线。已启用 MCP 直连，自动路由关闭。Gemini 账号授权待实测。详见[部署验收](validation/2026-12-12-oax-deploy/DELIVERY.md)。
+
 ## 4090 的 Codex 远控隔离（2026-12-12）
 
 在生产基线 `a366f2d` 上单独部署 `001009f`，主线对应 `b559ca2`。CLI 和六个 Worker 的 SHA-256 更新为 `04a4ceb3…`，控制中枢沿用原进程。六个 Worker 保留各自的主会话，独立 daemon 提供远控。完整哈希、会话恢复实测及回退路径见[交付记录](validation/2026-12-12-codex-remote-isolation/DELIVERY.md)。
