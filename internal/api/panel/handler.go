@@ -844,8 +844,8 @@ func (h *Handler) createNetworkProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.network != nil {
 		var req openapi.CreateNetworkProfileRequest
-		if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-			http.Error(w, "invalid request", http.StatusBadRequest)
+		if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+			openapi.WriteJSONDecodeError(w, err, "invalid request")
 			return
 		}
 		if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -861,8 +861,8 @@ func (h *Handler) createNetworkProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.CreateNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -888,8 +888,8 @@ func (h *Handler) publishNetworkProfile(w http.ResponseWriter, r *http.Request) 
 	}
 	if h.network != nil {
 		var req openapi.PublishNetworkProfileRequest
-		if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-			http.Error(w, "invalid request", http.StatusBadRequest)
+		if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+			openapi.WriteJSONDecodeError(w, err, "invalid request")
 			return
 		}
 		if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -905,8 +905,8 @@ func (h *Handler) publishNetworkProfile(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req openapi.PublishNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -932,8 +932,8 @@ func (h *Handler) bindNetworkProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.network != nil {
 		var req openapi.BindNetworkProfileRequest
-		if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-			http.Error(w, "invalid request", http.StatusBadRequest)
+		if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+			openapi.WriteJSONDecodeError(w, err, "invalid request")
 			return
 		}
 		if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -949,8 +949,8 @@ func (h *Handler) bindNetworkProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.BindNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1004,8 +1004,8 @@ func (h *Handler) editNetworkProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.EditNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1029,8 +1029,8 @@ func (h *Handler) replaceNetworkSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.ReplaceNetworkSecretRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1049,8 +1049,8 @@ func (h *Handler) testNetworkProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.TestNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1069,8 +1069,8 @@ func (h *Handler) rollbackNetworkBinding(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var req openapi.RollbackNetworkBindingRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1089,8 +1089,8 @@ func (h *Handler) testNetworkMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.TestNetworkModeRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1109,8 +1109,8 @@ func (h *Handler) publishNetworkMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.PublishNetworkModeRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1134,8 +1134,8 @@ func (h *Handler) importNetworkProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.ImportNetworkProfileRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1642,8 +1642,8 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.CreateTaskRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxTaskContentBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !s.HasRole(domain.WebRoleOperator) && (req.TargetAgentID != "orchestrator" || req.NewSession != nil) {
@@ -1688,8 +1688,8 @@ func (h *Handler) createMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var req openapi.CreateMessageRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxTaskContentBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1709,8 +1709,8 @@ func (h *Handler) cancelTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.CancelTaskRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {
@@ -1737,8 +1737,8 @@ func (h *Handler) decideApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.DecideApprovalRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxControlBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(w, r, req.Meta) {

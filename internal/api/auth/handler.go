@@ -2,19 +2,40 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	openapi "openagentx/internal/api"
 	web "openagentx/internal/auth/web"
 )
 
 type Handler struct {
-	manager *web.Manager
-	mux     *http.ServeMux
+	manager           *web.Manager
+	mux               *http.ServeMux
+	limiter           *loginRateLimiter
+	trustProxyHeaders bool
+	now               func() time.Time
 }
 
 func NewHandler(manager *web.Manager) *Handler {
-	h := &Handler{manager: manager, mux: http.NewServeMux()}
+	return NewHandlerWithOptions(manager, HandlerOptions{})
+}
+
+func NewHandlerWithOptions(manager *web.Manager, options HandlerOptions) *Handler {
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+	h := &Handler{
+		manager:           manager,
+		mux:               http.NewServeMux(),
+		limiter:           newLoginRateLimiter(options),
+		trustProxyHeaders: options.TrustProxyHeaders,
+		now:               now,
+	}
 	h.mux.HandleFunc("POST "+openapi.AuthLoginPath, h.login)
 	h.mux.HandleFunc("POST "+openapi.AuthLogoutPath, h.logout)
 	h.mux.HandleFunc("GET "+openapi.AuthSessionPath, h.session)
@@ -32,12 +53,31 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	var req openapi.LoginRequest
-	if openapi.DecodeStrictJSON(r.Body, &req) != nil || req.Validate() != nil {
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxLoginBodyBytes, &req); err != nil {
+		if openapi.IsRequestBodyTooLarge(err) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		return
+	}
+	if req.Validate() != nil {
+		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		return
+	}
+	source := clientSourceKey(r, h.trustProxyHeaders)
+	if allowed, retryAfter := h.limiter.Allow(source, strings.TrimSpace(req.Username), h.now().UTC()); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds(retryAfter)))
+		http.Error(w, "too many login attempts", http.StatusTooManyRequests)
 		return
 	}
 	s, err := h.manager.Login(req.Username, req.Password)
 	if err != nil {
+		if errors.Is(err, web.ErrLoginBusy) {
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, "too many login attempts", http.StatusTooManyRequests)
+			return
+		}
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
 	}

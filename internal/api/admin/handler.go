@@ -75,8 +75,8 @@ func (h *Handler) createCommand(response http.ResponseWriter, request *http.Requ
 		return
 	}
 	var command openapi.WorkerAdminRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &command); err != nil {
-		http.Error(response, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(response, request, openapi.MaxSmallControlBodyBytes, &command); err != nil {
+		openapi.WriteJSONDecodeError(response, err, "invalid request")
 		return
 	}
 	if !requireIdempotencyHeader(response, request, command.Meta) {
@@ -98,8 +98,8 @@ func (h *Handler) forceStop(response http.ResponseWriter, request *http.Request)
 		return
 	}
 	var command openapi.WorkerForceStopRequest
-	if err := openapi.DecodeStrictJSON(request.Body, &command); err != nil {
-		http.Error(response, "invalid request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(response, request, openapi.MaxSmallControlBodyBytes, &command); err != nil {
+		openapi.WriteJSONDecodeError(response, err, "invalid request")
 		return
 	}
 	if !command.Confirm || request.Header.Get("X-Confirm-Dangerous") != "force-stop" {

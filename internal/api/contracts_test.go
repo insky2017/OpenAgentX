@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -167,5 +169,43 @@ func TestCreateTaskRejectsUnboundNetworkOverride(t *testing.T) {
 	}
 	if err := create.Validate(); err == nil {
 		t.Fatal("unbound network override was accepted")
+	}
+}
+
+func TestDecodeStrictJSONBodyAndLimitRequestBody(t *testing.T) {
+	t.Parallel()
+	type payload struct {
+		Name string `json:"name"`
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/test", strings.NewReader(`{"name":"`+strings.Repeat("x", 128)+`"}`))
+	var dst payload
+	err := api.DecodeStrictJSONBody(rec, req, 64, &dst)
+	if !api.IsRequestBodyTooLarge(err) {
+		t.Fatalf("oversized body err=%v, want MaxBytesError", err)
+	}
+	api.WriteJSONDecodeError(rec, err, "invalid request")
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d, want 413", rec.Code)
+	}
+
+	limited := api.LimitRequestBody(32, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p payload
+		if err := api.DecodeStrictJSON(r.Body, &p); err != nil {
+			api.WriteJSONDecodeError(w, err, "bad")
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	over := httptest.NewRecorder()
+	limited.ServeHTTP(over, httptest.NewRequest(http.MethodPost, "/test", strings.NewReader(`{"name":"`+strings.Repeat("a", 64)+`"}`)))
+	if over.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("LimitRequestBody oversized status=%d, want 413", over.Code)
+	}
+	okRec := httptest.NewRecorder()
+	limited.ServeHTTP(okRec, httptest.NewRequest(http.MethodPost, "/test", strings.NewReader(`{"name":"ok"}`)))
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("LimitRequestBody legal status=%d, want 200", okRec.Code)
 	}
 }

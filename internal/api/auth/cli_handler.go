@@ -49,7 +49,15 @@ func (h *CLIHandler) installation(response http.ResponseWriter, request *http.Re
 
 func (h *CLIHandler) login(response http.ResponseWriter, request *http.Request) {
 	var login openapi.LoginRequest
-	if openapi.DecodeStrictJSON(request.Body, &login) != nil || login.Validate() != nil {
+	if err := openapi.DecodeStrictJSONBody(response, request, openapi.MaxLoginBodyBytes, &login); err != nil {
+		if openapi.IsRequestBodyTooLarge(err) {
+			writeCLIError(response, http.StatusRequestEntityTooLarge, openapi.ErrorInvalidRequest, "request body too large")
+			return
+		}
+		writeCLIError(response, http.StatusUnauthorized, openapi.ErrorCLIUnauthenticated, "invalid CLI credentials")
+		return
+	}
+	if login.Validate() != nil {
 		writeCLIError(response, http.StatusUnauthorized, openapi.ErrorCLIUnauthenticated, "invalid CLI credentials")
 		return
 	}

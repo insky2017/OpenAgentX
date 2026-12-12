@@ -5,10 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 )
 
 const ContractVersion = "v1"
+
+const (
+	DefaultMaxRequestBodyBytes int64 = 1 << 20   // 1 MiB: HTTP entrypoint fallback & Worker API
+	MaxLoginBodyBytes          int64 = 8 << 10   // 8 KiB: Web/CLI login JSON
+	MaxSmallControlBodyBytes   int64 = 16 << 10  // 16 KiB: admin commands, model settings, session revoke
+	MaxControlBodyBytes        int64 = 64 << 10  // 64 KiB: cancel, review, approval, network controls
+	MaxAgentRegisterBodyBytes  int64 = 128 << 10 // 128 KiB: dynamic agent registration
+	MaxTaskContentBodyBytes    int64 = 512 << 10 // 512 KiB: task/message/ask (fits 64 KiB escaped JSON + metadata)
+	MaxInitialSessionBodyBytes int64 = 4 << 10   // 4 KiB: initial session request
+)
 
 const (
 	ErrorInvalidRequest             = "INVALID_REQUEST"
@@ -70,6 +81,42 @@ func DecodeStrictJSON(reader io.Reader, destination any) error {
 		return err
 	}
 	return nil
+}
+
+func IsRequestBodyTooLarge(err error) bool {
+	var maxBytesErr *http.MaxBytesError
+	return errors.As(err, &maxBytesErr)
+}
+
+func DecodeStrictJSONBody(w http.ResponseWriter, r *http.Request, limit int64, destination any) error {
+	body := r.Body
+	if body == nil {
+		return io.EOF
+	}
+	if limit > 0 {
+		body = http.MaxBytesReader(w, body, limit)
+	}
+	return DecodeStrictJSON(body, destination)
+}
+
+func WriteJSONDecodeError(w http.ResponseWriter, err error, badRequestMessage string) {
+	if IsRequestBodyTooLarge(err) {
+		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	http.Error(w, badRequestMessage, http.StatusBadRequest)
+}
+
+func LimitRequestBody(limit int64, next http.Handler) http.Handler {
+	if limit <= 0 || next == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func ValidateContractVersion(version string) error {

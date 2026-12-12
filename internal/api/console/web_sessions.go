@@ -25,8 +25,8 @@ func (h *Handler) revokeWebSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input domain.RevokeWebSessionsInput
-	if err := openapi.DecodeStrictJSON(r.Body, &input); err != nil {
-		http.Error(w, "invalid revocation request", http.StatusBadRequest)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxSmallControlBodyBytes, &input); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid revocation request")
 		return
 	}
 	state, ok := h.state.(webSessionRevoker)

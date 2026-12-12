@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -18,6 +19,9 @@ import (
 
 const SessionLifetime = 14 * 24 * time.Hour
 const RenewalThreshold = 12 * 24 * time.Hour
+const DefaultMaxConcurrentLogins = 2
+
+var ErrLoginBusy = errors.New("too many concurrent login attempts")
 
 type Role string
 
@@ -44,12 +48,16 @@ type Config struct {
 	IdleTimeout, AbsoluteTimeout time.Duration
 	Store                        SessionStore
 	Now                          func() time.Time
+	MaxConcurrentLogins          int
+	VerifyPassword               func(encoded, password string) bool
 }
 type Manager struct {
-	mu           sync.RWMutex
-	users        map[string]User
-	usersByWebID map[string]User
-	config       Config
+	mu             sync.RWMutex
+	users          map[string]User
+	usersByWebID   map[string]User
+	config         Config
+	loginSlots     chan struct{}
+	verifyPassword func(encoded, password string) bool
 }
 
 func NewManager(config Config) *Manager {
@@ -65,7 +73,20 @@ func NewManager(config Config) *Manager {
 	if config.Now == nil {
 		config.Now = time.Now
 	}
-	return &Manager{users: make(map[string]User), usersByWebID: make(map[string]User), config: config}
+	if config.MaxConcurrentLogins <= 0 {
+		config.MaxConcurrentLogins = DefaultMaxConcurrentLogins
+	}
+	verify := config.VerifyPassword
+	if verify == nil {
+		verify = VerifyPassword
+	}
+	return &Manager{
+		users:          make(map[string]User),
+		usersByWebID:   make(map[string]User),
+		config:         config,
+		loginSlots:     make(chan struct{}, config.MaxConcurrentLogins),
+		verifyPassword: verify,
+	}
 }
 
 func HashPassword(password string) (string, error) {
@@ -112,9 +133,15 @@ func (m *Manager) AddUser(user User) error {
 	return nil
 }
 func (m *Manager) Login(username, password string) (*Session, error) {
+	select {
+	case m.loginSlots <- struct{}{}:
+		defer func() { <-m.loginSlots }()
+	default:
+		return nil, ErrLoginBusy
+	}
 	now := m.config.Now().UTC()
 	user, ok := m.lookupUser(context.Background(), username, false)
-	if !ok || !VerifyPassword(user.PasswordDigest, password) {
+	if !ok || !m.verifyPassword(user.PasswordDigest, password) {
 		return nil, fmt.Errorf("invalid credentials")
 	}
 	raw := make([]byte, 32)

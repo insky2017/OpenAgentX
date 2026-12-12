@@ -2,11 +2,10 @@ package console
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 
+	openapi "openagentx/internal/api"
 	requestauth "openagentx/internal/auth"
 	"openagentx/internal/domain"
 )
@@ -37,14 +36,8 @@ func (h *Handler) modelSettings(w http.ResponseWriter, r *http.Request) {
 	var result domain.AgentModelSettings
 	if write {
 		var body domain.AgentModelSettingsUpdate
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
-		decoder.DisallowUnknownFields()
-		if err = decoder.Decode(&body); err != nil {
-			http.Error(w, "invalid model settings", http.StatusBadRequest)
-			return
-		}
-		if err = decoder.Decode(new(any)); err != io.EOF {
-			http.Error(w, "invalid trailing input", http.StatusBadRequest)
+		if err = openapi.DecodeStrictJSONBody(w, r, openapi.MaxSmallControlBodyBytes, &body); err != nil {
+			openapi.WriteJSONDecodeError(w, err, "invalid model settings")
 			return
 		}
 		result, err = state.SetAgentModelSettings(r.Context(), r.PathValue("agentID"), body, principal.ID)

@@ -48,8 +48,8 @@ func (h *Handler) registerAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req openapi.RegisterAgentRequest
-	if err := openapi.DecodeStrictJSON(http.MaxBytesReader(w, r.Body, 128<<10), &req); err != nil {
-		http.Error(w, "invalid Agent definition", 400)
+	if err := openapi.DecodeStrictJSONBody(w, r, openapi.MaxAgentRegisterBodyBytes, &req); err != nil {
+		openapi.WriteJSONDecodeError(w, err, "invalid Agent definition")
 		return
 	}
 	d := req.Definition

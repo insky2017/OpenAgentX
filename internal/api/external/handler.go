@@ -53,8 +53,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// A 64 KiB decoded message may occupy six times as much JSON (\u0000).
-	r.Body = http.MaxBytesReader(w, r.Body, 512<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, openapi.MaxTaskContentBodyBytes)
 	h.mux.ServeHTTP(w, r)
+}
+
+func decodeExternalJSON(w http.ResponseWriter, r *http.Request, dst any, invalidMessage string) bool {
+	if err := openapi.DecodeStrictJSON(r.Body, dst); err != nil {
+		if openapi.IsRequestBodyTooLarge(err) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_ = json.NewEncoder(w).Encode(openapi.ErrorResponse{Code: openapi.ErrorInvalidRequest, Message: "request body too large"})
+			return false
+		}
+		fail(w, domain.ErrInvalidInput(invalidMessage))
+		return false
+	}
+	return true
 }
 
 func (h *Handler) owner(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -72,8 +86,7 @@ func (h *Handler) bind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in domain.BindExternalSessionInput
-	if err := openapi.DecodeStrictJSON(r.Body, &in); err != nil {
-		fail(w, domain.ErrInvalidInput("invalid binding request"))
+	if !decodeExternalJSON(w, r, &in, "invalid binding request") {
 		return
 	}
 	b, token, err := h.service.Bind(r.Context(), p, in)
@@ -105,8 +118,7 @@ func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ExpectedGeneration int64 `json:"expected_generation"`
 	}
-	if err := openapi.DecodeStrictJSON(r.Body, &in); err != nil {
-		fail(w, domain.ErrInvalidInput("invalid revocation request"))
+	if !decodeExternalJSON(w, r, &in, "invalid revocation request") {
 		return
 	}
 	if err := h.service.Revoke(r.Context(), p, r.PathValue("agent"), in.ExpectedGeneration); err != nil {
@@ -140,8 +152,7 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in domain.SendExternalMessageInput
-	if err := openapi.DecodeStrictJSON(r.Body, &in); err != nil {
-		fail(w, domain.ErrInvalidInput("invalid message request"))
+	if !decodeExternalJSON(w, r, &in, "invalid message request") {
 		return
 	}
 	if in.IdempotencyKey == "" || r.Header.Get("Idempotency-Key") != in.IdempotencyKey {
@@ -251,8 +262,7 @@ func (h *Handler) applyRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in domain.ApplyExternalRolesInput
-	if err := openapi.DecodeStrictJSON(r.Body, &in); err != nil {
-		fail(w, domain.ErrInvalidInput("invalid roles request"))
+	if !decodeExternalJSON(w, r, &in, "invalid roles request") {
 		return
 	}
 	c, err := h.service.ApplyRoles(r.Context(), p, in)
@@ -286,8 +296,7 @@ func (h *Handler) receipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in domain.ExternalReceiptInput
-	if err := openapi.DecodeStrictJSON(r.Body, &in); err != nil {
-		fail(w, domain.ErrInvalidInput("invalid receipt request"))
+	if !decodeExternalJSON(w, r, &in, "invalid receipt request") {
 		return
 	}
 	m, err := h.service.Receipt(r.Context(), bearer(r), r.PathValue("message"), in)
