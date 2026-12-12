@@ -7,6 +7,7 @@
 - [常驻询问契约](2026-12-04-resident-ask.md)：当前 `openagentx ask` 进入目标主 thread，忙时排队、离线拒绝；已随 `a366f2d` 纳入宿主基线。
 - [Codex 原生直连与恢复](2026-12-03-native-direct.md)
 - [Step 3 总指挥](2026-12-03-step3-orchestrator.md)
+- [多编排者、内置 OAuth 与智能路由](2026-12-12-mcp-oauth-router.md)
 
 ## 已替代的询问路径
 
