@@ -242,7 +242,8 @@ supports_websockets = false
         raise TimeoutError(child.args[1])
 
     def serve(self, with_router=False):
-        flags = ['--mcp-issuer', self.tls.base]
+        self.env['OPENAGENTX_MCP_ISSUER'] = self.tls.base
+        flags = []
         if with_router:
             from mcp_router import Router
             self.router = self.router or Router(self.path)
@@ -259,14 +260,42 @@ supports_websockets = false
                  '--summary', 'E2E '+name+' service', '--model', 'gpt-6-astra',
                  '--runtime-binary', self.args.codex, '--capabilities', 'coding', '--json')
         if online:
-            worker = self.start('worker', 'run', '--config', self.profile/'workers'/f'{name}.yaml')
+            return self.start_worker(name, pool)
 
-            def resume():
-                self.wait(worker, lambda: self.control.get('/api/console/v1/attach?agent_id='+name).json().get('worker_status') == 'online')
-                self.cli('agent', 'resume', name, '--no-open', '--wait', '45s')
-            return pool.submit(resume) if pool else resume()
+    def start_worker(self, name, pool=None):
+        worker = self.start('worker', 'run', '--config', self.profile/'workers'/f'{name}.yaml')
+        self.workers[name] = worker
+
+        def resume():
+            self.wait(worker, lambda: self.attach(name).get('worker_status') == 'online')
+            self.cli('agent', 'resume', name, '--no-open', '--wait', '45s')
+        return pool.submit(resume) if pool else resume()
+
+    def attach(self, name):
+        return self.control.get('/api/console/v1/attach?agent_id='+name).raise_for_status().json()
+
+    def restart(self):
+        # Exercise persistence across a full shutdown with new Worker leases.
+        before = {name: self.attach(name) for name in self.workers}
+        sessions = self.rows("SELECT agent_id,version,provider_session_id FROM session_bindings WHERE state='active' ORDER BY agent_id")
+        for name, proc in self.workers.items():
+            self.cli('agent', 'pause', name)
+            assert proc.wait(timeout=30) == 0
+            assert self.attach(name)['worker_status'] == 'offline'
+            self.stop(proc)
+        self.stop(self.daemon)
+        self.serve(with_router=self.args.router)
+        for name, original in before.items():
+            self.start_worker(name)
+            current = self.attach(name)
+            assert current['generation'] == original['generation'] + 1
+            assert current['worker_instance_id'] != original['worker_instance_id']
+            assert current['readiness']['can_start_now']
+        assert self.attach('offline')['worker_status'] == 'offline'
+        assert sessions and sessions == self.rows("SELECT agent_id,version,provider_session_id FROM session_bindings WHERE state='active' ORDER BY agent_id")
 
     def setup(self):
+        self.workers = {}
         for args in (('--version',), ('--help',), ('app-server', '--help')):
             self.cli(*args, binary=self.args.codex)
         self.cli('serve', '--help')

@@ -11,19 +11,16 @@ OpenAgentX 让用户、总指挥和领域负责人按职责协作。例如，总
 | 本机服务、Agent 与终端管理 | `openagentx` | [安装与使用](docs/operations/openagentx-user-install-guide.md) |
 | 手机或远程查询、派发任务 | `oaxctl` | [远程客户端](docs/operations/oaxctl.md) |
 | 从已授权的外部应用指挥和接力 | `/mcp` | [内置 OAuth 与 MCP](docs/operations/mcp.md) |
-| 日常确定性升级、回滚与账本维护 | `oax-rollout` | [发布与回滚](docs/operations/rollout.md) |
+| 日常确定性升级、回滚与账本维护 | `oax-deploy` | [发布与回滚](docs/operations/deploy.md) |
 | 疑难诊断、异常恢复与跨重启协助 | `oaxops` / Guardian | [宿主运维](docs/operations/oaxops.md) |
 
-`oax-rollout` 执行可复查的预检、排空、备份、安装、重启与验证，并保留结构化收据；日常发布先用 `--check` 只读检查候选。`oaxops` 将需判断的疑难维护交给独立 Guardian，不替代确定性的发布流程。排空是检查并等待，不是原子冻结整个组织；后台操作、并发边界与失败回滚按[发布指南](docs/operations/rollout.md)执行。
-
-发布候选先运行只读检查，实际升级按授权选择模式：
+在本机 OpenAgentX 工作树中直接运行以下命令即可部署当前源码，包括尚未提交的构建输入。已有完整构建包可用 `oax-deploy --from DIR`。
 
 ```bash
-oax-rollout --from /absolute/package --check --json
-oax-rollout --from /absolute/package --apply --drain-timeout 60s --background --json
+oax-deploy
 ```
 
-`--web-only` 只交换 Web，`--daemon-only` 保留既有 Worker 进程，`--apply` 滚动原在线后台；`--rollback [ID]` 选择备份恢复。受托管 cgroup 约束时，实际操作由独立单元接管，返回 `accepted` 和 `receipt_path` 只代表已接收，调用方应结束当前任务让排空继续，并根据收据确认最终结果。
+工具会备份旧工件，暂停所有在线 Worker，确认旧进程和租约释放后停止控制中枢。停机安装完成后先启动中枢，再恢复原在线名单，核对进程、网络、会话和就绪状态。独立 Codex daemon 和 tmux 保持运行。详细选项、并发限制和恢复方法见[部署指南](docs/operations/deploy.md)。
 
 本机排障先运行 `openagentx status`。交互查看各 Agent 的任务和阻塞原因用 `openagentx overview`。客户端开发参见 [HTTP 接口契约](docs/api/http-client.md)。
 
@@ -183,7 +180,7 @@ openagentx fleet up
 openagentx fleet status
 ```
 
-默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon，重启 daemon 不会通过 systemd 依赖强停 Worker。新版 daemon 停机前结束尚未提交的空轮询，Worker 可在有效租约内重连；旧运行工件、未知写结果或失租仍可能使 Worker 安全退出，首次升级须按[发布指南](docs/operations/rollout.md)使用完整滚动流程。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的询问使用同一控制面和目标常驻 Worker，不再安装旁路 ask 单元。
+默认 Worker 宿主是用户级 systemd。将 `deploy/systemd/user/openagentx-worker@.service` 安装为 `~/.config/systemd/user/openagentx-worker@.service`；它实际执行 `%h/.local/bin/openagentx worker run --config %h/.openagentx/workers/%i.yaml`。Worker unit 只 `Wants` daemon，重启 daemon 不会通过 systemd 依赖强停 Worker。新版 daemon 停机前结束尚未提交的空轮询，Worker 可在有效租约内重连；旧运行工件、未知写结果或失租仍可能使 Worker 安全退出，日常升级按[部署指南](docs/operations/deploy.md)先停 Worker 再停中枢。`fleet up` 在任何 tmux 或 start 副作用前验证 canonical 二进制，并读取已加载 unit 的实际 `ExecStart`、`WorkingDirectory` 和 `EnvironmentFiles`，要求它们精确指向用户 home 与已验证的 canonical 配置；所有 systemctl 调用都使用 `--user`。总指挥的询问使用同一控制面和目标常驻 Worker，不再安装旁路 ask 单元。
 
 ```bash
 install -m 0644 deploy/systemd/user/openagentx-worker@.service \

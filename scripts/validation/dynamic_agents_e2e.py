@@ -229,6 +229,12 @@ def main(a):
             save(label+'.json',{'argv':[str(a.codex),*argv],'exit_code':probe.returncode,'stdout':probe.stdout,'stderr':probe.stderr})
             require(probe.returncode==0,label)
         result['runtime_contract']={'binary':str(a.codex),'binary_sha256':sha(a.codex),'model':'gpt-6-astra','reasoning_effort':'high','approval_policy':'never','sandbox_mode':'danger-full-access','model_provider':'isolated loopback Responses fixture','credential_source':'no production auth copied'}
+        if getattr(a, 'shared_codex', False):
+            s.env.update(OPENAGENTX_CODEX_SHARED_DAEMON='1', CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED='1')
+            shared = s.start('shared-codex', [str(a.codex), 'app-server', '--listen', 'unix://', '--managed-daemon'])
+            processes.append(shared)
+            wait(lambda: (root/'codex-home/app-server-control/app-server-control.sock').exists(), 15)
+            result['shared_codex_pid'] = shared.pid
         cli('init',['init'])
         for role in ('caller','viewer','operator','agent-manager'):
             cli('user-'+role,['user','create','--username',role,'--role','caller' if role=='caller' else 'viewer'])
@@ -240,8 +246,8 @@ def main(a):
         role=workspace/'ROLE.md';role.write_text((a.repo/'agents/orchestrator/ROLE.md').read_text()+'\n本次隔离验收只访问本fixture目录和本fixture已登记领域，不访问正式服务。\n')
         cli('prepare-orchestrator',['agent','join','--id','orchestrator','--name','总指挥','--workspace',str(workspace),'--role',str(role),'--model','gpt-6-astra','--runtime-binary',str(a.codex),'--prepare'])
         cli('apply-orchestrator',['agent','apply','--file',str(profile/'workers/identities/orchestrator.yaml')])
-        if a.rollout_package:
-            offline=private_work/'offline';offline.mkdir();(offline/'ROLE.md').write_text('Offline isolated domain. Never start during rollout.\n')
+        if a.deploy_package:
+            offline=private_work/'offline';offline.mkdir();(offline/'ROLE.md').write_text('Offline isolated domain. Never start during deployment.\n')
             cli('prepare-offline',['agent','join','--id','offline-domain','--name','离线验收','--workspace',str(offline),'--role',str(offline/'ROLE.md'),'--model','gpt-6-astra','--runtime-binary',str(a.codex),'--prepare'])
             cli('apply-offline',['agent','apply','--file',str(profile/'workers/identities/offline-domain.yaml')])
         with closing(sqlite3.connect(profile/'data/openagentx.db')) as db, db:
@@ -259,8 +265,8 @@ def main(a):
         settle('orchestrator',initial['task_id'])
         baseline={'daemon_pid':daemon.pid,'orchestrator_pid':orchestrator.pid,'state':json.loads((profile/'workers/codex/orchestrator/state.json').read_text())['thread_id']}
         result['before']=baseline
-        if a.rollout_package:
-            from rollout_real_process import execute
+        if a.deploy_package:
+            from deploy_real_process import execute
             execute(a,s,daemon,orchestrator,api,wait,settle,save,require)
             result['status']='PASS'
             return
@@ -391,6 +397,8 @@ if __name__=='__main__':
     p.add_argument('--playwright',type=Path,default=Path('/home/sky/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'))
     p.add_argument('--chromium',type=Path,default=Path('/home/sky/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome'))
     p.add_argument('--native-only',action='store_true',help='Target only first native session, reopen, restart and first real task')
-    p.add_argument('--rollout-package',type=Path,help='Use --binary/--web as old baseline and exercise this fixed candidate package with real OAX processes')
-    p.add_argument('--existing-install-permissions',action='store_true',help='Only in the newly created private rollout fixture, exercise existing group-writable artifacts under its owner-only root')
+    p.add_argument('--shared-codex', action='store_true', help='Use a private managed Codex daemon for this isolated run')
+    p.add_argument('--build-again', action='store_true', help='Repeat deployment from source using explicit cache paths')
+    p.add_argument('--deploy-package',type=Path,help='Use --binary/--web as old baseline and exercise this fixed candidate package with real OAX processes')
+    p.add_argument('--existing-install-permissions',action='store_true',help='Only in the newly created private deployment fixture, exercise existing group-writable artifacts under its owner-only root')
     main(p.parse_args())

@@ -257,8 +257,8 @@ async def exercise(f, check):
             await discover(http, check)
             a, b, page = await authorize_pair(http, browser, f, check)
             effect, receipt = await direct(f, a, b, check)
-            f.stop(f.daemon)
-            f.serve(with_router=f.args.router)
+            f.restart()
+            check('full_restart_preserves_sessions_and_renews_workers')
             for app in (a, b):
                 original = app.credentials
                 await app.exchange(app.refresh())
@@ -274,7 +274,7 @@ async def exercise(f, check):
             await controls(f, a, b, page, check)
             await legacy(f, browser, http, b, check)
             workers = f.rows("SELECT agent_id,worker_instance_id,generation,status FROM worker_instances WHERE status='online'")
-            assert all(p.poll() is None for p in f.children if p.args[1] == 'worker')
+            assert all(p.poll() is None for p in f.workers.values())
             expected = {'pay', 'orchestrator'} | ({'loyalty'} if f.router else set())
             assert {r['agent_id'] for r in workers} == expected
             check('workers_still_online', workers=workers)

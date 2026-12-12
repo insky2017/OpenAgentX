@@ -16,27 +16,27 @@ import sys
 import time
 
 import dynamic_agents_e2e
-import rollout_real_process
-from rollout_real_process import digest
+import deploy_real_process
+from deploy_real_process import digest
 
 
 def execute(a, s, daemon, worker, api, wait, settle, save, require):
     root = s.root
     profile = Path(s.env['OPENAGENTX_HOME'])
     installed = Path(s.env['HOME']) / '.local/bin'
-    package, web = a.rollout_package, root / 'installed-web'
+    package, web = a.deploy_package, root / 'installed-web'
     supervisor = root / 'supervisor'
     supervisor.mkdir(mode=0o700)
     (supervisor / 'control').mkdir(mode=0o700)
     adapter = root / 'private-systemctl'
-    subprocess.run([sys.executable, str(a.repo / 'tests/operations/test_oax_rollout.py'),
+    subprocess.run([sys.executable, str(a.repo / 'tests/operations/test_oax_deploy.py'),
                     '--materialize-adapter', str(adapter), str(supervisor)], check=True, timeout=15)
     verifier = profile / 'operations/verify_agent_readiness.py'
     verifier.parent.mkdir(mode=0o700, exist_ok=True)
     shutil.copyfile(package / 'verify_agent_readiness.py', verifier)
     verifier.chmod(0o700)
-    shutil.copyfile(package / 'oax-rollout', installed / 'oax-rollout')
-    (installed / 'oax-rollout').chmod(0o700)
+    shutil.copyfile(package / 'oax-deploy', installed / 'oax-deploy')
+    (installed / 'oax-deploy').chmod(0o700)
     units = {
         'openagentx.service': {'argv': [str(installed / 'openagentx'), 'serve', '--db', str(profile / 'data/openagentx.db'), '--socket', str(s.socket), '--http-addr', f'127.0.0.1:{s.port}', '--web-dir', str(web)], 'ready_socket': str(s.socket)},
         'openagentx-worker@orchestrator.service': {'argv': [str(installed / 'openagentx'), 'worker', 'run', '--config', str(profile / 'workers/orchestrator.yaml')]},
@@ -55,7 +55,7 @@ def execute(a, s, daemon, worker, api, wait, settle, save, require):
     deny.write_text('#!/bin/sh\nexit 97\n')
     deny.chmod(0o700)
     managed_operator_thread = json.loads((profile / 'workers/codex/orchestrator/state.json').read_text())['thread_id']
-    base = [sys.executable, str(package / 'oax-rollout'), '--home', str(profile), '--bin-dir', str(installed), '--socket', str(s.socket), '--database', str(profile / 'data/openagentx.db'), '--web-dir', str(web), '--http-url', f'http://127.0.0.1:{s.port}', '--state-dir', str(root / 'receipts'), '--backup-dir', str(root / 'backups'), '--verifier', str(verifier), '--systemctl', str(adapter), '--systemd-run', str(deny), '--operator-thread', managed_operator_thread, '--drain-timeout', '0s', '--readiness-timeout', '90s', '--service-timeout', '30s', '--compact-timeout', '5m', '--detached-child', '--json', '--compact-journal']
+    base = [sys.executable, str(package / 'oax-deploy'), '--home', str(profile), '--bin-dir', str(installed), '--socket', str(s.socket), '--database', str(profile / 'data/openagentx.db'), '--web-dir', str(web), '--http-url', f'http://127.0.0.1:{s.port}', '--state-dir', str(root / 'receipts'), '--backup-dir', str(root / 'backups'), '--verifier', str(verifier), '--systemctl', str(adapter), '--systemd-run', str(deny), '--operator-thread', managed_operator_thread, '--drain-timeout', '0s', '--readiness-timeout', '90s', '--service-timeout', '30s', '--compact-timeout', '5m', '--detached-child', '--json', '--compact-journal']
     database = profile / 'data/openagentx.db'
     runtime = profile / 'workers/codex/orchestrator/state.json'
 
@@ -113,7 +113,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     args.package = args.package.resolve()
     args.binary, args.web = args.package / 'openagentx', args.package / 'web'
-    args.rollout_package, args.native_only = args.package, False
+    args.deploy_package, args.native_only = args.package, False
     args.codex = Path('/home/sky/.local/bin/codex')
-    rollout_real_process.execute = execute
+    deploy_real_process.execute = execute
     dynamic_agents_e2e.main(args)

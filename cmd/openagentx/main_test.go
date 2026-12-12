@@ -61,18 +61,19 @@ func TestServeAndSchemaUseProfilePathsWithExplicitPrecedence(t *testing.T) {
 	environmentSocket := filepath.Join(root, "environment.sock")
 	t.Setenv(localprofile.EnvDatabasePath, environmentDB)
 	t.Setenv(localprofile.EnvSocketPath, environmentSocket)
+	t.Setenv("OPENAGENTX_MCP_ISSUER", "https://agentx.example.org")
 
 	options, err := parseServeOptions(nil, &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.dbPath != environmentDB || options.socketPath != environmentSocket {
+	if options.dbPath != environmentDB || options.socketPath != environmentSocket || options.mcpIssuer != "https://agentx.example.org" {
 		t.Fatalf("serve defaults=%+v", options)
 	}
 	explicitDB := filepath.Join(root, "explicit.db")
 	explicitSocket := filepath.Join(root, "explicit.sock")
-	options, err = parseServeOptions([]string{"--db", explicitDB, "--socket", explicitSocket}, &bytes.Buffer{})
-	if err != nil || options.dbPath != explicitDB || options.socketPath != explicitSocket {
+	options, err = parseServeOptions([]string{"--db", explicitDB, "--socket", explicitSocket, "--mcp-issuer="}, &bytes.Buffer{})
+	if err != nil || options.dbPath != explicitDB || options.socketPath != explicitSocket || options.mcpIssuer != "" {
 		t.Fatalf("serve explicit=%+v err=%v", options, err)
 	}
 	database, err := parseSchemaDatabase([]string{"verify"}, &bytes.Buffer{})

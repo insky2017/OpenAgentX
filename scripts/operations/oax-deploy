@@ -20,6 +20,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from urllib.parse import urlencode, urlsplit
@@ -27,18 +28,18 @@ from urllib.parse import urlencode, urlsplit
 VERSION = 1
 TERMINAL = {'succeeded', 'failed', 'canceled', 'uncertain'}
 INFLIGHT = {'queued', 'dispatching', 'running', 'waiting_input', 'waiting_approval', 'cancel_requested'}
-REQUIRED = {'openagentx', 'oax-rollout', 'verify_agent_readiness.py', 'web/index.html', 'web/assets/app.js'}
+REQUIRED = {'openagentx', 'oax-deploy', 'verify_agent_readiness.py', 'web/index.html', 'web/assets/app.js'}
 UNIT = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,200}$')
 IDENTIFIER = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$')
 
 
-class RolloutError(Exception):
+class DeployError(Exception):
     """Only fixed diagnostics, never remote output, credentials or task bodies."""
 
 
 def require(condition, message):
     if not condition:
-        raise RolloutError(message)
+        raise DeployError(message)
 
 
 def now():
@@ -83,7 +84,7 @@ def secure(path, private=False, directory=False, as_ancestor=False):
 def secure_existing_artifact(path, directory=False):
     """Read a known installed artifact inside a previously private ancestor.
 
-    Only installed Web/CLI/rollout/verifier callers use this exception; never
+    Only installed Web/CLI/deploy/verifier callers use this exception; never
     candidates, database, credentials or snapshot validation. A writable hardlink could expose the same inode
     through another path, so only singly linked regular files qualify.
     """
@@ -114,7 +115,7 @@ def load_json(path, private=False):
         with Path(path).open() as stream:
             return json.load(stream)
     except (ValueError, UnicodeError):
-        raise RolloutError('invalid JSON metadata') from None
+        raise DeployError('invalid JSON metadata') from None
 
 
 def mkdir_private(path):
@@ -159,12 +160,12 @@ def sync_dir(path):
         os.close(fd)
 
 
-def run(argv, timeout=60, env=None):
+def run(argv, timeout=60, env=None, cwd=None):
     try:
         result = subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL,
-                                capture_output=True, timeout=timeout, env=env)
+                                capture_output=True, timeout=timeout, env=env, cwd=cwd)
     except subprocess.TimeoutExpired:
-        raise RolloutError('subprocess timed out') from None
+        raise DeployError('subprocess timed out') from None
     # Never include stderr/stdout in exceptions: CLI diagnostics can carry secrets.
     require(result.returncode == 0, 'subprocess failed (exit %d)' % result.returncode)
     return result.stdout
@@ -186,14 +187,14 @@ def validate_package(root):
     for name, expected in files.items():
         parts = PurePosixPath(name)
         require(not parts.is_absolute() and '..' not in parts.parts and str(parts) == name, 'unsafe manifest path')
-        require(name in {'openagentx', 'oax-rollout', 'verify_agent_readiness.py'} or name.startswith('web/'), 'unexpected candidate entry')
+        require(name in {'openagentx', 'oax-deploy', 'verify_agent_readiness.py'} or name.startswith('web/'), 'unexpected candidate entry')
         require(isinstance(expected, str) and re.fullmatch('[0-9a-f]{64}', expected), 'invalid manifest hash')
         require(digest(root / name) == expected, 'candidate SHA256 mismatch')
     require(os.access(root / 'openagentx', os.X_OK), 'candidate binary is not executable')
     return manifest
 
 
-class NetworkUncertain(RolloutError):
+class NetworkUncertain(DeployError):
     pass
 
 
@@ -232,7 +233,7 @@ class API:
             conn.request('POST', path, body=json.dumps(body), headers={'Content-Type': 'application/json', 'Accept': 'application/json', 'Idempotency-Key': body['meta']['idempotency_key']})
             response = conn.getresponse()
             if 400 <= response.status < 500:
-                raise RolloutError('network command rejected (HTTP %d)' % response.status)
+                raise DeployError('network command rejected (HTTP %d)' % response.status)
             if response.status != 200:
                 raise NetworkUncertain('network command outcome uncertain (HTTP %d)' % response.status)
             raw = response.read(8 * 1024 * 1024 + 1)
@@ -265,7 +266,7 @@ class API:
             cursor = page.get('next_cursor')
             require(isinstance(cursor, str) and cursor and cursor not in seen, 'invalid/repeated API cursor')
             seen.add(cursor)
-        raise RolloutError('API pagination bound exceeded')
+        raise DeployError('API pagination bound exceeded')
 
     def agents(self):
         return self.pages('/api/console/v1/agents', 'agents', 'after_agent_id')
@@ -300,6 +301,7 @@ class WebSocket:
             self.sock.connect(str(endpoint_path))
             peer = struct.unpack('3i', self.sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
             require(peer[1] == os.getuid(), 'runtime peer UID mismatch')
+            self.peer_pid = peer[0]
             host, route = 'localhost', '/'
         else:
             require(parsed.scheme == 'ws' and parsed.hostname, 'unsupported runtime endpoint')
@@ -321,7 +323,7 @@ class WebSocket:
             name, value = line.decode().split(':', 1)
             headers[name.lower()] = value.strip()
         else:
-            raise RolloutError('too many WebSocket headers')
+            raise DeployError('too many WebSocket headers')
         expected = base64.b64encode(hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()).decode()
         require(headers.get('sec-websocket-accept') == expected, 'runtime handshake identity mismatch')
         self.counter = 0
@@ -366,7 +368,7 @@ class WebSocket:
             pieces.append(data)
             if a & 0x80:
                 return json.loads(b''.join(pieces))
-        raise RolloutError('runtime frame limit exceeded')
+        raise DeployError('runtime frame limit exceeded')
 
     def call(self, method, params):
         self.counter += 1
@@ -379,14 +381,24 @@ class WebSocket:
             if value.get('id') == ident:
                 require('error' not in value and isinstance(value.get('result'), dict), 'runtime RPC rejected/malformed')
                 return value['result']
-        raise RolloutError('runtime notification limit exceeded')
+        raise DeployError('runtime notification limit exceeded')
 
 
-def thread_status(endpoint, tid, workspace=None):
+def shared_endpoint(endpoint):
+    home = Path(os.environ.get('CODEX_HOME', Path.home() / '.codex'))
+    return endpoint == 'unix://' + str(home / 'app-server-control/app-server-control.sock')
+
+
+def thread_status(endpoint, tid, workspace=None, *, shared_pid=None, stopped=False):
     client = WebSocket(endpoint)
     try:
-        client.call('initialize', {'clientInfo': {'name': 'oax-rollout', 'version': '1'}, 'capabilities': {'experimentalApi': True}})
+        client.call('initialize', {'clientInfo': {'name': 'oax-deploy', 'version': '1'}, 'capabilities': {'experimentalApi': True}})
         client.send({'method': 'initialized', 'params': {}})
+        if shared_pid is not None:
+            require(client.peer_pid == shared_pid, 'shared Codex daemon changed')
+            if not tid:
+                # This Worker has no binding. Other clients own the loaded threads.
+                return 'idle'
         if not tid:
             loaded = client.call('thread/loaded/list', {'limit': 100})
             require(loaded.get('data') == [] and not loaded.get('nextCursor'), 'unbound runtime has loaded or unknown threads')
@@ -397,6 +409,8 @@ def thread_status(endpoint, tid, workspace=None):
         if workspace:
             require(thread.get('cwd') and Path(thread['cwd']).resolve() == Path(workspace).resolve(), 'runtime workspace identity mismatch')
         state = thread.get('status', {}).get('type')
+        if stopped and state == 'notLoaded':
+            return 'notLoaded'
         require(state in ('idle', 'active'), 'runtime thread status unknown')
         return state
     finally:
@@ -423,7 +437,7 @@ def operator_status(args):
                 continue
             seen.add(key)
             states.append(thread_status('unix://' + str(path), args.operator_thread))
-        except (RolloutError, OSError, ValueError):
+        except (DeployError, OSError, ValueError):
             continue
     require(len(states) == 1, 'operator runtime cannot be uniquely identified')
     return states[0]
@@ -535,19 +549,76 @@ def http_asset_hash(origin, asset):
         conn.close()
 
 
-class Rollout:
+def build_package(repo, staging):
+    # Build a clean snapshot of the working tree, including uncommitted sources.
+    root = Path(run(['git', 'rev-parse', '--show-toplevel'], cwd=repo).decode().strip())
+    require((root / 'go.mod').read_text().splitlines()[0] == 'module openagentx', 'expected OpenAgentX working tree')
+    paths = ['cmd', 'internal', 'agents/router', 'go.mod', 'go.sum', 'web/src', 'web/public', 'web/index.html',
+             'web/package.json', 'web/package-lock.json', 'web/vite.config.js',
+             'scripts/operations/oax-deploy', 'scripts/validation/verify_agent_readiness.py']
+    source, package = staging / 'src', staging / 'package'
+    package.mkdir(mode=0o700)
+
+    def inputs(copy=False):
+        commit = run(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip()
+        raw = run(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', *paths], cwd=root)
+        hashes = {}
+        for name in sorted(set(os.fsdecode(raw).split(chr(0))) - {''}):
+            file = root / name
+            require(not file.is_symlink() and file.resolve() == file, 'symlink build input')
+            if not file.exists():  # locally deleted tracked file
+                continue
+            require(file.is_file(), 'invalid build input')
+            if copy:
+                target = source / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, target)
+                file = target
+            hashes[name] = digest(file)
+        return commit, hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+    commit, source_hash = inputs(copy=True)
+    env = dict(os.environ, GOWORK='off')
+    run(['go', 'build', '-mod=readonly', '-trimpath', '-buildvcs=false', '-o', package / 'openagentx',
+         './cmd/openagentx'], cwd=source, env=env, timeout=600)
+    run(['npm', 'ci', '--prefer-offline', '--no-fund', '--no-audit'], cwd=source / 'web', timeout=300)
+    run(['npm', 'run', 'build'], cwd=source / 'web', timeout=180)
+    shutil.copytree(source / 'web/dist', package / 'web', symlinks=True)
+    for path in paths[-2:]:
+        shutil.copyfile(source / path, package / Path(path).name)
+    files = {}
+    for path in package.rglob('*'):
+        require(not path.is_symlink(), 'symlink in build output')
+        path.chmod(0o700 if path.is_dir() or path.parent == package else 0o600)
+        if path.is_file():
+            files[path.relative_to(package).as_posix()] = digest(path)
+    require(inputs() == (commit, source_hash), 'working tree changed during build')
+    atomic_json(package / 'manifest.json', dict(format_version=1, schema_version=7, source_commit=commit,
+                                               source_sha256=source_hash, files=files))
+    return package
+
+
+def process_gone(pid):
+    try:
+        return (Path('/proc') / pid / 'stat').read_text().rsplit(')', 1)[1].split()[0] in ('Z', 'X')
+    except FileNotFoundError:
+        return True
+
+
+class Deployment:
     def __init__(self, args):
         self.args = args
         self.api = API(args.socket)
         self.manifest = None
         self.snapshot = None
         self.changed = False
-        self.stopped = False
-        self.restarted = []
         self.temporarily_stopped = set()
-        self.stopped_by_operation = set()
-        self.inactive_after_daemon_restart = set()
-        self.daemon_restart_observed_change = False
+        self.handoffs = {}
+        self.current = {}
+        self.daemon = None
+        self.files_changed = False
+        self.compacting = False
+        self.shared_pids = {}
         self.writes_reopened = False
         self.observed_threads = set()
         self.runtime_identities = {}
@@ -556,10 +627,10 @@ class Rollout:
         self.expected_web = {}
         self.network_baseline = {}
         self.network_uncertain = False
-        self.receipt = {'format_version': 1, 'id': args.operation_id or dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + uuid.uuid4().hex[:12],
+        self.receipt = {'format_version': 1, 'id': args.operation_id or dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ-') + uuid.uuid4().hex[:12],
                         'mode': args.mode, 'status': 'checking', 'started_at': now(), 'updated_at': now(),
                         'source_commit': None, 'original_online_agents': [], 'backup_dir': None, 'steps': [],
-                        'checks': {'admission_fence': False, 'force': args.force},
+                        'checks': {'admission_fence': False},
                         'rollback': {'attempted': False, 'succeeded': False}, 'error': None}
         self.receipt_path = Path(args.state_dir) / self.receipt['id'] / 'receipt.json'
 
@@ -585,44 +656,59 @@ class Rollout:
             item['ended_at'] = now()
             self.save()
 
-    def service(self, action, agent=None):
-        unit = self.args.daemon_unit if agent is None else self.args.worker_unit_template.replace('{agent}', agent)
-        require(UNIT.fullmatch(unit) and not unit.startswith('-'), 'invalid systemd unit name')
-        attempt = None
-        if agent is None and action == 'restart':
-            attempt = {'started_at': now(), 'before': self.unit_info(), 'command_succeeded': False}
-            self.receipt['checks'].setdefault('daemon_restart_attempts', []).append(attempt)
-            self.save()
-        try:
-            result = run([self.args.systemctl, '--user', action, unit], timeout=self.args.service_timeout)
-            if attempt is not None:
-                attempt['command_succeeded'] = True
-        finally:
-            if attempt is not None:
-                try:
-                    attempt['after'] = self.unit_info()
-                    attempt['observed_change'] = attempt['after'] != attempt['before']
-                    self.daemon_restart_observed_change |= attempt['observed_change']
-                except Exception as observation:
-                    attempt['observation_error'] = diagnostic(observation)
-                attempt['ended_at'] = now()
-                self.save()
-        if agent is not None:
-            if action == 'stop':
-                self.stopped_by_operation.add(agent)
-            elif action in ('start', 'restart'):
-                self.stopped_by_operation.discard(agent)
-                self.inactive_after_daemon_restart.discard(agent)
-        return result
-
-    def unit_info(self, agent=None):
+    def unit(self, agent):
         unit = self.args.daemon_unit if agent is None else self.args.worker_unit_template.replace('{agent}', agent)
         require(UNIT.fullmatch(unit), 'invalid service unit')
-        raw = run([self.args.systemctl, '--user', 'show', unit, '--property=ActiveState,MainPID,ExecMainStartTimestampMonotonic', '--no-pager'], timeout=10)
-        values = dict(line.split('=', 1) for line in raw.decode().splitlines() if '=' in line)
-        require(values.get('ActiveState') in ('active', 'inactive', 'failed'), 'service state unknown')
-        require(values.get('MainPID', '').isdigit(), 'service PID unknown')
-        return values
+        return unit
+
+    def service(self, action, agent=None):
+        unit = self.unit(agent)
+        self.receipt['checks'].setdefault('actions', []).append({'action': action, 'unit': unit, 'at': now()})
+        self.save()
+        if action == 'pause':
+            run([Path(self.args.bin_dir) / 'openagentx', 'agent', 'pause', agent, '--socket', self.args.socket,
+                 '--worker-dir', Path(self.args.home) / 'workers'], timeout=self.args.service_timeout,
+                env=dict(os.environ, OPENAGENTX_HOME=self.args.home, OPENAGENTX_SOCKET_PATH=self.args.socket))
+        else:
+            run([self.args.systemctl, '--user', action, unit], timeout=self.args.service_timeout)
+
+    def unit_info(self, agent=None):
+        deadline = time.monotonic() + self.args.service_timeout
+        while True:
+            raw = run([self.args.systemctl, '--user', 'show', self.unit(agent),
+                       '--property=ActiveState,MainPID,ExecMainStartTimestampMonotonic,ControlGroup', '--no-pager'], timeout=10)
+            values = dict(line.split('=', 1) for line in raw.decode().splitlines() if '=' in line)
+            state = values.get('ActiveState')
+            if state in ('active', 'inactive', 'failed'):
+                require(values.get('MainPID', '').isdigit() and (int(values['MainPID']) > 0) == (state == 'active'),
+                        'service PID/state mismatch')
+                require(values.get('ExecMainStartTimestampMonotonic', '').isdigit(), 'service start identity unknown')
+                return values
+            require(state in ('activating', 'deactivating', 'reloading', 'refreshing'), 'service state unknown')
+            require(time.monotonic() < deadline, 'service transition timed out')
+            time.sleep(0.2)
+
+    def check_stopped(self, agent, old):
+        info = self.unit_info(agent)
+        require(info['ActiveState'] != 'active', 'service still running: ' + self.unit(agent))
+        if old and old['MainPID'] != '0':
+            require(process_gone(old['MainPID']), 'old process still alive: ' + self.unit(agent))
+        for group in {info.get('ControlGroup'), (old or {}).get('ControlGroup')} - {'', None}:
+            events = Path('/sys/fs/cgroup') / group.lstrip('/') / 'cgroup.events'
+            try:
+                require('populated 0' in events.read_text().splitlines(), 'service still has child processes: ' + self.unit(agent))
+            except FileNotFoundError:
+                require(not events.parent.exists(), 'unable to confirm service cgroup empty')
+
+    def check_units(self):
+        if self.args.systemctl != 'systemctl':
+            return
+        pattern = self.args.worker_unit_template.replace('{agent}', '*')
+        units = run(['systemctl', '--user', 'list-units', '--plain', '--no-legend', '--no-pager',
+                     '--state=active,activating,deactivating,reloading', pattern], timeout=10).decode()
+        active = {line.split()[0] for line in units.splitlines() if line.strip()}
+        expected = {self.unit(a) for a, v in self.original.items() if v['online'] and a not in self.temporarily_stopped}
+        require(active == expected, 'supervised Worker inventory differs from the control plane')
 
     def verify_service_bindings(self):
         if self.args.systemctl != 'systemctl':
@@ -666,7 +752,7 @@ class Rollout:
         state = load_json(state_path, private=True)
         require(state.get('agent_id') in (None, '', agent), 'runtime Agent identity mismatch')
         require(not state.get('initial_start_pending') and not state.get('initial_thread_id'), 'runtime initialization unresolved')
-        tid = state.get('thread_id') or state.get('joined_thread_id') or ''
+        tid = state.get('joined_thread_id') or state.get('thread_id') or ''
         require(isinstance(tid, str), 'runtime thread malformed')
         backend = spec.get('backend_id', 'codex')
         session = self.api.get('/api/console/v1/agents/' + agent + '/session?' + urlencode({'backend_id': backend}))
@@ -674,7 +760,12 @@ class Rollout:
         if not tid:
             require(state.get('state') == 'idle' and session.get('version') == 0 and not session.get('pending_task_id') and not self.api.attach(agent).get('active_run'), 'unbound runtime is not proven idle')
         identity = (state.get('endpoint', ''), tid, spec.get('workspace_root') or info.get('workspace_root'))
-        status = thread_status(*identity)
+        require(self.runtime_identities.get(agent, identity) == identity, 'runtime endpoint or session changed')
+        require(not session.get('pending_task_id'), 'pending session binding')
+        if shared_endpoint(identity[0]):
+            pid = state.get('pid')
+            require(type(pid) is int and pid > 0 and self.shared_pids.setdefault(agent, pid) == pid, 'shared daemon identity mismatch')
+        status = thread_status(*identity, shared_pid=self.shared_pids.get(agent))
         self.observed_threads.add(tid)
         self.runtime_identities[agent] = identity
         return status
@@ -715,25 +806,37 @@ class Rollout:
             require(task.get('status') in INFLIGHT | TERMINAL, 'unknown task state')
             if task['status'] in INFLIGHT:
                 blocked.append({'kind': 'task', 'id': task['id'], 'status': task['status']})
+        require(self.unit_info() == self.daemon, 'daemon changed during deployment')
         for agent, info in self.original.items():
-            if not info['online']:
-                continue
             view = self.api.attach(agent)
             if view.get('active_run'):
                 blocked.append({'kind': 'run', 'agent_id': agent})
-            if agent in self.temporarily_stopped:
-                current = self.unit_info(agent)
-                require(current['ActiveState'] != 'active', 'stopped Worker restarted unexpectedly')
-                known = self.runtime_identities.get(agent)
-                kind = 'explicitly_stopped' if agent in self.stopped_by_operation else 'observed_inactive_after_daemon_restart' if agent in self.inactive_after_daemon_restart else None
-                if kind and current['MainPID'] == '0' and known and known[1] and known[1] == self.args.operator_thread:
+            if not info['online'] or agent in self.temporarily_stopped:
+                require(view.get('worker_status') == 'offline', 'unexpected Worker lease')
+                self.check_stopped(agent, self.current[agent]['service'])
+                if agent in self.shared_pids:
+                    known = self.runtime_identities[agent]
                     self.observed_threads.add(known[1])
-                    self.receipt['checks'].setdefault('managed_operator_stop_observations', {})[kind] = {'agent_id': agent, 'observed_at': now(), 'kind': kind, 'basis': 'previously verified official thread belongs to original online Agent; service currently inactive; runtime is not reported idle'}
+                    if thread_status(*known, shared_pid=self.shared_pids[agent], stopped=True) == 'active':
+                        blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
+                elif agent in self.temporarily_stopped:
+                    self.observed_threads.add(self.runtime_identities[agent][1])
                 continue
+            current = self.current[agent]
+            require(self.unit_info(agent) == current['service'] and
+                    all(view.get(k) == current[k] for k in ('worker_instance_id', 'generation')),
+                    'Worker changed during deployment')
             if self.runtime(agent, info) != 'idle':
                 blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
         if self.args.operator_thread and self.args.operator_thread not in self.observed_threads:
-            if operator_status(self.args) != 'idle':
+            # An unrelated client of the verified shared daemon survives this
+            # operation. Never exempt an operator bound to a managed Worker.
+            if self.shared_pids and not self.args.operator_endpoint:
+                agent = next(iter(self.shared_pids))
+                endpoint = self.runtime_identities[agent][0]
+                thread_status(endpoint, self.args.operator_thread, shared_pid=self.shared_pids[agent])
+                self.receipt['checks']['operator'] = 'external shared daemon thread'
+            elif operator_status(self.args) != 'idle':
                 blocked.append({'kind': 'operator', 'status': 'active'})
         return blocked
 
@@ -745,10 +848,6 @@ class Rollout:
             self.receipt['checks']['safe_to_apply'] = not blocked
             self.save()
             if not blocked:
-                return
-            if self.args.force:
-                self.receipt['checks']['forced_busy_override'] = True
-                self.save()
                 return
             require(time.monotonic() < deadline, 'safe drain blocked; no further changes permitted')
             time.sleep(min(2, max(0, deadline - time.monotonic())))
@@ -765,15 +864,19 @@ class Rollout:
         if self.args.source:
             self.manifest = validate_package(self.args.source)
             self.receipt['source_commit'] = self.manifest['source_commit']
+            self.receipt['source_sha256'] = self.manifest.get('source_sha256')
         self.original = self.inventory()
+        self.current = dict(self.original)
+        self.daemon = self.unit_info()
         self.capture_network()
         self.verify_service_bindings()
+        self.check_units()
         self.receipt['original_online_agents'] = sorted(a for a, v in self.original.items() if v['online'])
         self.receipt['checks']['services'] = self.original
-        self.receipt['checks']['daemon'] = self.unit_info()
+        self.receipt['checks']['daemon'] = self.daemon
         self.receipt['checks']['package_valid'] = bool(self.manifest)
         self.receipt['checks']['installed_sha256'] = {'openagentx': digest(Path(self.args.bin_dir) / 'openagentx'), **{'web/' + p.relative_to(self.args.web_dir).as_posix(): digest(p) for p in Path(self.args.web_dir).rglob('*') if p.is_file()}}
-        for name, path in (('oax-rollout', Path(self.args.bin_dir) / 'oax-rollout'), ('verify_agent_readiness.py', Path(self.args.verifier))):
+        for name, path in (('oax-deploy', Path(self.args.bin_dir) / 'oax-deploy'), ('verify_agent_readiness.py', Path(self.args.verifier))):
             if path.exists() or path.is_symlink():
                 secure_existing_artifact(path)
                 self.receipt['checks']['installed_sha256'][name] = digest(path)
@@ -783,6 +886,7 @@ class Rollout:
             self.receipt['checks']['running_sha256'] = running
             self.receipt['checks']['installed_matches_running'] = all(value == self.receipt['checks']['installed_sha256']['openagentx'] for value in running.values())
         self.expected_web = {name: value for name, value in self.receipt['checks']['installed_sha256'].items() if name.startswith('web/')}
+        self.expected = self.receipt['checks']['installed_sha256']
         self.probe_http('http_before')
         self.receipt['checks']['schema_version'] = 7
         self.receipt['checks']['schema_read_basis'] = 'immutable checkpoint; live backup rechecked before install'
@@ -795,7 +899,7 @@ class Rollout:
         folder = Path(self.args.backup_dir) / self.receipt['id']
         mkdir_private(folder)
         files = {}
-        for name in ('openagentx', 'oax-rollout'):
+        for name in ('openagentx', 'oax-deploy'):
             source = Path(self.args.bin_dir) / name
             if source.exists() or source.is_symlink():
                 secure_existing_artifact(source)
@@ -826,31 +930,71 @@ class Rollout:
         files['database.db'] = digest(folder / 'database.db')
         self.snapshot = {'format_version': 1, 'id': self.receipt['id'], 'mode': self.args.mode,
                          'compact_journal': self.args.compact_journal, 'original': self.original, 'files': files,
-                         'present': {name: name in files for name in ('openagentx', 'oax-rollout', 'verify_agent_readiness.py')},
+                         'present': {name: name in files for name in ('openagentx', 'oax-deploy', 'verify_agent_readiness.py')},
                          'paths': {'bin_dir': self.args.bin_dir, 'web_dir': self.args.web_dir, 'database': self.args.database, 'verifier': self.args.verifier},
                          'source_commit': self.manifest['source_commit'] if self.manifest else None}
         atomic_json(folder / 'snapshot.json', self.snapshot)
+        validate_snapshot(folder, self.snapshot, self.args)
+        require({k: v for k, v in files.items() if k != 'database.db'} == self.expected, 'installed files changed before backup')
         self.receipt['backup_dir'] = str(folder)
         self.save()
         return folder
 
-    def install(self):
-        if not self.args.source:
-            return
-        # Verify again after copying the safety snapshot, before any mutation.
-        validate_package(self.args.source)
-        self.drain(wait=False)
-        self.changed = True
-        if self.args.mode in ('apply', 'web-only', 'compact-journal'):
-            atomic_web(Path(self.args.source) / 'web', self.args.web_dir)
-            self.expected_web = self.manifest['files']
-        if self.args.mode != 'web-only':
-            for name in ('openagentx', 'oax-rollout'):
-                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
-            mkdir_private(Path(self.args.verifier).parent)
-            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
+    def check_clear(self):
+        require(self.daemon is None and self.temporarily_stopped == set(self.receipt['original_online_agents']),
+                'incomplete shutdown')
+        for agent, info in self.current.items():
+            self.check_stopped(agent, info['service'])
+        self.check_units()
+        self.check_stopped(None, self.last_daemon)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(2)
+            try:
+                conn.connect(self.args.socket)
+            except (FileNotFoundError, ConnectionRefusedError):
+                pass
+            else:
+                raise DeployError('control socket still in use')
+        self.receipt['checks'].setdefault('shutdown_confirmed', []).append(now())
+        self.save()
 
-    def wait_ready(self, expected, same_workers=False):
+    def artifact_path(self, name):
+        if name.startswith('web/'):
+            return Path(self.args.web_dir) / name[4:]
+        if name == 'verify_agent_readiness.py':
+            return Path(self.args.verifier)
+        return Path(self.args.bin_dir) / name
+
+    def verify_files(self):
+        validate_existing_web(self.args.web_dir)
+        web = {'web/' + p.relative_to(self.args.web_dir).as_posix() for p in Path(self.args.web_dir).rglob('*') if p.is_file()}
+        require(web == set(self.expected_web), 'installed Web file set mismatch')
+        for name, expected in self.expected.items():
+            require(digest(self.artifact_path(name)) == expected, 'installed artifact hash mismatch: ' + name)
+
+    def replace_files(self, folder, files):
+        self.check_clear()
+        self.files_changed = True
+        self.expected = {k: v for k, v in files.items() if k not in ('database.db', 'database-final.db')}
+        self.expected_web = {k: v for k, v in files.items() if k.startswith('web/')}
+        atomic_web(folder / 'web', self.args.web_dir)
+        for name in ('openagentx', 'oax-deploy', 'verify_agent_readiness.py'):
+            target = self.artifact_path(name)
+            if name in files:
+                if name == 'verify_agent_readiness.py':
+                    mkdir_private(target.parent)
+                atomic_file(folder / name, target, 0o755, installed_artifact=True)
+            elif target.exists() or target.is_symlink():
+                secure_existing_artifact(target)
+                target.unlink()
+                sync_dir(target.parent)
+        self.verify_files()
+
+    def install(self):
+        require(validate_package(self.args.source) == self.manifest, 'candidate changed during deployment')
+        self.replace_files(Path(self.args.source), self.manifest['files'])
+
+    def wait_ready(self, expected):
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
             try:
@@ -862,42 +1006,36 @@ class Rollout:
                         continue
                     ready = view.get('readiness') or {}
                     require(view['worker_status'] == 'online' and view.get('worker_instance_id') and view.get('generation', 0) > 0 and ready.get('ready') is True and ready.get('can_start_now') is True and 'healthy' in (view.get('backend_health') or {}).values(), 'Worker not ready')
-                    if same_workers:
-                        require(view['worker_instance_id'] == info['worker_instance_id'] and view['generation'] == info['generation'] and self.unit_info(agent)['MainPID'] == info['service']['MainPID'], 'daemon-only changed Worker identity/process')
+                    require(all(view.get(k) == self.current[agent][k] for k in ('worker_instance_id', 'generation')),
+                            'Worker changed before readiness')
                 require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active')
                 return
-            except (RolloutError, OSError, http.client.HTTPException):
+            except (DeployError, OSError, http.client.HTTPException):
                 require(time.monotonic() < deadline, 'readiness verification timed out')
                 time.sleep(min(2, max(0, deadline - time.monotonic())))
 
-    def verify(self, web_only=False, same_workers=False):
+    def verify(self):
         online = self.receipt['original_online_agents']
-        self.wait_ready(online, same_workers=same_workers or web_only)
-        if not web_only and online:
-            verifier = self.args.verifier
-            if self.receipt['rollback']['attempted'] and self.receipt['backup_dir']:
-                saved = Path(self.receipt['backup_dir']) / 'verify_agent_readiness.py'
-                verifier = str(saved) if saved.exists() else None
-            if verifier:
-                run([sys.executable, verifier, '--binary', str(Path(self.args.bin_dir) / 'openagentx'), '--socket', self.args.socket, *online], timeout=self.args.readiness_timeout,
+        self.wait_ready(online)
+        self.verify_files()
+        if online:
+            if 'verify_agent_readiness.py' in self.expected:
+                run([sys.executable, self.args.verifier, '--binary', str(Path(self.args.bin_dir) / 'openagentx'),
+                     '--socket', self.args.socket, *online], timeout=self.args.readiness_timeout,
                     env=dict(os.environ, OPENAGENTX_HOME=self.args.home, OPENAGENTX_SOCKET_PATH=self.args.socket))
             else:
                 self.verify_cli(online)
-        if self.manifest:
-            for name, expected in self.manifest['files'].items():
-                if name.startswith('web/'):
-                    if self.args.mode == 'daemon-only':
-                        continue
-                    target = Path(self.args.web_dir) / name[4:]
-                elif self.args.mode == 'web-only':
-                    continue
-                elif name == 'verify_agent_readiness.py':
-                    target = Path(self.args.verifier)
-                else:
-                    target = Path(self.args.bin_dir) / name
-                require(digest(target) == expected, 'installed artifact hash mismatch')
+        bindings, _ = self.network_overview()
+        for key, choice in self.network_baseline.items():
+            binding = bindings.get(key)
+            require(binding and self.network_choice(binding) == choice and
+                    self.network_applied(binding, self.api.attach(key[0])), 'network not applied to current Worker')
+        self.receipt['checks']['verified_sha256'] = self.expected
+        self.receipt['checks']['after_workers'] = {a: self.current[a] for a in online}
+        self.receipt['checks']['shared_daemons'] = self.shared_pids
         self.probe_http('http_after')
         self.drain(wait=False)
+        self.check_units()
         self.receipt['checks']['verified_at'] = now()
         self.receipt['checks']['after_services'] = {a: self.unit_info(a) for a in self.original}
         self.receipt['checks']['after_daemon'] = self.unit_info()
@@ -906,15 +1044,12 @@ class Rollout:
             daemon_pid = self.receipt['checks']['after_daemon']['MainPID']
             require(digest(Path('/proc') / daemon_pid / 'exe') == expected, 'running daemon artifact mismatch')
             for agent in online:
-                expected_worker = self.receipt['checks']['installed_sha256']['openagentx'] if same_workers or web_only else expected
                 pid = self.receipt['checks']['after_services'][agent]['MainPID']
-                require(digest(Path('/proc') / pid / 'exe') == expected_worker, 'running Worker artifact mismatch')
+                require(digest(Path('/proc') / pid / 'exe') == expected, 'running Worker artifact mismatch')
             self.receipt['checks']['running_artifacts_verified'] = True
         else:
             self.receipt['checks']['running_artifacts_verified'] = False
             self.receipt['checks']['service_adapter'] = 'external adapter; real process artifact verification belongs to its harness'
-        if web_only:
-            require(self.receipt['checks']['after_daemon'] == self.receipt['checks']['daemon'], 'web-only restarted daemon')
 
     def verify_cli(self, online):
         raw = run([Path(self.args.bin_dir) / 'openagentx', 'agent', 'status', '--json'], env=dict(os.environ, OPENAGENTX_HOME=self.args.home, OPENAGENTX_SOCKET_PATH=self.args.socket)).decode()
@@ -961,42 +1096,63 @@ class Rollout:
                 and all(binding.get('applied_' + key, '' if key in ('mode', 'profile_id') else 0) == binding.get(key, '' if key in ('mode', 'profile_id') else 0)
                         for key in ('mode', 'profile_id', 'profile_version', 'policy_version')))
 
-    def start_worker(self, agent, stop=True):
-        require(agent in self.receipt['original_online_agents'], 'Worker handoff requires originally online Agent')
-        previous = self.api.attach(agent)
+    def stop_worker(self, agent):
         self.drain(wait=False)
-        if stop:
-            # Explicit stop also cancels a pending supervisor Restart=on-failure.
-            # An exited process can still own a valid control-plane lease.
-            self.service('stop', agent)
-        self.temporarily_stopped.add(agent)
-        item = {'agent_id': agent, 'previous_instance': previous.get('worker_instance_id'),
-                'previous_generation': previous.get('generation'), 'status': 'waiting_offline', 'started_at': now()}
+        previous = self.current[agent]
+        item = {'agent_id': agent, 'previous_instance': previous['worker_instance_id'],
+                'previous_generation': previous['generation'], 'status': 'waiting_offline', 'started_at': now()}
         self.receipt['checks'].setdefault('worker_handoffs', []).append(item)
-        self.save()
+        self.handoffs[agent] = item
+        self.changed = True
+        try:
+            self.service('pause', agent)
+        finally:
+            # A pause can be accepted even when the client times out.
+            self.wait_stopped(agent, previous, item)
+
+    def wait_stopped(self, agent, previous, item):
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
-            require(self.unit_info(agent)['ActiveState'] != 'active', 'Worker restarted during lease handoff')
-            self.drain(wait=False)
+            unit = self.unit_info(agent)
+            require(unit['ActiveState'] != 'active' or unit == previous['service'], 'Worker restarted during lease handoff')
             view = self.api.attach(agent)
-            require(view.get('worker_status') in ('bootstrapping', 'online', 'degraded', 'draining', 'offline'), 'unknown Worker lease status')
+            status = view.get('worker_status')
+            require(status in ('bootstrapping', 'online', 'degraded', 'draining', 'offline'), 'unknown Worker lease status')
             if view.get('worker_instance_id'):
-                require(view.get('worker_instance_id') == previous.get('worker_instance_id')
-                        and view.get('generation') == previous.get('generation'), 'Worker identity changed during lease handoff')
+                require(all(view.get(k) == previous[k] for k in ('worker_instance_id', 'generation')),
+                        'Worker identity changed during lease handoff')
             else:
-                require(view.get('worker_status') == 'offline', 'missing live Worker lease identity')
-            item['observed_status'] = view['worker_status']
-            item['lease_until'] = view.get('lease_until')
-            self.save()
-            if view['worker_status'] == 'offline':
-                break
-            require(time.monotonic() < deadline, 'previous Worker lease did not become offline before timeout')
-            time.sleep(min(1, max(0, deadline - time.monotonic())))
-        item.update(status='offline_confirmed', offline_confirmed_at=now())
-        self.save()
+                require(status == 'offline', 'missing live Worker lease identity')
+            item.update(observed_status=status, lease_until=view.get('lease_until'))
+            if status == 'offline' and unit['ActiveState'] != 'active':
+                self.check_stopped(agent, previous['service'])
+                self.temporarily_stopped.add(agent)
+                item.update(status='offline_confirmed', offline_confirmed_at=now())
+                self.save()
+                return
+            require(time.monotonic() < deadline, 'previous Worker lease did not become offline or process did not exit')
+            time.sleep(0.2)
+
+    def shutdown(self):
+        for agent in self.receipt['original_online_agents']:
+            if agent not in self.temporarily_stopped:
+                self.stop_worker(agent)
         self.drain(wait=False)
+        self.changed = True
+        self.check_units()
+        self.last_daemon = self.daemon
+        try:
+            self.service('stop')
+        finally:
+            if self.unit_info()['ActiveState'] != 'active':
+                self.daemon = None
+        self.check_clear()
+
+    def start_worker(self, agent):
+        self.drain(wait=False)
+        previous = self.current[agent]
+        item = self.handoffs[agent]
         self.service('start', agent)
-        self.temporarily_stopped.discard(agent)
         item.update(status='started_once', started_once_at=now())
         self.save()
         self.revalidate_network(agent, previous)
@@ -1004,19 +1160,41 @@ class Rollout:
         item.update(status='ready', ready_at=now())
         self.save()
 
+    def startup(self):
+        if self.daemon is None:
+            self.check_clear()
+            self.verify_files()
+            self.writes_reopened = True
+            self.service('start')
+            unit = self.unit_info()
+            require(unit['ActiveState'] == 'active' and unit['MainPID'] != self.last_daemon['MainPID'],
+                    'new daemon did not start')
+            self.daemon = unit
+            if self.args.systemctl == 'systemctl':
+                require(digest(Path('/proc') / unit['MainPID'] / 'exe') == self.expected['openagentx'],
+                        'running daemon artifact mismatch')
+            self.wait_daemon_ready()
+        for agent in sorted(self.temporarily_stopped):
+            self.start_worker(agent)
+
     def revalidate_network(self, agent, previous=None):
         require(not self.network_uncertain, 'network outcome uncertain; further network commands blocked')
         require(agent in self.receipt['original_online_agents'], 'network recovery requires originally online Worker')
         previous = previous or self.original[agent]
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
-            require(self.unit_info(agent)['ActiveState'] == 'active', 'started Worker exited before network recovery')
+            unit = self.unit_info(agent)
+            require(unit['ActiveState'] == 'active', 'started Worker exited before network recovery')
             view = self.api.attach(agent)
             health = view.get('backend_health') or {}
             if view.get('worker_status') == 'online' and view.get('worker_instance_id') and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0) and view['worker_instance_id'] != previous.get('worker_instance_id') and isinstance(health, dict) and health:
                 break
             require(time.monotonic() < deadline, 'new Worker identity timed out before network recovery')
             time.sleep(min(1, max(0, deadline - time.monotonic())))
+        require(unit['MainPID'] != previous['service']['MainPID'], 'old Worker process still active')
+        self.current[agent] = dict(previous, service=unit, worker_instance_id=view['worker_instance_id'], generation=view['generation'])
+        self.temporarily_stopped.remove(agent)
+        self.handoffs[agent].update(new_instance=view['worker_instance_id'], new_generation=view['generation'])
         # Console health is filtered by network application, so it cannot be
         # the prerequisite for testing that same binding. Verify the actual
         # official Runtime is idle; the formal test checks raw backend health.
@@ -1035,7 +1213,7 @@ class Rollout:
             item = dict(agent_id=agent, backend_id=backend, **identity, mode=baseline['mode'], original_revision=baseline['version'], status='testing')
             self.receipt['checks'].setdefault('network_revalidations', []).append(item)
             self.save()
-            token = 'rollout-' + hashlib.sha256((self.receipt['id'] + ':' + agent + ':' + backend + ':' + str(identity['generation'])).encode()).hexdigest()
+            token = 'deploy-' + hashlib.sha256((self.receipt['id'] + ':' + agent + ':' + backend + ':' + str(identity['generation'])).encode()).hexdigest()
             def command(phase, payload):
                 self.drain(wait=False)
                 current = self.api.attach(agent)
@@ -1094,39 +1272,11 @@ class Rollout:
             item.update(status='applied', applied_revision=revision, policy_version=policy)
             self.save()
 
-    def restart(self):
-        if self.args.mode == 'web-only':
-            return
-        self.drain(wait=False)
-        self.changed = True
-        self.service('restart')
-        if self.args.mode == 'daemon-only':
-            self.wait_ready(self.receipt['original_online_agents'], same_workers=True)
-            return
-        self.wait_daemon_ready()
-        completed, interrupted = [], set()
-        for agent in self.receipt['original_online_agents']:
-            stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
-            require(not stopped.intersection(completed), 'rolled Worker exited before next step')
-            interrupted.update(stopped)
-            self.inactive_after_daemon_restart.update(stopped)
-            self.temporarily_stopped.update(stopped)
-            self.receipt['checks']['daemon_interrupted_agents'] = sorted(interrupted)
-            self.save()
-            # Console tasks are checked for every Agent. Only a service proven
-            # stopped is excluded from live Runtime reads; remaining and newly
-            # rolled Workers still undergo the normal official thread gate.
-            self.drain(wait=False)
-            self.restarted.append(agent)
-            self.start_worker(agent)
-            completed.append(agent)
-            self.wait_ready(completed)
-
     def wait_daemon_ready(self):
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
             try:
-                require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active after restart')
+                require(self.unit_info() == self.daemon, 'daemon changed during startup')
                 agents = self.api.agents()
                 require({item.get('agent_id') for item in agents} == set(self.original), 'Agent inventory changed after daemon restart')
                 self.probe_http('http_daemon_ready')
@@ -1138,24 +1288,7 @@ class Rollout:
                 time.sleep(min(2, max(0, deadline - time.monotonic())))
 
     def compact(self, folder):
-        self.drain(wait=False)
-        # No Worker stop before the successful drain above. Service stops are
-        # sequential; foreground/native ingress is not globally fenced.
-        self.changed = True
-        self.stopped = True
-        for agent in self.receipt['original_online_agents']:
-            self.drain(wait=False)
-            self.restarted.append(agent)
-            self.service('stop', agent)
-            self.temporarily_stopped.add(agent)
-        # The stopped Worker runtime endpoint has disappeared; only the API can
-        # still be observed at this boundary. Never synthesize an idle runtime.
-        tasks = self.all_tasks()
-        require(self.args.force or all(t.get('status') in TERMINAL for t in tasks), 'new task entered during shutdown')
-        self.service('stop')
-        require(self.unit_info()['ActiveState'] != 'active', 'daemon did not stop')
-        for agent in self.receipt['original_online_agents']:
-            require(self.unit_info(agent)['ActiveState'] != 'active', 'Worker did not stop')
+        self.check_clear()
         # Refresh after shutdown so durable writes between online backup and
         # final stop are not lost during recovery.
         final_db = folder / 'database-final.db'
@@ -1163,7 +1296,8 @@ class Rollout:
         self.snapshot['files']['database-final.db'] = digest(final_db)
         self.snapshot['database_restore'] = 'database-final.db'
         atomic_json(folder / 'snapshot.json', self.snapshot)
-        self.install_offline()
+        validate_snapshot(folder, self.snapshot, self.args)
+        self.compacting = True
         raw = run([Path(self.args.bin_dir) / 'openagentx', 'admin', 'compact-journal', '--db', self.args.database, '--confirm', '--vacuum', '--json'], timeout=self.args.compact_timeout)
         result = json.loads(raw)
         counts = ('total_events', 'heartbeat_events', 'removable_events', 'deleted_events', 'latest_sequence')
@@ -1171,146 +1305,56 @@ class Rollout:
         require(result.get('preview') is False and result.get('vacuumed') is True and 0 <= result['deleted_events'] <= result['removable_events'] <= result['heartbeat_events'] <= result['total_events'] and re.fullmatch('[0-9a-f]{64}', result.get('non_heartbeat_sha256', '')), 'compaction semantic result missing')
         self.receipt['checks']['compaction'] = {key: result[key] for key in ('deleted_events', 'non_heartbeat_sha256', 'vacuumed')}
         check_database(self.args.database)
-        self.writes_reopened = True
-        self.service('start')
-        self.wait_daemon_ready()
-        for agent in self.receipt['original_online_agents']:
-            self.start_worker(agent, stop=False)
-        self.stopped = False
-        self.temporarily_stopped.clear()
-
-    def install_offline(self):
-        if self.args.source:
-            validate_package(self.args.source)
-            atomic_web(Path(self.args.source) / 'web', self.args.web_dir)
-            self.expected_web = self.manifest['files']
-            for name in ('openagentx', 'oax-rollout'):
-                atomic_file(Path(self.args.source) / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
-            mkdir_private(Path(self.args.verifier).parent)
-            atomic_file(Path(self.args.source) / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
-
-    def rollback_gate(self):
-        for agent, info in self.original.items():
-            if not info['online']:
-                continue
-            current = self.unit_info(agent)
-            if current['ActiveState'] != 'active' and current['MainPID'] == '0':
-                self.temporarily_stopped.add(agent)
-                if self.daemon_restart_observed_change:
-                    self.inactive_after_daemon_restart.add(agent)
-        if self.unit_info()['ActiveState'] == 'active':
-            self.drain(wait=False)
-            return
-        # A failed daemon restart may return before the original Worker finishes
-        # tearing down its Runtime socket. Wait read-only for that exact process
-        # to stop or its known official Runtime to prove idle again. Never treat
-        # a disappeared endpoint as idle, nor accept a replacement process.
-        deadline = time.monotonic() + self.args.readiness_timeout
-        for agent, info in self.original.items():
-            if not info['online']:
-                continue
-            expected = {key: info['service'].get(key) for key in ('MainPID', 'ExecMainStartTimestampMonotonic')}
-            item = {'agent_id': agent, 'original_service_identity': expected, 'started_at': now(), 'status': 'checking', 'unknown_reads': 0}
-            self.receipt['checks'].setdefault('rollback_runtime_waits', []).append(item)
-            while True:
-                current = self.unit_info(agent)
-                item['observed_service'] = current
-                if current['ActiveState'] != 'active' and current['MainPID'] == '0':
-                    require(current.get('ExecMainStartTimestampMonotonic') == expected['ExecMainStartTimestampMonotonic'], 'rollback stopped service start identity changed')
-                    self.temporarily_stopped.add(agent)
-                    if self.daemon_restart_observed_change:
-                        self.inactive_after_daemon_restart.add(agent)
-                    item.update(status='service_inactive', ended_at=now())
-                    self.save()
-                    break
-                self.save()
-                require(all(isinstance(v, str) and v.isdigit() and int(v) > 0 and current.get(k) == v for k, v in expected.items())
-                        and agent in self.runtime_identities, 'rollback original process identity changed or cannot be confirmed')
-                try:
-                    state = thread_status(*self.runtime_identities[agent])
-                except (OSError, http.client.HTTPException, RolloutError, ValueError) as unknown:
-                    item.update(status='waiting_unknown_runtime', last_unknown=diagnostic(unknown), unknown_reads=item['unknown_reads'] + 1)
-                    self.save()
-                    remaining = deadline - time.monotonic()
-                    require(remaining > 0, 'rollback Runtime remained unknown before timeout; original process not confirmed stopped')
-                    time.sleep(min(1, remaining))
-                    continue
-                require(self.args.force or state == 'idle', 'rollback blocked by active runtime')
-                after = self.unit_info(agent)
-                if after['ActiveState'] != 'active' and after['MainPID'] == '0':
-                    continue
-                require(all(after.get(k) == v for k, v in expected.items()), 'rollback process changed during Runtime check')
-                item.update(status='runtime_idle' if state == 'idle' else 'forced_busy', ended_at=now())
-                self.save()
-                break
-        self.receipt['checks']['rollback_gate'] = 'daemon offline; original process identities and official idle Runtime or stopped services confirmed'
 
     def restore(self, folder, snap, automatic=False):
         validate_snapshot(folder, snap, self.args)
-        self.receipt['rollback']['attempted'] = True
-        self.save()
-        if automatic and (not self.stopped or self.writes_reopened):
-            self.rollback_gate()
-        mode = snap['mode']
-        db_restore = snap.get('database_restore') if snap.get('compact_journal') else None
-        # Manual old DB restore would rewind completed business work. Only the
-        # current failed maintenance may restore its sealed offline backup.
-        if not automatic:
-            db_restore = None
-            self.receipt['checks']['database_rollback'] = 'not_performed: historical rollback restores artifacts only'
-        elif db_restore and self.writes_reopened:
-            db_restore = None
-            self.receipt['checks']['database_rollback'] = 'refused: writing services already reopened; preserve database for review'
-        elif db_restore:
-            self.receipt['checks']['database_rollback'] = 'current offline maintenance snapshot'
-        if db_restore:
-            for agent in self.receipt['original_online_agents']:
-                self.service('stop', agent)
-            self.service('stop')
-        if mode != 'web-only':
-            for name in ('openagentx', 'oax-rollout'):
-                if name in snap['files']:
-                    atomic_file(folder / name, Path(self.args.bin_dir) / name, 0o755, installed_artifact=True)
-            if 'verify_agent_readiness.py' in snap['files']:
-                atomic_file(folder / 'verify_agent_readiness.py', self.args.verifier, 0o755, installed_artifact=True)
-            for name, target in (('oax-rollout', Path(self.args.bin_dir) / 'oax-rollout'), ('verify_agent_readiness.py', Path(self.args.verifier))):
-                if snap.get('present', {}).get(name) is False and (target.exists() or target.is_symlink()):
-                    secure_existing_artifact(target)
-                    target.unlink()
-                    sync_dir(target.parent)
-        if mode != 'daemon-only':
-            atomic_web(folder / 'web', self.args.web_dir)
-            self.expected_web = snap['files']
-        if db_restore:
-            # Services are stopped; stale WAL/SHM must never replay on the backup.
+        self.replace_files(folder, snap['files'])
+        if automatic and self.compacting and not self.writes_reopened:
+            require(snap.get('database_restore') == 'database-final.db', 'missing sealed offline backup')
             for suffix in ('-wal', '-shm'):
                 Path(self.args.database + suffix).unlink(missing_ok=True)
-            atomic_file(folder / db_restore, self.args.database, 0o600)
+            atomic_file(folder / 'database-final.db', self.args.database, 0o600)
             check_database(self.args.database)
-        self.manifest = None
-        if mode != 'web-only':
-            if not db_restore:
-                self.rollback_gate()
-            self.service('restart')
-            self.wait_daemon_ready()
-            stopped = {a for a in self.receipt['original_online_agents'] if self.unit_info(a)['ActiveState'] != 'active'}
-            self.temporarily_stopped.update(stopped)
-            self.inactive_after_daemon_restart.update(stopped)
-            targets = sorted(stopped | (set(self.receipt['original_online_agents']) if db_restore or not automatic and mode != 'daemon-only' else set(self.restarted)))
-            self.receipt['checks']['rollback_restarted_agents'] = targets
-            for agent in targets:
-                self.start_worker(agent)
-        self.temporarily_stopped.clear()
-        self.verify(web_only=mode == 'web-only', same_workers=mode == 'daemon-only' and not self.receipt['checks'].get('rollback_restarted_agents'))
-        identities = {a: self.api.attach(a) for a in self.receipt['original_online_agents']}
-        self.receipt['rollback']['worker_identity_changed'] = [a for a, view in identities.items() if self.unit_info(a) != self.original[a]['service'] or view.get('worker_instance_id') != self.original[a]['worker_instance_id'] or view.get('generation') != self.original[a]['generation']]
-        for name, expected in snap['files'].items():
-            if name.startswith('web/') and mode != 'daemon-only':
-                require(digest(Path(self.args.web_dir) / name[4:]) == expected, 'restored Web hash mismatch')
-            elif name in ('openagentx', 'oax-rollout') and mode != 'web-only':
-                require(digest(Path(self.args.bin_dir) / name) == expected, 'restored binary hash mismatch')
-        self.receipt['rollback']['succeeded'] = True
+            self.receipt['checks']['database_rollback'] = 'current offline maintenance snapshot'
+        else:
+            self.receipt['checks']['database_rollback'] = 'artifacts only; existing database preserved'
+
+    def recover(self, folder):
+        self.receipt['rollback']['attempted'] = True
         self.save()
+        require(not self.network_uncertain, 'network outcome uncertain; automatic recovery blocked')
+        validate_snapshot(folder, self.snapshot, self.args)
+        if self.files_changed or self.compacting:
+            if self.daemon is not None:
+                self.shutdown()
+            self.restore(folder, self.snapshot, automatic=True)
+        # Before installation, leave untouched processes alone. Only verified
+        # offline Workers are eligible for a new start.
+        self.startup()
+        self.verify()
+        self.receipt['rollback']['succeeded'] = True
+
+    def deploy(self, staging):
+        if self.args.mode == 'deploy' and not self.args.source:
+            self.args.source = str(self.step('building', lambda: build_package(self.args.repo, staging)))
+        self.step('checking', self.preflight)
+        self.step('draining', self.drain)
+        if self.args.mode == 'rollback':
+            target, snap = find_snapshot(self.args)
+            require(set(self.original) == set(snap['original']), 'Agent inventory changed since snapshot')
+            require(set(self.receipt['original_online_agents']) == {a for a, v in snap['original'].items() if v['online']},
+                    'online set changed since snapshot; rollback refused')
+            self.receipt['restore_id'] = snap['id']
+        folder = self.step('backing_up', self.backup)
+        self.step('stopping', self.shutdown)
+        if self.args.mode == 'rollback':
+            self.step('restoring', lambda: self.restore(target, snap))
+        elif self.args.source:
+            self.step('installing', self.install)
+        if self.args.compact_journal:
+            self.step('compacting', lambda: self.compact(folder))
+        self.step('starting', self.startup)
+        self.step('verifying', self.verify)
 
     def execute(self):
         if self.args.mode == 'check':
@@ -1324,7 +1368,7 @@ class Rollout:
             self.receipt['updated_at'] = now()
             return self.receipt
         mkdir_private(self.args.state_dir)
-        lock_path = Path(self.args.home) / 'rollout.lock'
+        lock_path = Path(self.args.home) / 'deploy.lock'
         if lock_path.exists():
             secure(lock_path, private=True)
         fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -1332,37 +1376,21 @@ class Rollout:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise RolloutError('another rollout is active') from None
+                raise DeployError('another deploy is active') from None
             mkdir_private(self.receipt_path.parent)
             self.save()
-            folder = None
             try:
-                self.step('checking', self.preflight)
-                self.step('draining', self.drain)
-                if self.args.mode == 'rollback':
-                    folder, snap = find_snapshot(self.args)
-                    # Restore the snapshot's original online set, never start an
-                    # agent which was offline at the selected release boundary.
-                    require(set(self.original) == set(snap['original']), 'Agent inventory changed since snapshot')
-                    require({a for a, v in self.original.items() if v['online']} == {a for a, v in snap['original'].items() if v['online']}, 'online set changed since snapshot; rollback refused')
-                    self.receipt['backup_dir'] = str(folder)
-                    self.step('rolling_back', lambda: self.restore(folder, snap))
-                else:
-                    folder = self.step('backing_up', self.backup)
-                    if self.args.compact_journal:
-                        self.step('installing', lambda: self.compact(folder))
-                    else:
-                        self.step('installing', self.install)
-                        self.step('restarting', self.restart)
-                    self.step('verifying', lambda: self.verify(web_only=self.args.mode == 'web-only', same_workers=self.args.mode == 'daemon-only'))
+                with tempfile.TemporaryDirectory(dir=self.receipt_path.parent) as staging:
+                    self.deploy(Path(staging))
                 self.receipt['status'] = 'succeeded'
             except Exception as exc:
                 self.receipt['error'] = diagnostic(exc)
-                if self.changed and folder and self.snapshot:
+                if self.changed and self.snapshot:
                     try:
-                        self.step('rolling_back', lambda: self.restore(folder, self.snapshot, automatic=True))
+                        self.step('recovering', lambda: self.recover(Path(self.receipt['backup_dir'])))
                     except Exception as recovery:
                         self.receipt['rollback']['error'] = diagnostic(recovery)
+                self.receipt['stopped_agents'] = sorted(self.temporarily_stopped)
                 self.receipt['status'] = 'failed'
             finally:
                 self.save()
@@ -1370,7 +1398,7 @@ class Rollout:
 
 
 def diagnostic(exc):
-    return str(exc) if isinstance(exc, RolloutError) else type(exc).__name__ + ' (details suppressed)'
+    return str(exc) if isinstance(exc, DeployError) else type(exc).__name__ + ' (details suppressed)'
 
 
 def checkpoint_schema(path):
@@ -1394,8 +1422,12 @@ def check_database(path):
 def validate_snapshot(folder, snap, args):
     require(snap.get('format_version') == 1 and isinstance(snap.get('files'), dict), 'invalid snapshot')
     require(snap.get('paths') == {'bin_dir': args.bin_dir, 'web_dir': args.web_dir, 'database': args.database, 'verifier': args.verifier}, 'snapshot installation paths differ')
-    require('openagentx' in snap['files'] and any(n.startswith('web/') for n in snap['files']), 'incomplete snapshot')
+    require(folder.name == snap.get('id') and {'openagentx', 'database.db', 'web/index.html', 'web/assets/app.js'} <= snap['files'].keys(), 'incomplete snapshot')
+    validate_existing_web(folder / 'web')
+    require({p.relative_to(folder).as_posix() for p in (folder / 'web').rglob('*') if p.is_file()} ==
+            {name for name in snap['files'] if name.startswith('web/')}, 'snapshot Web file set mismatch')
     for name, expected in snap['files'].items():
+        require(name in REQUIRED | {'database.db', 'database-final.db'} or name.startswith('web/'), 'invalid snapshot file')
         parts = PurePosixPath(name)
         require(not parts.is_absolute() and '..' not in parts.parts and str(parts) == name, 'unsafe snapshot path')
         secure(folder / name)
@@ -1414,7 +1446,7 @@ def find_snapshot(args):
             snap = load_json(folder / 'snapshot.json', private=True)
             validate_snapshot(folder, snap, args)
             return folder, snap
-    raise RolloutError('snapshot not found')
+    raise DeployError('snapshot not found')
 
 
 def duration(value):
@@ -1425,14 +1457,14 @@ def duration(value):
 
 
 def arguments(argv=None):
-    parser = argparse.ArgumentParser(description='OpenAgentX 确定性发布；check 严格只读，默认排空后操作。')
+    parser = argparse.ArgumentParser(description='从当前 OpenAgentX 工作树构建并全量停机部署。', allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
-    for name in ('check', 'web-only', 'daemon-only', 'apply'):
-        mode.add_argument('--' + name, action='store_true')
-    mode.add_argument('--rollback', nargs='?', const='latest', metavar='ID')
-    parser.add_argument('--compact-journal', action='store_true')
-    parser.add_argument('--from', dest='source', metavar='DIR')
-    parser.add_argument('--force', action='store_true', help='显式允许已确认活跃任务；未知身份仍拒绝，不自动重放任务')
+    mode.add_argument('--check', action='store_true', help='只读检查现网和可选的预编译包')
+    mode.add_argument('--rollback', nargs='?', const='latest', metavar='ID', help='恢复备份工件，保留业务库')
+    mode.add_argument('--compact-journal', action='store_true', help='停机整理账本，可同时安装指定包')
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument('--from', dest='source', metavar='DIR', help='使用完整的预编译包')
+    inputs.add_argument('--repo', metavar='DIR', help='指定 OpenAgentX 工作树')
     parser.add_argument('--background', action='store_true', help='脱离调用方 cgroup 后返回收据路径；托管 cgroup 内自动启用')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--drain-timeout', type=duration, default=60)
@@ -1446,7 +1478,7 @@ def arguments(argv=None):
     parser.add_argument('--http-url', default='http://127.0.0.1:18100', help='直连loopback HTTP静态服务，不代理、不跟随重定向')
     parser.add_argument('--database')
     parser.add_argument('--web-dir')
-    parser.add_argument('--state-dir', default=str(Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'openagentx/rollout'))
+    parser.add_argument('--state-dir', default=str(Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'openagentx/deploy'))
     parser.add_argument('--backup-dir')
     parser.add_argument('--verifier')
     parser.add_argument('--runtime-map', help='私有 JSON: Agent ID -> {state_file,backend_id,workspace_root}')
@@ -1460,14 +1492,13 @@ def arguments(argv=None):
     parser.add_argument('--operation-id', help=argparse.SUPPRESS)
     parser.add_argument('--detached-child', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    args.mode = next((name for name in ('check', 'web-only', 'daemon-only', 'apply') if getattr(args, name.replace('-', '_'))), 'rollback' if args.rollback else 'compact-journal' if args.compact_journal else None)
-    require(args.mode, 'choose one operation')
+    args.mode = 'check' if args.check else 'rollback' if args.rollback else 'compact-journal' if args.compact_journal else 'deploy'
     http_endpoint(args.http_url)
-    require(not args.compact_journal or args.mode in ('check', 'apply', 'compact-journal'), 'compact-journal only combines with check/apply')
-    require(args.mode not in ('apply', 'web-only', 'daemon-only') or args.source, 'candidate --from required')
+    require(args.mode == 'deploy' or not args.repo, '--repo requires a source deployment')
     require(not args.rollback or not args.source, 'rollback does not accept --from')
+    args.repo = args.repo or os.environ.get('OPENAGENTX_REPO') or os.getcwd()
     args.home = str(Path(args.home).absolute())
-    for name, default in {'socket': 'run/openagentx.sock', 'database': 'data/openagentx.db', 'web_dir': 'web', 'backup_dir': 'rollback', 'verifier': 'operations/verify_agent_readiness.py'}.items():
+    for name, default in {'socket': 'run/openagentx.sock', 'database': 'data/openagentx.db', 'web_dir': 'web', 'backup_dir': 'deploy-backups', 'verifier': 'operations/verify_agent_readiness.py'}.items():
         setattr(args, name, str(Path(getattr(args, name) or Path(args.home) / default).absolute()))
     args.bin_dir = str(Path(args.bin_dir).absolute())
     args.state_dir = str(Path(args.state_dir).absolute())
@@ -1493,13 +1524,13 @@ def managed_cgroup():
 def detach(args):
     # systemd-run --setenv accepts names, reading values from its own environment;
     # credentials are never formatted into argv or receipts.
-    ident = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + uuid.uuid4().hex[:12]
+    ident = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ-') + uuid.uuid4().hex[:12]
     mkdir_private(args.state_dir)
     receipt_dir = Path(args.state_dir) / ident
     mkdir_private(receipt_dir)
     receipt = {'format_version': 1, 'id': ident, 'mode': args.mode, 'status': 'checking', 'started_at': now(), 'updated_at': now(), 'source_commit': None, 'original_online_agents': [], 'backup_dir': None, 'steps': [], 'checks': {'background': True, 'admission_fence': False}, 'rollback': {'attempted': False, 'succeeded': False}, 'error': None}
     atomic_json(receipt_dir / 'receipt.json', receipt)
-    argv = [args.systemd_run, '--user', '--quiet', '--collect', '--unit=oax-rollout-' + ident, '--property=Type=exec', '--property=UMask=0077', '--property=KillMode=control-group', '--working-directory=' + os.getcwd()]
+    argv = [args.systemd_run, '--user', '--quiet', '--collect', '--unit=oax-deploy-' + ident, '--property=Type=exec', '--property=UMask=0077', '--property=KillMode=control-group', '--working-directory=' + os.getcwd()]
     for key in sorted(os.environ):
         if key in ('PATH', 'HOME', 'CODEX_HOME', 'CODEX_THREAD_ID', 'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME') or key.startswith('OPENAGENTX_'):
             argv.append('--setenv=' + key)
@@ -1518,12 +1549,17 @@ def main():
     try:
         args = arguments()
         if args.detached_child and args.systemctl == 'systemctl':
-            require('oax-rollout-' in Path('/proc/self/cgroup').read_text(), 'detached child must run in its dedicated cgroup')
+            require('oax-deploy-' in Path('/proc/self/cgroup').read_text(), 'detached child must run in its dedicated cgroup')
         if args.mode != 'check' and not args.detached_child and (args.background or managed_cgroup()):
             result = detach(args)
         else:
-            result = Rollout(args).execute()
-        print(json.dumps(result, ensure_ascii=False, indent=None if args.json else 2))
+            result = Deployment(args).execute()
+        if args.json or args.mode == 'check' or result['status'] == 'accepted':
+            print(json.dumps(result, ensure_ascii=False, indent=None if args.json else 2))
+        else:
+            print(result['status'], result.get('error') or '', Path(args.state_dir) / result['id'] / 'receipt.json')
+            if result['rollback']['attempted']:
+                print('自动恢复完成' if result['rollback']['succeeded'] else '自动恢复受阻', result['rollback'].get('error', ''))
         return 0 if result['status'] in ('accepted', 'succeeded') else 1
     except Exception as exc:
         print(json.dumps({'format_version': 1, 'status': 'failed', 'error': diagnostic(exc)}, ensure_ascii=False))

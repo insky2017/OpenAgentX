@@ -8,6 +8,7 @@
 - [Codex 原生直连与恢复](2026-12-03-native-direct.md)
 - [Step 3 总指挥](2026-12-03-step3-orchestrator.md)
 - [多编排者、内置 OAuth 与智能路由](2026-12-12-mcp-oauth-router.md)
+- [一键全量重新部署](2026-12-12-oax-deploy.md)
 
 ## 已替代的询问路径
 

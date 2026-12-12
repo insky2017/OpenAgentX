@@ -19,7 +19,7 @@ import sys
 import tempfile
 import time
 
-from rollout_real_process import digest
+from deploy_real_process import digest
 
 BUSINESS=('tasks','run_attempts','messages','mailbox_items','session_bindings','agent_sessions','agents','agent_profiles','principals','approval_requests','approval_decisions','artifacts','external_messages','external_session_bindings','organizations','execution_profiles')
 
@@ -52,7 +52,7 @@ def main(a):
     out=root/'evidence';out.mkdir(mode=0o700)
     package=a.package.resolve();profile=root/'home';profile.mkdir(mode=0o700)
     (profile/'data').mkdir(mode=0o700);binarydir=root/'bin';binarydir.mkdir(mode=0o700)
-    for name in ('openagentx','oax-rollout'):shutil.copyfile(package/name,binarydir/name);(binarydir/name).chmod(0o700)
+    for name in ('openagentx','oax-deploy'):shutil.copyfile(package/name,binarydir/name);(binarydir/name).chmod(0o700)
     web=profile/'web';shutil.copytree(package/'web',web)
     verifier=profile/'operations/verify_agent_readiness.py';verifier.parent.mkdir();shutil.copyfile(package/'verify_agent_readiness.py',verifier);verifier.chmod(0o700)
     database=profile/'data/openagentx.db';original_hash=digest(a.backup);shutil.copyfile(a.backup,database);database.chmod(0o600)
@@ -60,7 +60,7 @@ def main(a):
     socketdir=Path(tempfile.mkdtemp(prefix='oax-v-compact-'));uds=socketdir/'daemon.sock'
     supervisor=root/'supervisor';supervisor.mkdir();(supervisor/'control').mkdir()
     adapter=root/'systemctl-adapter'
-    subprocess.run([sys.executable,str(a.repo/'tests/operations/test_oax_rollout.py'),'--materialize-adapter',str(adapter),str(supervisor)],check=True,timeout=15)
+    subprocess.run([sys.executable,str(a.repo/'tests/operations/test_oax_deploy.py'),'--materialize-adapter',str(adapter),str(supervisor)],check=True,timeout=15)
     env={k:v for k,v in os.environ.items() if not k.startswith(('OPENAGENTX_','OAX_','CODEX_','AGY_','DBUS_','TMUX')) and not any(s in k.lower() for s in ('token','secret','password','cookie','proxy','credential'))}
     for d in ('xdg-config','xdg-state','xdg-runtime','codex'):(root/d).mkdir()
     env.update(OPENAGENTX_HOME=str(profile),OPENAGENTX_SOCKET_PATH=str(uds),XDG_CONFIG_HOME=str(root/'xdg-config'),XDG_STATE_HOME=str(root/'xdg-state'),XDG_RUNTIME_DIR=str(root/'xdg-runtime'),CODEX_HOME=str(root/'codex'),DBUS_SESSION_BUS_ADDRESS='unix:path='+str(root/'xdg-runtime/no-bus'))
@@ -72,7 +72,7 @@ def main(a):
     for name in ('systemctl','systemd-run','tmux'):
         f=deny/name;f.write_text('#!/bin/sh\nexit 97\n');f.chmod(0o700)
     env['PATH']=str(deny)+':'+env.get('PATH','')
-    base=[sys.executable,str(package/'oax-rollout'),'--home',str(profile),'--bin-dir',str(binarydir),'--socket',str(uds),'--database',str(database),'--web-dir',str(web),'--http-url',f'http://127.0.0.1:{http_port}','--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(deny/'systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','30s','--service-timeout','30s','--compact-timeout','10m','--detached-child','--json']
+    base=[sys.executable,str(package/'oax-deploy'),'--home',str(profile),'--bin-dir',str(binarydir),'--socket',str(uds),'--database',str(database),'--web-dir',str(web),'--http-url',f'http://127.0.0.1:{http_port}','--state-dir',str(root/'receipts'),'--backup-dir',str(root/'backups'),'--verifier',str(verifier),'--systemctl',str(adapter),'--systemd-run',str(deny/'systemd-run'),'--operator-thread','','--drain-timeout','0s','--readiness-timeout','30s','--service-timeout','30s','--compact-timeout','10m','--detached-child','--json']
     report={'status':'RUNNING','source_backup':str(a.backup),'source_backup_sha256':original_hash,'candidate_manifest':json.loads((package/'manifest.json').read_text()),'cases':[]}
 
     def save(name,obj):(out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')

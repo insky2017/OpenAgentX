@@ -15,7 +15,7 @@
 | `openagentx` | 本机日常使用、组织与后台管理、任务控制及原生窗口入口 |
 | 外部编排者 / `/mcp` | 目录、直派、接力与结果验收。可选咨询和自动路由。账号管理、运维和高风险审批继续使用原入口 |
 | Web 指挥台 / `oaxctl` | 共用 HTTPS API 与账号权限；查询、派单、插话、审批和验收按角色放行 |
-| `oax-rollout` | 确定性的日常预检、升级、回滚与账本维护，记录结构化收据并核对运行工件 |
+| `oax-deploy` | 确定性的日常预检、升级、回滚与账本维护，记录结构化收据并核对运行工件 |
 | `oaxops` / Guardian | 独立于控制中枢与 Worker 的旁路维护，处理需判断的疑难诊断、异常恢复与跨重启协助 |
 
 ## 动态目录与登记
@@ -91,7 +91,7 @@ Worker 的纯常规续租在同一事务更新心跳和租约时间，不追加�
 
 当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。Claude Code 描述符、ACP 适配代码不等于已接通当前 Worker，也不能推定都支持 Codex 原生窗口。Backend、模型、网络及权限按登记配置和实际能力执行；[任务 API](../internal/api/control.go)拒绝尚不支持的单 Task `execution` 覆盖。
 
-日常运维由 [oax-rollout](operations/rollout.md) 按确定步骤执行：只读 `--check`、安全排空、备份、安装、重启、就绪核验和失败回滚。它核对候选 manifest 与实际工件，记录每阶段收据；检查仍有活跃任务时等待或拒绝。当前没有全组织的原子维护冻结，破坏动作前复查与新任务之间的并发边界需按收据说明，不把预检成功当作可立即停服。受服务 cgroup 托管的维护由独立 systemd-run 单元完成，不能让前台任务等待自身排空。
+日常运维由 [oax-deploy](operations/deploy.md) 执行。默认从工作树构建，排空并备份后先暂停全部原在线 Worker，再停止中枢，清场后全量安装。先恢复中枢，再按原名单恢复 Worker。它核对候选 manifest 与实际工件，记录每阶段收据；检查仍有活跃任务时等待或拒绝。当前没有全组织的原子维护冻结，破坏动作前复查与新任务之间的并发边界需按收据说明，不把预检成功当作可立即停服。受服务 cgroup 托管的维护由独立 systemd-run 单元完成，不能让前台任务等待自身排空。
 
 Guardian 与领域 Worker 分离，负责需人工式判断的疑难排障、异常恢复与发布协助。`oaxops` 发现并核对 Guardian 的官方 app-server、原 thread 与两把锁（事件锁、Codex 原生 writer 锁）；状态 busy 立即拒绝。idle 才提交官方独立队列项，检查后若前台并发启动，只等待下一轮，不插话。同 key 与正文哈希防重放，提交回执不代表完成，断线或结果不符保留 `uncertain`；详见[Guardian 运维指南](operations/oaxops.md)。
 

@@ -437,7 +437,7 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 	flags.Var(&socketFlag, "socket", localprofile.PathUsage(localprofile.SocketPath, "Unix Socket path"))
 	flags.StringVar(&options.httpAddr, "http-addr", ":18100", "Private HTTP listen address for Web Panel")
 	flags.StringVar(&options.webDir, "web-dir", "web/dist", "Built Web Panel directory")
-	flags.StringVar(&options.mcpIssuer, "mcp-issuer", "", "Enable embedded OAuth and MCP with this canonical HTTPS origin")
+	flags.StringVar(&options.mcpIssuer, "mcp-issuer", os.Getenv("OPENAGENTX_MCP_ISSUER"), "Enable embedded OAuth and MCP with this canonical HTTPS origin (default: OPENAGENTX_MCP_ISSUER)")
 	flags.StringVar(&options.mcpClients, "mcp-clients", "", "Absolute path to private preregistered OAuth client configuration")
 	flags.StringVar(&options.routerConfig, "router-config", "", "Private Router model configuration for MCP consultation and automatic dispatch")
 	flags.StringVar(&options.workerHTTPSAddr, "worker-https-addr", "", "Optional HTTPS listen address for remote Workers")

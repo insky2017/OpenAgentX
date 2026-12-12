@@ -30,11 +30,11 @@ from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
-TOOL = ROOT / 'scripts/operations/oax-rollout'
-loader = importlib.machinery.SourceFileLoader('oax_rollout', str(TOOL))
+TOOL = ROOT / 'scripts/operations/oax-deploy'
+loader = importlib.machinery.SourceFileLoader('oax_deploy', str(TOOL))
 spec = importlib.util.spec_from_loader(loader.name, loader)
-rollout = importlib.util.module_from_spec(spec)
-loader.exec_module(rollout)
+deploy = importlib.util.module_from_spec(spec)
+loader.exec_module(deploy)
 REAL_ADAPTER = False
 
 
@@ -81,6 +81,10 @@ def control(root):
 
 
 def cli_fixture(root, version, args):
+    if args[:2] == ['agent', 'pause']:
+        if control(root).get('refuse_pause') == args[2]:
+            return 1
+        return ctl_fixture(root, ['--user', 'stop', 'openagentx-worker@' + args[2] + '.service'])
     if args[:2] == ['agent', 'status']:
         for agent in ('alpha', 'beta', 'gamma'):
             value = unit_state(root, 'openagentx-worker@' + agent + '.service')
@@ -105,7 +109,11 @@ def ctl_fixture(root, args):
     action, unit = args[1:3]
     value = unit_state(root, unit)
     if action == 'show':
-        print('ActiveState=' + ('active' if value['active'] else 'inactive'))
+        if control(root).get('transition') and not (root / 'transition-observed').exists():
+            (root / 'transition-observed').touch()
+            print('ActiveState=activating')
+        else:
+            print('ActiveState=' + ('active' if value['active'] else 'inactive'))
         print('MainPID=' + str(value['pid']))
         print('ExecMainStartTimestampMonotonic=' + str(value['started']))
         return 0
@@ -145,13 +153,6 @@ def ctl_fixture(root, args):
         if value.get('lease_pending_until', 0) > time.monotonic():
             return 8
         if not REAL_ADAPTER and unit == 'openagentx.service' and control(root).get('fail_bad_daemon') and 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text():
-            for agent in ('alpha', 'beta'):
-                worker = unit_state(root, 'openagentx-worker@' + agent + '.service')
-                if worker['active']:
-                    os.kill(worker['pid'], signal.SIGUSR1)
-            deadline = time.monotonic() + 1
-            while any((root / ('runtime-' + a + '.sock')).exists() for a in ('alpha', 'beta')) and time.monotonic() < deadline:
-                time.sleep(0.01)
             return 7
         component = 'daemon' if unit == 'openagentx.service' else unit.split('@')[1].split('.')[0]
         process_spec = control(root).get('process_commands', {}).get(unit)
@@ -171,6 +172,8 @@ def ctl_fixture(root, args):
         value.update(active=True, pid=proc.pid, generation=value['generation'] + 1, started=time.monotonic_ns(), start_ticks=process_identity(proc.pid))
         write(unit_file(root, unit), value)
         endpoint = root / 'home/run/openagentx.sock' if component == 'daemon' else root / ('runtime-' + component + '.sock')
+        if not process_spec and component != 'daemon' and root.stat().st_mode & 0o077:
+            endpoint = root / 'home/run' / endpoint.name
         if process_spec:
             if not process_spec.get('ready_socket'):
                 return 0 if proc.poll() is None else 7
@@ -185,11 +188,6 @@ def ctl_fixture(root, args):
                     probe = socket.socket(socket.AF_UNIX)
                     probe.connect(str(endpoint))
                     probe.close()
-                    if component == 'daemon' and not process_spec and ((control(root).get('stop_workers_on_bad_daemon') and 'BAD_CANDIDATE' in (root / 'bin/openagentx').read_text()) or (control(root).get('stop_workers_on_new_daemon') and '# NEW\n' in (root / 'bin/openagentx').read_text())):
-                        for agent in ('alpha', 'beta'):
-                            code = ctl_fixture(root, ['--user', 'stop', 'openagentx-worker@' + agent + '.service'])
-                            if code:
-                                return code
                     return 0
                 except OSError:
                     pass
@@ -384,6 +382,8 @@ def server_fixture(root, component):
         handler = FixtureHTTP
     else:
         endpoint = root / ('runtime-' + component + '.sock')
+        if root.stat().st_mode & 0o077:
+            endpoint = root / 'home/run' / endpoint.name
         handler = FixtureWS
     endpoint.unlink(missing_ok=True)
     endpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -398,23 +398,6 @@ def server_fixture(root, component):
     endpoint.chmod(0o600)
     if component != 'daemon':
         write(root / ('home/workers/codex/' + component + '/state.json'), {'agent_id': component, 'thread_id': component + '-thread', 'endpoint': 'unix://' + str(endpoint)})
-        def delayed_runtime_shutdown(signum, frame):
-            state = control(root)
-            hidden = endpoint.with_name(endpoint.name + '.waiting')
-            if state.get('runtime_shutdown_recovers'):
-                endpoint.rename(hidden)
-            else:
-                endpoint.unlink(missing_ok=True)
-            if state.get('runtime_shutdown_wait_for_probe'):
-                deadline = time.monotonic() + 10
-                while not (root / 'runtime-probe-observed').exists() and time.monotonic() < deadline:
-                    time.sleep(0.01)
-            time.sleep(state.get('runtime_shutdown_delay', 1.2))
-            if state.get('runtime_shutdown_recovers'):
-                hidden.rename(endpoint)
-                return
-            os._exit(0)
-        signal.signal(signal.SIGUSR1, delayed_runtime_shutdown)
     try:
         server.serve_forever(poll_interval=0.1)
     finally:
@@ -435,8 +418,8 @@ class ProcessFixture:
             (self.root / parent / 'index.html').write_text(parent)
             (self.root / parent / 'assets/app.js').write_text(parent + ' JS')
         for parent in ('bin', 'candidate'):
-            (self.root / parent / 'oax-rollout').write_bytes(TOOL.read_bytes())
-            (self.root / parent / 'oax-rollout').chmod(0o755)
+            (self.root / parent / 'oax-deploy').write_bytes(TOOL.read_bytes())
+            (self.root / parent / 'oax-deploy').chmod(0o755)
         self.verifier = self.root / 'home/operations/verify_agent_readiness.py'
         self.verifier.write_bytes((ROOT / 'scripts/validation/verify_agent_readiness.py').read_bytes())
         (self.root / 'candidate/verify_agent_readiness.py').write_bytes(self.verifier.read_bytes())
@@ -447,8 +430,7 @@ class ProcessFixture:
         con.commit()
         con.close()
         self.adapter = self.root / 'systemctl-fixture'
-        self.adapter.write_text('#!' + sys.executable + '\nimport sys\nimport runpy\nsys.argv=' + repr([str(HERE), '--fixture', 'ctl', str(self.root)]) + '+sys.argv[1:]\nrunpy.run_path(' + repr(str(HERE)) + ',run_name="__main__")\n')
-        self.adapter.chmod(0o700)
+        materialize_adapter(self.adapter, self.root, real=False)
         for name in ('systemctl', 'systemd-run'):
             deny = self.root / 'deny' / name
             deny.write_text('#!/bin/sh\nexit 97\n')
@@ -473,7 +455,7 @@ class ProcessFixture:
 
     def package(self):
         root = self.root / 'candidate'
-        write(root / 'manifest.json', {'format_version': 1, 'schema_version': 7, 'source_commit': '4' * 40, 'files': {p.relative_to(root).as_posix(): rollout.digest(p) for p in root.rglob('*') if p.is_file() and p.name != 'manifest.json'}})
+        write(root / 'manifest.json', {'format_version': 1, 'schema_version': 7, 'source_commit': '4' * 40, 'files': {p.relative_to(root).as_posix(): deploy.digest(p) for p in root.rglob('*') if p.is_file() and p.name != 'manifest.json'}})
 
     def ctl(self, action, unit):
         subprocess.run([str(self.adapter), '--user', action, unit], check=True, stdout=subprocess.DEVNULL, env=self.env, timeout=15)
@@ -482,7 +464,7 @@ class ProcessFixture:
         argv = [sys.executable, str(TOOL), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.adapter), '--systemd-run', str(self.root / 'deny/systemd-run'), '--http-url', self.http_url, '--readiness-timeout', '1s', '--drain-timeout', '0s', '--json', *args]
         if detached:
             argv.append('--detached-child')
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=40, env=self.env)
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=90, env=self.env)
         return result.returncode, json.loads(result.stdout)
 
     def actions(self):
@@ -517,8 +499,8 @@ class PathIsolationTests(unittest.TestCase):
     def test_owned_private_ancestor_is_effective_access_barrier(self):
         self.root.chmod(0o700)
         before = {p: p.stat().st_mode for p in (self.root, self.shared, self.private, self.leaf)}
-        self.assertEqual(rollout.secure(self.leaf, private=True), self.leaf)
-        self.assertEqual(rollout.secure(self.private, private=True, directory=True), self.private)
+        self.assertEqual(deploy.secure(self.leaf, private=True), self.leaf)
+        self.assertEqual(deploy.secure(self.private, private=True, directory=True), self.private)
         self.assertEqual(before, {p: p.stat().st_mode for p in before})
 
     def test_private_directory_creation_keeps_all_new_components_private(self):
@@ -526,7 +508,7 @@ class PathIsolationTests(unittest.TestCase):
         destination = self.shared / 'new' / 'nested' / 'leaf'
         previous = os.umask(0o002)
         try:
-            rollout.mkdir_private(destination)
+            deploy.mkdir_private(destination)
         finally:
             os.umask(previous)
         self.assertEqual(self.shared.stat().st_mode & 0o777, 0o775)
@@ -534,48 +516,48 @@ class PathIsolationTests(unittest.TestCase):
             self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
         self.root.chmod(0o755)
         blocked = self.shared / 'must-not-create'
-        with self.assertRaises(rollout.RolloutError):
-            rollout.mkdir_private(blocked)
+        with self.assertRaises(deploy.DeployError):
+            deploy.mkdir_private(blocked)
         self.assertFalse(blocked.exists())
 
     def test_unshielded_writable_ancestor_is_rejected(self):
         self.root.chmod(0o755)
         # The deeper 0700 batch does not protect its replaceable parent.
-        with self.assertRaisesRegex(rollout.RolloutError, 'writable path rejected'):
-            rollout.secure(self.leaf, private=True)
+        with self.assertRaisesRegex(deploy.DeployError, 'writable path rejected'):
+            deploy.secure(self.leaf, private=True)
 
     def test_barrier_does_not_relax_leaf_permissions_or_private_requirement(self):
         self.root.chmod(0o700)
         self.leaf.chmod(0o660)
-        with self.assertRaisesRegex(rollout.RolloutError, 'writable path rejected'):
-            rollout.secure(self.leaf)
+        with self.assertRaisesRegex(deploy.DeployError, 'writable path rejected'):
+            deploy.secure(self.leaf)
         self.leaf.chmod(0o644)
-        with self.assertRaisesRegex(rollout.RolloutError, 'private file permissions required'):
-            rollout.secure(self.leaf, private=True)
+        with self.assertRaisesRegex(deploy.DeployError, 'private file permissions required'):
+            deploy.secure(self.leaf, private=True)
         self.private.chmod(0o755)
-        with self.assertRaisesRegex(rollout.RolloutError, 'private file permissions required'):
-            rollout.secure(self.private, private=True, directory=True)
+        with self.assertRaisesRegex(deploy.DeployError, 'private file permissions required'):
+            deploy.secure(self.private, private=True, directory=True)
 
     def test_existing_web_group_write_requires_prior_private_barrier(self):
         self.leaf.chmod(0o664)
         before = {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in (self.root, self.shared, self.private, self.leaf)}
-        self.assertEqual(rollout.secure_existing_artifact(self.leaf), self.leaf)
-        self.assertEqual(rollout.secure_existing_artifact(self.shared, directory=True), self.shared)
+        self.assertEqual(deploy.secure_existing_artifact(self.leaf), self.leaf)
+        self.assertEqual(deploy.secure_existing_artifact(self.shared, directory=True), self.shared)
         self.assertEqual(before, {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in before})
-        with self.assertRaises(rollout.RolloutError):
-            rollout.secure(self.leaf)
-        with self.assertRaises(rollout.RolloutError):
-            rollout.secure(self.leaf, private=True)
+        with self.assertRaises(deploy.DeployError):
+            deploy.secure(self.leaf)
+        with self.assertRaises(deploy.DeployError):
+            deploy.secure(self.leaf, private=True)
         self.root.chmod(0o750)
-        with self.assertRaises(rollout.RolloutError):
-            rollout.secure_existing_artifact(self.leaf)
+        with self.assertRaises(deploy.DeployError):
+            deploy.secure_existing_artifact(self.leaf)
 
     def test_existing_web_rejects_symlink_foreign_owner_world_write_and_hardlink(self):
         self.leaf.chmod(0o664)
         alias = self.private / 'link'
         alias.symlink_to(self.leaf)
-        with self.assertRaisesRegex(rollout.RolloutError, 'symlink'):
-            rollout.secure_existing_artifact(alias)
+        with self.assertRaisesRegex(deploy.DeployError, 'symlink'):
+            deploy.secure_existing_artifact(alias)
         actual_lstat = Path.lstat
         def foreign_lstat(path):
             value = actual_lstat(path)
@@ -587,30 +569,30 @@ class PathIsolationTests(unittest.TestCase):
         # Foreign ownership needs elevated chown; vary only that metadata field
         # while all actual paths, permissions, links and ancestry stay real.
         with mock.patch.object(Path, 'lstat', foreign_lstat):
-            with self.assertRaisesRegex(rollout.RolloutError, 'foreign-owned'):
-                rollout.secure_existing_artifact(self.leaf)
+            with self.assertRaisesRegex(deploy.DeployError, 'foreign-owned'):
+                deploy.secure_existing_artifact(self.leaf)
         self.leaf.chmod(0o666)
-        with self.assertRaises(rollout.RolloutError):
-            rollout.secure_existing_artifact(self.leaf)
+        with self.assertRaises(deploy.DeployError):
+            deploy.secure_existing_artifact(self.leaf)
         self.leaf.chmod(0o664)
         hardlink = self.private / 'hardlink'
         hardlink.hardlink_to(self.leaf)
-        with self.assertRaisesRegex(rollout.RolloutError, 'linked writable file'):
-            rollout.secure_existing_artifact(self.leaf)
+        with self.assertRaisesRegex(deploy.DeployError, 'linked writable file'):
+            deploy.secure_existing_artifact(self.leaf)
 
     def test_barrier_does_not_allow_symlink_or_parent_traversal(self):
         self.root.chmod(0o700)
         alias = self.root / 'alias'
         alias.symlink_to(self.shared, target_is_directory=True)
-        with self.assertRaisesRegex(rollout.RolloutError, 'symlink path rejected'):
-            rollout.secure(alias / 'batch/manifest.json')
-        with self.assertRaisesRegex(rollout.RolloutError, 'parent traversal path rejected'):
-            rollout.secure(self.private / '../batch/manifest.json')
+        with self.assertRaisesRegex(deploy.DeployError, 'symlink path rejected'):
+            deploy.secure(alias / 'batch/manifest.json')
+        with self.assertRaisesRegex(deploy.DeployError, 'parent traversal path rejected'):
+            deploy.secure(self.private / '../batch/manifest.json')
 
 
-class RolloutTests(unittest.TestCase):
+class DeploymentTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='oax-rollout-')
+        self.temp = tempfile.TemporaryDirectory(prefix='oax-deploy-')
         self.fixture = ProcessFixture(self.temp.name)
         self.root = Path(self.temp.name)
 
@@ -618,8 +600,8 @@ class RolloutTests(unittest.TestCase):
         self.fixture.close()
         self.temp.cleanup()
 
-    def run_mode(self, mode, *extra):
-        return self.fixture.run('--from', str(self.root / 'candidate'), mode, *extra)
+    def run_mode(self, *extra):
+        return self.fixture.run('--from', str(self.root / 'candidate'), *extra)
 
     def assert_success(self, result):
         code, receipt = result
@@ -637,77 +619,34 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(len(receipt['checks']['blockers']), 2)
         self.assertEqual(self.fixture.actions(), [])
 
-    def test_failed_daemon_restart_waits_for_original_runtime_stop_or_recovery(self):
+    def test_failed_daemon_start_restores_full_original_set(self):
+        write(self.root / 'control.json', {'fail_bad_daemon': True})
         self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
         self.fixture.package()
-        original = rollout.digest(self.root / 'bin/openagentx')
-        for recovers in (False, True):
-            with self.subTest(runtime_recovers=recovers):
-                write(self.root / 'control.json', {'fail_bad_daemon': True, 'runtime_shutdown_delay': 0.1, 'runtime_shutdown_recovers': recovers, 'runtime_shutdown_wait_for_probe': True})
-                (self.root / 'runtime-probe-observed').unlink(missing_ok=True)
-                before = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
-                (self.root / 'actions.jsonl').write_text('')
-                args = rollout.arguments(['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--readiness-timeout', '4s', '--operator-thread', 'alpha-thread'])
-                actual_probe = rollout.thread_status
-                def observed_probe(*args):
-                    try:
-                        return actual_probe(*args)
-                    except FileNotFoundError:
-                        # The real socket lookup failed. Only then let the real
-                        # fixture process exit/recover, making this race exact.
-                        (self.root / 'runtime-probe-observed').write_text('observed')
-                        raise
-                with mock.patch.object(rollout, 'thread_status', observed_probe):
-                    receipt = rollout.Rollout(args).execute()
-                self.assertEqual(receipt['status'], 'failed', receipt)
-                self.assertEqual(receipt['error'], 'subprocess failed (exit 7)')
-                self.assertTrue(receipt['rollback']['succeeded'], receipt)
-                attempts = receipt['checks']['daemon_restart_attempts']
-                self.assertFalse(attempts[0]['command_succeeded'])
-                self.assertTrue(attempts[0]['observed_change'])
-                self.assertTrue(attempts[-1]['command_succeeded'])
-                waits = receipt['checks']['rollback_runtime_waits']
-                self.assertTrue(any(x['unknown_reads'] > 0 for x in waits), waits)
-                self.assertTrue(any(x['status'] == ('runtime_idle' if recovers else 'service_inactive') for x in waits), waits)
-                self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), original)
-                after = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
-                self.assertEqual(before == after, recovers)
-                if recovers:
-                    self.assertFalse(any(x['unit'].startswith('openagentx-worker@') for x in self.fixture.actions()))
-                print(json.dumps({'rollback_runtime_recovers': recovers, 'attempts': attempts, 'waits': waits}))
+        code, receipt = self.run_mode()
+        self.assertEqual(code, 1)
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertEqual(set(receipt['checks']['after_workers']), {'alpha', 'beta'})
 
-    def test_unknown_original_runtime_timeout_does_not_restore_or_restart(self):
-        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
-        self.fixture.package()
-        write(self.root / 'control.json', {'fail_bad_daemon': True, 'runtime_shutdown_delay': 20})
-        candidate = rollout.digest(self.root / 'candidate/openagentx')
-        code, receipt = self.run_mode('--apply', '--readiness-timeout', '0.2s')
-        self.assertEqual(code, 1, receipt)
-        self.assertFalse(receipt['rollback']['succeeded'])
-        self.assertIn('Runtime remained unknown', receipt['rollback']['error'])
-        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), candidate)
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}])
+    def test_pause_failure_only_restores_confirmed_stops(self):
+        write(self.root / 'control.json', {'refuse_pause': 'beta'})
+        code, receipt = self.run_mode()
+        self.assertEqual(code, 1)
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertEqual(self.fixture.actions(), [{'action': action, 'unit': 'openagentx-worker@alpha.service'}
+                                                  for action in ('stop', 'start')])
 
-    def test_rollback_rejects_same_pid_with_changed_start_identity(self):
-        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
-        operation = rollout.Rollout(args)
-        operation.preflight()
-        operation.service('stop')
-        path = unit_file(self.root, 'openagentx-worker@alpha.service')
-        value = read(path)
-        value['started'] += 1
-        write(path, value)
-        before = self.fixture.actions()
-        try:
-            with self.assertRaisesRegex(rollout.RolloutError, 'original process identity changed'):
-                operation.rollback_gate()
-            write(path, dict(value, active=False, pid=0))
-            with self.assertRaisesRegex(rollout.RolloutError, 'stopped service start identity changed'):
-                operation.rollback_gate()
-            self.assertEqual(self.fixture.actions(), before)
-        finally:
-            value['started'] -= 1
-            write(path, value)
+    def test_residual_process_blocks_install(self):
+        argv = ['--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'),
+                '--state-dir', str(self.root / 'receipts'), '--systemctl', str(self.fixture.adapter),
+                '--http-url', self.fixture.http_url, '--operator-thread', '']
+        operation = deploy.Deployment(deploy.arguments(argv))
+        original = deploy.digest(self.root / 'bin/openagentx')
+        with mock.patch.object(deploy, 'process_gone', return_value=False):
+            receipt = operation.execute()
+        self.assertIn('old process still alive', receipt['error'])
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), original)
+        self.assertFalse(any(a['action'] == 'start' for a in self.fixture.actions()))
 
     def test_private_installed_web_group_permissions_check_backup_and_restore(self):
         self.root.chmod(0o750)
@@ -724,23 +663,23 @@ class RolloutTests(unittest.TestCase):
         web = self.root / 'home/web'
         for path in [web, *web.rglob('*')]:
             path.chmod(0o775 if path.is_dir() else 0o664)
-        original = {p.relative_to(web).as_posix(): rollout.digest(p) for p in web.rglob('*') if p.is_file()}
+        original = {p.relative_to(web).as_posix(): deploy.digest(p) for p in web.rglob('*') if p.is_file()}
         before = {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
         self.assert_success(self.run_mode('--check'))
         self.assertEqual(before, {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')})
-        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--backup-dir', str(self.root / 'read-backup'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
-        operation = rollout.Rollout(args)
+        args = deploy.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--backup-dir', str(self.root / 'read-backup'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
+        operation = deploy.Deployment(args)
         operation.preflight()
         source_before = {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in [web, *web.rglob('*')]}
         backup = operation.backup()
         self.assertEqual(source_before, {p: (p.stat().st_mode, p.stat().st_mtime_ns) for p in source_before})
         for path in [backup / 'web', *(backup / 'web').rglob('*')]:
             self.assertEqual(path.stat().st_mode & 0o777, 0o700 if path.is_dir() else 0o600)
-            rollout.secure(path, private=True, directory=path.is_dir())
-        release = self.assert_success(self.run_mode('--web-only'))
+            deploy.secure(path, private=True, directory=path.is_dir())
+        release = self.assert_success(self.run_mode())
         self.assert_success(self.fixture.run('--rollback', release['id']))
-        self.assertEqual(original, {p.relative_to(web).as_posix(): rollout.digest(p) for p in web.rglob('*') if p.is_file()})
-        self.assertEqual(self.fixture.actions(), [])
+        self.assertEqual(original, {p.relative_to(web).as_posix(): deploy.digest(p) for p in web.rglob('*') if p.is_file()})
+        self.assertEqual(len(self.fixture.actions()), 12)
         candidate_file = self.root / 'candidate/web/assets/app.js'
         candidate_file.chmod(0o664)
         code, receipt = self.run_mode('--check')
@@ -754,33 +693,33 @@ class RolloutTests(unittest.TestCase):
 
     def test_private_installed_binary_permissions_check_backup_apply_and_rollback(self):
         (self.root / 'bin').chmod(0o755)
-        artifacts = [self.root / 'bin/openagentx', self.root / 'bin/oax-rollout', self.fixture.verifier]
+        artifacts = [self.root / 'bin/openagentx', self.root / 'bin/oax-deploy', self.fixture.verifier]
         for path in artifacts:
             path.chmod(0o775)
-        hashes = {path: rollout.digest(path) for path in artifacts}
+        hashes = {path: deploy.digest(path) for path in artifacts}
         before = {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
         self.assert_success(self.run_mode('--check'))
         self.assertEqual(before, {str(p): (p.stat().st_mode, p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')})
-        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
-        operation = rollout.Rollout(args)
+        args = deploy.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', ''])
+        operation = deploy.Deployment(args)
         operation.preflight()
-        source_before = {p: (p.stat().st_mode, p.stat().st_mtime_ns, rollout.digest(p)) for p in artifacts}
+        source_before = {p: (p.stat().st_mode, p.stat().st_mtime_ns, deploy.digest(p)) for p in artifacts}
         operation.backup()
-        self.assertEqual(source_before, {p: (p.stat().st_mode, p.stat().st_mtime_ns, rollout.digest(p)) for p in artifacts})
+        self.assertEqual(source_before, {p: (p.stat().st_mode, p.stat().st_mtime_ns, deploy.digest(p)) for p in artifacts})
         database = self.root / 'home/data/openagentx.db'
         database.chmod(0o664)
         code, receipt = self.run_mode('--check')
         self.assertEqual(code, 1, receipt)
         self.assertIn('writable path rejected', receipt['error'])
         database.chmod(0o600)
-        release = self.assert_success(self.run_mode('--apply'))
+        release = self.assert_success(self.run_mode())
         backup = Path(release['backup_dir'])
         for path in artifacts:
             self.assertEqual(path.stat().st_mode & 0o777, 0o755)
             saved = backup / path.name
             self.assertEqual(saved.stat().st_mode & 0o777, 0o700)
-            self.assertEqual(rollout.digest(saved), hashes[path])
-            rollout.secure(saved, private=True)
+            self.assertEqual(deploy.digest(saved), hashes[path])
+            deploy.secure(saved, private=True)
         actions = self.fixture.actions()
         (backup / 'openagentx').chmod(0o775)
         code, receipt = self.fixture.run('--rollback', release['id'])
@@ -790,7 +729,7 @@ class RolloutTests(unittest.TestCase):
         (backup / 'openagentx').chmod(0o700)
         self.assert_success(self.fixture.run('--rollback', release['id']))
         for path in artifacts:
-            self.assertEqual(rollout.digest(path), hashes[path])
+            self.assertEqual(deploy.digest(path), hashes[path])
             self.assertEqual(path.stat().st_mode & 0o777, 0o755)
         self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
 
@@ -810,44 +749,36 @@ class RolloutTests(unittest.TestCase):
 
     def test_busy_timeout_has_no_switch(self):
         write(self.root / 'control.json', {'runtime': {'beta': 'active'}})
-        old = rollout.digest(self.root / 'bin/openagentx')
-        code, receipt = self.run_mode('--apply')
+        old = deploy.digest(self.root / 'bin/openagentx')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertEqual(receipt['status'], 'failed')
-        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), old)
         self.assertEqual(self.fixture.actions(), [])
         self.assertFalse((self.root / 'backups').exists())
 
-    def test_web_only_exchange_no_restart_then_manual_rollback(self):
-        old = rollout.digest(self.root / 'home/web/assets/app.js')
-        receipt = self.assert_success(self.run_mode('--web-only'))
-        self.assertNotEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
-        self.assertEqual(self.fixture.actions(), [])
-        self.assert_success(self.fixture.run('--rollback', receipt['id']))
-        self.assertEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
-        self.assertEqual(self.fixture.actions(), [])
-
-    def test_daemon_only_preserves_worker_processes(self):
-        before = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
-        self.assert_success(self.run_mode('--daemon-only'))
-        after = {a: unit_state(self.root, 'openagentx-worker@' + a + '.service')['pid'] for a in ('alpha', 'beta')}
-        self.assertEqual(before, after)
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}])
-
-    def test_apply_rolls_online_only(self):
-        self.assert_success(self.run_mode('--apply'))
-        self.assertEqual(self.fixture.actions(), [{'action': 'restart', 'unit': 'openagentx.service'}] + [{'action': action, 'unit': 'openagentx-worker@' + agent + '.service'} for agent in ('alpha', 'beta') for action in ('stop', 'start')])
+    def test_full_shutdown_precedes_every_start_even_same_package(self):
+        write(self.root / 'control.json', {'transition': True})
+        (self.root / 'home/web/stale').write_text('stale')
+        for _ in range(2):
+            receipt = self.assert_success(self.run_mode())
+            self.assertFalse((self.root / 'home/web/stale').exists())
+            self.assertTrue(all(item['new_generation'] > item['previous_generation'] for item in receipt['checks']['worker_handoffs']))
+        workers = ['openagentx-worker@' + a + '.service' for a in ('alpha', 'beta')]
+        units = workers + ['openagentx.service']
+        expected = [{'action': 'stop', 'unit': u} for u in units] + [{'action': 'start', 'unit': u} for u in units[-1:] + workers]
+        self.assertEqual(self.fixture.actions(), expected * 2)
         self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
 
     def test_bad_candidate_recovers_old_artifacts(self):
-        old = rollout.digest(self.root / 'bin/openagentx')
+        old = deploy.digest(self.root / 'bin/openagentx')
         self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
         self.fixture.package()
-        code, receipt = self.run_mode('--apply')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertTrue(receipt['rollback']['succeeded'], receipt)
-        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
-        self.assertEqual(self.fixture.actions(), 2 * [{'action': 'restart', 'unit': 'openagentx.service'}, {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'}, {'action': 'start', 'unit': 'openagentx-worker@alpha.service'}])
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual([x['action'] for x in self.fixture.actions()], ['stop'] * 3 + ['start'] * 2 + ['stop'] * 2 + ['start'] * 3)
 
     def test_compact_failure_restores_final_database(self):
         write(self.root / 'control.json', {'compact_fail': True})
@@ -879,28 +810,28 @@ class RolloutTests(unittest.TestCase):
         self.assertFalse((self.root / 'receipts').exists())
 
     def test_web_exchange_failure_keeps_live_directory(self):
-        old = rollout.digest(self.root / 'home/web/assets/app.js')
+        old = deploy.digest(self.root / 'home/web/assets/app.js')
         fake = mock.Mock()
         fake.renameat2.return_value = -1
-        with mock.patch.object(rollout.ctypes, 'CDLL', return_value=fake):
-            with self.assertRaises(rollout.RolloutError):
-                rollout.atomic_web(self.root / 'candidate/web', self.root / 'home/web')
-        self.assertEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
+        with mock.patch.object(deploy.ctypes, 'CDLL', return_value=fake):
+            with self.assertRaises(deploy.DeployError):
+                deploy.atomic_web(self.root / 'candidate/web', self.root / 'home/web')
+        self.assertEqual(deploy.digest(self.root / 'home/web/assets/app.js'), old)
         self.assertEqual(list((self.root / 'home').glob('.web.*')), [])
 
     def test_new_task_race_after_backup_aborts_before_switch(self):
-        argv = ['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', '', '--drain-timeout', '0s']
-        operation = rollout.Rollout(rollout.arguments(argv))
+        argv = ['--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', '', '--drain-timeout', '0s']
+        operation = deploy.Deployment(deploy.arguments(argv))
         original_backup = operation.backup
         def raced_backup():
             folder = original_backup()
             write(self.root / 'control.json', {'tasks': [{'id': 'raced-task', 'status': 'queued'}]})
             return folder
         operation.backup = raced_backup
-        old = rollout.digest(self.root / 'bin/openagentx')
+        old = deploy.digest(self.root / 'bin/openagentx')
         receipt = operation.execute()
         self.assertEqual(receipt['status'], 'failed', receipt)
-        self.assertEqual(rollout.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), old)
         self.assertEqual(self.fixture.actions(), [])
 
     def test_empty_initial_thread_requires_official_empty_loaded_state(self):
@@ -919,8 +850,8 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(self.run_mode('--check')[0], 1)
 
     def test_rollback_blocks_new_work_after_switch(self):
-        argv = ['--apply', '--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', '', '--drain-timeout', '0s']
-        operation = rollout.Rollout(rollout.arguments(argv))
+        argv = ['--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'), '--backup-dir', str(self.root / 'backups'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', '', '--drain-timeout', '0s']
+        operation = deploy.Deployment(deploy.arguments(argv))
         original_install = operation.install
         def raced_install():
             original_install()
@@ -930,13 +861,13 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(receipt['status'], 'failed')
         self.assertTrue(receipt['rollback']['attempted'])
         self.assertFalse(receipt['rollback']['succeeded'])
-        self.assertEqual(self.fixture.actions(), [])
+        self.assertEqual([x['action'] for x in self.fixture.actions()], ['stop'] * 3 + ['start'])
 
     def test_background_receipt_and_no_credential_values_in_argv(self):
-        args = rollout.arguments(['--apply', '--from', str(self.root / 'candidate'), '--state-dir', str(self.root / 'background')])
+        args = deploy.arguments(['--from', str(self.root / 'candidate'), '--state-dir', str(self.root / 'background')])
         captured = []
-        with mock.patch.object(rollout, 'run', side_effect=lambda argv, **kw: captured.extend(argv)), mock.patch.dict(os.environ, {'OPENAGENTX_SECRET_EXAMPLE': 'must-never-enter-argv'}):
-            response = rollout.detach(args)
+        with mock.patch.object(deploy, 'run', side_effect=lambda argv, **kw: captured.extend(argv)), mock.patch.dict(os.environ, {'OPENAGENTX_SECRET_EXAMPLE': 'must-never-enter-argv'}):
+            response = deploy.detach(args)
         self.assertEqual(response['status'], 'accepted')
         self.assertNotIn('must-never-enter-argv', ' '.join(captured))
         self.assertIn('--setenv=OPENAGENTX_SECRET_EXAMPLE', captured)
@@ -995,15 +926,15 @@ while True: time.sleep(0.05)
         print(json.dumps({'fixture_graceful_stop_observations': observations}))
 
     def test_service_binding_rejects_other_installation(self):
-        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--operator-thread', ''])
-        operation = rollout.Rollout(args)
+        args = deploy.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--operator-thread', ''])
+        operation = deploy.Deployment(args)
         operation.original = {}
         prefix = '{ path=' + str(self.root / 'bin/openagentx') + ' ; argv[]='
         command = str(self.root / 'bin/openagentx') + ' serve --db ' + args.database + ' --socket ' + args.socket + ' --web-dir ' + args.web_dir
-        with mock.patch.object(rollout, 'run', return_value=(prefix + command + ' ; ignore_errors=no ; }').encode()):
+        with mock.patch.object(deploy, 'run', return_value=(prefix + command + ' ; ignore_errors=no ; }').encode()):
             operation.verify_service_bindings()
-        with mock.patch.object(rollout, 'run', return_value=(prefix + command.replace(args.database, '/other/database.db') + ' ; ignore_errors=no ; }').encode()):
-            with self.assertRaises(rollout.RolloutError):
+        with mock.patch.object(deploy, 'run', return_value=(prefix + command.replace(args.database, '/other/database.db') + ' ; ignore_errors=no ; }').encode()):
+            with self.assertRaises(deploy.DeployError):
                 operation.verify_service_bindings()
 
     def test_console_all_agents_pagination_rejects_duplicate_tasks(self):
@@ -1023,14 +954,14 @@ while True: time.sleep(0.05)
     def test_http_wrong_candidate_content_rolls_web_back(self):
         self.fixture.env.update(HTTP_PROXY='http://192.0.2.1:1', http_proxy='http://192.0.2.1:1', NO_PROXY='', no_proxy='')
         write(self.root / 'control.json', {'http_bad_when_candidate': True})
-        old = rollout.digest(self.root / 'home/web/assets/app.js')
-        code, receipt = self.run_mode('--web-only')
+        old = deploy.digest(self.root / 'home/web/assets/app.js')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('HTTP asset SHA256 mismatch', receipt['error'])
         self.assertTrue(receipt['rollback']['succeeded'], receipt)
-        self.assertEqual(rollout.digest(self.root / 'home/web/assets/app.js'), old)
+        self.assertEqual(deploy.digest(self.root / 'home/web/assets/app.js'), old)
         self.assertTrue(receipt['checks']['http_after']['assets/app.js']['matched'])
-        self.assertEqual(self.fixture.actions(), [])
+        self.assertEqual(len(receipt['checks']['after_workers']), 2)
 
     def test_http_redirect_and_nonloopback_are_rejected(self):
         write(self.root / 'control.json', {'http_redirect': True})
@@ -1038,104 +969,36 @@ while True: time.sleep(0.05)
         self.assertEqual(code, 1)
         self.assertIn('HTTP 302', receipt['error'])
         for origin in ('http://192.0.2.1:80', 'https://127.0.0.1', 'http://user:password@127.0.0.1', 'http://127.0.0.1/?token=secret'):
-            with self.assertRaises((rollout.RolloutError, ValueError)):
-                rollout.http_endpoint(origin)
+            with self.assertRaises((deploy.DeployError, ValueError)):
+                deploy.http_endpoint(origin)
         self.assertEqual(self.fixture.actions(), [])
-
-    def test_rollback_restores_original_workers_exited_during_bad_daemon(self):
-        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
-        self.fixture.package()
-        write(self.root / 'control.json', {'stop_workers_on_bad_daemon': True})
-        for mode in ('--daemon-only', '--apply'):
-            with self.subTest(mode=mode):
-                code, receipt = self.run_mode(mode)
-                self.assertEqual(code, 1, receipt)
-                self.assertTrue(receipt['rollback']['succeeded'], receipt)
-                self.assertEqual(receipt['checks']['rollback_restarted_agents'], ['alpha', 'beta'])
-                self.assertEqual(receipt['rollback']['worker_identity_changed'], ['alpha', 'beta'])
-                self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
-
-    def test_first_apply_recovers_daemon_interrupted_workers_but_daemon_only_stays_strict(self):
-        write(self.root / 'control.json', {'stop_workers_on_new_daemon': True, 'network_recheck': True})
-        code, failed = self.run_mode('--daemon-only')
-        self.assertEqual(code, 1, failed)
-        self.assertTrue(failed['rollback']['succeeded'], failed)
-        self.assertEqual(failed['rollback']['worker_identity_changed'], ['alpha', 'beta'])
-        (self.root / 'actions.jsonl').write_text('')
-        receipt = self.assert_success(self.run_mode('--apply'))
-        self.assertEqual(receipt['checks']['daemon_interrupted_agents'], ['alpha', 'beta'])
-        self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
-        self.assertEqual([x['mode'] for x in receipt['checks']['network_revalidations']], ['inherit', 'inherit'])
-        self.assertTrue(receipt['checks']['http_daemon_ready']['assets/app.js']['matched'])
-        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
-        self.assertEqual(self.fixture.actions(), [
-            {'action': 'restart', 'unit': 'openagentx.service'},
-            {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'},
-            {'action': 'stop', 'unit': 'openagentx-worker@beta.service'},
-            {'action': 'stop', 'unit': 'openagentx-worker@alpha.service'},
-            {'action': 'start', 'unit': 'openagentx-worker@alpha.service'},
-            {'action': 'stop', 'unit': 'openagentx-worker@beta.service'},
-            {'action': 'start', 'unit': 'openagentx-worker@beta.service'},
-        ])
 
     def test_stopped_process_waits_for_official_offline_before_single_start(self):
         write(self.root / 'control.json', {'lease_delay': 0.3, 'network_recheck': True})
-        receipt = self.assert_success(self.run_mode('--apply'))
+        receipt = self.assert_success(self.run_mode())
         handoffs = receipt['checks']['worker_handoffs']
         self.assertEqual([x['status'] for x in handoffs], ['ready', 'ready'])
         self.assertTrue(all(x['previous_generation'] == 1 and x['observed_status'] == 'offline' and x['offline_confirmed_at'] <= x['started_once_at'] for x in handoffs))
         starts = [x['unit'] for x in self.fixture.actions() if x['action'] == 'start']
-        self.assertEqual(starts, ['openagentx-worker@alpha.service', 'openagentx-worker@beta.service'])
+        self.assertEqual(starts, ['openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service'])
         self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
 
     def test_active_lease_timeout_never_attempts_registration(self):
         write(self.root / 'control.json', {'lease_delay': 20})
-        code, receipt = self.run_mode('--apply')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('lease did not become offline', receipt['error'])
         self.assertFalse(any(x['action'] == 'start' for x in self.fixture.actions()))
         self.assertFalse(receipt['rollback']['succeeded'])
         self.assertTrue(all(x['status'] == 'waiting_offline' for x in receipt['checks']['worker_handoffs']))
 
-    def test_managed_operator_survives_observed_and_explicit_stop_windows(self):
-        write(self.root / 'control.json', {'stop_workers_on_new_daemon': True, 'network_recheck': True})
-        receipt = self.assert_success(self.run_mode('--apply', '--operator-thread', 'alpha-thread', '--operator-endpoint', 'unix://' + str(self.root / 'missing-external.sock')))
-        observations = receipt['checks']['managed_operator_stop_observations']
-        self.assertEqual(set(observations), {'explicitly_stopped', 'observed_inactive_after_daemon_restart'})
-        self.assertTrue(all(x['agent_id'] == 'alpha' for x in observations.values()))
-        self.assertEqual([x['status'] for x in receipt['checks']['worker_handoffs']], ['ready', 'ready'])
-
-    def test_stopped_operator_requires_verified_ownership_and_resumes_runtime_checks(self):
-        args = rollout.arguments(['--check', '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'), '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url, '--operator-thread', 'alpha-thread', '--operator-endpoint', 'unix://' + str(self.root / 'missing-external.sock')])
-        operation = rollout.Rollout(args)
-        operation.preflight()
-        identity = operation.runtime_identities['alpha']
-        operation.service('stop', 'alpha')
-        operation.temporarily_stopped.add('alpha')
-        self.assertEqual(operation.observe_drain(), [])
-        self.assertIn('explicitly_stopped', operation.receipt['checks']['managed_operator_stop_observations'])
-        operation.args.operator_thread = 'unknown-external-thread'
-        with self.assertRaises((OSError, rollout.RolloutError)):
-            operation.observe_drain()
-        operation.args.operator_thread = 'alpha-thread'
-        operation.runtime_identities.pop('alpha')
-        with self.assertRaises((OSError, rollout.RolloutError)):
-            operation.observe_drain()
-        operation.runtime_identities['alpha'] = identity
-        operation.stopped_by_operation.clear()
-        with self.assertRaises((OSError, rollout.RolloutError)):
-            operation.observe_drain()
-        operation.stopped_by_operation.add('alpha')
-        operation.service('start', 'alpha')
-        operation.temporarily_stopped.discard('alpha')
-        self.assertNotIn('alpha', operation.stopped_by_operation)
-        self.assertNotIn('alpha', operation.inactive_after_daemon_restart)
-        write(self.root / 'control.json', {'runtime': {'alpha': 'active'}})
-        self.assertIn({'kind': 'runtime', 'agent_id': 'alpha', 'status': 'active'}, operation.observe_drain())
+    def test_managed_operator_keeps_verified_binding_during_stop(self):
+        receipt = self.assert_success(self.run_mode('--operator-thread', 'alpha-thread', '--operator-endpoint', 'unix://' + str(self.root / 'missing-external.sock')))
+        self.assertEqual(receipt['checks']['blockers'], [])
 
     def test_worker_identity_change_during_lease_handoff_blocks_start(self):
         write(self.root / 'control.json', {'lease_delay': 20, 'lease_identity_changed': True})
-        code, receipt = self.run_mode('--apply')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('identity changed during lease handoff', receipt['error'])
         self.assertFalse(any(x['action'] == 'start' for x in self.fixture.actions()))
@@ -1153,7 +1016,7 @@ while True: time.sleep(0.05)
                     fixture = ProcessFixture(directory)
                     try:
                         write(fixture.root / 'control.json', {'network_recheck': True, flag: True})
-                        code, receipt = fixture.run('--apply', '--from', str(fixture.root / 'candidate'))
+                        code, receipt = fixture.run('--from', str(fixture.root / 'candidate'))
                         self.assertEqual(code, 1, receipt)
                         commands = [json.loads(line) for line in (fixture.root / 'network-commands.jsonl').read_text().splitlines()]
                         self.assertTrue(all(c['path'].endswith('/tests') for c in commands), commands)
@@ -1169,13 +1032,13 @@ while True: time.sleep(0.05)
         values = network_fixture(self.root)
         values['bindings'][0].update(mode='named', profile_id='original-profile', profile_version=3)
         write(self.root / 'network.json', values)
-        code, receipt = self.run_mode('--apply')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('named network', receipt['error'])
         self.assertFalse((self.root / 'network-commands.jsonl').exists())
         values['bindings'] = []
         write(self.root / 'network.json', values)
-        code, receipt = self.run_mode('--apply')
+        code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('published network binding required', receipt['error'])
         self.assertFalse((self.root / 'network-commands.jsonl').exists())
@@ -1186,9 +1049,11 @@ while True: time.sleep(0.05)
             self.assertEqual(result.returncode, 97)
 
 
-def materialize_adapter(destination, fixture_root):
+def materialize_adapter(destination, fixture_root, real=True):
     destination = Path(destination)
-    source = '#!' + sys.executable + '\nimport json,os,signal,socket,subprocess,sys,time\nfrom pathlib import Path\nREAL_ADAPTER = True\nHERE = Path(__file__)\n'
+    source = '#!' + sys.executable + ' -S\nimport json,os,signal,socket,subprocess,sys,time\nfrom pathlib import Path\nREAL_ADAPTER = True\nHERE = Path(__file__)\n'
+    if not real:
+        source += 'REAL_ADAPTER = False\nHERE = Path(' + repr(str(HERE)) + ')\n'
     for function in (write, read, unit_file, process_identity, unit_state, control, ctl_fixture):
         source += '\n' + inspect.getsource(function)
     source += '\nsys.exit(ctl_fixture(Path(' + repr(str(Path(fixture_root).absolute())) + '), sys.argv[1:]))\n'

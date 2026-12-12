@@ -4,7 +4,7 @@
 
 ## 启用与连接
 
-1. MCP 默认关闭。在已有 `openagentx serve` 的 Web 监听参数上加 `--mcp-issuer https://agentx.example.org`。该参数只接受规范 HTTPS 源，含非默认端口时须一致，无路径和末尾斜线。使用现有 SQLite 和 Web 登录，首次启用增加专用表，保留 schema v7。不需要另装身份服务。
+1. MCP 默认关闭。在已有 `openagentx serve` 的 Web 监听参数上加 `--mcp-issuer https://agentx.example.org`。也可仅对中枢设置环境变量 `OPENAGENTX_MCP_ISSUER=https://agentx.example.org`，显式参数优先。该参数只接受规范 HTTPS 源，含非默认端口时须一致，无路径和末尾斜线。使用现有 SQLite 和 Web 登录，首次启用增加专用表，保留 schema v7。不需要另装身份服务。
 2. HTTP 监听限受信网络，例如 `--http-addr 127.0.0.1:18100`。在同一个 HTTPS 域名转发 Web、`/mcp`、`/oauth/` 和 `/.well-known/`，保留外部 Host、Origin、Authorization 和 MCP 协议头，关闭缓存，避免访问日志记录查询串、请求体和认证头。不要转发本机控制套接字。
 3. 在外部应用填写 `https://agentx.example.org/mcp`。使用 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 无状态 JSON POST，协商 `2025-11-25`，兼容 `2025-06-18` 和 `2025-03-26`。服务不提供独立 GET 事件流。
 4. 通过浏览器在 OpenAgentX 登录，核对应用名称、回调地址、组织和授权范围后选择允许或拒绝。动态注册的名称由应用自报。访问 `/oauth/grants` 可单独撤销授权。撤销后原令牌与续期失效，已派单的任务继续运行。
@@ -16,6 +16,12 @@
 ```json
 [{"client_id":"desk","client_name":"工作台","redirect_uris":["https://client.example.org/callback"],"token_endpoint_auth_method":"none"}]
 ```
+
+## 在 Gemini 中使用
+
+在 [Gemini 网页版](https://gemini.google.com/) 的 Connected Apps 里找到 Custom apps，选择 Add a custom app。已有 GemBridge 时可在同一页面另加 OpenAgentX。填写服务自己的 MCP 地址，例如 `https://agentx.oneaxe.cn/mcp`。选择 Next，使用动态客户端注册，在 OpenAgentX 页面登录并核对回调地址和权限。连接会授予整个组织的指挥权限。只在信任该应用时允许。
+
+连接后在对话中键入 `@` 选择 OpenAgentX，首次可以说「只调用 oax_list_maintainers，列出负责人和就绪状态，不派单」。确认返回的名单与 Web 一致后再尝试指定目标派单。未启用路由模型时请明确指定负责人。网页版完成连接后可在手机端使用。账号、语言及地区限制以 [Google 的自定义应用说明](https://support.google.com/gemini/answer/17209137?hl=en) 为准。仅发现端点或 SDK 验收成功还需要通过 Gemini 的真实授权和首次调用确认客户端兼容性。
 
 ## 派单与跨应用接力
 
