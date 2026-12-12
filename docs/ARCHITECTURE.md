@@ -26,29 +26,32 @@
 
 ## 执行与显示
 
+**为什么保留 Worker？** 即使执行底座有发送消息的 API，系统仍需判断会话何时能接单、补充消息该交给哪一轮、答复对应哪项任务。Worker 在能访问工作区的主机上常驻，负责这些工作。控制中枢统一管理组织关系、权限和邮箱，发送方始终按 `agent_id` 联系负责人。
+
+以总指挥通过 `openagentx ask` 向 `pay-service` 询问付款通知为例。
+
+1. 控制中枢核验权限和目标状态，在同一事务中保存问题、任务和邮箱待办。此时只确认问题已入队。
+2. 支付负责人的 Worker 领取问题，通过适配器交给该负责人的主会话。若 Codex 前台正在工作，新问题排队等待。
+3. Worker 把答复或失败原因报给控制中枢，`ask` 将结果返回给总指挥。若断线后无法确认是否执行，保留 `uncertain`，避免重复投递。
+
+使用 Codex 时，Worker 和原生窗口可以连接同一个会话。
+
 ```mermaid
 flowchart TB
   UI[指挥台 Web / oaxctl] -->|HTTPS Session / CSRF| CP[控制中枢 daemon]
   CLI[本机 openagentx] -->|Unix Socket| CP
   CP --> DB[(SQLite 状态 / Task / Run / Mailbox / Journal)]
-  CP -->|任务与控制消息| W[领域 Worker]
-  W -->|心跳 / lease / 事件 / 结算| CP
-  W <-->|结构化 RPC| H[Harness：Codex app-server]
+  W[领域 Worker] <-->|领取消息 / 回报结果| CP
+  W <-->|内置 Codex Adapter 调用官方 RPC| H[Codex app-server]
   NT[Codex 原生窗口] <-->|官方 resume --remote| H
   CP -->|快照 / SSE| UI
   G[独立 Guardian / oaxops] -. 授权维护 .-> CP
   G -. 授权维护 .-> W
 ```
 
-每位领域负责人由 **Worker（后台） + Harness（执行底座） + Native Terminal（原生窗口 / 前台）** 三层组成；前台可按需打开。
+**哪些职责可以随底座变化？** Worker 统一处理消息归属和结果回报，调用方式留给[适配器](../internal/runtime/contract.go)。AGY 按轮启动 CLI。Codex 默认由适配器启动专属 app-server，通过固定的私有 Unix socket 跨轮复用。Worker 的职责不要求独占后端进程。若多个 Worker 共用一个 app-server，仍需验证身份隔离、会话归属和断线恢复。
 
-| 对象 | 生命周期与责任 |
-| --- | --- |
-| Worker | 常驻守邮箱、排队接单、维护 lease、转达中途消息；无工作时由程序等待，不定时唤醒模型 |
-| Harness / Runtime Adapter | 执行模型推理、工具与沙箱操作；Adapter 转换协议、事件和取消/审批能力 |
-| Codex app-server | 由该 Worker 管理并跨轮复用，使用固定私有 Unix socket；一次 turn 结束不等于该进程退出 |
-| thread / turn | thread 保存会话历史；turn 是一次执行。OAX 的 Task 是持久任务，RunAttempt 记录某次执行尝试，不能与 thread 混称 |
-| 原生窗口 | 官方 Codex UI 直接连接同一 app-server/thread；退出前台不停止 Worker |
+OpenAgentX 用 Task 标识一项工作，用 RunAttempt 标识一次执行尝试。Codex 用 thread 保存会话历史，用 turn 标识一轮执行。Worker 要把每次答复对应到原任务，不能把同一会话中另一轮的答复算作自己的结果。
 
 原生输入直接进入 Codex thread，**不会自动登记为 OAX Task**。Web、`dispatch`、常驻 `ask` 等控制面入口才有对应的 Task/Run 账本。Worker 订阅官方 thread 状态与模型设置事件，前台忙时后台任务等待空闲，通过官方队列启动独立轮，避免把派单隐式插入前台当前轮。需要在指挥台追踪的工作应经正式任务入口提交。
 
@@ -60,6 +63,8 @@ flowchart TB
 - **同步询问**：`openagentx ask <agent> <question>` 经本机正式控制面提交 `intent=query`，复用目标常驻 Worker、工作区、模型和实际主 thread，等待答案写 stdout。目标离线、暂停、排空或未就绪时拒绝且不入队；正常忙碌进入原 Mailbox。
 - **嵌套与超时**：Worker 提供每轮更新的任务上下文，服务端在入队事务核对活跃来源和完整祖先链，拒绝自环或多层等待环路。等待超时只以 CAS 撤销仍 queued 且未运行的本次任务；已 running 则返回 task_id 停止本地等待，原 Run 不被强杀或重放。详见[常驻询问契约](plans/2026-12-04-resident-ask.md)。
 - **只读边界**：常驻 `ask` 的只读是提示词软约束，不是独立 OS 沙箱。旧 `collaborate` / `external` 异步消息协议仍可用，其 roles、peers、凭据与结果续办不属于同步 `ask` 的前置条件，见[协作指南](operations/managed-collaboration.md)。
+
+**记录服务于消息交付和追溯。** 经 OpenAgentX 传递的工作要能查明谁发给谁、是否已领取、执行结果如何，便于去重和故障恢复。过程展示和额外诊断按需提供，Worker 无需复制原生终端的全部对话或工具输出。
 
 SQLite 状态表是权威读取源，Event Journal 用于审计和 SSE 回放。相关状态、Mailbox、RunAttempt、WorkerCommand 与事件在事务中保持一致，唤醒通知只加速读取持久待办。Worker 的身份、generation、lease、fencing 与任务归属共同约束写入；对提交结果不确定的请求不能因断线自动重放。
 
