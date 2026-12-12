@@ -6,11 +6,14 @@
 
 **1 个 Guardian（系统看护） + 1 个 Control Plane（控制中枢） + 1 个 Orchestrator（总指挥） + N 个 Domain Maintainer（领域负责人）**
 
+以上为内置组织。启用 [MCP 与内置 OAuth](operations/mcp.md) 后，已授权的外部编排者与内置总指挥平级，通过同一控制中枢跨入口接力。直接指定目标沿用 Command Service。可选的[路由者](../agents/router/README.md)仅提供建议，或为 `target=auto` 选择分工。控制中枢固化决定，逐项核验授权和目录，按任务回执恢复未完成的投递。业务执行和结果核验仍以原有 Task/Run 为准。
+
 领域负责人由稳定的 `agent_id`、职责、工作区和持久会话标识。总指挥以 `openagentx agent list --json` 的实时目录为领域地图，按职责摘要、工作区、能力和 readiness 路由，常见六域表仅为参考；查事实用 `openagentx ask`，派发行动用 `openagentx dispatch`，汇总结果而不直接改他域仓库。机器通信通过结构化 API/RPC，不向 tmux 注入输入或读取屏幕来驱动任务。
 
 | 入口 | 职责与边界 |
 | --- | --- |
 | `openagentx` | 本机日常使用、组织与后台管理、任务控制及原生窗口入口 |
+| 外部编排者 / `/mcp` | 目录、直派、接力与结果验收。可选咨询和自动路由。账号管理、运维和高风险审批继续使用原入口 |
 | Web 指挥台 / `oaxctl` | 共用 HTTPS API 与账号权限；查询、派单、插话、审批和验收按角色放行 |
 | `oax-rollout` | 确定性的日常预检、升级、回滚与账本维护，记录结构化收据并核对运行工件 |
 | `oaxops` / Guardian | 独立于控制中枢与 Worker 的旁路维护，处理需判断的疑难诊断、异常恢复与跨重启协助 |
@@ -70,6 +73,7 @@ Worker 的纯常规续租在同一事务更新心跳和租约时间，不追加�
 | --- | --- |
 | 默认本机 CLI / overview | 经私有 UDS，内核 `SO_PEERCRED` 证明与 daemon 同 UID 后取得本机 owner；无需 `credentials.json`。跨 UID、取证失败和 TCP 不适用；显式错误凭据不会降级免登 |
 | 显式 CLI 凭据 | 保留 installation-bound token、scope 与期限检查；与默认同 UID 免登分开 |
+| MCP | 仅接受绑定规范资源的 OAuth Bearer。owner 或 operator 通过 Web 登录后逐应用授权 `oax.full`。访问令牌 15 分钟，轮换刷新令牌 30 天，支持单独撤销 |
 | Web / `oaxctl` | 密码登录、Session Cookie、RBAC、写请求 CSRF 与幂等；滑动窗口 14 天（336h），剩余不足 12 天（288h）时经 `POST /api/auth/v1/session` 续期。SSE、健康检查和普通只读请求自身不续期；logout/撤销立即失效 |
 | Worker | 本机私有 UDS 或远程 mTLS，加 Worker 凭据、代次、租约及 fencing；不能仅凭端口可达认定就绪 |
 | 异步协作绑定 | 新签发 `managed` 凭据有效至撤销；`external` 默认 30 天。旧有限期限凭据不自动延长，轮换仍核验绑定代次 |

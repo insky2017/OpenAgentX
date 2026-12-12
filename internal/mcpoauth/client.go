@@ -81,7 +81,8 @@ func validRedirects(redirects []string) bool {
 }
 
 func validClient(c sqlite.MCPOAuthClient) bool {
-	if !clientID.MatchString(c.ID) || !validRedirects(c.Redirects) || strings.TrimSpace(c.Name) == "" || len(c.Name) > 200 {
+	// These two values are the public task-source selectors.
+	if c.ID == "local" || c.ID == "mcp" || !clientID.MatchString(c.ID) || !validRedirects(c.Redirects) || strings.TrimSpace(c.Name) == "" || len(c.Name) > 200 {
 		return false
 	}
 	for _, r := range c.Name {

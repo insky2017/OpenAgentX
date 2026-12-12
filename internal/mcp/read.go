@@ -15,21 +15,22 @@ import (
 )
 
 type maintainer struct {
-	AgentID      string   `json:"agent_id"`
-	DisplayName  string   `json:"display_name"`
-	Summary      string   `json:"summary"`
-	Capabilities []string `json:"capabilities"`
-	Ready        bool     `json:"ready"`
-	CanStartNow  bool     `json:"can_start_now"`
-	Reason       string   `json:"reason"`
+	agentVersion, profileVersion int64
+	AgentID                      string   `json:"agent_id"`
+	DisplayName                  string   `json:"display_name"`
+	Summary                      string   `json:"summary"`
+	Capabilities                 []string `json:"capabilities"`
+	Ready                        bool     `json:"ready"`
+	CanStartNow                  bool     `json:"can_start_now"`
+	Reason                       string   `json:"reason"`
 }
 
 // Human-authored descriptions sometimes include checkout paths. They are
 // local metadata, even if the operator included them in a public summary.
-var localPath = regexp.MustCompile(`(?:^|[^[:alnum:]])(?:~/|/)[^/[:space:]][^[:space:]，。；、]*`)
+var localPath = regexp.MustCompile(`(^|[^[:alnum:]])(?:~/|/)[^/[:space:]][^[:space:]，。；、]*`)
 
 func directoryText(s string) string {
-	return localPath.ReplaceAllString(safeoutput.RedactText(s), " [本机路径]")
+	return localPath.ReplaceAllString(safeoutput.RedactText(s), "${1}[本机路径]")
 }
 
 func (s *Server) maintainer(ctx context.Context, org, id string) (maintainer, error) {
@@ -48,7 +49,7 @@ func (s *Server) maintainer(ctx context.Context, org, id string) (maintainer, er
 	if err != nil {
 		return m, err
 	}
-	m = maintainer{a.ID, directoryText(a.DisplayName), directoryText(panel.DirectorySummary(p)), append([]string{}, p.Capabilities...), state.Ready, state.CanStartNow, state.Reason}
+	m = maintainer{a.Version, p.Version, a.ID, directoryText(a.DisplayName), directoryText(panel.DirectorySummary(p)), append([]string{}, p.Capabilities...), state.Ready, state.CanStartNow, state.Reason}
 	return m, nil
 }
 func (s *Server) directory(ctx context.Context, org, after string, limit int) ([]maintainer, string, error) {
@@ -84,6 +85,8 @@ func (s *Server) read(ctx context.Context, g domain.MCPGrant, name string, a obj
 	org := g.OrganizationID
 	limit := int(number(a, "limit", 20))
 	switch name {
+	case "oax_route":
+		return s.consult(ctx, g, str(a, "content"), str(a, "intent"))
 	case "oax_list_maintainers":
 		ms, cursor, err := s.directory(ctx, org, str(a, "cursor"), limit)
 		return object{"maintainers": ms, "next_cursor": cursor}, err
@@ -158,6 +161,9 @@ func (s *Server) summary(ctx context.Context, t domain.Task) (object, error) {
 }
 func (s *Server) observe(ctx context.Context, g domain.MCPGrant, id string, wait time.Duration) (object, error) {
 	deadline := time.Now().Add(wait)
+	if strings.HasPrefix(id, "route-") {
+		return s.observeRoute(ctx, g, id, deadline, wait > 0)
+	}
 	for {
 		if err := s.repo.ValidateMCPGrant(ctx, g); err != nil {
 			return nil, err

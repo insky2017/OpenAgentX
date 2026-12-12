@@ -149,7 +149,11 @@ func (s *Server) call(ctx context.Context, g domain.MCPGrant, name string, a obj
 			return nil, domain.ErrInvalidInput("invalid key or version")
 		}
 		if w.Target == "auto" {
-			return nil, domain.ErrUnsupportedCapability
+			out, err := s.enqueueRoute(ctx, g, w)
+			if err != nil {
+				_ = s.repo.MCPAudit(ctx, g, name, "", "rejected")
+			}
+			return out, err
 		}
 		out, err := s.commands.MCPWrite(ctx, g, w)
 		if err != nil {

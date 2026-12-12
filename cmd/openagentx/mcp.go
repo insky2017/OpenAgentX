@@ -14,20 +14,21 @@ import (
 	"openagentx/internal/mcp"
 	"openagentx/internal/mcpoauth"
 	"openagentx/internal/persistence/sqlite"
+	"openagentx/internal/routing"
 )
 
-func mountMCP(ctx context.Context, mux *http.ServeMux, opts serveOptions, repo *sqlite.Repository, manager *web.Manager, commands *controlplane.CommandService) error {
+func mountMCP(ctx context.Context, mux *http.ServeMux, opts serveOptions, repo *sqlite.Repository, manager *web.Manager, commands *controlplane.CommandService) (func(), error) {
 	if opts.mcpIssuer == "" {
-		return nil
+		return func() {}, nil
 	}
 	auth, err := mcpoauth.New(ctx, repo, manager, opts.mcpIssuer)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if opts.mcpClients != "" {
 		data, err := fleet.ReadSecureFile(opts.mcpClients, fleet.SecureFileOptions{MaximumBytes: 256 << 10, RequirePrivate: true})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var clients []struct {
 			ID           string   `json:"client_id"`
@@ -37,19 +38,26 @@ func mountMCP(ctx context.Context, mux *http.ServeMux, opts serveOptions, repo *
 			Secret       string   `json:"client_secret"`
 		}
 		if api.DecodeStrictJSON(bytes.NewReader(data), &clients) != nil || len(clients) == 0 {
-			return errors.New("invalid MCP client file")
+			return nil, errors.New("invalid MCP client file")
 		}
 		for i, c := range clients {
 			if err := auth.Preregister(ctx, c.ID, c.Name, c.RedirectURIs, c.Method, c.Secret); err != nil {
-				return fmt.Errorf("invalid or conflicting MCP client at index %d", i)
+				return nil, fmt.Errorf("invalid or conflicting MCP client at index %d", i)
 			}
 		}
 	}
 	server, err := mcp.New(ctx, opts.mcpIssuer, auth, repo, commands)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	auth.Mount(mux)
 	mux.Handle("/mcp", server)
-	return nil
+	if opts.routerConfig != "" {
+		model, err := routing.New(opts.routerConfig)
+		if err != nil {
+			return nil, err
+		}
+		return server.StartRouter(ctx, model), nil
+	}
+	return func() {}, nil
 }

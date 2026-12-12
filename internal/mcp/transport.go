@@ -30,6 +30,7 @@ type Server struct {
 	repo     *sqlite.Repository
 	commands *controlplane.CommandService
 	tools    map[string]tool
+	router   *routeProcessor
 }
 
 func New(ctx context.Context, issuer string, auth Authorizer, repo *sqlite.Repository, commands *controlplane.CommandService) (*Server, error) {
@@ -127,7 +128,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g, err := s.auth.Authenticate(r)
-	if err != nil || len(r.Header.Values("Authorization")) != 1 {
+	if err != nil || len(r.Header.Values("Authorization")) != 1 || r.URL.RawQuery != "" {
 		s.auth.Challenge(w)
 		return
 	}

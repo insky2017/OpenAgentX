@@ -367,10 +367,12 @@ func runDaemon(args []string) int {
 	}
 	defer webFS.Close()
 	webMux := newWebMux(webAuthHandler, webAdminHandler, webConsoleHandler, webPanelHandler, staticHandler(filepath.Clean(*webDir)))
-	if err := mountMCP(ctx, webMux, options, repository, authManager, commands); err != nil {
+	stopMCP, err := mountMCP(ctx, webMux, options, repository, authManager, commands)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "configure MCP: %v\n", err)
 		return 1
 	}
+	defer stopMCP()
 	httpServer := &http.Server{
 		Addr:              *httpAddr,
 		Handler:           webMux,
@@ -418,7 +420,7 @@ func newWebMux(authentication, admin, console, panelHandler, static http.Handler
 }
 
 type serveOptions struct {
-	mcpIssuer, mcpClients                                        string
+	mcpIssuer, mcpClients, routerConfig                          string
 	dbPath, networkSecretDir, socketPath, httpAddr, webDir       string
 	workerHTTPSAddr, workerMTLSCA, workerMTLSCert, workerMTLSKey string
 	workerBindings                                               bindingFlags
@@ -437,6 +439,7 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 	flags.StringVar(&options.webDir, "web-dir", "web/dist", "Built Web Panel directory")
 	flags.StringVar(&options.mcpIssuer, "mcp-issuer", "", "Enable embedded OAuth and MCP with this canonical HTTPS origin")
 	flags.StringVar(&options.mcpClients, "mcp-clients", "", "Absolute path to private preregistered OAuth client configuration")
+	flags.StringVar(&options.routerConfig, "router-config", "", "Private Router model configuration for MCP consultation and automatic dispatch")
 	flags.StringVar(&options.workerHTTPSAddr, "worker-https-addr", "", "Optional HTTPS listen address for remote Workers")
 	flags.StringVar(&options.workerMTLSCA, "worker-mtls-ca", "", "Remote Worker mTLS client CA PEM")
 	flags.StringVar(&options.workerMTLSCert, "worker-mtls-cert", "", "Remote Worker mTLS server certificate PEM")
@@ -448,8 +451,8 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 	if flags.NArg() != 0 {
 		return serveOptions{}, fmt.Errorf("serve does not accept positional arguments")
 	}
-	if options.mcpIssuer == "" && options.mcpClients != "" {
-		return serveOptions{}, fmt.Errorf("--mcp-clients requires --mcp-issuer")
+	if options.mcpIssuer == "" && (options.mcpClients != "" || options.routerConfig != "") {
+		return serveOptions{}, fmt.Errorf("--mcp-clients and --router-config require --mcp-issuer")
 	}
 	resolver := localprofile.DefaultResolver()
 	databasePath, err := resolver.Resolve(localprofile.DatabasePath, databaseFlag.Override())
@@ -469,7 +472,7 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 }
 
 func serveUsage(writer io.Writer) {
-	fmt.Fprintln(writer, "Optional remote commands: --mcp-issuer https://HOST [--mcp-clients /private/clients.json]")
+	fmt.Fprintln(writer, "Optional remote commands: --mcp-issuer https://HOST [--mcp-clients /private/clients.json] [--router-config /private/router.json]")
 	fmt.Fprintln(writer, "Usage: openagentx serve [--db <path>] [--socket <path>] [--http-addr :18100] [--web-dir web/dist]")
 	fmt.Fprintf(writer, "Default database source: $%s > $%s > ~/.openagentx/data/openagentx.db\n", localprofile.EnvDatabasePath, localprofile.EnvHome)
 	fmt.Fprintf(writer, "Default socket source: $%s > $%s > ~/.openagentx/run/openagentx.sock\n", localprofile.EnvSocketPath, localprofile.EnvHome)
