@@ -350,8 +350,13 @@ func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
 	if cfg.Network.Mode != "" && cfg.Network.Mode != domain.NetworkInherit {
 		return nil, domain.ErrUnsupportedCapability
 	}
+	env, err := runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Endpoint != "" {
-		// Probe the verified daemon's effective network, not the Worker's.
+		// The host probe runs in the Worker CLI environment. The independent
+		// daemon owns its own transport; Health verifies the live RPC connection.
 		if client == nil || client.daemonPID <= 0 {
 			return nil, domain.ErrUnsupportedCapability
 		}
@@ -360,13 +365,9 @@ func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
 			return nil, domain.ErrAgentNotReady
 		default:
 		}
-		raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", client.daemonPID))
-		if err != nil {
-			return nil, err
-		}
-		return runtimenetwork.Environment(strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"), cfg.Network, AdapterID, cfg.Binary)
+		env = append(env, "OPENAGENTX_CODEX_DAEMON_ENDPOINT="+cfg.Endpoint)
 	}
-	return runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
+	return env, nil
 }
 
 func (a *Adapter) CloneForNetworkProbe(p domain.NetworkPolicy) (openruntime.AgentRuntimeAdapter, error) {

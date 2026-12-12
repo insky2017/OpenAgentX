@@ -74,6 +74,11 @@ func inheritSnapshot(env []string, policy domain.NetworkPolicy) ([]byte, string,
 	// credential and wrapper inputs. Secrets are input to HMAC, never plain hashes.
 	selected := make([]string, 0)
 	for key, value := range values {
+		// A local CLI probe paired with a shared daemon must not reuse a
+		// private app-server's proof, even when the CLI environment is identical.
+		if key == "OPENAGENTX_CODEX_DAEMON_ENDPOINT" {
+			snapshot["codex_daemon_endpoint"] = value
+		}
 		_, proxy := proxyKeys[key]
 		if proxy || strings.HasPrefix(key, "SSL_") || strings.HasPrefix(key, "OPENAI_") || strings.HasPrefix(key, "AGY_") || key == "HOME" || key == "CODEX_HOME" || key == "PATH" || strings.HasSuffix(key, "CA_BUNDLE") || key == "NIX_SSL_CERT_FILE" {
 			selected = append(selected, key+"="+value)

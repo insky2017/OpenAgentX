@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -89,8 +90,8 @@ func TestRealSharedDaemon(t *testing.T) {
 		if err = VerifyManagedSocket(ctx, a.config.StateDir, endpoint, a.State().PID+1); err == nil {
 			t.Fatal("accepted stale PID")
 		}
-		if _, err = a.InheritNetworkEnvironment(); err != nil {
-			t.Fatal(err)
+		if env, err := a.InheritNetworkEnvironment(); err != nil || !slices.Contains(env, "OPENAGENTX_CODEX_DAEMON_ENDPOINT="+endpoint) {
+			t.Fatal("missing shared daemon network evidence", err)
 		}
 		if _, err = a.CloneForNetworkProbe(domain.NetworkPolicy{Mode: domain.NetworkDirect}); err == nil {
 			t.Fatal("accepted direct networking on a shared daemon")
