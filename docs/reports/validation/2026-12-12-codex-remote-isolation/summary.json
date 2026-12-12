@@ -1,0 +1,230 @@
+{
+  "main": "b559ca2679a1a30d05341adcce39a659aba336ae",
+  "production": "001009f26f96218cc296ef5906515b21e460befe",
+  "binary": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+  "previous": "9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3",
+  "control_plane_pid": 536015,
+  "services": {
+    "identity-service": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 1,
+      "after_loaded": 1,
+      "codex_pid": 3560794,
+      "worker_pid": 3560586,
+      "generation": 33,
+      "instance": "worker-d7fa459f-2ec3-4eb9-a833-5ad6a222dbc0",
+      "fencing_digest": "2fca346db656",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 31,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 11,
+      "policy_version": 12,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 4
+    },
+    "orchestrator": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 1,
+      "after_loaded": 1,
+      "codex_pid": 3604023,
+      "worker_pid": 3603875,
+      "generation": 48,
+      "instance": "worker-559731da-2141-4970-8ceb-4011c1ca377e",
+      "fencing_digest": "e3d6c4d4599e",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 46,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 9,
+      "policy_version": 10,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 5
+    },
+    "pay-service": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 1,
+      "after_loaded": 1,
+      "codex_pid": 3617298,
+      "worker_pid": 3617209,
+      "generation": 35,
+      "instance": "worker-cbcd6c97-69db-427e-a225-bd4cb2178d6f",
+      "fencing_digest": "2fca346db656",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 33,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 12,
+      "policy_version": 12,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 5
+    },
+    "openagentx": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 6,
+      "after_loaded": 1,
+      "codex_pid": 3629954,
+      "worker_pid": 3629867,
+      "generation": 31,
+      "instance": "worker-3e7f4041-510c-4788-a4d3-c29e4a814469",
+      "fencing_digest": "0e17daca5f3e",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 29,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 11,
+      "policy_version": 11,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 4
+    },
+    "oneaxe-voice": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 3,
+      "after_loaded": 1,
+      "codex_pid": 3587672,
+      "worker_pid": 3587634,
+      "generation": 33,
+      "instance": "worker-940889f1-1564-47b2-beb6-243f0b611ecc",
+      "fencing_digest": "2858dcd1057d",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 31,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 11,
+      "policy_version": 11,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 4
+    },
+    "rhythm": {
+      "before_remote": "errored",
+      "after_remote": "disabled",
+      "before_loaded": 2,
+      "after_loaded": 1,
+      "codex_pid": 3642575,
+      "worker_pid": 3642496,
+      "generation": 31,
+      "instance": "worker-ac4e7e2d-be2f-44c9-a3f3-db6375e81bdc",
+      "fencing_digest": "0e17daca5f3e",
+      "ready": true,
+      "sha256": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+      "previous_generation": 29,
+      "primary_restored": true,
+      "systemd": "active",
+      "mode": "inherit",
+      "binding_version": 12,
+      "policy_version": 12,
+      "stale_initial_heartbeat": 1,
+      "registration_retries": 4
+    },
+    "daemon": {
+      "before_remote": "connected",
+      "after_remote": "connected",
+      "before_loaded": 0,
+      "after_loaded": 0,
+      "codex_pid": 4177892,
+      "guard": [
+        {
+          "host": "chatgpt.com",
+          "via_guard": true
+        },
+        {
+          "host": "ab.chatgpt.com",
+          "via_guard": true
+        }
+      ],
+      "remote_control_enabled": [
+        1
+      ],
+      "writer": {
+        "Router": [],
+        "agy-graft": []
+      },
+      "resume_check": {
+        "Router": {
+          "remote": "connected",
+          "thread_status": "idle",
+          "holders": [
+            4177892
+          ],
+          "daemon_pid": 4177892
+        },
+        "agy-graft": {
+          "remote": "connected",
+          "thread_status": "idle",
+          "holders": [
+            4177892
+          ],
+          "daemon_pid": 4177892
+        }
+      }
+    }
+  },
+  "logs": {
+    "prior_600s": {
+      "start": 1797075234,
+      "end": 1797075834,
+      "seconds": 600,
+      "remote_control_lines": 240,
+      "already_online": 114,
+      "http_409": 116
+    },
+    "rolling": {
+      "start": 1797075834,
+      "end": 1797076386,
+      "seconds": 552,
+      "remote_control_lines": 152,
+      "already_online": 65,
+      "http_409": 67
+    },
+    "after": {
+      "start": 1797076386,
+      "end": 1797076456,
+      "seconds": 70,
+      "remote_control_lines": 0,
+      "already_online": 0,
+      "http_409": 0
+    }
+  },
+  "schema": 7,
+  "fleet_config_version": 1,
+  "codex": "0.177.3",
+  "agent_readiness": "6 ready, quote-service offline",
+  "phone_ui": "not verified",
+  "evidence_dir": "~/.local/state/openagentx/validation/2026-12-12-codex-remote-isolation",
+  "evidence_sha256": {
+    "before.json": "a01864f17011902e6c6ed7c5f6530ca37c87dda7cadc13bdfc529cfa775c79bd",
+    "after.json": "88cfdd55fc2e505f5346f57543a9760f62e3e312e9bfc9cdb32289ee4210a11c",
+    "regression-before.log": "d3fc995a9c0d70a83d4f1cc0015728001ff1ba71b5bbccf65ba5ad9929db02d9",
+    "main-tests.log": "b6b7e3c1291096d0a6482551dd0b28f86da18e9b0295d4fdd9cda94fac6e13d1",
+    "production-tests.log": "e7e2e71c24333f3b4f267e11f289c5c16acd94facf3ee58f2886f3366d16ca25",
+    "cache-migration.log": "eaa7805641b572133115459cd05472914099c52b96c2e5f18f8c82c330198698",
+    "rollout.log": "bd46ee9621650b1a108df31070cbabd0b59cdf65bb11a435a2751704ddbbd6e9",
+    "resumed.json": "cebaaba1af937113ff91a4b54ca9d8a26d5366a6a92bd2e14b2886ac445e5af8",
+    "readiness.log": "42d8e27dc60067dc8cec8de11ae8bef958edf28b84d0ff1c65072e2ca78ab612",
+    "schema.log": "bbef72f0d07dd4406f8c3f56a8a2241d07727ac96a785b643618425b9f4c27eb",
+    "proof.json": "bb052ef1b7887fcff1ac3db796ee669875104c5050de236bc8b48153342db473",
+    "adr.sha256": "dba13659f46fa74fc393ffd80d79ec3789a99956429aa9c9188954b1f2d9a371",
+    "openagentx.previous": "9a8994b0e3111595a0f3d3aa993c6aef5a1cc46a2882c6430b5e45f10b8096f3",
+    "candidate": "04a4ceb314db6a01258a73717a4ed449f3b3ba6f4fcacc042badadebd8d23548",
+    "check.py": "60ae863e1cf9a6426229d2d0d783585543641ee85cb2297c811b9c36e252072b",
+    "roll.py": "dfddedb5fd1bc0db0be058aa43a6eb85663ee1aed6055096748760b0e563efaa",
+    "threads.py": "4400ba226c89c14317fc0f321a35528073767b51d8fdd39c80f7180eb0c4e626",
+    "health.py": "73b8a94937ae11bfd9a3411dbf130fa24e78d32b0418067cb9de9cd7ef0c5587",
+    "proof.py": "9891d733747696e3a6ff9b9466e49965461309c9ee6949ed645ccd5b03c18276"
+  }
+}
