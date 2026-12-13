@@ -31,7 +31,7 @@ oax-deploy
 当前产品只以 `main` 的单一架构交付：CLI、daemon 与 Worker 使用当前 schema；Codex 前台直连官方 app-server，后台派单通过 Task/Run。历次安装与验收见[发布流水](docs/reports/RELEASE-HISTORY.md)。当前计划与历史方案见[计划目录](docs/plans/README.md)。
 
 - [当前原生终端与验收入口](scripts/validation/README.md)：直连边界、发布门禁与可执行验证。
-- [Codex 登记与接入准备 `$oax-join`](docs/operations/codex-agent-entry.md)：登记职责、启用后台、核对主 thread 并打开官方原生窗口。
+- [快速接入领域负责人](docs/operations/codex-agent-entry.md)支持 Codex、AGY、Claude Code 本机拟稿，或由 [Gemini 委托总指挥](docs/operations/mcp.md#在-gemini-中使用) 查找项目。本机确认后热注册。
 - [终端总览用法](docs/operations/overview.md)：同 UID 本机免登查看状态，在 `OAX:overview` 进入已核验的现有终端。
 
 以下设计图和旧批次报告保留其历史上下文：
@@ -105,6 +105,8 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 相同定义重复 apply 是无事件的幂等操作；定义与现有身份不一致时明确失败。
 
 ## 动态领域负责人
+
+首次执行 `python3 scripts/oax-skill.py install --scope user --all-hosts`，安装本机技能与 `oax-join` 命令。用 Codex 的 `$oax-join` 或 AGY、Claude Code 的 `/oax-join` 让当前会话拟定职责。也可以从 Gemini 向总指挥提出接入请求。新会话经本机 owner 确认后自动注册、启动并核对目录。保留已有 Codex 会话时先交接，释放原 writer 后再启用。[完整流程](docs/operations/codex-agent-entry.md)
 
 `openagentx agent list --json` 是当前负责人目录，返回 `{ "agents": [...] }`；每项包含身份、readiness、职责摘要 `summary`、登记工作区 `workspace_root` 和能力 `capabilities`。总指挥按实时目录选负责人，常见六域表只是参考；查事实用 `ask`，已授权行动用 `dispatch`。
 

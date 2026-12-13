@@ -23,6 +23,12 @@
 
 连接后在对话中键入 `@` 选择 OpenAgentX，首次可以说「只调用 oax_list_maintainers，列出负责人和就绪状态，不派单」。确认返回的名单与 Web 一致后再尝试指定目标派单。未启用路由模型时请明确指定负责人。网页版完成连接后可在手机端使用。账号、语言及地区限制以 [Google 的自定义应用说明](https://support.google.com/gemini/answer/17209137?hl=en) 为准。仅发现端点或 SDK 验收成功还需要通过 Gemini 的真实授权和首次调用确认客户端兼容性。
 
+### 从 Gemini 新增领域负责人
+
+在已连接 OpenAgentX 的 Gemini 里说「请总指挥把卢麒元研究项目加入 OAX，生成待确认草案，已登记就只查状态」。无需说明工程路径。客户端用 `oax_dispatch` 直派给 `orchestrator`，保存草案时选择 `intent=mutation` 和独立幂等键。仅询问建议用 `query`。收到任务 ID 后用 `oax_wait_task` 或 `oax_get_task` 读取回复。候选不明确时用 `oax_reply` 补充项目线索。
+
+总指挥返回项目简称、职责建议和草案编号。若任务状态为 `uncertain` 且已有编号，先在本机按编号独立核对文件，保留原任务状态，不重复投递。[本机确认](codex-agent-entry.md#一份草案两种入口)后，Gemini 再调 `oax_list_maintainers` 或 `oax_get_maintainer` 检查就绪，按稳定 ID 派单。没有新增创建工具，无需开启自动路由。`oax_review_task` 只用于验收任务，不能批准身份注册。
+
 ## 派单与跨应用接力
 
 | 工具 | 操作 |

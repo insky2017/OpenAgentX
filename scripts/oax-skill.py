@@ -32,15 +32,18 @@ def absolute_directory(value):
 
 
 def location(path, scope, name):
+    source = SOURCES[name]
+    if scope == "bin":
+        source = source / "scripts/onboard.py"
     present = os.path.lexists(path)
-    target_matches = present and path.resolve() == SOURCES[name].resolve()
+    target_matches = present and path.resolve() == source.resolve()
     return {
         "name": name,
         "scope": scope,
         "path": str(path),
         "exists": present,
         "symlink": path.is_symlink(),
-        "skill_exists": (path / "SKILL.md").is_file(),
+        "skill_exists": path.is_file() if scope == "bin" else (path / "SKILL.md").is_file(),
         "target_matches_source": target_matches,
         "conflict": present and not target_matches,
     }
@@ -52,32 +55,42 @@ def install(args):
     base = Path.home() if args.scope == "user" else args.project
     if base is None:
         raise CheckError("project_scope_requires_project")
-    destinations = {name: base / ".agents" / "skills" / name for name in NAMES}
-    # Check both before writing: an old incompatible entry must not cause a
+    destinations = [(name, args.scope, base / ".agents" / "skills" / name, SOURCES[name]) for name in NAMES]
+    if args.all_hosts:
+        skill = SOURCES["oax-join"]
+        command = skill / "scripts/onboard.py"
+        if not command.is_file() or not os.access(command, os.X_OK):
+            raise CheckError("onboard_command_missing")
+        destinations.extend([
+            ("oax-join", "claude", base / ".claude/skills/oax-join", skill),
+            ("oax-join", "agy", base / ".gemini/config/skills/oax-join", skill),
+            ("oax-join", "bin", base / ".local/bin/oax-join", command),
+        ])
+    # Check all before writing: an old incompatible entry must not cause a
     # partial upgrade. An existing same-source long-name link is left intact.
-    states = [location(dest, args.scope, name) for name, dest in destinations.items()]
+    states = [location(dest, scope, name) for name, scope, dest, source in destinations]
     if any(state["exists"] and (not state["symlink"] or not state["target_matches_source"])
            for state in states):
         emit({"ok": False, "error": "existing_path_conflict", "locations": states})
         return 1
     installed = []
-    for name, dest in destinations.items():
+    for name, scope, dest, source in destinations:
         result = "already_linked"
         if not os.path.lexists(dest):
             dest.parent.mkdir(parents=True, exist_ok=True)
-            target = str(SOURCES[name]) if args.scope == "user" else os.path.relpath(SOURCES[name], dest.parent)
+            target = str(source) if args.scope == "user" else os.path.relpath(source, dest.parent)
             try:
-                dest.symlink_to(target, target_is_directory=True)
+                dest.symlink_to(target, target_is_directory=scope != "bin")
             except FileExistsError:
-                state = location(dest, args.scope, name)
+                state = location(dest, scope, name)
                 if not state["symlink"] or not state["target_matches_source"]:
                     raise CheckError("concurrent_path_conflict")
             else:
                 result = "linked"
-        state = location(dest, args.scope, name)
+        state = location(dest, scope, name)
         if not state["symlink"] or not state["target_matches_source"]:
             raise CheckError("concurrent_path_conflict")
-        installed.append({"name": name, "result": result, "source": str(SOURCES[name]), "location": state})
+        installed.append({"name": name, "result": result, "source": str(source), "location": state})
     emit({"ok": True, "skills": installed, "discovery_checked": False,
           "message": "标准 oax-join 与兼容 openagentx-join 链接已就绪；请运行 check 验证实际发现状态。"})
     return 0
@@ -95,6 +108,7 @@ class SkillServer:
         try:
             self.process = subprocess.Popen(
                 [self.binary, "app-server", "--listen", "stdio://"],
+                env={**os.environ, "CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED": "1"},
                 cwd=self.cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, start_new_session=True,
             )
@@ -256,6 +270,7 @@ def main():
     add = sub.add_parser("install", help="显式安装 oax-join 与 openagentx-join 两个链接，不覆盖已有路径")
     add.add_argument("--scope", choices=["user", "project"], required=True)
     add.add_argument("--project", type=absolute_directory)
+    add.add_argument("--all-hosts", action="store_true", help="同时安装用户级 Claude Code、AGY 技能与 oax-join 命令")
     probe = sub.add_parser("check", help="调用独立 app-server 的 skills/list，不创建 thread/turn")
     probe.add_argument("--project", type=absolute_directory, default=Path.cwd().resolve())
     probe.add_argument("--codex-binary", default="codex")
@@ -265,6 +280,8 @@ def main():
         parser.error("--timeout 必须在 1–120 秒之间")
     if args.command == "install" and args.scope == "user" and args.project is not None:
         parser.error("--project 仅用于 project 安装")
+    if args.command == "install" and args.all_hosts and args.scope != "user":
+        parser.error("--all-hosts 仅用于 user 安装")
     try:
         return install(args) if args.command == "install" else check(args)
     except CheckError as exc:

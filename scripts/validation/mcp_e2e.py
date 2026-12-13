@@ -256,6 +256,16 @@ async def exercise(f, check):
             check('browser', chromium=browser.version, playwright=version('playwright'))
             await discover(http, check)
             a, b, page = await authorize_pair(http, browser, f, check)
+            if f.args.onboarding:
+                import mcp_onboarding
+                try:
+                    mcp_onboarding.install(f)
+                    async with session(a, f) as first, session(b, f) as second:
+                        await mcp_onboarding.validate(f, first, second, request, settled, ledger, check)
+                finally:
+                    mcp_onboarding.cleanup(f)
+                check('isolated_worker_cleanup')
+                return
             effect, receipt = await direct(f, a, b, check)
             f.restart()
             check('full_restart_preserves_sessions_and_renews_workers')
@@ -295,7 +305,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('binary', 'web', 'codex', 'node', 'chromium', 'evidence'):
         parser.add_argument('--'+key, type=lambda path: Path(path).absolute(), required=True)
-    parser.add_argument('--router', action='store_true', help='Enable the isolated Router after the restart')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--onboarding', action='store_true', help='Exercise dynamic onboarding in two MCP clients')
+    modes.add_argument('--router', action='store_true', help='Enable the isolated Router after the restart')
     args = parser.parse_args()
     if not all(binary.is_file() and os.access(binary, os.X_OK)
                for binary in (args.binary, args.codex, args.node, args.chromium)):
@@ -305,7 +317,7 @@ def main():
     args.evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = dict(status='RUNNING', started=datetime.now(timezone.utc).isoformat(), checks=[],
                   level='isolated candidate, official Codex and MCP SDK, loopback model and TLS proxy',
-                  router=args.router, timeout_seconds=240)
+                  router=args.router, onboarding=args.onboarding, timeout_seconds=240)
     start = time.monotonic()
 
     def save():

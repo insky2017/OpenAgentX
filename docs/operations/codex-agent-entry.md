@@ -1,4 +1,4 @@
-# Codex Agent 的登记与入口
+# 领域负责人快速接入与 Codex 会话交接
 
 日常只需记住三步：登记职责 → 启用后台 → 打开终端。后台 Worker 持续接单，模型每轮结束后可以空闲；终端关闭不会关闭 Worker。网页工作台为 [本机入口](http://127.0.0.1:18100)，能观察正式 Task、Run、消息与结果。
 
@@ -7,11 +7,13 @@
 从 OpenAgentX 工程运行以下命令，建立指向仓库单一来源的用户级软链：
 
 ```sh
-python3 scripts/oax-skill.py install --scope user
+python3 scripts/oax-skill.py install --scope user --all-hosts
 python3 scripts/oax-skill.py check --project /absolute/project
 ```
 
-安装器显式安装两个入口：标准短名 `~/.agents/skills/oax-join` 和兼容长名 `~/.agents/skills/openagentx-join`；仅供某个工程使用时，改用 `install --scope project --project /absolute/project`，写入该工程的 `.agents/skills/`。通常选择一种安装范围。安装器先检查两个入口，不覆盖已有不同目录或链接；重复安装同一来源保持不变。已有指向同一工程的长名链接保留，只补齐短名链接；不同来源的旧链接会报冲突，需要先核对，安装器不替换它。移动或删除来源仓库会使软链失效，届时自检会明确失败。
+`--all-hosts` 还会建立 `~/.local/bin/oax-join`、`~/.claude/skills/oax-join`、`~/.gemini/config/skills/oax-join` 三个链接。确保本机用户和总指挥运行环境的 PATH 包含 `~/.local/bin`，并已安装 `openagentx`。Claude Code 与 AGY 输入 `/oax-join` 查看技能。它们都可以发起草案，后台则可选择 Codex 或 AGY。已有会话的完整交接只支持 Codex。
+
+省略 `--all-hosts` 只安装标准短名 `~/.agents/skills/oax-join` 和兼容长名 `~/.agents/skills/openagentx-join`；仅供某个工程使用时，改用 `install --scope project --project /absolute/project`，写入该工程的 `.agents/skills/`。通常选择一种安装范围。安装器先检查两个入口，不覆盖已有不同目录或链接；重复安装同一来源保持不变。已有指向同一工程的长名链接保留，只补齐短名链接；不同来源的旧链接会报冲突，需要先核对，安装器不替换它。移动或删除来源仓库会使软链失效，届时自检会明确失败。
 
 `install` 只证明链接已建立；`check` 会启动独立、短生命周期的 Codex app-server，通过真实 `skills/list` 分别核对两个名称、对应源码路径和 enabled，既不创建 thread/turn，也不调用模型。它不保证已经运行中的对话立即读入 Skill；在目标 Codex 用 `/skills` 或 `$` 查看并选择 `oax-join`（旧名称 `openagentx-join` 仍可使用），必要时按宿主提示刷新。不要为了刷新技能中断正在托管的任务。
 
@@ -21,7 +23,27 @@ python3 scripts/oax-skill.py check --project /absolute/project
 $oax-join
 ```
 
-Skill 会利用当前目录与已有对话，只补问稳定身份、职责、协作对象等缺失或有歧义的资料。资料已经齐全时直接准备；显示名默认同稳定 ID，当前目录不另问。长名 `$openagentx-join` 以同一方式兼容调用。也可一次提供资料：
+技能会利用当前工作区、工程说明和对话拟定配置，只请用户解决无法推断的歧义。也可以直接说「让当前项目成为 OAX 领域负责人，新建独立会话」。长名 `$openagentx-join` 同样可用。
+
+## 一份草案，两种入口
+
+- 本机对话使用当前工程根目录，调用 `oax-join draft --here`。模型从标准输入提供[接入数据](../../skills/oax-join/SKILL.md)，无需将文件写入工程。
+- [从 Gemini 发起](mcp.md#在-gemini-中使用)时，指定总指挥查找项目。总指挥通过 `oax-join discover 项目名 别名` 在登记工作区的直接子目录中匹配名称、README.md 和 AGENTS.md。只看普通说明文件的开头，不跟随软链，不读 tmux 画面或历史；pane 数只作辅助信息。总指挥结合说明整理职责，用 `oax-join draft --project 项目名` 落下私有草案。远程不指定本机路径，也不交接任何旧 thread。工作区之外的项目请从本机项目目录发起。
+- 两者均返回 `pending_confirmation` 和编号。请在本机终端运行下列命令，将 CODE 换为实际编号。第一行仅查阅，第二行确认该版本并执行。也可由本机交互会话展示配置，收到本人确认后执行第二行。
+
+```sh
+oax-join show CODE
+oax-join confirm CODE
+```
+
+草案位于 Worker 配置目录下的 `onboarding/`，编号绑定职责、目录和当前 profile。内容或目录变化须重新拟定。编号不是凭据。受管任务不代替本人确认，注册始终由本机 CLI 的 owner 权限校验。该命令提供误操作保护，同一操作系统用户下的程序仍共享该用户权限。仅在信任的本机环境使用。隔离 profile 用 `oax-join --profile-home /absolute/profile 子命令`，所有步骤使用同一 profile。
+
+- `history=new` 通过 `agent create --start` 热注册。命令回读实时目录后才返回 `ready=true`。同版本重复确认只核验状态。首条工作消息触发后台会话，不打开 tmux。失败时用 `openagentx agent status ID --json` 核实，已登记但未就绪时检查后台并按需 `openagentx agent resume ID --no-open`。不要重放业务任务。
+- `history=current` 仅限本机交接。以当前 Codex 的可信线程 ID 和交接摘要生成 `local_prepared`，保持原会话，等原 writer 释放。由用户从独立终端执行返回的 `next_commands.resume`，按 CLI 提示在本机输入 owner 密码，再核对就绪、原线程和上下文。禁止从当前 turn 接管自己。只有显式选择凭据路径时才固定 `--credentials`，默认沿用本地对端认证。
+
+## 仅离线准备
+
+若希望先收集交接资料而不启动服务，可以这样说：
 
 > 使用 `$oax-join`，将当前工作准备为长期领域 Agent。稳定名字为 research，职责是本工程研究与实现，需要向 pay-domain 咨询支付接口；工作目录沿用当前目录。保留当前会话历史，整理已完成、下一步及未知副作用，只完成准备并报告回执。
 
@@ -84,7 +106,7 @@ openagentx agent open research --native
 
 新 Codex Agent 的代理优先保留既有私密 `<worker-dir>/<id>.env`；也可显式导入 `--environment-file`。无既有文件或显式来源时，从用户 `~/.config/mihomo/config.yaml` 的 `mixed-port` 读取本机代理端口并持久保存；不猜测固定端口。`NO_PROXY/no_proxy` 包含回环地址，保存 `CODEX_HOME` 和已提供的最小 OpenAI provider 环境，不修改全局 Codex 配置。
 
-标准说明位于 `skills/oax-join/SKILL.md`，`skills/openagentx-join/SKILL.md` 为薄兼容入口。唯一 helper 实现保留在 `skills/openagentx-join/scripts/prepare.py`，短名 `scripts` 通过仓库内相对软链共用，已有外部脚本调用仍兼容。两个 Skill 通过本页安装器显式链接到 Codex 发现目录，不会随普通 `agent join` 隐式安装。该技能用于一次准备，常驻监听由宿主承担，模型无需每轮 poll。
+标准说明位于 `skills/oax-join/SKILL.md`，`skills/openagentx-join/SKILL.md` 为薄兼容入口。在线入口 `onboard.py` 与离线入口 `prepare.py` 位于 `skills/openagentx-join/scripts/`，短名 `scripts` 通过仓库内相对软链共用，已有外部脚本调用仍兼容。两个 Skill 通过本页安装器显式链接到 Codex 发现目录，不会随普通 `agent join` 隐式安装。常驻监听由宿主承担，模型无需每轮 poll。
 
 ## 在受管终端切换模型
 

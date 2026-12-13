@@ -42,6 +42,8 @@ class Model(ModelFixture):
             user['content'] = 'QUEUE_FINISHED'
         if 'MCP_EFFECT' in prompt:
             user['content'] = "Use a shell tool to run this command:\nprintf 'one\\n' >> effect.txt\nDo not set --from"
+        if 'MCP_ONBOARD_RESEARCH' in prompt and getattr(self, 'onboarding_command', None):
+            user['content'] = "Use a shell tool to run this command:\n" + self.onboarding_command + "\nDo not set --from"
         try:
             return super().respond(body)
         except Exception:

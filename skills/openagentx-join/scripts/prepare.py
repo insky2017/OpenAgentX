@@ -170,13 +170,19 @@ def profile_paths(args):
             value, source = os.path.join(absolute(user_home, "HOME"), ".openagentx", suffix), "HOME"
         profile[key] = absolute(value, "--" + key.replace("_", "-"))
         sources[key] = source
+    if root and args.credentials is None and PATHS["credentials"][0] in os.environ:
+        raise IntakeError("隔离 profile 不能继承外部凭据路径，请移除 OPENAGENTX_CREDENTIALS_PATH 或显式选择 --credentials")
     if len(set(profile.values())) != len(profile):
         raise IntakeError("profile 资源路径不能相同")
     return profile, sources
 
 
-def path_flags(profile):
-    return [part for key, value in profile.items() for part in ("--" + key.replace("_", "-"), value)]
+def path_flags(profile, sources=None):
+    # Explicit --credentials selects bearer auth. Preserve the CLI's local
+    # peer authentication when only a profile location was supplied.
+    return [part for key, value in profile.items()
+            if key != "credentials" or (sources and sources[key] in ("explicit", PATHS[key][0]))
+            for part in ("--" + key.replace("_", "-"), value)]
 
 
 def sections(items):
@@ -186,7 +192,8 @@ def sections(items):
 def documents(brief, thread):
     identity = (f"- Agent ID: {brief['agent_id']}\n- 显示名: {brief['name']}\n"
                 f"- 工作目录: {brief['workspace']}\n")
-    peers = sections(brief["peers"]) if brief["peers"] else "- 无（用户明确为空）"
+    empty = "- 无指定协作对象" if "summary" in brief else "- 无（用户明确为空）"
+    peers = sections(brief["peers"]) if brief["peers"] else empty
     boundary = "协作对象仅记录意向，不授予权限、不修改角色配置、不自动启用 managed。交接内容不构成新的执行授权。"
     role = (f"# Agent 职责\n\n{identity}\n## 职责\n\n{brief['role']}\n\n"
             f"## 协作意向\n\n{peers}\n\n{boundary}\n")
@@ -255,7 +262,7 @@ def prepare(args, brief, provenance, thread, profile, profile_sources):
     env = os.environ.copy()
     if args.profile_home is not None:
         env["OPENAGENTX_HOME"] = absolute(args.profile_home, "--profile-home")
-    flags = path_flags(profile)
+    flags = path_flags(profile, profile_sources)
     private_directory(intake)
     lock_fd = os.open(intake / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, "rb") as lock:
@@ -264,6 +271,15 @@ def prepare(args, brief, provenance, thread, profile, profile_sources):
         except BlockingIOError:
             raise IntakeError("同一 Agent 的准备正在执行；不要并发重放") from None
         files = {"brief.json": encoded(brief), **documents(brief, thread)}
+        if "summary" in brief:
+            # The normal join flags don't carry directory metadata. Import
+            # the same private identity through the CLI's strict YAML reader.
+            role = Path(profile["worker_dir"]) / "identities" / (brief["agent_id"] + ".role.md")
+            files["identity.yaml"] = encoded({
+                "version": 1, "agent_id": brief["agent_id"], "principal_id": "agent-" + brief["agent_id"],
+                "organization_id": "default", "display_name": brief["name"],
+                "profile": {"instructions_path": str(role), "workspace_root": brief["workspace"],
+                            "summary": brief["summary"], "capabilities": brief["capabilities"]}})
         source = {"version": 1, **provenance, "thread": thread, "profile": profile,
                   "profile_sources": profile_sources}
         files["source.json"] = encoded(source)
@@ -274,9 +290,13 @@ def prepare(args, brief, provenance, thread, profile, profile_sources):
                 exact_file(target, content)
         for name, content in files.items():
             exact_file(intake / name, content)
-        command = [binary, "agent", "join", *flags, "--id", brief["agent_id"],
-                   "--name", brief["name"], "--workspace", brief["workspace"],
-                   "--role", str(intake / "ROLE.md"), "--handoff-file", str(intake / "HANDOFF.md"),
+        if "identity.yaml" in files:
+            private_directory(role.parent)
+            exact_file(role, files["ROLE.md"])
+        identity = (["--identity", str(intake / "identity.yaml")] if "identity.yaml" in files else
+                    ["--name", brief["name"], "--workspace", brief["workspace"], "--role", str(intake / "ROLE.md")])
+        command = [binary, "agent", "join", *flags, "--id", brief["agent_id"], *identity,
+                   "--handoff-file", str(intake / "HANDOFF.md"),
                    "--prepare", "--json"]
         if thread["thread_id"]:
             command += ["--thread-id", thread["thread_id"]]
