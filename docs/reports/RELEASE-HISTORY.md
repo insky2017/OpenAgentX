@@ -2,6 +2,10 @@
 
 以下逐批保留 2026-12-03 仓库基线中的交付、当时的执行约定和未决项。当前规则见[仓库指南](../../AGENTS.md)。
 
+## 4090 领域负责人快速接入（2026-12-13）
+
+`d496ee3` 的本机技能、命令与总指挥说明已生效。通过现有控制面热注册卢麒元研究 `luqiyuan`，正式查询成功。七个负责人在线，Quote 仍离线，中枢与既有 Worker 未重启。[验收记录](validation/2026-12-13-onboarding/DELIVERY.md)
+
 ## 4090 全量部署与 MCP 直连（2026-12-12 22:35）
 
 `oax-deploy` 从主线 `0d872da` 构建并完成整批停启。CLI、中枢及原在线六个 Worker 均为 `6e0775a3…`，Web 为 `729eac7b…`。六个会话及共享 Codex daemon 保留，Quote 维持离线。已启用 MCP 直连，自动路由关闭。Gemini 账号授权待实测。详见[部署验收](validation/2026-12-12-oax-deploy/DELIVERY.md)。

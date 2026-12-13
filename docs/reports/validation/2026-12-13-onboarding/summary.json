@@ -1,0 +1,146 @@
+{
+  "tasks": {
+    "orchestrator": {
+      "task_id": "task-6a342afd-e3b4-46c7-a1e0-5b0f8f5edffa",
+      "status": "uncertain",
+      "completion_basis": "",
+      "error": "business_effect_unverified",
+      "run": {
+        "run_id": "run-339f2dd0-4da8-47de-9db0-420d7c9b6776",
+        "status": "succeeded",
+        "model": "gpt-6.2-astra",
+        "reasoning_mode": "effort",
+        "reasoning_value": "xhigh",
+        "worker_instance_id": "worker-b402db35-2ad4-4154-be63-c618e97159b6",
+        "worker_generation": 51,
+        "instructions_sha256": "1d08ca0a836f764494b7f377d6f2f33d7caae880d82e1e6a9f7244100ea39792"
+      }
+    },
+    "luqiyuan": {
+      "task_id": "task-4e135254-fd51-4ad8-a4eb-9bb74cb3445f",
+      "status": "succeeded",
+      "completion_basis": "query_result_delivered",
+      "error": null,
+      "run": {
+        "run_id": "run-ed5d2c50-1d58-4db9-a235-808aec25a5bb",
+        "status": "succeeded",
+        "model": "gpt-6-astra",
+        "reasoning_mode": "backend_default",
+        "reasoning_value": null,
+        "worker_instance_id": "worker-0d6044c7-a67e-4494-b1ae-62d6eed5ee41",
+        "worker_generation": 1,
+        "instructions_sha256": "0484701bb43869a86f6513c5b3f85eb1c162e3a1fe55bf2f01131d9cf70b50cd"
+      }
+    }
+  },
+  "binary_sha256": "6e0775a35f02a01e2438a8cfc19ddc2487f91199d15a1d4d876d47eca2af28c2",
+  "services": {
+    "openagentx.service": {
+      "MainPID": "508236",
+      "NRestarts": "0",
+      "ActiveState": "active"
+    },
+    "openagentx-worker@luqiyuan.service": {
+      "MainPID": "3015457",
+      "NRestarts": "0",
+      "ActiveState": "active"
+    }
+  },
+  "worker": {
+    "agent_id": "luqiyuan",
+    "worker_instance_id": "worker-0d6044c7-a67e-4494-b1ae-62d6eed5ee41",
+    "generation": 1,
+    "worker_status": "online",
+    "backend_health": {
+      "codex": "healthy"
+    },
+    "readiness": {
+      "ready": true,
+      "can_start_now": true,
+      "reason": "可开始工作"
+    },
+    "state": "idle",
+    "peer": 3581239,
+    "endpoint": "unix",
+    "thread_sha256": "f8d1096e2a1a"
+  },
+  "online": {
+    "identity-service": 35,
+    "luqiyuan": 1,
+    "oneaxe-voice": 36,
+    "openagentx": 34,
+    "orchestrator": 51,
+    "pay-service": 38,
+    "rhythm": 34
+  },
+  "offline": [
+    "quote-service"
+  ],
+  "reused_existing_instances_and_threads": true,
+  "tmux_and_git_status_unchanged": true,
+  "skills": [
+    "Codex 0.177.4",
+    "Claude Code 2.1.337",
+    "AGY 1.5.25"
+  ],
+  "new_role_matches_draft": true,
+  "formal_browser_and_gemini_verified": false,
+  "source": "d496ee303244a415eca7074b0b738875f5b9ece9",
+  "source_tree": "ba1e4c2ef825eb97d0fd03c19c6d1d8abbac408d",
+  "installed_binary_source": "0d872da",
+  "observed_utc_offset": "+08:00",
+  "validation_home": "~/.local/state/openagentx/validation/2026-12-13-onboard",
+  "formal_observe_http": 403,
+  "formal_fencing_digest": null,
+  "checks": [
+    "cli_init_and_workers",
+    "browser",
+    "discovery",
+    "dynamic_registration",
+    "login_then_deny",
+    "reuse_login_then_allow",
+    "independent_mobile_touch_grant",
+    "single_winner_concurrent_refresh",
+    "mcp_to_orchestrator_private_draft_verified",
+    "installed_discovery_ambiguity_scope_and_confirmation_guards",
+    "local_existing_codex_prepared_no_writer_takeover",
+    "hot_add_visible_in_open_mcp_clients_without_restart",
+    "new_worker_real_mcp_query",
+    "existing_codex_history_and_exact_thread_preserved",
+    "isolated_worker_cleanup"
+  ],
+  "isolated_status": "PASS",
+  "isolated_clean": true,
+  "isolated_runtime": {
+    "model": "gpt-6-astra",
+    "effort": "high",
+    "approval": "never",
+    "sandbox": "danger-full-access",
+    "api": "loopback Responses",
+    "adapter": "codex-app-server",
+    "auth": "empty private CODEX_HOME"
+  },
+  "isolated_seconds": 117.2,
+  "evidence_sha256": {
+    "e2e1/result.json": "63ae1db1214e506780b4f32a5cec2e17c83d6f56bf26ef2ebfab64daa09d2650",
+    "e2e2/result.json": "41d0b73bdf61759514369ea293a372a552b70b04c2322d1f6a888a7175fe355f",
+    "e2e3/result.json": "7b79d60c9c108e8be97dfaf7bb31f676e5a009d01a90b544889be4cde8e78fa6",
+    "e2e4/result.json": "85382797183e1d9ef627247439a91fa12fa2938fa56b9abfef265133e62bbc8b",
+    "attach-before.json": "9a7a9c35fdc5616d91c5681b0fb4063486964f4cc422cf1aaf7d41d2dc708305",
+    "attach-created.json": "3c6f9aaecda24250f603cc28a07f0b94230cfad083c3e0262f1ec3ae83a042b0",
+    "attach-after.json": "48612c4ef4d33331e7c4c2684b915dab496c5fc5f0233ee331524086ef8e093c",
+    "registered.json": "0268dd6ad2fb9659ace61cb818dbfefa2bf24dddd3915ec72925ce29654df254",
+    "after.json": "e805a4e32b1d7fb6d422a189cfe916151614aac81b3504385c34d020c5e2bc30",
+    "ready-after.txt": "3e198a5ceb1dc0d56796a01f46eba4c81e0f3120379ac0dc8b5c5658771abd5d",
+    "ready-before.txt": "aaaffffe1d5a6b0317ef6eae54e181551fc0f7c1a839b0350987677469d06a75",
+    "observed.json": "ddbb95224ab078346e532c7269fe3350766463e4dd5eeb2015c69cc8119bb1a3",
+    "install.json": "6dc02b87b030816ec17d91798267ab6cb219c234457028f70258356e8118da08",
+    "codex.json": "6223ce4ecccf561c8480b4f25bddc88066314ef3547844faa8d0357506adec58",
+    "harness-check.jsonl": "72e3c6d454028758698c53a6b1be4f01d8e3be99374dd6631f9ef0fa85d16f9f",
+    "draft-show.json": "849cff1316f8a113104668f94298c6b56bbcd050ee2d5661c15dd47cae592de0",
+    "query-task.json": "89a7da34506412bcf12e9e54bc146fdfe5b388904ae9fc650aff053f06d7cd06",
+    "release-final.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "workspace-before.sha256": "866026d114e24415d0e4157fe8f1492c55bd388df51597e70d69c786bde28591",
+    "tmux-before.sha256": "e73955a6ff0d37dc4ac28d4a3e39af5e0bd6cfa2edf004a42d86f2454b9fb98f"
+  }
+}
