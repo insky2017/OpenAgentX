@@ -31,6 +31,8 @@ func (r *Repository) InitMCPCommands(ctx context.Context) error {
 	 created_at TEXT NOT NULL,
 	 PRIMARY KEY(grant_id,operation,route_id,idempotency_key)
 	);
+	CREATE INDEX IF NOT EXISTS mcp_task_children ON tasks(organization_id,parent_task_id,created_at,task_id)
+	 WHERE parent_task_id IS NOT NULL;
 	CREATE UNIQUE INDEX IF NOT EXISTS mcp_task_origin ON mcp_commands(task_id) WHERE is_creation=1;
 	CREATE INDEX IF NOT EXISTS mcp_task_source ON mcp_commands(organization_id,client_id,task_id) WHERE is_creation=1;
 	CREATE INDEX IF NOT EXISTS mcp_route_tasks ON mcp_commands(route_id,task_id) WHERE route_id<>'';`)

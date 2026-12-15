@@ -58,6 +58,9 @@ func (s *CommandService) CreateTask(ctx context.Context, principal string, req a
 		req.Content = domain.InquiryInstructions + req.Content
 	}
 	if req.ContinueContext {
+		if req.RuntimeSession != nil {
+			return nil, domain.ErrInvalidInput("choose either explicit context or a native session reference")
+		}
 		parent, err := s.state.GetTask(ctx, req.ParentTaskID)
 		if err != nil {
 			return nil, err
@@ -89,6 +92,10 @@ func (s *CommandService) CreateTask(ctx context.Context, principal string, req a
 	message := &domain.Message{ID: msgID, Version: 1, Sequence: 1, TaskID: taskID, SenderAgentID: "command-center", SenderPrincipalID: principal, TargetAgentID: req.TargetAgentID, Kind: domain.MessageKindInstruction, Content: req.Content, CreatedAt: now.Format(time.RFC3339Nano)}
 	item := &domain.MailboxItem{ID: itemID, TargetAgentID: req.TargetAgentID, Kind: domain.MailboxKindTask, Lane: domain.MailboxLaneWork, TaskID: taskID, State: domain.MailboxStatePending, CreatedAt: now}
 	payload := map[string]any{"target_agent_id": req.TargetAgentID, "intent": intent}
+	if req.ContinueContext {
+		payload["continue_context"] = true
+		payload["parent_task_id"] = req.ParentTaskID
+	}
 	var result *domain.CreateTaskResult
 	if req.Inquiry != nil {
 		state, ok := s.state.(interface {

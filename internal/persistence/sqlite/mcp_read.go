@@ -2,20 +2,25 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
 	"openagentx/internal/domain"
 )
 
-// MCPTaskPage uses immutable creation order so active tasks cannot skip a
+// mcpSelectTasks uses immutable creation order so active tasks cannot skip a
 // page when a Worker publishes progress. All filters precede LIMIT.
-func (r *Repository) MCPTaskPage(ctx context.Context, org, target, source, status, before, id string, limit int) ([]domain.Task, error) {
-	if limit < 1 || limit > 101 {
-		return nil, domain.ErrInvalidInput("invalid limit")
-	}
+func mcpSelectTasks(ctx context.Context, tx *sql.Tx, org string, q MCPTaskQuery) ([]MCPTaskSnapshot, error) {
+	target, source, status, before, id, limit := q.Target, q.Source, q.Status, q.Before, q.BeforeID, q.Limit
 	where := []string{"organization_id=?"}
 	args := []any{org}
+	if len(q.IDs) > 0 {
+		where = append(where, "task_id IN ("+mcpPlaceholders(len(q.IDs))+")")
+		for _, key := range q.IDs {
+			args = append(args, key)
+		}
+	}
 	if target != "" {
 		where = append(where, "target_agent_id=?")
 		args = append(args, target)
@@ -43,45 +48,84 @@ func (r *Repository) MCPTaskPage(ctx context.Context, org, target, source, statu
 		args = append(args, before, id)
 	}
 	args = append(args, limit)
-	rows, err := r.db.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks WHERE "+strings.Join(where, " AND ")+" ORDER BY created_at DESC, task_id DESC LIMIT ?", args...)
+	rows, err := tx.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks WHERE "+strings.Join(where, " AND ")+" ORDER BY created_at DESC, task_id DESC LIMIT ?", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	tasks := make([]domain.Task, 0, limit)
+	tasks := make([]MCPTaskSnapshot, 0, limit)
 	for rows.Next() {
 		t, e := scanTask(rows)
 		if e != nil {
 			return nil, e
 		}
-		tasks = append(tasks, *t)
+		tasks = append(tasks, MCPTaskSnapshot{Task: *t})
 	}
 	return tasks, rows.Err()
 }
 
-// Keep grants and command keys private. A client ID is public OAuth metadata.
-func (r *Repository) MCPTaskOrigin(ctx context.Context, org, id string) (string, string, error) {
-	var source, route string
-	err := r.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(client_id),'local'),COALESCE(MAX(route_id),'')
- FROM mcp_commands WHERE is_creation=1 AND organization_id=? AND task_id=?`, org, id).Scan(&source, &route)
-	return source, route, err
+// Continuations are independently bounded so a large number of ordinary
+// children cannot push a real continuation out of the response.
+type MCPContinuation struct {
+	TaskID    string            `json:"task_id"`
+	Target    string            `json:"target"`
+	Status    domain.TaskStatus `json:"status"`
+	Version   int64             `json:"version"`
+	Source    string            `json:"source"`
+	CreatedAt string            `json:"created_at"`
 }
 
-func (r *Repository) MCPChildTasks(ctx context.Context, org, id string) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT task_id FROM tasks WHERE organization_id=? AND parent_task_id=? ORDER BY created_at,task_id LIMIT 101", org, id)
+func (r *Repository) MCPTaskLinks(ctx context.Context, grant domain.MCPGrant, t MCPTaskSnapshot) ([]string, []MCPContinuation, error) {
+	tx, err := r.beginRead(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+	if err := checkMCPGrant(ctx, tx, grant, true, r.now()); err != nil {
+		return nil, nil, err
+	}
+	if t.OrganizationID != grant.OrganizationID {
+		return nil, nil, domain.ErrTaskNotFound
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT task_id FROM tasks
+ WHERE organization_id=? AND parent_task_id=? ORDER BY created_at,task_id LIMIT 101`, grant.OrganizationID, t.ID)
+	if err != nil {
+		return nil, nil, err
 	}
 	defer rows.Close()
-	var ids []string
+	var children []string
 	for rows.Next() {
-		var child string
-		if err := rows.Scan(&child); err != nil {
-			return nil, err
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, nil, err
 		}
-		ids = append(ids, child)
+		children = append(children, id)
 	}
-	return ids, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	links := make([]MCPContinuation, 0)
+	if len(children) > 0 && t.IsTerminal() {
+		rows, err = tx.QueryContext(ctx, `SELECT t.task_id,t.target_agent_id,t.status,t.version,
+ COALESCE(m.client_id,'local'),t.created_at FROM tasks t`+mcpOriginJoins+`
+ WHERE t.organization_id=? AND t.parent_task_id=? AND `+mcpContinuation+`
+ ORDER BY t.created_at,t.task_id LIMIT 101`, grant.OrganizationID, t.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c MCPContinuation
+			if err := rows.Scan(&c.TaskID, &c.Target, &c.Status, &c.Version, &c.Source, &c.CreatedAt); err != nil {
+				return nil, nil, err
+			}
+			links = append(links, c)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
+	}
+	return children, links, tx.Commit()
 }
 
 // The read audit never stores access IDs, queries, tool arguments or answers.

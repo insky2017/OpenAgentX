@@ -131,6 +131,35 @@ func (c *taskCommandTx) createTask(ctx context.Context, task *domain.Task, initi
 		return nil, err
 	}
 
+	// Context continuation is explicit, never inferred from a prompt or
+	// SessionBinding. Recheck the parent inside the same transaction as
+	// task.created, including for non-MCP command entry points.
+	var link struct {
+		Continue bool   `json:"continue_context"`
+		Parent   string `json:"parent_task_id"`
+	}
+	if task.ParentTaskID != nil && event.EventType == "task.created" {
+		if err := json.Unmarshal(event.Payload, &link); err != nil {
+			return nil, err
+		}
+		if link.Continue {
+			if link.Parent != *task.ParentTaskID || binding != nil || newSession != nil || inquiry != nil {
+				return nil, domain.ErrInvalidInput("invalid continuation")
+			}
+			var terminal bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tasks
+				WHERE task_id=? AND organization_id=? AND target_agent_id=?
+				AND status IN ('succeeded','failed','canceled','uncertain'))`,
+				link.Parent, task.OrganizationID, task.TargetAgentID).Scan(&terminal); err != nil {
+				return nil, err
+			}
+			if !terminal {
+				return nil, domain.ErrInvalidState
+			}
+			event.OrganizationID = task.OrganizationID
+		}
+	}
+
 	var externalTarget int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM external_session_bindings WHERE mode='external' AND agent_id=? AND state='active'`, task.TargetAgentID).Scan(&externalTarget); err != nil {
 		return nil, err
@@ -174,6 +203,7 @@ func (c *taskCommandTx) createTask(ctx context.Context, task *domain.Task, initi
 			Digest        string `json:"runtime_session_digest"`
 			InquiryDigest string `json:"inquiry_digest"`
 			InquiryBusy   bool   `json:"inquiry_queued_behind_work"`
+			Continue      bool   `json:"continue_context"`
 		}
 		if err := json.Unmarshal([]byte(priorRaw), &prior); err != nil {
 			return nil, err
@@ -181,7 +211,7 @@ func (c *taskCommandTx) createTask(ctx context.Context, task *domain.Task, initi
 		if err := json.Unmarshal(event.Payload, &next); err != nil {
 			return nil, err
 		}
-		if prior.Digest != next.Digest || prior.InquiryDigest != next.InquiryDigest {
+		if prior.Digest != next.Digest || prior.InquiryDigest != next.InquiryDigest || prior.Continue != next.Continue {
 			return nil, domain.ErrIdempotencyConflict
 		}
 		if inquiry != nil && task.ParentTaskID == nil {

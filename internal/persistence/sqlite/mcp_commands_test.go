@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"openagentx/internal/api"
 	"openagentx/internal/controlplane"
 	"openagentx/internal/domain"
 )
@@ -98,9 +99,9 @@ func TestMCPCommandRaceReplayAndCrossClientCAS(t *testing.T) {
 	if err != nil || len(messages) != 2 || messages[1].ID != msg["message_id"] {
 		t.Fatalf("message identity, count=%d err=%v", len(messages), err)
 	}
-	source, route, err := x.r.MCPTaskOrigin(ctx, a.OrganizationID, id)
-	if err != nil || source != a.ClientID || route != "" {
-		t.Fatalf("origin: %q %q %v", source, route, err)
+	page, err := x.r.MCPTaskPage(ctx, a, MCPTaskQuery{IDs: []string{id}, Limit: 1})
+	if err != nil || len(page) != 1 || page[0].Source != a.ClientID || page[0].RouteID != "" {
+		t.Fatalf("wrong task origin: %v", err)
 	}
 	assertCancelEventCount(t, x.r, id, "task.mcp_command", 3)
 	// Re-open a second connection pool and rotate the bearer. Replaying must
@@ -293,6 +294,7 @@ func TestMCPWriteRollbackBeforeCommitHasNoReceiptOrWakeup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rollback(domain.MCPWrite{Operation: "oax_reply", TaskID: task.ID, ExpectedVersion: task.Version, IdempotencyKey: "linked", Content: "continue"})
 	rollback(domain.MCPWrite{Operation: "oax_review_task", TaskID: task.ID, ExpectedVersion: task.Version, RunID: run.ID, RunVersion: run.Version, Decision: "accepted", IdempotencyKey: "review"})
 	assertReviewKeepsExecution(t, x.r, task, run, task.Version)
 	if _, err = commands.MCPWrite(ctx, a, w); err != nil {
@@ -324,6 +326,15 @@ func TestMCPCommandScopeUsesVerifiedOrganization(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := nativeTaskCounts(t, x.r)
+	tasks, err := x.r.MCPTaskPage(ctx, b, MCPTaskQuery{IDs: []string{receipt["task_id"].(string)}, Limit: 1})
+	if err != nil || len(tasks) != 0 {
+		t.Fatalf("foreign task read: %v", err)
+	}
+	forged := b
+	forged.OrganizationID = a.OrganizationID
+	if _, err := x.r.MCPTaskPage(ctx, forged, MCPTaskQuery{Limit: 100}); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("forged organization: %v", err)
+	}
 	if _, err = x.commands.MCPWrite(ctx, b, mcpDispatch()); !errors.Is(err, domain.ErrAgentNotFound) {
 		t.Fatalf("foreign agent: %v", err)
 	}
@@ -404,4 +415,61 @@ func TestMCPCommandRejectsStaleAuthorityAndUnavailableTarget(t *testing.T) {
 		t.Fatalf("role downgrade: %v", err)
 	}
 	nativeTaskUnchanged(t, x.r, before)
+}
+
+func TestMCPContinuationRequiresExplicitSameAgentContext(t *testing.T) {
+	x, g, _ := mcpCommandFixture(t)
+	ctx := context.Background()
+	parent, err := x.r.GetTask(ctx, x.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := api.CreateTaskRequest{Meta: api.CommandMeta{IdempotencyKey: "context"}, SenderPrincipalID: g.PrincipalID, OrganizationID: g.OrganizationID, TargetAgentID: parent.TargetAgentID, DispatchMode: domain.DispatchModeDirect, Intent: parent.Intent, ParentTaskID: parent.ID, ContinueContext: true, Content: "follow-up"}
+	child, err := x.commands.CreateTask(ctx, g.PrincipalID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := x.commands.CreateTask(ctx, g.PrincipalID, req)
+	if err != nil || replay.TaskID != child.TaskID {
+		t.Fatalf("context replay: %v", err)
+	}
+	childTask, err := x.r.GetTask(ctx, child.TaskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Same post-expansion text and parent are insufficient without the
+	// original intent, even with a pre-existing native session.
+	req.ContinueContext = false
+	req.Content = childTask.Content
+	if _, err = x.commands.CreateTask(ctx, g.PrincipalID, req); !errors.Is(err, domain.ErrIdempotencyConflict) {
+		t.Fatalf("changed context replay: %v", err)
+	}
+	req.Meta.IdempotencyKey = "related"
+	related, err := x.commands.CreateTask(ctx, g.PrincipalID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Meta.IdempotencyKey = "other-target"
+	req.TargetAgentID = "pay"
+	if _, err = x.commands.CreateTask(ctx, g.PrincipalID, req); err != nil {
+		t.Fatal(err)
+	}
+	page, err := x.r.MCPTaskPage(ctx, g, MCPTaskQuery{Limit: 100})
+	if err != nil || len(page) != 4 {
+		t.Fatalf("page: %d %v", len(page), err)
+	}
+	for _, row := range page {
+		if row.ContinueContext != (row.ID == child.TaskID) {
+			t.Fatal("context marker mismatch")
+		}
+		if row.ID == related.TaskID && (row.ParentTaskID == nil || *row.ParentTaskID != parent.ID) {
+			t.Fatal("ordinary child missing")
+		}
+		if row.ID == parent.ID {
+			children, links, err := x.r.MCPTaskLinks(ctx, g, row)
+			if err != nil || len(children) != 3 || len(links) != 1 || links[0].TaskID != child.TaskID || links[0].Source != "local" {
+				t.Fatalf("wrong continuations: %v", err)
+			}
+		}
+	}
 }

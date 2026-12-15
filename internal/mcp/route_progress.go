@@ -2,13 +2,13 @@ package mcp
 
 import (
 	"context"
-	"time"
 
 	"openagentx/internal/domain"
+	"openagentx/internal/persistence/sqlite"
 	"openagentx/internal/safeoutput"
 )
 
-func (s *Server) observeRoute(ctx context.Context, g domain.MCPGrant, id string, deadline time.Time, wait bool) (object, error) {
+func (s *Server) observeRoute(ctx context.Context, g domain.MCPGrant, id string, w *taskWait) (object, error) {
 	for {
 		if err := s.repo.ValidateMCPGrant(ctx, g); err != nil {
 			return nil, err
@@ -17,21 +17,36 @@ func (s *Server) observeRoute(ctx context.Context, g domain.MCPGrant, id string,
 		if err != nil {
 			return nil, err
 		}
-		out, stop, err := s.routeProgress(ctx, p)
+		var ids, targets []string
+		for _, item := range p.Items {
+			if item.TaskID != "" {
+				ids = append(ids, item.TaskID)
+				targets = append(targets, item.Target)
+			}
+		}
+		tasks := make(map[string]sqlite.MCPTaskSnapshot, len(ids))
+		var latest int64
+		if len(ids) > 0 {
+			page, err := s.repo.MCPTaskPage(ctx, g, sqlite.MCPTaskQuery{IDs: ids, Limit: 4})
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range page {
+				tasks[t.ID] = t
+				latest = max(latest, t.ActivitySequence)
+			}
+		}
+		out, terminal, action, err := routeProgress(p, tasks)
 		if err != nil {
 			return nil, err
 		}
-		left := time.Until(deadline)
-		if stop || left <= 0 {
-			if wait {
-				out["timed_out"] = !stop
-			}
+		if reason := w.reason(terminal, action, latest); reason != "" {
+			out["activity_sequence"] = latest
+			w.annotate(out, reason)
 			return out, nil
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(min(left, 400*time.Millisecond)):
+		if err := w.await(ctx, s, targets); err != nil {
+			return nil, err
 		}
 	}
 }
@@ -39,21 +54,24 @@ func (s *Server) observeRoute(ctx context.Context, g domain.MCPGrant, id string,
 // A completed delivery is never evidence of completed execution. Project
 // from actual Task records, including uncertain outcomes and partial delivery.
 // Each child retains its own version and completion basis for later handoff.
-func (s *Server) routeProgress(ctx context.Context, p *domain.MCPRoute) (object, bool, error) {
+func routeProgress(p *domain.MCPRoute, tasks map[string]sqlite.MCPTaskSnapshot) (object, bool, bool, error) {
 	children := make([]object, 0, len(p.Items))
 	statuses := map[domain.TaskStatus]int{}
 	terminal, rejected := 0, 0
 	for _, i := range p.Items {
 		row := object{"target": i.Target, "reason": i.Reason, "assignment": safeoutput.RedactText(i.Assignment), "status": "delivering"}
 		if i.TaskID != "" {
-			t, err := s.repo.GetTask(ctx, i.TaskID)
+			t, ok := tasks[i.TaskID]
+			if !ok || t.OrganizationID != p.Grant.OrganizationID || t.TargetAgentID != i.Target || t.RouteID != p.ID {
+				return nil, false, false, domain.ErrInvalidState
+			}
+			observed, err := taskProjection(t, false)
 			if err != nil {
-				return nil, false, err
+				return nil, false, false, err
 			}
-			if t.OrganizationID != p.Grant.OrganizationID || t.TargetAgentID != i.Target {
-				return nil, false, domain.ErrInvalidState
+			for k, v := range observed {
+				row[k] = v
 			}
-			row["task_id"], row["version"], row["status"], row["completion_basis"] = t.ID, t.Version, t.Status, t.CompletionBasis
 			statuses[t.Status]++
 			if t.IsTerminal() {
 				terminal++
@@ -65,13 +83,14 @@ func (s *Server) routeProgress(ctx context.Context, p *domain.MCPRoute) (object,
 		children = append(children, row)
 	}
 	status := p.State
-	stop := status == "failed" || status == "clarification_required"
+	stop, action := status == "failed", status == "clarification_required"
 	if p.State == "dispatched" {
 		count := len(children)
-		stop = terminal+rejected == count || statuses[domain.TaskStatusWaitingApproval]+statuses[domain.TaskStatusWaitingInput] > 0
+		stop = terminal+rejected == count
+		action = statuses[domain.TaskStatusWaitingApproval]+statuses[domain.TaskStatusWaitingInput] > 0
 		switch {
 		case count == 0:
-			return nil, false, domain.ErrInvalidState
+			return nil, false, false, domain.ErrInvalidState
 		case rejected == count:
 			status = "failed"
 		case rejected > 0:
@@ -99,5 +118,5 @@ func (s *Server) routeProgress(ctx context.Context, p *domain.MCPRoute) (object,
 	if p.State == "failed" {
 		out["error"] = p.Explanation
 	}
-	return out, stop, nil
+	return out, stop, action, nil
 }

@@ -23,17 +23,21 @@ func TestInvalidCallsNeverReachCommandService(t *testing.T) {
 	args := `"target":"pay","content":"check","intent":"query","idempotency_key":"once"`
 	prefix := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oax_dispatch","arguments":{`
 	call := prefix + args + "}}}"
+	wait := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oax_wait_task","arguments":{"task_id":"task-1",`
 	for name, body := range map[string]string{
-		"no-id":        strings.Replace(call, `"id":1,`, "", 1),
-		"duplicate":    prefix + args + `,"target":"other"}}}`,
-		"unknown":      prefix + args + `,"sender_principal_id":"internal"}}}`,
-		"internal":     prefix + args + `,"route_id":"route-internal"}}}`,
-		"parent":       prefix + args + `,"parent_task_id":"task-1"}}}`,
-		"response":     strings.Replace(call, `"id":1`, `"id":1,"result":{}`, 1),
-		"batch":        "[" + call + "]",
-		"trailing":     call + "{}",
-		"task-wrapper": strings.Replace(call, `"params":{`, `"params":{"task":{},`, 1),
-		"approval":     strings.Replace(call, "oax_dispatch", "oax_approve", 1),
+		"invalid-progress":    wait + `"return_on_progress":"true"}}}`,
+		"negative-sequence":   wait + `"after_activity_sequence":-1}}}`,
+		"fractional-sequence": wait + `"after_activity_sequence":1.5}}}`,
+		"no-id":               strings.Replace(call, `"id":1,`, "", 1),
+		"duplicate":           prefix + args + `,"target":"other"}}}`,
+		"unknown":             prefix + args + `,"sender_principal_id":"internal"}}}`,
+		"internal":            prefix + args + `,"route_id":"route-internal"}}}`,
+		"parent":              prefix + args + `,"parent_task_id":"task-1"}}}`,
+		"response":            strings.Replace(call, `"id":1`, `"id":1,"result":{}`, 1),
+		"batch":               "[" + call + "]",
+		"trailing":            call + "{}",
+		"task-wrapper":        strings.Replace(call, `"params":{`, `"params":{"task":{},`, 1),
+		"approval":            strings.Replace(call, "oax_dispatch", "oax_approve", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			req := httptest.NewRequest("POST", "/mcp", strings.NewReader(body))

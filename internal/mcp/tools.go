@@ -42,9 +42,11 @@ func definitions() map[string]tool {
 		"oax_reply":            {"Send additional input to the original target. After completion this creates a linked task.", map[string]field{"task_id": task, "content": content, "expected_version": version, "idempotency_key": key}, []string{"task_id", "content", "expected_version", "idempotency_key"}, true},
 		"oax_list_tasks":       {"Browse tasks across all authorized apps by creation time.", map[string]field{"target": target, "status": str("Task status"), "source": str("mcp, local (non-MCP), or a public OAuth client ID."), "limit": limit, "cursor": cursor}, nil, false},
 		"oax_get_task":         {"Read progress, result, completion basis and related tasks. Execution success and human acceptance are separate.", map[string]field{"task_id": task}, []string{"task_id"}, false},
-		"oax_wait_task":        {"Wait up to 30 seconds (default 10) for terminal status or user action. Timing out never cancels work.", map[string]field{"task_id": task, "timeout_seconds": integer(30)}, []string{"task_id"}, false},
-		"oax_cancel_task":      {"Request cancellation, then check the actual status. This does not undo prior effects.", map[string]field{"task_id": task, "expected_version": version, "idempotency_key": key}, []string{"task_id", "expected_version", "idempotency_key"}, true},
-		"oax_review_task":      {"Review a completed result, never approve runtime actions.", map[string]field{"task_id": task, "expected_version": version, "idempotency_key": key, "run_id": str("Completed Run ID."), "run_version": version, "decision": choice("accepted", "rejected"), "note": str("Review note.")}, []string{"task_id", "run_id", "run_version", "decision", "expected_version", "idempotency_key"}, true},
+		"oax_wait_task": {"Wait up to 30 seconds (default 10) for terminal status, user action, or optionally new confirmed activity. Timing out never cancels work.", map[string]field{"task_id": task, "timeout_seconds": integer(30),
+			"after_activity_sequence": {kind: "integer", min: 0, description: "Last execution.activity_sequence observed. Enables progress waits unless explicitly disabled."},
+			"return_on_progress":      {kind: "boolean", description: "Return when activity advances beyond the supplied cursor (default cursor 0)."}}, []string{"task_id"}, false},
+		"oax_cancel_task": {"Request cancellation, then check the actual status. This does not undo prior effects.", map[string]field{"task_id": task, "expected_version": version, "idempotency_key": key}, []string{"task_id", "expected_version", "idempotency_key"}, true},
+		"oax_review_task": {"Review a completed result, never approve runtime actions.", map[string]field{"task_id": task, "expected_version": version, "idempotency_key": key, "run_id": str("Completed Run ID."), "run_version": version, "decision": choice("accepted", "rejected"), "note": str("Review note.")}, []string{"task_id", "run_id", "run_version", "decision", "expected_version", "idempotency_key"}, true},
 	}
 }
 
@@ -89,7 +91,11 @@ func (t tool) valid(args object) bool {
 		if !ok {
 			return false
 		}
-		if f.kind == "integer" {
+		if f.kind == "boolean" {
+			if _, ok := v.(bool); !ok {
+				return false
+			}
+		} else if f.kind == "integer" {
 			n, ok := v.(json.Number)
 			i, err := n.Int64()
 			if !ok || err != nil || i < f.min || f.max > 0 && i > f.max {
