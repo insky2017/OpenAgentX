@@ -153,6 +153,7 @@ func TestMCPProgressHTTP(t *testing.T) {
 		t.Fatal("missed progress")
 	}
 	f.Emit(t, "bad-step", "agy.step_update", json.RawMessage(`{"status":"running"}`))
+	f.Emit(t, "unconfirmed-step", "agy.step_update", json.RawMessage(`{"stage":"step_update","text":"diagnostic","has_output":true}`))
 	f.Emit(t, "step", "agy.step_update", json.RawMessage(`{"stage":"step_update","status":"running"}`))
 	page := call("list_tasks", fields{"limit": 100}).out["tasks"].([]any)
 	var found bool

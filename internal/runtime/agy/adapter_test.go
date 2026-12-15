@@ -32,7 +32,7 @@ func TestParseStreamJSONNormalizesEventsAndResult(t *testing.T) {
 		return nil
 	})
 	result, err := parseTestStream(strings.NewReader(`{"event":"init","init":{"conversation_id":"conv-1"}}
-{"event":"step_update","step_update":{"text":"hello"}}
+{"event":"step_update","step_update":{"conversation_id":"conv-1","step_type":"agent_response","step_index":1,"state":"ACTIVE","text":"hello"}}
 {"event":"result","result":{"conversation_id":"conv-1","status":"SUCCESS","response":"done","usage":{"input":2}}}`), sink)
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestParseStreamJSONDegradesUnknownEventType(t *testing.T) {
 func TestParseStreamJSONBoundsEventsAndFailsClosedOnSinkOrOutputLimit(t *testing.T) {
 	var input strings.Builder
 	for index := 0; index < openruntime.MaxPublicOutputEvents+20; index++ {
-		input.WriteString(`{"event":"step_update","step_update":{"status":"running","text":"line"}}` + "\n")
+		input.WriteString(`{"event":"step_update","step_update":{"conversation_id":"conv-1","step_type":"agent_response","step_index":1,"state":"ACTIVE","text":"line"}}` + "\n")
 	}
 	input.WriteString(`{"event":"result","result":{"status":"SUCCESS","response":"done"}}` + "\n")
 	emitted := 0
@@ -601,6 +601,8 @@ func TestAGYStartRequiresLiveExecutionStep(t *testing.T) {
 	for _, line := range []string{
 		`{"event":"init","init":{"status":"running"}}`,
 		`{"event":"step_update","step_update":{}}`,
+		`{"event":"step_update","step_update":{"status":"running","text":"not an execution acknowledgement"}}`,
+		`{"event":"step_update","step_update":{"text":"unattributed output"}}`,
 		`{"event":"step_update","step_update":{"status":"pending","text":"queued"}}`,
 		`{"event":"step_update","step_update":{"conversation_id":"a","state":"DONE","step_type":"system_message","step_index":1}}`,
 		`{"event":"step_update","step_update":{"conversation_id":"a","state":"DONE","step_type":"user_input","step_index":-1}}`,

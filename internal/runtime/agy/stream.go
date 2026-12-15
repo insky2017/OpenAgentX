@@ -201,25 +201,19 @@ func validExecutionStep(raw map[string]any, record streamRecord) bool {
 	// Native stream-json acknowledges the submitted input as DONE/user_input.
 	// Later agent and tool steps carry the same conversation and step index
 	// shape. Neither private text_delta nor tool_info is needed for evidence.
-	_, hasState := step["state"]
-	_, hasType := step["step_type"]
-	_, hasIndex := step["step_index"]
-	if hasState || hasType || hasIndex {
-		index, ok := step["step_index"].(float64)
-		if !ok || index < 0 || index >= 1<<53 || index != math.Trunc(index) ||
-			domain.ValidateOpaqueID("conversation_id", record.ConversationID) != nil {
-			return false
-		}
-		switch step["step_type"] {
-		case "user_input":
-			return step["state"] == "DONE"
-		case "agent_response", "tool":
-			return step["state"] == "ACTIVE" || step["state"] == "DONE"
-		default:
-			return false
-		}
+	index, ok := step["step_index"].(float64)
+	if !ok || index < 0 || index >= 1<<53 || index != math.Trunc(index) ||
+		domain.ValidateOpaqueID("conversation_id", record.ConversationID) != nil {
+		return false
 	}
-	return status != "" || strings.TrimSpace(record.Text) != "" || strings.TrimSpace(record.Result) != ""
+	switch step["step_type"] {
+	case "user_input":
+		return step["state"] == "DONE"
+	case "agent_response", "tool":
+		return step["state"] == "ACTIVE" || step["state"] == "DONE"
+	default:
+		return false
+	}
 }
 
 func decodeRecord(raw map[string]any) streamRecord {

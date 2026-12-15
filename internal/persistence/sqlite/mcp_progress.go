@@ -167,8 +167,8 @@ func mcpRunActivity(ctx context.Context, tx *sql.Tx, byRun map[string]*MCPTaskSn
        'runtime.'||json_extract(e.payload_json,'$.runtime_event_type')=e.event_type
        AND CASE
            WHEN e.event_type='runtime.agy.step_update'
-             AND json_extract(e.payload_json,'$.payload.stage')='step_update'
-             AND json_extract(e.payload_json,'$.payload.status')='running' THEN 1
+           THEN json_extract(e.payload_json,'$.payload.stage')='step_update'
+             AND json_extract(e.payload_json,'$.payload.status')='running'
            WHEN json_type(e.payload_json,'$.payload.text') IS NULL
            THEN json_type(e.payload_json,'$.payload.has_output')='true'
            ELSE json_type(e.payload_json,'$.payload.text')='text' AND
