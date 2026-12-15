@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const CurrentVersion = 7
+const CurrentVersion = 8
 
 var (
 	ErrIncompatibleLegacySchema = errors.New("database contains a legacy schema without OpenAgentX schema metadata")
@@ -77,6 +77,7 @@ type migrationOptions struct {
 	beforeV5Commit    func() error
 	beforeV6Commit    func() error
 	beforeV7Commit    func() error
+	beforeV8Commit    func() error
 }
 
 func apply(ctx context.Context, db *sql.DB, options migrationOptions) error {
@@ -111,8 +112,10 @@ func apply(ctx context.Context, db *sql.DB, options migrationOptions) error {
 			return migrateV5ToV6(ctx, db, options)
 		case 6:
 			return migrateV6ToV7(ctx, db, options)
+		case 7:
+			return migrateV7ToV8(ctx, db, options)
 		default:
-			return fmt.Errorf("%w: got %d, want 1 or %d", ErrUnsupportedSchemaVersion, version, CurrentVersion)
+			return fmt.Errorf("%w: got %d, want 1 through %d", ErrUnsupportedSchemaVersion, version, CurrentVersion)
 		}
 	}
 
@@ -298,6 +301,13 @@ func ValidateCurrent(ctx context.Context, db *sql.DB) error {
 }
 
 func validateObjects(ctx context.Context, queryer schemaQueryer) error {
+	if err := validateV7Objects(ctx, queryer); err != nil {
+		return err
+	}
+	return validateWorkerReceipts(ctx, queryer)
+}
+
+func validateV7Objects(ctx context.Context, queryer schemaQueryer) error {
 	if err := validateBaseObjects(ctx, queryer); err != nil {
 		return err
 	}
