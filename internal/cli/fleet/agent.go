@@ -38,6 +38,9 @@ import (
 )
 
 type agentOptions struct {
+	includePending, check                                                                                                                       bool
+	handoff                                                                                                                                     *handoffProof
+	beforeHandoffStart                                                                                                                          func() error
 	registeredResume                                                                                                                            bool // Set only after authenticated existing-identity verification.
 	id, name, workspace, role, roleText, identity, workerSource, environmentSource, passwordFile, username, organization, webURL, binary, model string
 	timeout, wait                                                                                                                               time.Duration
@@ -70,7 +73,7 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		return executeAgentRemove(args[1:], deps)
 	}
 	switch command {
-	case "add", "join", "open", "status", "pause", "resume", "start":
+	case "add", "join", "open", "status", "pause", "resume", "start", "handoff":
 	default:
 		agentUsage(deps.Err)
 		return 2
@@ -109,7 +112,23 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		command = "add"
 	}
 	if command == "resume" || command == "start" {
-		if err = registerPreparedAgent(ctx, &o, deps); err != nil {
+		if err = domain.ValidateIdentifier("agent_id", o.id); err != nil {
+			fmt.Fprintln(deps.Err, err)
+			return 2
+		}
+		current, e := pendingJoin(o)
+		if e != nil {
+			fmt.Fprintln(deps.Err, e)
+			return 1
+		}
+		if current != nil && current.ThreadID != "" {
+			release, e := authorizeHandoff(ctx, &o, *current, deps)
+			if e != nil {
+				fmt.Fprintln(deps.Err, e)
+				return 1
+			}
+			defer release()
+		} else if err = registerPreparedAgent(ctx, &o, deps); err != nil {
 			fmt.Fprintln(deps.Err, err)
 			return 1
 		}
@@ -143,17 +162,19 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		command = "resume"
 	}
 	if command == "status" && o.id != "" {
-		shown, e := printPreparedAgentStatus(o, deps)
-		if e != nil {
+		if err = domain.ValidateIdentifier("agent_id", o.id); err != nil {
+			fmt.Fprintln(deps.Err, err)
+			return 2
+		}
+		if shown, e := offlineReceipt(o, deps); e != nil {
 			fmt.Fprintln(deps.Err, e)
 			return 1
-		}
-		if shown {
+		} else if shown {
 			return 0
 		}
 	}
 	role, scope := domain.WebRoleViewer, domain.CLIScopeConsoleRead
-	if command == "pause" || command == "resume" || command == "start" {
+	if command == "pause" || command == "resume" || command == "start" || command == "handoff" {
 		role, scope = domain.WebRoleOwner, domain.CLIScopeFleetLifecycle
 	}
 	client, session, err := authenticateFleetClient(ctx, o.paths, role, scope, deps)
@@ -180,8 +201,22 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		return 1
 	}
 	defer api.http.CloseIdleConnections()
-	if command == "status" {
+	if command == "status" || command == "handoff" {
 		for {
+			if o.id != "" && o.paths.localPeer && session.AuthKind == openapi.AuthKindLocalPeer && roleAllowed(session.Principal.Roles, domain.WebRoleOwner) {
+				shown, e := showPending(ctx, o, session, client, deps)
+				if e != nil {
+					fmt.Fprintln(deps.Err, e)
+					return 1
+				}
+				if shown {
+					return 0
+				}
+			}
+			if command == "handoff" {
+				fmt.Fprintln(deps.Err, "仅本机 owner 可核验待交接的原线程，请先检查 agent status")
+				return 1
+			}
 			if err = printAgentStatus(ctx, api, client, o, deps); err != nil {
 				fmt.Fprintln(deps.Err, sessionError(err, o.paths.socket, o.paths.credentials))
 				return 1
@@ -214,7 +249,11 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	if command == "resume" || command == "start" {
 		readyCtx, done := context.WithTimeout(ctx, o.wait)
 		defer done()
-		if err = startAgent(readyCtx, client, api, o, deps); err != nil {
+		startup := deps
+		if o.jsonOutput {
+			startup.Out = deps.Err
+		}
+		if err = startAgent(readyCtx, client, api, o, startup); err != nil {
 			fmt.Fprintf(deps.Err, "Agent 未就绪: %v\n", err)
 			return 1
 		}
@@ -289,7 +328,8 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 }
 
 func agentUsage(w io.Writer) {
-	fmt.Fprintln(w, "       openagentx agent list [--json]  实时领域负责人目录")
+	fmt.Fprintln(w, "       openagentx agent list [--json] [--include-pending]  实时领域负责人目录，本机 owner 可另查待接入项")
+	fmt.Fprintln(w, "       openagentx agent handoff AGENT --check [--json]  只读核对原线程、宿主和写锁")
 	fmt.Fprintln(w, "       openagentx agent create --id ID [--name NAME] --workspace DIR (--role TEXT|--role-file FILE) [--summary TEXT] [--runtime codex|agy] [--model MODEL] [--capabilities a,b] [--mkdir] [--start] [--open] [--json]")
 	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--web|--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
 	fmt.Fprintln(w, "       openagentx agent logs AGENT [-f] [-n 100]  查看本机 Worker 日志，加 -f 持续跟踪")
@@ -325,6 +365,12 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 	defaultRuntime := "agy"
 	if command == "join" {
 		defaultRuntime = "codex"
+	}
+	if command == "list" {
+		f.BoolVar(&o.includePending, "include-pending", false, "Include private pending onboarding (local owner only)")
+	}
+	if command == "handoff" {
+		f.BoolVar(&o.check, "check", false, "Inspect handoff without resuming or writing")
 	}
 	f.StringVar(&o.runtime, "runtime", defaultRuntime, "Runtime: agy or codex")
 	f.StringVar(&o.threadID, "thread-id", "", "Explicit existing Codex thread ID; never inferred")
@@ -371,6 +417,12 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 		o.id = f.Arg(0)
 	} else if f.NArg() != 0 {
 		return o, fmt.Errorf("unexpected positional arguments")
+	}
+	if command == "handoff" && (!o.check || domain.ValidateIdentifier("agent_id", o.id) != nil) {
+		return o, errors.New("需要 agent handoff AGENT --check")
+	}
+	if o.threadID != "" && !o.prepareOnly {
+		return o, errors.New("原会话必须先 agent join --prepare，再由本机 owner 确认交接")
 	}
 	if o.wait <= 0 || o.timeout < 0 || (o.runtime != "codex" && o.timeout == 0) {
 		return o, fmt.Errorf("wait must be positive; timeout must be positive except Codex permits 0 (no execution deadline)")
@@ -547,6 +599,13 @@ func addAgent(ctx context.Context, o *agentOptions, deps Dependencies) error {
 	config, err := validateWorkerConfig(content, o.id, o.paths.socket)
 	if err != nil {
 		return err
+	}
+	if !o.prepareOnly {
+		for _, b := range config.RuntimeBackendConfig {
+			if tid, _ := b.Options["thread_id"].(string); tid != "" {
+				return errors.New("原会话只能通过准备和交接流程启用")
+			}
+		}
 	}
 	if err = validateRelocatableWorkerConfig(config); err != nil {
 		return err
@@ -757,6 +816,11 @@ func startAgent(ctx context.Context, client consoleClient, api *agentAPI, o agen
 		if err = verifyUserUnits(ctx, []preparedAgent{*selected}, deps); err != nil {
 			return err
 		}
+		if o.beforeHandoffStart != nil {
+			if err = o.beforeHandoffStart(); err != nil {
+				return err
+			}
+		}
 		if _, err = deps.RunSystemctl(ctx, "--user", "start", workerUnit(o.id)); err != nil {
 			return fmt.Errorf("启动服务失败: %w", err)
 		}
@@ -824,6 +888,12 @@ func startAgent(ctx context.Context, client consoleClient, api *agentAPI, o agen
 		}
 		if err = deps.Wait(ctx, time.Second); err != nil {
 			return fmt.Errorf("%s: %w", reason, err)
+		}
+	}
+	if o.handoff != nil {
+		final, e := client.Attach(ctx, o.id, consoleapi.ModeNormal)
+		if e != nil || final.WorkerInstanceID != attached.WorkerInstanceID || final.Generation != attached.Generation || effectivelyOffline(final, deps.Now()) || !workerOwnsThread(ctx, o, *o.handoff) {
+			return errors.New("尚未核实当前代后台与原线程、宿主匹配，保留禁用状态，请检查 agent status")
 		}
 	}
 	if err = enablePreparedAgent(o, deps); err != nil {
@@ -1004,6 +1074,17 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 		if err != nil {
 			return err
 		}
+		var ready openapi.AgentReadiness
+		if raw, e := json.Marshal(a["readiness"]); e != nil || json.Unmarshal(raw, &ready) != nil {
+			return errors.New("未取得有效就绪状态")
+		}
+		if effectivelyOffline(attached, deps.Now()) && ready.Ready {
+			ready = openapi.AgentReadiness{Reason: "后台租约或连接已失效", NextAction: "openagentx agent resume " + id}
+		}
+		stage := liveStage(ready)
+		a["readiness"] = ready
+		a["state"], a["registered"], a["ready"] = stage.State, stage.Registered, stage.Ready
+		a["can_start_now"], a["blocking_reason"], a["next_action"] = stage.CanStartNow, stage.BlockingReason, stage.NextAction
 		a["pending_task"] = attached.SuggestedTask
 		path := strings.Replace(consoleapi.AgentTasksPath, "{agentID}", url.PathEscape(id), 1) + "?limit=1"
 		var page openapi.ConsoleTaskPage
@@ -1034,10 +1115,8 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 				name = id
 			}
 			reason := "状态未知"
-			if readiness, ok := a["readiness"].(map[string]any); ok {
-				if value, ok := readiness["reason"].(string); ok && value != "" {
-					reason = value
-				}
+			if ready.Reason != "" {
+				reason = ready.Reason
 			}
 			current := "无"
 			if attached.ActiveRun != nil {

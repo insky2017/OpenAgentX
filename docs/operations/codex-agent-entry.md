@@ -39,7 +39,44 @@ oax-join confirm CODE
 草案位于 Worker 配置目录下的 `onboarding/`，编号绑定职责、目录和当前 profile。内容或目录变化须重新拟定。编号不是凭据。受管任务不代替本人确认，注册始终由本机 CLI 的 owner 权限校验。该命令提供误操作保护，同一操作系统用户下的程序仍共享该用户权限。仅在信任的本机环境使用。隔离 profile 用 `oax-join --profile-home /absolute/profile 子命令`，所有步骤使用同一 profile。
 
 - `history=new` 通过 `agent create --start` 热注册。命令回读实时目录后才返回 `ready=true`。同版本重复确认只核验状态。首条工作消息触发后台会话，不打开 tmux。失败时用 `openagentx agent status ID --json` 核实，已登记但未就绪时检查后台并按需 `openagentx agent resume ID --no-open`。不要重放业务任务。
-- `history=current` 仅限本机交接。以当前 Codex 的可信线程 ID 和交接摘要生成 `local_prepared`，保持原会话，等原 writer 释放。由用户从独立终端执行返回的 `next_commands.resume`，按 CLI 提示在本机输入 owner 密码，再核对就绪、原线程和上下文。禁止从当前 turn 接管自己。只有显式选择凭据路径时才固定 `--credentials`，默认沿用本地对端认证。
+- `history=current` 仅限本机 Codex。确认草案后，原线程和交接摘要保存在本机，阶段为 `local_prepared`。请沿用原回执，已有确认不必重做。后台接管需要本人在独立终端另行确认。
+
+## 保留原会话并启用后台
+
+在原会话完成本轮工作后，打开本机独立终端。以下命令以 `research` 为例。隔离 profile 请使用回执中的完整命令和同一 `CODEX_HOME`。原会话交接使用同 UID 的本机 owner 通道。不要通过受管任务、原对话或远程消息输入确认和密码。
+
+```sh
+openagentx agent list --include-pending --json
+openagentx agent status research --json
+openagentx agent handoff research --check --json
+```
+
+只有本机 owner 能在目录中额外查看待接入项。默认目录、MCP、自动路由只使用正式身份。草案和本机准备回执都不代表已经接单。
+
+| `state` | 含义 | 怎么做 |
+| --- | --- | --- |
+| `pending_confirmation` | 草案待确认 | 用 `oax-join show CODE` 查看本机版本 |
+| `local_prepared` | 已准备，尚未登记 | 先看交接预检，解决 `blocking_reason` |
+| `registered` | 已登记，后台交接或启动尚未核实 | 查状态、预检及该后台的用户服务，保留同一 ID |
+| `ready` | 当前后台已就绪 | 查看 `can_start_now` 判断是否需要排队 |
+| `blocked` | 本机准备资料不一致 | 核对原资料和 profile，保留原线程 |
+
+`handoff --check` 只读核对原草案、目录身份、职责、Worker 配置、实际用户服务、控制中枢中的会话归属以及 Codex 原生写锁。检查不会生成新线程或发起模型工作。检查失败时退出非零，JSON 仍给出原因和下一步。控制中枢未初始化时，离线回执只能说明本地已准备，`registered=null` 表示登记状态未知。
+
+- 看到 `thread_status=active`，先在原窗口完成工作和待审批事项。停止一轮工作不会自动释放写锁。
+- 看到 `worker_target=shared_daemon`、`host=managed_daemon`、`thread_status=idle`、`writer=same_daemon` 时，前后台可在本人授权后使用同一个 App Server、同一线程和同一原生写者。仅凭空闲状态不能接管。
+- 独立后台需要核实原会话已持久化、写锁已释放。请在关联的官方客户端中退出该会话，CLI 可用 `/quit`，再复查。若共享后台仍持锁或证据不全，请保留原状。不要删除锁文件、归档会话、关闭其他线程或重启共享进程。
+
+只有预检退出 0 且 `handoff.can_handoff=true` 时，才由本人继续。
+
+```sh
+openagentx agent resume research --no-open
+openagentx agent status research --json
+```
+
+核对终端显示的原线程、工作区和使用方式，输入终端显示的确认短语。首次登记还会在原管理入口验证 owner 密码。交接条件有变化将停止。若登记已完成而后台启动失败，先查看 `journalctl --user -u openagentx-worker@research.service` 和 `status`，核对网络与原线程后重新预检，再用同一 `resume` 继续。不要重复建档或重放业务任务。
+
+`registered=true` 表示正式目录已有身份。只有 `ready=true` 才报告后台就绪，`can_start_now=true` 表示可以立即开始。后台验收会核对当前代际、网络、原线程和宿主写锁，再持久启用 Fleet。就绪后可用 `openagentx agent open research --native` 打开原生窗口。
 
 ## 仅离线准备
 
@@ -59,13 +96,13 @@ helper 从 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 自动捕获当前 ID，或接
 
 它在 OAX 私密目录生成标准 ROLE、HANDOFF、资料来源及原 CLI 回执，复用已安装的 `agent join --prepare`；不写业务工作树。协作对象只是接入意向，不授予通信权限。重复相同输入复用资料；冲突不覆盖。若要隔离验证，可传 `--profile-home /absolute/isolated-profile`，生成的后续 status/resume/open 命令也保留同一 profile。
 
-准备成功必须为 `local_prepared / ready=false`。启用仍需要在原宿主释放之后由管理侧完成，真实主 thread 与在线就绪按下文核验。日常同步 `openagentx ask` 不需要配置职责目录或双方 peers；这些许可只用于原有异步协作，见[托管协作指南](managed-collaboration.md)。当前会话若已经托管，应先查看自身状态，不能用 join 接管自己。
+准备成功必须为 `local_prepared / ready=false`。启用和原线程归属按上面的交接流程核验。日常同步 `openagentx ask` 不需要配置职责目录或双方 peers；这些许可只用于原有异步协作，见[托管协作指南](managed-collaboration.md)。当前会话若已经托管，应先查看自身状态，不能用 join 接管自己。
 
 ## 没有安装 Skill 时
 
 > 请先运行 `openagentx agent join --help`。将当前目录与我们约定的职责登记为长期领域 Agent，使用稳定名称；保存简短交接说明，并以 `--prepare` 完成自初始化。只有能够明确获得当前 Codex thread ID 时才传 `--thread-id`，不要猜测。完成本轮后告诉我登记结果以及 resume/open 命令，由我在本轮结束后启用。
 
-这条指令可直接使用，不要求安装 Skill；也可让 Agent 读取本仓库 `skills/oax-join/SKILL.md`。没有明确 thread ID 时，可以明确选择职责与摘要交接，但不能声称完整原生历史已迁入。已知 ID 时，旧 CLI 完成当前轮并退出、实际释放会话后，才启用该身份，避免两个写者同时操作同一会话。
+这条指令可直接使用，不要求安装 Skill；也可让 Agent 读取本仓库 `skills/oax-join/SKILL.md`。没有明确 thread ID 时，可以明确选择职责与摘要交接，但不能声称完整原生历史已迁入。已知 ID 时，先在独立本机终端核对原线程的宿主和写锁。
 
 ## 新建与迁入
 
@@ -88,7 +125,7 @@ openagentx agent join --id research --name Research \
 
 已知原线程 ID 时可明确传 `--thread-id`；已知受管 app-server 地址时可传 `--endpoint`。不自动猜测 Desktop 会话。线程的首次交接及后续续接仍由运行时与 Task 账本决定，准备回执不是 live readiness。
 
-当前轮结束后由用户激活：
+未指定原线程时，当前轮结束后由用户激活。指定原线程时先按上面的流程预检和确认。
 
 ```sh
 openagentx agent resume research

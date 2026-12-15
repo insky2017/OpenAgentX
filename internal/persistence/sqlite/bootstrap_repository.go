@@ -203,17 +203,17 @@ func (r *Repository) ApplyAgent(
 	profile *domain.AgentProfileRecord,
 	events []*domain.JournalEvent,
 ) (bool, error) {
-	return r.applyAgent(ctx, principal, agent, profile, events, "")
+	return r.applyAgent(ctx, principal, agent, profile, events, "", nil)
 }
 
 func (r *Repository) ApplyAgentAsOwner(ctx context.Context, webUserID string, principal *domain.Principal, agent *domain.AgentIdentity, profile *domain.AgentProfileRecord, events []*domain.JournalEvent) (bool, error) {
 	if webUserID == "" {
 		return false, domain.ErrForbidden("original owner identity required")
 	}
-	return r.applyAgent(ctx, principal, agent, profile, events, webUserID)
+	return r.applyAgent(ctx, principal, agent, profile, events, webUserID, nil)
 }
 
-func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal, agent *domain.AgentIdentity, profile *domain.AgentProfileRecord, events []*domain.JournalEvent, expectedWebUserID string) (bool, error) {
+func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal, agent *domain.AgentIdentity, profile *domain.AgentProfileRecord, events []*domain.JournalEvent, expectedWebUserID string, handoff *PreparedHandoff) (bool, error) {
 	if principal == nil || agent == nil || profile == nil {
 		return false, domain.ErrInvalidInput("Agent principal, identity and profile are required")
 	}
@@ -286,6 +286,11 @@ func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal
 		return false, domain.ErrConflict("Agent organization is disabled")
 	}
 
+	if handoff != nil {
+		if err := checkPreparedHandoff(ctx, tx, *handoff, false); err != nil {
+			return false, err
+		}
+	}
 	var existingAgentCount int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agents WHERE agent_id=?`, agent.ID).Scan(&existingAgentCount); err != nil {
 		return false, fmt.Errorf("inspect existing Agent: %w", err)
@@ -340,6 +345,10 @@ func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal
 				payload = map[string]any{}
 			}
 			payload["summary"] = profile.Summary
+			if handoff != nil {
+				payload["handoff_digest"] = handoff.InputDigest
+				payload["handoff_thread_digest"] = handoff.threadDigest()
+			}
 			event.Payload, _ = json.Marshal(payload)
 		}
 		if err := insertJournal(ctx, tx, event); err != nil {

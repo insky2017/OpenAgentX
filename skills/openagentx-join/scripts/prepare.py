@@ -326,14 +326,23 @@ def prepare(args, brief, provenance, thread, profile, profile_sources):
             raise IntakeError("CLI receipt 与本轮准备契约不一致；不可报告准备成功")
         exact_file(intake / "cli-receipt.json", receipt_raw)
         commands = {}
-        for action, extra in (("status", ["--json"]), ("resume", []), ("open", ["--native"])):
+        steps = [("status", ["--json"]), ("resume", ["--no-open"]), ("open", ["--native"])]
+        if thread["thread_id"]:
+            steps.insert(1, ("handoff", ["--check", "--json"]))
+        for action, extra in steps:
             argv = [binary, "agent", action, brief["agent_id"], *flags, *extra]
             commands[action] = {"argv": argv, "shell": shlex.join(argv)}
         response = {"state": "local_prepared", "ready": False, "runtime_state": "unverified",
                     "agent_id": brief["agent_id"], "intake_dir": str(intake),
                     "receipt_file": str(receipt_file), "thread": thread, "next_commands": commands,
-                    "next_step": "先结束当前工作并按宿主生命周期释放 writer，再由用户或外部宿主执行 resume；随后 status/open。managed 协作另行配置。"}
-        exact_file(intake / "result.json", encoded(response))
+                    "next_step": ("结束原工作，由本机 owner 在独立终端先运行 handoff --check。核实共享宿主或原写锁已释放后，按提示确认 resume，再用 status 核对。"
+                                  if thread["thread_id"] else "本机 owner 执行 resume 后用 status 核对就绪。")}
+        # Preserve an older private receipt on upgrades. A replay still
+        # returns the current commands without overwriting the original.
+        saved = intake / "result.json"
+        if saved.exists() and read_regular(saved) != encoded(response):
+            saved = intake / "next-commands.json"
+        exact_file(saved, encoded(response))
         return response
 
 

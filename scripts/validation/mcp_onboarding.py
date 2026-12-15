@@ -9,6 +9,8 @@ import subprocess
 import time
 import uuid
 
+import pexpect
+
 
 def install(f):
     executable = f.home / '.local/bin'
@@ -51,6 +53,30 @@ def cleanup(f):
         while alive() and time.monotonic() < until:
             time.sleep(.2)
         assert not alive()
+
+
+def resume_prepared(f, result, *, registered=False, before_approval=None, exit_code=0):
+    """Exercise the exact independent TTY instructions, never pipe an approval."""
+    agent = result['agent_id']
+    argv = result['next_commands']['resume']['argv']
+    assert Path(argv[0]) == f.home / '.local/bin/openagentx'
+    assert argv[1:4] == ['agent', 'resume', agent] and '--no-open' in argv
+    child = pexpect.spawn(argv[0], argv[1:], cwd=str(f.path), env=f.env,
+                          encoding='utf-8', timeout=70, echo=False)
+    try:
+        child.expect(r'请输入 (handoff ' + agent + r' [a-f0-9]{12}) ：')
+        answer = child.match.group(1)
+        if before_approval:
+            before_approval()
+        child.sendline(answer)
+        if not registered:
+            child.expect('Owner password:')
+            child.sendline(f.password)
+        child.expect(pexpect.EOF)
+    finally:
+        child.close(force=True)
+        f.report['cli'].append(dict(argv=argv, timeout=70, stdin='private owner PTY', exit=child.exitstatus))
+    assert child.exitstatus == exit_code
 
 
 async def validate(f, first, second, request, settled, ledger, check):
@@ -153,8 +179,13 @@ async def validate(f, first, second, request, settled, ledger, check):
     assert {p.name for p in project.iterdir()} == {'fact.txt', 'AGENTS.md'}
 
     # Exercise the actual returned command and the isolated owner's prompt.
-    resume = result['next_commands']['resume']['argv']
-    f.cli(*resume[1:], '--no-open', binary=resume[0], prompt=True)
+    pending = json.loads(f.cli('agent', 'list', '--include-pending', '--json'))['agents']
+    staged, = [a for a in pending if a['agent_id'] == carry['agent_id']]
+    assert staged['state'] == 'local_prepared' and not staged['registered'] and not staged['ready']
+    handoff_check = result['next_commands']['handoff']['argv']
+    evidence = json.loads(f.cli(*handoff_check[1:], binary=handoff_check[0]))
+    assert evidence['handoff']['can_handoff'] and evidence['handoff']['writer'] == 'released'
+    resume_prepared(f, result)
     original = await first('get_maintainer', agent_id=carry['agent_id'])
     assert original['ready'] and original['summary'] == carry['summary']
     msg = 'Read fact.txt and verify the continuity marker in our previous conversation.'

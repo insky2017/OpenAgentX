@@ -31,7 +31,7 @@ join 默认仅离线准备（--prepare=true）：记录本地身份、角色、�
 不启动 Worker 或服务，不领取任务，不宣称原 CLI 已绑定或 ready；重复相同输入幂等，冲突拒绝。
 不要让当前 CLI 调用 resume 来接管自己；也不要通过模型反复 poll 维持监听。
 角色由 Runtime adapter 注入；宿主负责总线监听。原生入口：openagentx agent open research --native。
---prepare=false 只适用于原 CLI 已结束且明确授权注册/启动的场景。`)
+已有 thread 必须 --prepare。独立本机终端先运行 openagentx agent handoff research --check。`)
 }
 
 func agentRuntimeConfig(o agentOptions) ([]byte, error) {
@@ -183,6 +183,9 @@ func registerPreparedAgent(ctx context.Context, o *agentOptions, deps Dependenci
 	if err = json.Unmarshal(data, &receipt); err != nil {
 		return err
 	}
+	if receipt.ThreadID != "" {
+		return errors.New("原线程必须先完成本机交接确认")
+	}
 	if receipt.Version != 1 || receipt.AgentID != o.id {
 		return fmt.Errorf("invalid join receipt")
 	}
@@ -254,52 +257,22 @@ func validateAgentJoinTarget(o agentOptions) error {
 	return nil
 }
 
-// The receipt is a local preparation fact, not live Worker status.
-func printPreparedAgentStatus(o agentOptions, deps Dependencies) (bool, error) {
-	if err := domain.ValidateIdentifier("agent_id", o.id); err != nil {
-		return false, err
-	}
-	if _, err := os.Lstat(joinReceiptPath(o) + ".registered"); err == nil {
-		return false, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return false, err
-	}
-	data, err := fleetmodel.ReadSecureFile(joinReceiptPath(o), fleetmodel.SecureFileOptions{MaximumBytes: 1 << 20, RequirePrivate: true})
-	if errors.Is(err, os.ErrNotExist) {
+// Offline-only preparation may precede even the first local installation.
+// Return no private receipt fields and make no assertion about registration.
+func offlineReceipt(o agentOptions, deps Dependencies) (bool, error) {
+	if _, e := os.Stat(o.paths.database); !errors.Is(e, os.ErrNotExist) {
 		return false, nil
 	}
-	if err != nil {
-		return false, err
+	if _, e := os.Lstat(o.paths.socket); !errors.Is(e, os.ErrNotExist) {
+		return false, nil
 	}
-	// Resuming an already registered identity enables its Fleet entry without
-	// writing a bootstrap registration marker. Show its live Worker status.
-	manifest, err := fleetmodel.LoadFile(o.paths.manifest)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, err
-	}
-	if err == nil {
-		for _, agent := range manifest.Agents {
-			if agent.AgentID == o.id && agent.Enabled {
-				return false, nil
-			}
-		}
-	}
-	var receipt joinReceipt
-	if err = json.Unmarshal(data, &receipt); err != nil {
-		return false, err
-	}
-	if receipt.Version != 1 || receipt.AgentID != o.id {
-		return false, fmt.Errorf("invalid local join receipt")
+	r, e := readJoin(o)
+	if e != nil || r == nil {
+		return false, e
 	}
 	if o.jsonOutput {
-		return true, writePreparedStatusJSON(receipt, deps)
+		return true, json.NewEncoder(deps.Out).Encode(map[string]any{"agent_id": o.id, "state": r.State, "registered": nil, "ready": false, "can_start_now": false, "runtime_state": "unverified", "blocking_reason": "控制中枢未核验", "next_action": "请连接原 profile 的控制中枢再检查"})
 	}
-	fmt.Fprintf(deps.Out, "%s · 本地交接已准备，尚未通过此入口激活；运行态未核实。\n当前轮结束后运行 openagentx agent resume %s。\n", o.id, o.id)
+	fmt.Fprintf(deps.Out, "%s · 本地已准备，登记与运行态未核实。请连接原 profile 的控制中枢再检查。\n", o.id)
 	return true, nil
-}
-func writePreparedStatusJSON(receipt joinReceipt, deps Dependencies) error {
-	return json.NewEncoder(deps.Out).Encode(struct {
-		joinReceipt
-		RuntimeState string `json:"runtime_state"`
-	}{receipt, "unverified"})
 }

@@ -28,6 +28,7 @@ config=Path(cfg['profile'])/'workers'/f'{agent}.yaml'
 if args[1]=='show':
     properties={
         'LoadState':'loaded',
+        'Environment':'OPENAGENTX_CODEX_SHARED_DAEMON='+os.environ.get('OPENAGENTX_CODEX_SHARED_DAEMON','0'),
         'ExecStart':'{ path='+cfg['binary']+' ; argv[]='+cfg['binary']+' worker run --config '+str(config)+' ; }',
         'WorkingDirectory':cfg['home'],
         'EnvironmentFiles':str(config.with_suffix('.env'))+' (ignore_errors=yes)',
@@ -37,6 +38,7 @@ if args[1]=='show':
     if prop not in properties:raise SystemExit('unsupported service property')
     print(properties[prop]);raise SystemExit(0)
 if args[1]=='start' and len(args)==3:
+    if os.getenv('OAX_DYNAMIC_FAIL_START') == agent:raise SystemExit('isolated start failure')
     if (root/(agent+'.pid')).exists():raise SystemExit('duplicate private worker start denied')
     env=dict(os.environ)
     if config.with_suffix('.env').exists():
