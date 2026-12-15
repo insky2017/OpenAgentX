@@ -18,6 +18,7 @@ import (
 	fleetmodel "openagentx/internal/fleet"
 	"openagentx/internal/localprofile"
 	"openagentx/internal/persistence/sqlite"
+	"openagentx/internal/persistence/sqlite/migrations"
 )
 
 type agentRemovalOptions struct {
@@ -148,6 +149,9 @@ func removeAgents(ctx context.Context, o agentRemovalOptions, deps Dependencies)
 	if !o.yes {
 		return nil
 	}
+	if plan.SchemaVersion != migrations.CurrentVersion {
+		return fmt.Errorf("清理要求 schema v%d，当前为 v%d，请先完成离线升级", migrations.CurrentVersion, plan.SchemaVersion)
+	}
 	if len(local.Blockers) > 0 {
 		return fmt.Errorf("local removal blocked: %s", strings.Join(local.Blockers, "; "))
 	}
@@ -222,6 +226,7 @@ func removeAgents(ctx context.Context, o agentRemovalOptions, deps Dependencies)
 		return fmt.Errorf("Fleet manifest changed during stop")
 	}
 	local = current
+	started := time.Now()
 	writer, err := sqlite.OpenMaintenance(ctx, o.paths.database, false, sqlite.Options{Now: deps.Now})
 	if err != nil {
 		return err
@@ -234,7 +239,7 @@ func removeAgents(ctx context.Context, o agentRemovalOptions, deps Dependencies)
 	if installation != session.InstallationID {
 		return fmt.Errorf("database installation changed")
 	}
-	// Revalidate the live owner session after any wait and before migration/purge.
+	// Revalidate the live owner session after any wait and before the purge.
 	renewed, err := client.Session(ctx)
 	if err != nil {
 		return err
@@ -249,15 +254,7 @@ func removeAgents(ctx context.Context, o agentRemovalOptions, deps Dependencies)
 	if len(plan.Blockers) > 0 {
 		return fmt.Errorf("database removal blocked: %s", strings.Join(plan.Blockers, "; "))
 	}
-	started := time.Now()
-	if err = writer.UpgradeAgentRemovalSchema(ctx); err != nil {
-		return fmt.Errorf("schema upgrade failed after %d ms: %w", time.Since(started).Milliseconds(), err)
-	}
 	if err = removalStep(deps, "schema_ready", map[string]any{"elapsed_ms": time.Since(started).Milliseconds()}); err != nil {
-		return err
-	}
-	plan, err = repo.PlanAgentRemoval(ctx, session.Principal.PrincipalID, o.ids)
-	if err != nil {
 		return err
 	}
 	if err = json.NewEncoder(deps.Out).Encode(agentRemovalPreview{Database: plan, Local: local}); err != nil {

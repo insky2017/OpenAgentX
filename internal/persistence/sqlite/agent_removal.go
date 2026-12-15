@@ -18,8 +18,8 @@ import (
 	"openagentx/internal/persistence/sqlite/migrations"
 )
 
-// OpenMaintenance never creates a database or migrates it implicitly. Plans on
-// v5 take a deferred snapshot, leaving the live daemon's schema untouched.
+// OpenMaintenance permits legacy databases for read-only plans only.
+// Mutations require an already migrated database.
 func OpenMaintenance(ctx context.Context, path string, readOnly bool, options Options) (*Repository, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -52,7 +52,11 @@ func OpenMaintenance(ctx context.Context, path string, readOnly bool, options Op
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
-	if err = migrations.ValidateAgentRemovalCompatible(ctx, db); err != nil {
+	validate := migrations.ValidateCurrent
+	if readOnly {
+		validate = migrations.ValidateAgentRemovalCompatible
+	}
+	if err = validate(ctx, db); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -60,12 +64,6 @@ func OpenMaintenance(ctx context.Context, path string, readOnly bool, options Op
 	repo.lifecycleLock = lock
 	lock = nil
 	return repo, nil
-}
-
-func (r *Repository) UpgradeAgentRemovalSchema(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	return migrations.Apply(ctx, r.db)
 }
 
 type removalQuery interface {
@@ -210,15 +208,17 @@ func (r *Repository) planAgentRemoval(ctx context.Context, q removalQuery, actor
 	if err := q.QueryRowContext(ctx, "SELECT version FROM schema_meta WHERE singleton=1").Scan(&s.plan.SchemaVersion); err != nil {
 		return nil, err
 	}
-	if s.plan.SchemaVersion != 5 && s.plan.SchemaVersion != 6 && s.plan.SchemaVersion != migrations.CurrentVersion {
+	if s.plan.SchemaVersion < 5 || s.plan.SchemaVersion > migrations.CurrentVersion {
 		return nil, migrations.ErrUnsupportedSchemaVersion
 	}
 	if s.plan.SchemaVersion >= 7 {
 		s.predicates["agent_sessions"] = "agent_id IN " + removalIn(ids)
 	}
+	if s.plan.SchemaVersion >= 8 {
+		s.predicates["worker_operation_receipts"] = "worker_instance_id IN (SELECT worker_instance_id FROM worker_instances WHERE " + s.predicates["worker_instances"] + ")"
+	}
 	h := sha256.New()
 	encoder := json.NewEncoder(h)
-	// v5 -> v6 is additive and must not invalidate a plan made before upgrade.
 	_ = encoder.Encode([]any{"agent-removal-v1", s.plan.InstallationID, actor, ids})
 	tables := make([]string, 0, len(s.predicates))
 	for table := range s.predicates {
@@ -254,7 +254,13 @@ func (r *Repository) planAgentRemoval(ctx context.Context, q removalQuery, actor
 			}
 			continue
 		}
-		rows, err := q.QueryContext(ctx, "SELECT rowid,* FROM "+table+" WHERE "+s.predicates[table]+" ORDER BY rowid")
+		// Receipts have a composite primary key and no rowid. Include each
+		// selected row in the plan; the worker FK cascades the actual delete.
+		query := "SELECT rowid,* FROM " + table + " WHERE " + s.predicates[table] + " ORDER BY rowid"
+		if table == "worker_operation_receipts" {
+			query = "SELECT * FROM " + table + " WHERE " + s.predicates[table] + " ORDER BY worker_instance_id,kind"
+		}
+		rows, err := q.QueryContext(ctx, query)
 		if err != nil {
 			return nil, fmt.Errorf("inspect removal %s: %w", table, err)
 		}
@@ -284,7 +290,7 @@ func (r *Repository) planAgentRemoval(ctx context.Context, q removalQuery, actor
 				return nil, err
 			}
 			s.plan.Counts[table]++
-			if table != "event_journal" {
+			if table != "worker_operation_receipts" {
 				s.rows[table] = append(s.rows[table], values[0].(int64))
 			}
 		}
@@ -445,6 +451,11 @@ func removalForeignKeyBlockers(ctx context.Context, q removalQuery, s *removalSe
 		if err != nil {
 			return err
 		}
+		// Every receipt of one worker belongs to the same selection.
+		childKey := "rowid"
+		if child == "worker_operation_receipts" {
+			childKey = "worker_instance_id"
+		}
 		for _, parts := range groups {
 			parent := parts[0].parent
 			parentPredicate, ok := s.predicates[parent]
@@ -459,7 +470,7 @@ func removalForeignKeyBlockers(ctx context.Context, q removalQuery, s *removalSe
 			// directions. Human/system actors are shared intentionally; actor identity
 			// never defines Journal ownership.
 			if childPred, owned := s.predicates[child]; owned && parent != "principals" && child != "event_journal" {
-				reverse := "SELECT 1 FROM \"" + child + "\" c JOIN \"" + parent + "\" p ON " + strings.Join(joins, " AND ") + " WHERE c.rowid IN (SELECT rowid FROM \"" + child + "\" WHERE " + childPred + ") AND p.rowid NOT IN (SELECT rowid FROM \"" + parent + "\" WHERE " + parentPredicate + ") LIMIT 1"
+				reverse := "SELECT 1 FROM \"" + child + "\" c JOIN \"" + parent + "\" p ON " + strings.Join(joins, " AND ") + " WHERE c." + childKey + " IN (SELECT " + childKey + " FROM \"" + child + "\" WHERE " + childPred + ") AND p.rowid NOT IN (SELECT rowid FROM \"" + parent + "\" WHERE " + parentPredicate + ") LIMIT 1"
 				var n int
 				err = q.QueryRowContext(ctx, reverse).Scan(&n)
 				if err == nil {
@@ -473,7 +484,7 @@ func removalForeignKeyBlockers(ctx context.Context, q removalQuery, s *removalSe
 			}
 			outside := "1"
 			if pred, ok := s.predicates[child]; ok {
-				outside = "c.rowid NOT IN (SELECT rowid FROM \"" + child + "\" WHERE " + pred + ")"
+				outside = "c." + childKey + " NOT IN (SELECT " + childKey + " FROM \"" + child + "\" WHERE " + pred + ")"
 			}
 			query := "SELECT 1 FROM \"" + child + "\" c JOIN (SELECT * FROM \"" + parent + "\" WHERE " + parentPredicate + ") p ON " + strings.Join(joins, " AND ") + " WHERE " + outside + " LIMIT 1"
 			var n int
@@ -510,7 +521,7 @@ func (r *Repository) ApplyAgentRemoval(ctx context.Context, actor string, ids []
 	if err = tx.QueryRowContext(ctx, "SELECT version FROM schema_meta WHERE singleton=1").Scan(&version); err != nil {
 		return nil, err
 	}
-	if version != 6 && version != migrations.CurrentVersion {
+	if version != migrations.CurrentVersion {
 		return nil, migrations.ErrUnsupportedSchemaVersion
 	}
 	var savedIDs, savedCounts string
