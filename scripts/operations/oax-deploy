@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Deterministic, local-only schema-v7 release and recovery orchestration."""
+"""Deterministic, local-only schema-v8 release and recovery orchestration."""
 import argparse
 import base64
 import ctypes
+from contextlib import closing, contextmanager
 import datetime as dt
 import fcntl
 import hashlib
@@ -26,6 +27,7 @@ import uuid
 from urllib.parse import urlencode, urlsplit
 
 VERSION = 1
+SCHEMA_VERSION = 8
 TERMINAL = {'succeeded', 'failed', 'canceled', 'uncertain'}
 INFLIGHT = {'queued', 'dispatching', 'running', 'waiting_input', 'waiting_approval', 'cancel_requested'}
 REQUIRED = {'openagentx', 'oax-deploy', 'verify_agent_readiness.py', 'web/index.html', 'web/assets/app.js'}
@@ -174,7 +176,7 @@ def run(argv, timeout=60, env=None, cwd=None):
 def validate_package(root):
     root = secure(root, directory=True)
     manifest = load_json(root / 'manifest.json')
-    require(manifest.get('format_version') == 1 and manifest.get('schema_version') == 7, 'package format/schema mismatch')
+    require(manifest.get('format_version') == 1 and manifest.get('schema_version') == SCHEMA_VERSION, 'package format/schema mismatch')
     require(isinstance(manifest.get('source_commit'), str) and re.fullmatch('[0-9a-f]{40}', manifest['source_commit']), 'source_commit must be full Git SHA')
     files = manifest.get('files')
     require(isinstance(files, dict) and REQUIRED <= files.keys(), 'incomplete candidate package')
@@ -489,22 +491,63 @@ def atomic_web(source, target):
             shutil.rmtree(temp)
 
 
-def database_backup(source, target):
+def database_schema(db):
+    row = db.execute('SELECT version FROM schema_meta WHERE singleton=1').fetchall()
+    require(row in ([(7,)], [(SCHEMA_VERSION,)]), 'database schema must be v7 or v8')
+    return row[0][0]
+
+
+def migration_anchor(db):
+    row = db.execute("""SELECT installation_id,
+        (SELECT count(*) FROM worker_instances), (SELECT count(*) FROM tasks),
+        (SELECT count(*) FROM run_attempts), (SELECT count(*) FROM event_journal),
+        (SELECT max(sequence) FROM event_journal)
+        FROM installation_metadata WHERE singleton=1""").fetchone()
+    require(row and row[0], 'migration requires an existing installation identity')
+    return row
+
+
+def copy_database(src, dst, expected):
+    deadline = time.monotonic() + 180
+
+    def progress(status, remaining, total):
+        require(time.monotonic() < deadline, 'database backup timeout')
+
+    src.backup(dst, pages=1024, progress=progress)
+    require(database_schema(dst) == expected, 'database schema changed during backup or migration')
+    require(dst.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'database backup integrity check failed')
+
+
+def database_backup(source, target, expected=SCHEMA_VERSION):
     secure(source)
     require(not Path(target).exists(), 'backup target already exists')
-    src = sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True, timeout=10)
-    dst = sqlite3.connect(target, timeout=10)
-    os.chmod(target, 0o600)
-    deadline = time.monotonic() + 180
-    try:
-        def progress(status, remaining, total):
-            require(time.monotonic() < deadline, 'database backup timeout')
-        src.backup(dst, pages=1024, progress=progress)
-        require(dst.execute('SELECT version FROM schema_meta WHERE singleton=1').fetchone() == (7,), 'database schema must be v7')
-        require(dst.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'database backup integrity check failed')
-    finally:
-        dst.close()
-        src.close()
+    with closing(sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True, timeout=10)) as src, \
+            closing(sqlite3.connect(target, timeout=10)) as dst:
+        os.chmod(target, 0o600)
+        copy_database(src, dst, expected)
+
+
+@contextmanager
+def exclusive_database(path):
+    # Match the daemon's lifecycle lock and also exclude legacy SQLite users.
+    path = secure(path)
+    identity = path.stat()
+    require(identity.st_nlink == 1, 'migration requires a singly linked database')
+    fd = os.open(str(path) + '.lifecycle.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, 'r+b') as lock:
+        st = os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and st.st_nlink == 1 and not st.st_mode & 0o022,
+                'invalid database lifecycle lock')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with closing(sqlite3.connect(path.as_uri() + '?mode=rw', uri=True, timeout=0, isolation_level=None)) as live:
+            require(live.execute('PRAGMA locking_mode=EXCLUSIVE').fetchone() == ('exclusive',),
+                    'could not acquire exclusive database lock')
+            live.execute('BEGIN EXCLUSIVE')
+            require(live.execute('PRAGMA journal_mode').fetchone() == ('wal',), 'migration requires WAL')
+            require(database_schema(live) == 7, 'offline database is not schema v7')
+            live.execute('COMMIT')  # EXCLUSIVE locking mode retains the lock through backup and publication.
+            require(os.path.samestat(identity, path.stat()), 'database changed while acquiring migration lock')
+            yield live, identity
 
 
 def http_endpoint(value):
@@ -593,7 +636,7 @@ def build_package(repo, staging):
         if path.is_file():
             files[path.relative_to(package).as_posix()] = digest(path)
     require(inputs() == (commit, source_hash), 'working tree changed during build')
-    atomic_json(package / 'manifest.json', dict(format_version=1, schema_version=7, source_commit=commit,
+    atomic_json(package / 'manifest.json', dict(format_version=1, schema_version=SCHEMA_VERSION, source_commit=commit,
                                                source_sha256=source_hash, files=files))
     return package
 
@@ -618,6 +661,7 @@ class Deployment:
         self.daemon = None
         self.files_changed = False
         self.compacting = False
+        self.schema_published = False
         self.shared_pids = {}
         self.writes_reopened = False
         self.observed_threads = set()
@@ -859,7 +903,14 @@ class Deployment:
         secure(self.args.bin_dir, directory=True)
         validate_existing_web(self.args.web_dir)
         secure(self.args.database)
-        checkpoint_schema(self.args.database)
+        self.source_schema = checkpoint_schema(self.args.database)
+        needs_migration = self.source_schema == 7
+        self.receipt['checks'].update(schema_version=self.source_schema, schema_version_before=self.source_schema,
+                                      schema_migration_required=needs_migration)
+        if self.args.migrate_v7_to_v8:
+            require(needs_migration, 'migration requires a v7 source')
+        elif needs_migration:
+            require(self.args.mode == 'check', 'schema v7 requires explicit --migrate-v7-to-v8 with a full deployment')
         secure_existing_artifact(Path(self.args.bin_dir) / 'openagentx')
         if self.args.source:
             self.manifest = validate_package(self.args.source)
@@ -888,9 +939,10 @@ class Deployment:
         self.expected_web = {name: value for name, value in self.receipt['checks']['installed_sha256'].items() if name.startswith('web/')}
         self.expected = self.receipt['checks']['installed_sha256']
         self.probe_http('http_before')
-        self.receipt['checks']['schema_version'] = 7
         self.receipt['checks']['schema_read_basis'] = 'immutable checkpoint; live backup rechecked before install'
         blocked = self.observe_drain()
+        if needs_migration and not self.args.migrate_v7_to_v8:
+            blocked.append({'kind': 'schema', 'status': 'requires --migrate-v7-to-v8'})
         self.receipt['checks']['blockers'] = blocked
         self.receipt['checks']['safe_to_apply'] = not blocked
         self.receipt['checks']['concurrency_boundary'] = 'Read-only observations; a new task or foreground turn may enter after the final check. No global admission fence.'
@@ -926,10 +978,11 @@ class Deployment:
             secure(path, private=True, directory=directory)
             if not directory:
                 files[path.relative_to(folder).as_posix()] = digest(path)
-        database_backup(self.args.database, folder / 'database.db')
+        database_backup(self.args.database, folder / 'database.db', self.source_schema)
         files['database.db'] = digest(folder / 'database.db')
         self.snapshot = {'format_version': 1, 'id': self.receipt['id'], 'mode': self.args.mode,
-                         'compact_journal': self.args.compact_journal, 'original': self.original, 'files': files,
+                         'compact_journal': self.args.compact_journal, 'schema_version': self.source_schema,
+                         'original': self.original, 'files': files,
                          'present': {name: name in files for name in ('openagentx', 'oax-deploy', 'verify_agent_readiness.py')},
                          'paths': {'bin_dir': self.args.bin_dir, 'web_dir': self.args.web_dir, 'database': self.args.database, 'verifier': self.args.verifier},
                          'source_commit': self.manifest['source_commit'] if self.manifest else None}
@@ -1287,6 +1340,53 @@ class Deployment:
                 require(time.monotonic() < deadline, 'daemon UDS/HTTP readiness timed out')
                 time.sleep(min(2, max(0, deadline - time.monotonic())))
 
+    def migrate_schema(self, folder, staging):
+        self.check_clear()
+        self.verify_files()
+        final_db = folder / 'database-final.db'
+        staged = staging / 'upgrade.db'
+        require(not final_db.exists() and not staged.exists(), 'migration file already exists')
+        with exclusive_database(self.args.database) as (live, identity):
+            anchor = migration_anchor(live)
+            with closing(sqlite3.connect(final_db)) as sealed:
+                os.chmod(final_db, 0o600)
+                copy_database(live, sealed, 7)
+            self.snapshot['files']['database-final.db'] = digest(final_db)
+            self.snapshot['database_restore'] = 'database-final.db'
+            atomic_json(folder / 'snapshot.json', self.snapshot)
+            validate_snapshot(folder, self.snapshot, self.args)
+            self.receipt['checks']['offline_backup_sha256'] = self.snapshot['files']['database-final.db']
+            self.save()
+
+            # Only the copy is passed to the migrator. The old ledger stays
+            # untouched until the candidate has passed both checks.
+            shutil.copyfile(final_db, staged)
+            os.chmod(staged, 0o600)
+            raw = run([Path(self.args.bin_dir) / 'openagentx', 'schema', 'migrate', '--db', staged], timeout=180)
+            require(raw.strip() == b'OpenAgentX schema v8 verified', 'unexpected schema verification response')
+            with closing(sqlite3.connect(staged.as_uri() + '?mode=ro', uri=True)) as candidate:
+                require(database_schema(candidate) == SCHEMA_VERSION and
+                        candidate.execute('PRAGMA integrity_check').fetchone() == ('ok',) and
+                        candidate.execute('SELECT count(*) FROM worker_operation_receipts').fetchone() == (0,) and
+                        migration_anchor(candidate) == anchor,
+                        'migrated copy failed verification')
+                self.check_clear()
+                self.verify_files()
+                validate_snapshot(folder, self.snapshot, self.args)
+                require(os.path.samestat(identity, os.stat(self.args.database)), 'database changed during migration')
+                self.schema_published = True
+                try:
+                    copy_database(candidate, live, SCHEMA_VERSION)
+                    require(migration_anchor(live) == anchor, 'published migration failed history check')
+                except Exception:
+                    # Only while still holding the same exclusive lock.
+                    with closing(sqlite3.connect(final_db.as_uri() + '?mode=ro', uri=True)) as previous:
+                        copy_database(previous, live, 7)
+                    self.schema_published = False
+                    self.receipt['checks']['schema_publication_reverted'] = True
+                    raise
+                self.receipt['checks'].update(schema_version=SCHEMA_VERSION, schema_migrated_offline=True)
+
     def compact(self, folder):
         self.check_clear()
         # Refresh after shutdown so durable writes between online backup and
@@ -1322,6 +1422,7 @@ class Deployment:
     def recover(self, folder):
         self.receipt['rollback']['attempted'] = True
         self.save()
+        require(not self.schema_published, 'schema v8 publication started; v7 artifact rollback and database rewind blocked')
         require(not self.network_uncertain, 'network outcome uncertain; automatic recovery blocked')
         validate_snapshot(folder, self.snapshot, self.args)
         if self.files_changed or self.compacting:
@@ -1341,6 +1442,8 @@ class Deployment:
         self.step('draining', self.drain)
         if self.args.mode == 'rollback':
             target, snap = find_snapshot(self.args)
+            require(checkpoint_schema(target / 'database.db') == self.source_schema,
+                    'cross-schema artifact rollback blocked')
             require(set(self.original) == set(snap['original']), 'Agent inventory changed since snapshot')
             require(set(self.receipt['original_online_agents']) == {a for a, v in snap['original'].items() if v['online']},
                     'online set changed since snapshot; rollback refused')
@@ -1351,6 +1454,8 @@ class Deployment:
             self.step('restoring', lambda: self.restore(target, snap))
         elif self.args.source:
             self.step('installing', self.install)
+        if self.args.migrate_v7_to_v8:
+            self.step('migrating_schema', lambda: self.migrate_schema(folder, staging))
         if self.args.compact_journal:
             self.step('compacting', lambda: self.compact(folder))
         self.step('starting', self.startup)
@@ -1406,7 +1511,7 @@ def checkpoint_schema(path):
     # checkpoint precheck; consistent live backup checks the actual schema.
     connection = sqlite3.connect(Path(path).as_uri() + '?mode=ro&immutable=1', uri=True)
     try:
-        require(connection.execute('SELECT version FROM schema_meta WHERE singleton=1').fetchone() == (7,), 'checkpoint schema must be v7')
+        return database_schema(connection)
     finally:
         connection.close()
 
@@ -1465,6 +1570,7 @@ def arguments(argv=None):
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument('--from', dest='source', metavar='DIR', help='使用完整的预编译包')
     inputs.add_argument('--repo', metavar='DIR', help='指定 OpenAgentX 工作树')
+    parser.add_argument('--migrate-v7-to-v8', action='store_true', help='全量停机部署时显式升级 v7，先校验离线备份和迁移副本')
     parser.add_argument('--background', action='store_true', help='脱离调用方 cgroup 后返回收据路径；托管 cgroup 内自动启用')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--drain-timeout', type=duration, default=60)
@@ -1494,6 +1600,7 @@ def arguments(argv=None):
     args = parser.parse_args(argv)
     args.mode = 'check' if args.check else 'rollback' if args.rollback else 'compact-journal' if args.compact_journal else 'deploy'
     http_endpoint(args.http_url)
+    require(not args.migrate_v7_to_v8 or args.mode in ('check', 'deploy'), 'migration requires a full deployment')
     require(args.mode == 'deploy' or not args.repo, '--repo requires a source deployment')
     require(not args.rollback or not args.source, 'rollback does not accept --from')
     args.repo = args.repo or os.environ.get('OPENAGENTX_REPO') or os.getcwd()
