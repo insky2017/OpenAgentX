@@ -72,3 +72,37 @@ func TestExecutionSpecRejectsRawInvalidShape(t *testing.T) {
 		t.Fatal("invalid backend_options JSON must be rejected")
 	}
 }
+
+func TestTerminationProjectionRejectsUntrustedOrContradictoryEvidence(t *testing.T) {
+	at := time.Now()
+	for _, kind := range []string{openruntime.TerminationControlCancel, openruntime.TerminationNativeInterrupt,
+		openruntime.TerminationExecutionDeadline, openruntime.TerminationWorkerShutdown, openruntime.TerminationLeaseExpired,
+		openruntime.TerminationRuntimeDisconnected, openruntime.TerminationRuntimeFailure, openruntime.TerminationUnknown} {
+		cause := openruntime.NewTermination(kind, at)
+		result := openruntime.TurnResult{Status: openruntime.TurnResultUncertain, Termination: cause}
+		if kind == openruntime.TerminationControlCancel {
+			result.Status = openruntime.TurnResultCanceled
+		}
+		if err := result.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		for _, alter := range []func(*openruntime.Termination){
+			func(c *openruntime.Termination) { c.ActorKnown = !c.ActorKnown },
+			func(c *openruntime.Termination) { c.ObservedAt = time.Time{} },
+			func(c *openruntime.Termination) { c.Evidence = "raw private trace" },
+			func(c *openruntime.Termination) { c.Origin = "unspecified principal" },
+			func(c *openruntime.Termination) { c.Kind = "unsupported" },
+		} {
+			bad := *cause
+			alter(&bad)
+			result.Termination = &bad
+			if result.Validate() == nil {
+				t.Fatalf("accepted noncanonical termination for %s", kind)
+			}
+		}
+		result.Termination, result.Status = cause, openruntime.TurnResultSucceeded
+		if result.Validate() == nil {
+			t.Fatalf("accepted termination for success: %s", kind)
+		}
+	}
+}

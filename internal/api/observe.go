@@ -108,6 +108,7 @@ type RunAttemptReadModel struct {
 	TaskID                 string                  `json:"task_id"`
 	AgentID                string                  `json:"agent_id"`
 	Version                int64                   `json:"version"`
+	PhaseSequence          int64                   `json:"phase_sequence"`
 	Status                 domain.RunAttemptStatus `json:"status"`
 	WorkerInstanceID       string                  `json:"worker_instance_id"`
 	WorkerGeneration       *int64                  `json:"worker_generation,omitempty"`
@@ -131,6 +132,7 @@ type RunAttemptReadModel struct {
 }
 
 type TurnResultReadModel struct {
+	Termination                *openruntime.Termination     `json:"termination,omitempty"`
 	FinalReply                 bool                         `json:"final_reply"`
 	RuntimeStatus              openruntime.TurnResultStatus `json:"runtime_status"`
 	Body                       string                       `json:"body,omitempty"`

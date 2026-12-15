@@ -172,6 +172,8 @@ type AttachResponse struct {
 }
 
 type RunSnapshot struct {
+	Version          int64                   `json:"version"`
+	PhaseSequence    int64                   `json:"phase_sequence"`
 	RunID            string                  `json:"run_id"`
 	TaskID           string                  `json:"task_id"`
 	Status           domain.RunAttemptStatus `json:"status"`
@@ -255,7 +257,7 @@ func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
 	if snapshot.ActiveRun != nil {
 		run := snapshot.ActiveRun
 		generation := snapshot.ActiveRunWorkerGeneration
-		response.ActiveRun = &RunSnapshot{RunID: run.ID, TaskID: run.TaskID, Status: run.Status,
+		response.ActiveRun = &RunSnapshot{RunID: run.ID, TaskID: run.TaskID, Status: run.Status, Version: run.Version, PhaseSequence: run.PhaseSequence,
 			WorkerInstanceID: run.WorkerInstanceID, WorkerGeneration: &generation,
 			StartedAt: run.StartedAt, UpdatedAt: run.UpdatedAt}
 	}

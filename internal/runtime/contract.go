@@ -251,6 +251,7 @@ func (s TurnResultStatus) Valid() bool {
 }
 
 type TurnResult struct {
+	Termination       *Termination     `json:"termination,omitempty"`
 	Status            TurnResultStatus `json:"status"`
 	ProviderSessionID string           `json:"provider_session_id,omitempty"`
 	Result            string           `json:"result,omitempty"`
@@ -268,6 +269,11 @@ type TurnResult struct {
 func (r TurnResult) Validate() error {
 	if !r.Status.Valid() {
 		return domain.ErrInvalidInput("unsupported turn result status")
+	}
+	if r.Termination != nil {
+		if err := r.Termination.ValidateStatus(r.Status); err != nil {
+			return err
+		}
 	}
 	if len(r.UsageJSON) != 0 && !json.Valid(r.UsageJSON) {
 		return domain.ErrInvalidInput("turn usage must be valid JSON")
