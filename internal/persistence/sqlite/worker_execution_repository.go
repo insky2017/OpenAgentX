@@ -256,7 +256,7 @@ func (r *Repository) BeginClaimedRunAttempt(
 		if err := r.inject(FaultBeforeCommit); err != nil {
 			return nil, nil, err
 		}
-		if err := commit(tx); err != nil {
+		if err := commitWorker(ctx, tx, guard, domain.OpBegin, ""); err != nil {
 			return nil, nil, err
 		}
 		return nil, nil, domain.ErrManagedCollaborationPaused
@@ -357,7 +357,7 @@ func (r *Repository) BeginClaimedRunAttempt(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return nil, nil, err
 	}
-	if err := commit(tx); err != nil {
+	if err := commitWorker(ctx, tx, guard, domain.OpBegin, run.ID); err != nil {
 		return nil, nil, err
 	}
 	return task, item, nil
@@ -592,7 +592,7 @@ func (r *Repository) AppendRunEvents(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return err
 	}
-	return commit(tx)
+	return commitWorker(ctx, tx, guard, domain.OpEvents, runID)
 }
 
 // A phase advance is a guarded, one-way change. It does not invalidate
@@ -767,7 +767,7 @@ func (r *Repository) FinishRun(
 	}
 	if !run.Status.Active() {
 		if run.ResultJSON == string(resultJSON) {
-			return nil
+			return commitWorker(ctx, tx, guard, domain.OpFinish, runID)
 		}
 		return domain.ErrConflict("RunAttempt already finished with a different result")
 	}
@@ -1002,7 +1002,7 @@ func (r *Repository) FinishRun(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return err
 	}
-	return commit(tx)
+	return commitWorker(ctx, tx, guard, domain.OpFinish, runID)
 }
 
 func terminalStatuses(status openruntime.TurnResultStatus) (domain.RunAttemptStatus, domain.TaskStatus) {

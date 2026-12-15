@@ -282,6 +282,8 @@ def main():
         malformed_before = sha(malformed)
         check('list_old_schema_no_migration', run([binary, 'user', 'list', '--db', malformed]).returncode != 0 and sha(malformed) == malformed_before)
 
+        import itertools
+        operation_ordinals = itertools.count(1)
         def worker_request(path, body, token=None):
             connection = http.client.HTTPConnection('localhost', timeout=5)
             connection.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -289,6 +291,7 @@ def main():
             connection.sock.connect(str(uds))
             headers = {'Content-Type': 'application/json'}
             if token:
+                headers['X-OpenAgentX-Operation-Ordinal'] = str(next(operation_ordinals))
                 headers['Authorization'] = 'Bearer '+token
             try:
                 connection.request('POST', path, json.dumps(body), headers)

@@ -150,7 +150,7 @@ func (r *Repository) ClaimWorkerCommand(ctx context.Context, guard domain.Worker
 			return nil, err
 		}
 	}
-	if err := commit(tx); err != nil {
+	if err := commitWorker(ctx, tx, guard, domain.OpControlClaim, c.ID); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -186,7 +186,7 @@ func (r *Repository) AcknowledgeWorkerCommand(ctx context.Context, guard domain.
 		return domain.ErrForbidden("Worker command is not owned by Worker")
 	} else if (currentState == domain.WorkerCommandApplied || currentState == domain.WorkerCommandFailed) &&
 		currentState == state && currentResult.String == result {
-		return nil
+		return commitWorker(ctx, tx, guard, domain.OpControlAck, commandID)
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE worker_commands SET state=?,result=?,applied_at=? WHERE worker_command_id=? AND worker_instance_id=? AND generation=? AND state='claimed' AND (lease_until IS NULL OR lease_until>?)`, state, result, formatTime(now), commandID, guard.WorkerInstanceID, guard.Generation, formatTime(guard.CheckedAt))
 	if err != nil {
@@ -203,7 +203,7 @@ func (r *Repository) AcknowledgeWorkerCommand(ctx context.Context, guard domain.
 			return err
 		}
 	}
-	return commit(tx)
+	return commitWorker(ctx, tx, guard, domain.OpControlAck, commandID)
 }
 
 func (r *Repository) RevokeWorkerLease(ctx context.Context, workerID string, generation int64, event *domain.JournalEvent) (*domain.WorkerInstance, error) {

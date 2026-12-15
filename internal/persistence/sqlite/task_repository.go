@@ -795,7 +795,13 @@ func loadBackendDescriptor(ctx context.Context, tx *sql.Tx, workerID, backendID 
 }
 
 func (r *Repository) ListMessages(ctx context.Context, taskID string) ([]domain.Message, error) {
-	rows, err := r.readDB().QueryContext(ctx, `SELECT message_id, task_id, version, sequence,
+	return readTaskMessages(ctx, r.readDB(), taskID)
+}
+
+func readTaskMessages(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, taskID string) ([]domain.Message, error) {
+	rows, err := q.QueryContext(ctx, `SELECT message_id, task_id, version, sequence,
 		sender_principal_id, target_agent_id, kind, content, created_at
 		FROM messages WHERE task_id = ? ORDER BY sequence ASC`, taskID)
 	if err != nil {

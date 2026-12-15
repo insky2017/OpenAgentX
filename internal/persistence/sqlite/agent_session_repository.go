@@ -203,6 +203,12 @@ func settleSessionHandoffTx(ctx context.Context, tx *sql.Tx, task *domain.Task, 
 }
 
 func validateSessionRunAdmissionTx(ctx context.Context, tx *sql.Tx, task *domain.Task, run *domain.RunAttempt, planned *domain.SessionBinding) error {
+	return checkSessionAttempt(ctx, tx, task, run, planned, false)
+}
+
+// An admitted handoff can only be recovered for its unique, already committed
+// starting attempt. A second admission still requires zero prior attempts.
+func checkSessionAttempt(ctx context.Context, tx *sql.Tx, task *domain.Task, run *domain.RunAttempt, planned *domain.SessionBinding, recovering bool) error {
 	if err := validateTaskSessionTx(ctx, tx, task); err != nil {
 		return err
 	}
@@ -223,7 +229,7 @@ func validateSessionRunAdmissionTx(ctx context.Context, tx *sql.Tx, task *domain
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM run_attempts WHERE task_id=?`, task.ID).Scan(&attempts); err != nil {
 			return err
 		}
-		if attempts != 0 {
+		if (!recovering && attempts != 0) || (recovering && attempts != 1) {
 			return domain.ErrConflict("session handoff cannot be automatically retried")
 		}
 	} else if err := validateInquiryRunTx(ctx, tx, task, run, execution.Spec.Session, planned); err != nil {

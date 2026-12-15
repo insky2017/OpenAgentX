@@ -95,6 +95,7 @@ func TestControlClaimHandlerAppliesQueryWaitBeforeService(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/workers/worker-1/control/claim?wait=9s", strings.NewReader(string(body)))
+	request.Header.Set("X-OpenAgentX-Operation-Ordinal", "1")
 	request.Header.Set("Authorization", "Bearer worker-session-token")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -104,6 +105,7 @@ func TestControlClaimHandlerAppliesQueryWaitBeforeService(t *testing.T) {
 
 	service.request = nil
 	invalid := httptest.NewRequest(http.MethodPost, "/api/v1/workers/worker-1/control/claim?wait=31s", strings.NewReader(string(body)))
+	invalid.Header.Set("X-OpenAgentX-Operation-Ordinal", "2")
 	invalid.Header.Set("Authorization", "Bearer worker-session-token")
 	invalidResponse := httptest.NewRecorder()
 	handler.ServeHTTP(invalidResponse, invalid)

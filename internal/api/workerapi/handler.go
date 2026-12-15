@@ -2,10 +2,13 @@ package workerapi
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 )
 
 type Service interface {
+	ResolveOperation(context.Context, string, string, openapi.ResolveOperationRequest) (*openapi.ResolveOperationResponse, error)
 	Register(context.Context, string, openapi.RegisterRequest) (*openapi.WorkerSession, error)
 	Heartbeat(context.Context, string, string, openapi.HeartbeatRequest) error
 	ClaimMailbox(context.Context, string, string, openapi.ClaimRequest) (*domain.MailboxItem, error)
@@ -75,6 +79,7 @@ func NewHandler(service Service, principal PrincipalResolver) (*Handler, error) 
 }
 
 func (h *Handler) registerRoutes() {
+	h.mux.HandleFunc("POST /api/v1/workers/{workerID}/operations/resolve", h.resolveOperation)
 	h.mux.HandleFunc("POST /api/v1/workers/register", h.register)
 	h.mux.HandleFunc("POST /api/v1/workers/{workerID}/heartbeat", h.heartbeat)
 	h.mux.HandleFunc("POST /api/v1/workers/{workerID}/network-bindings/pull", h.pullNetworkBindings)
@@ -263,14 +268,47 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 	diagnostics.MeasureJSON(response, request, pattern, h.mux.ServeHTTP)
 }
 
+func (h *Handler) resolveOperation(w http.ResponseWriter, r *http.Request) {
+	principal, token, ok := h.authenticate(w, r)
+	if !ok {
+		return
+	}
+	var req openapi.ResolveOperationRequest
+	if !h.decodeBody(w, r, &req) {
+		return
+	}
+	if !matchPathID(r.PathValue("workerID"), req.WorkerInstanceID) {
+		h.writeError(w, domain.ErrInvalidInput("path Worker ID does not match request body"))
+		return
+	}
+	reply, err := h.service.ResolveOperation(r.Context(), principal, token, req)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, reply)
+}
+
 func (h *Handler) decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if err := openapi.DecodeStrictJSON(r.Body, dst); err != nil {
+	kind := openapi.OperationKind(dst, r.URL.Path)
+	hash := openapi.OperationHash(r.Method, r.URL.RequestURI())
+	if err := openapi.DecodeStrictJSON(io.TeeReader(r.Body, hash), dst); err != nil {
 		if openapi.IsRequestBodyTooLarge(err) {
 			h.writeJSON(w, http.StatusRequestEntityTooLarge, openapi.ErrorResponse{Code: openapi.ErrorInvalidRequest, Message: "request body too large"})
 			return false
 		}
 		h.writeError(w, domain.ErrInvalidInput("invalid JSON request body"))
 		return false
+	}
+	if kind != "" {
+		header := r.Header.Values(openapi.WorkerOperationHeader)
+		n, err := strconv.ParseInt(r.Header.Get(openapi.WorkerOperationHeader), 10, 64)
+		if err != nil || n <= 0 || len(header) != 1 || strconv.FormatInt(n, 10) != header[0] {
+			h.writeError(w, domain.ErrInvalidInput("a positive Worker operation ordinal is required"))
+			return false
+		}
+		op := domain.WorkerOperation{Kind: kind, Ordinal: n, Digest: hex.EncodeToString(hash.Sum(nil))}
+		*r = *r.WithContext(openapi.WithWorkerOperation(r.Context(), op))
 	}
 	return true
 }
@@ -503,6 +541,8 @@ func classifyError(err error) (int, string, string) {
 		}
 	}
 	switch {
+	case errors.Is(err, domain.ErrWorkerOperationRecorded):
+		return http.StatusConflict, openapi.ErrorOperationRecorded, "Worker operation already recorded"
 	case errors.Is(err, domain.ErrUnauthorized):
 		return http.StatusUnauthorized, openapi.ErrorUnauthorized, "worker authentication failed"
 	case errors.Is(err, domain.ErrNotFound), errors.Is(err, domain.ErrTaskNotFound), errors.Is(err, domain.ErrAgentNotFound):

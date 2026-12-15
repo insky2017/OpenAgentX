@@ -51,19 +51,23 @@ func (s *NetworkWorkflowService) PullWork(ctx context.Context, guard domain.Work
 	if err != nil {
 		return nil, err
 	}
+	return s.envelope(ctx, work), nil
+}
+
+func (s *NetworkWorkflowService) envelope(ctx context.Context, work *domain.NetworkWork) *api.NetworkWorkEnvelope {
 	envelope := &api.NetworkWorkEnvelope{Work: *work}
 	if work.SecretVersion != "" {
 		payload, getErr := s.secrets.GetReferenced(ctx, work.SecretVersion, s.state.NetworkSecretReferenced)
 		if getErr != nil {
-			return envelope, nil
+			return envelope
 		}
 		var secret api.NetworkSecretPayload
 		if err := json.Unmarshal(payload, &secret); err != nil {
-			return envelope, nil
+			return envelope
 		}
 		envelope.Secret = &secret
 	}
-	return envelope, nil
+	return envelope
 }
 
 func (s *NetworkWorkflowService) AcknowledgeWork(ctx context.Context, guard domain.WorkerWriteGuard, workID string, req api.NetworkWorkAckRequest) error {

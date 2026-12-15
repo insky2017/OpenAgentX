@@ -28,6 +28,7 @@ import (
 )
 
 type WorkerState interface {
+	ResolveWorkerOperation(context.Context, domain.WorkerWriteGuard, domain.WorkerOperation, bool) (*api.ResolveOperationResponse, error)
 	ReconcileExpired(context.Context) error
 	RegisterWorker(context.Context, domain.WorkerRegistration, []openruntime.BackendRegistration, *domain.JournalEvent) (*domain.WorkerInstance, []domain.NetworkBinding, error)
 	GetWorkerCredential(context.Context, string) (*domain.WorkerCredential, error)
@@ -293,6 +294,7 @@ func (s *WorkerService) heartbeatGuard(ctx context.Context, principalID, token s
 	if err := credential.Authorize(guard); err != nil {
 		return domain.WorkerWriteGuard{}, err
 	}
+	guard.Operation = api.WorkerOperationFrom(ctx)
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }
@@ -563,7 +565,11 @@ func (s *WorkerService) BeginAttempt(ctx context.Context, principalID string, to
 		StartedAt: guard.CheckedAt,
 	}
 	taskEvent := s.event("task", "task.running", principalID, task.OrganizationID, task.ID, map[string]any{"run_id": run.ID})
-	runEvent := s.event("run", "run_attempt.started", principalID, task.OrganizationID, run.ID, map[string]any{"task_id": task.ID})
+	inputs, err := api.BeginInputDigest(messages, plan.SessionBinding)
+	if err != nil {
+		return nil, err
+	}
+	runEvent := s.event("run", "run_attempt.started", principalID, task.OrganizationID, run.ID, api.BeginEvidence{TaskID: task.ID, MailboxID: itemID, TaskVersion: task.Version + 1, InputDigest: inputs})
 	mailboxEvent := s.event("mailbox", "mailbox.accepted", principalID, task.OrganizationID, itemID, map[string]any{"run_id": run.ID})
 	var preflightEvent *domain.JournalEvent
 	if plan.PreflightScopeDigest != "" {
@@ -939,6 +945,7 @@ func (s *WorkerService) guard(ctx context.Context, principalID string, token str
 	if requestedAgentID != "" && requestedAgentID != guard.AgentID {
 		return domain.WorkerWriteGuard{}, domain.ErrForbidden("Worker is not bound to requested Agent")
 	}
+	guard.Operation = api.WorkerOperationFrom(ctx)
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }

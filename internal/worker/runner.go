@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 	"openagentx/internal/api"
+	workerclient "openagentx/internal/client/worker"
 	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
 )
@@ -364,7 +365,7 @@ func (r *Runner) heartbeat(ctx context.Context, session *api.WorkerSession, stat
 	if budget <= 0 {
 		return domain.ErrLeaseExpired
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, budget)
+	requestCtx, cancel := context.WithTimeout(workerclient.WithReconciliation(ctx, r.lease.reconcile), budget)
 	defer cancel()
 	return r.client.Heartbeat(requestCtx, api.HeartbeatRequest{
 		WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,

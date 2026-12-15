@@ -256,6 +256,15 @@ func (r *Repository) loadGuardedWorker(ctx context.Context, tx *sql.Tx, guard *d
 	if err := credential.Authorize(*guard); err != nil {
 		return nil, err
 	}
+	if op := guard.Operation; op != nil {
+		prev, err := operationHead(ctx, tx, guard.WorkerInstanceID, *op)
+		if err != nil {
+			return nil, err
+		}
+		if prev.State != domain.OpUnknown {
+			return nil, domain.ErrWorkerOperationRecorded
+		}
+	}
 	return credential, nil
 }
 
@@ -452,7 +461,7 @@ func (r *Repository) HeartbeatWorker(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return nil, err
 	}
-	if err := commit(tx); err != nil {
+	if err := commitWorker(ctx, tx, guard, domain.OpHeartbeat, guard.WorkerInstanceID); err != nil {
 		return nil, err
 	}
 	credential.Worker.Status = status
@@ -513,6 +522,11 @@ func (r *Repository) TryClaimMailbox(
 		ORDER BY CASE lane WHEN 'control' THEN 0 ELSE 1 END ASC, sequence ASC LIMIT 1`,
 		guard.AgentID, guard.WorkerInstanceID, guard.FencingToken, formatTime(guard.CheckedAt)))
 	if err == nil {
+		if guard.Operation != nil {
+			if err := commitWorker(ctx, tx, guard, domain.OpMailboxClaim, item.ID); err != nil {
+				return nil, err
+			}
+		}
 		return item, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -554,7 +568,7 @@ func (r *Repository) TryClaimMailbox(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return nil, err
 	}
-	if err := commit(tx); err != nil {
+	if err := commitWorker(ctx, tx, guard, domain.OpMailboxClaim, item.ID); err != nil {
 		return nil, err
 	}
 	return item, nil
@@ -600,12 +614,12 @@ func (r *Repository) AcceptMailboxItem(
 			return fmt.Errorf("check idempotent Message defer: %w", err)
 		}
 		if deferred == 1 {
-			return nil
+			return commitWorker(ctx, tx, guard, domain.OpAccept, itemID)
 		}
 	}
 	if item.State == outcome && item.TargetAgentID == guard.AgentID &&
 		item.WorkerInstanceID == guard.WorkerInstanceID && item.FencingToken == guard.FencingToken {
-		return nil
+		return commitWorker(ctx, tx, guard, domain.OpAccept, itemID)
 	}
 	if item.State != expected || item.WorkerInstanceID != guard.WorkerInstanceID || item.FencingToken != guard.FencingToken {
 		return domain.ErrConflict("mailbox item is not owned by Worker")
@@ -660,7 +674,7 @@ func (r *Repository) AcceptMailboxItem(
 		if err := r.inject(FaultBeforeCommit); err != nil {
 			return err
 		}
-		return commit(tx)
+		return commitWorker(ctx, tx, guard, domain.OpAccept, itemID)
 	}
 	if item.Kind == domain.MailboxKindApproval {
 		decisionState := domain.ApprovalDecisionSuperseded
@@ -738,5 +752,5 @@ func (r *Repository) AcceptMailboxItem(
 	if err := r.inject(FaultBeforeCommit); err != nil {
 		return err
 	}
-	return commit(tx)
+	return commitWorker(ctx, tx, guard, domain.OpAccept, itemID)
 }

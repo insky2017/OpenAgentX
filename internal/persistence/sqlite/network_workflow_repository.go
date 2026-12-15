@@ -577,14 +577,10 @@ func (r *Repository) ClaimNetworkWork(ctx context.Context, guard domain.WorkerWr
 		return nil, domain.ErrStaleVersion
 	}
 	w.State = "claimed"
-	if w.ProfileID != "" {
-		head, err := scanNetworkContent(tx.QueryRowContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE profile_id=? AND version=?`, w.ProfileID, w.ContentVersion))
-		if err != nil {
-			return nil, err
-		}
-		w.Content = head
+	if err := loadClaimedProfile(ctx, tx, &w); err != nil {
+		return nil, err
 	}
-	if err := commit(tx); err != nil {
+	if err := commitWorker(ctx, tx, guard, domain.OpNetworkClaim, w.ID); err != nil {
 		return nil, err
 	}
 	return &w, nil
@@ -629,7 +625,23 @@ func (r *Repository) GetNetworkWorkForAck(ctx context.Context, guard domain.Work
 	if err != nil {
 		return nil, err
 	}
+	if w.State == "claimed" {
+		if err := loadClaimedProfile(ctx, tx, &w); err != nil {
+			return nil, err
+		}
+	}
 	return &w, nil
+}
+
+func loadClaimedProfile(ctx context.Context, tx *sql.Tx, w *domain.NetworkWork) error {
+	if w.ProfileID != "" {
+		head, err := scanNetworkContent(tx.QueryRowContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE profile_id=? AND version=?`, w.ProfileID, w.ContentVersion))
+		if err != nil {
+			return err
+		}
+		w.Content = head
+	}
+	return nil
 }
 
 func scanNetworkContent(row rowScanner) (*domain.NetworkProfileContent, error) {
@@ -806,7 +818,7 @@ func (r *Repository) AcknowledgeNetworkWork(ctx context.Context, guard domain.Wo
 			return err
 		}
 	}
-	return commit(tx)
+	return commitWorker(ctx, tx, guard, domain.OpNetworkAck, workID)
 }
 
 func (r *Repository) GetWorkerRuntimeTarget(ctx context.Context, workerID, backendID string, wantedMode domain.NetworkMode) (domain.WorkerInstance, domain.RuntimeIdentity, error) {

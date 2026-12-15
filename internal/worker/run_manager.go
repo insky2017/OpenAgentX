@@ -209,6 +209,11 @@ func (m *ActiveRunManager) startWork(ctx context.Context, active *activeTurn, it
 	if err != nil {
 		return m.failStartedRun(ctx, begin.Turn, err)
 	}
+	if m.lease != nil {
+		if err := m.lease.wait(ctx); err != nil {
+			return nil, err
+		}
+	}
 	activity := startWorkActivity(m.observeWork)
 	sink := openruntime.EventSinkFunc(func(eventContext context.Context, event openruntime.RuntimeEvent) error {
 		eventContext, cancel := m.lease.request(eventContext)
@@ -312,6 +317,11 @@ func (m *ActiveRunManager) beginActive(ctx context.Context) (bool, error) {
 }
 
 func (m *ActiveRunManager) applyControl(ctx context.Context, active *activeTurn, item domain.MailboxItem) error {
+	if m.lease != nil {
+		if err := m.lease.wait(ctx); err != nil {
+			return err
+		}
+	}
 	ctx, cancel := m.lease.request(ctx)
 	defer cancel()
 	outcome := domain.MailboxStateAccepted

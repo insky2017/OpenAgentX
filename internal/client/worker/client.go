@@ -57,6 +57,7 @@ type UnixHTTPWorkerClient struct {
 	baseURL    string
 
 	mu           sync.RWMutex
+	operations   sync.Map // operation kind -> *operationLane
 	sessionToken string
 	session      *openapi.WorkerSession
 }
@@ -244,22 +245,14 @@ func (c *UnixHTTPWorkerClient) FinishRun(ctx context.Context, runID string, requ
 	return c.do(ctx, http.MethodPost, path, nil, request, nil, true)
 }
 
-func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path string, query url.Values, requestBody any, responseBody any, authenticated bool) error {
-	requestURL := c.baseURL + path
-	if len(query) != 0 {
-		requestURL += "?" + query.Encode()
-	}
-	var body io.Reader
-	if requestBody != nil {
-		encoded, err := json.Marshal(requestBody)
-		if err != nil {
-			return fmt.Errorf("encode Worker API request: %w", err)
-		}
-		body = bytes.NewReader(encoded)
-	}
-	request, err := http.NewRequestWithContext(ctx, method, requestURL, body)
+func (c *UnixHTTPWorkerClient) doHTTP(ctx context.Context, method, uri string, data []byte, requestBody, responseBody any, authenticated bool, ordinal int64) error {
+	request, err := http.NewRequestWithContext(ctx, method, c.baseURL+uri, bytes.NewReader(data))
 	if err != nil {
 		return fmt.Errorf("create Worker API request: %w", err)
+	}
+	request.GetBody = nil
+	if ordinal > 0 {
+		request.Header.Set(openapi.WorkerOperationHeader, strconv.FormatInt(ordinal, 10))
 	}
 	if requestBody != nil {
 		request.Header.Set("Content-Type", "application/json")
@@ -289,7 +282,7 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path strin
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		var apiError openapi.ErrorResponse
 		if err := json.Unmarshal(responseBytes, &apiError); err != nil {
-			return &APIError{StatusCode: response.StatusCode, Code: openapi.ErrorInternal, Message: string(responseBytes)}
+			return &APIError{StatusCode: response.StatusCode, Code: openapi.ErrorInternal, Message: "invalid Worker error response"}
 		}
 		return &APIError{StatusCode: response.StatusCode, Code: apiError.Code, Message: apiError.Message}
 	}

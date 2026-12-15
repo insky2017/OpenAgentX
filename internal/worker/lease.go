@@ -13,12 +13,14 @@ import (
 // are server timestamps. Anchor their difference at the LOCAL request start,
 // before server processing, so clock skew and response latency never add time.
 type workerLease struct {
-	ttl    time.Duration
-	mu     sync.Mutex
-	until  time.Time
-	paused chan struct{}
-	epoch  uint64
-	wake   chan struct{}
+	ttl                time.Duration
+	mu                 sync.Mutex
+	until              time.Time
+	paused             chan struct{}
+	resolving          int
+	verifiedAfterPause bool
+	epoch              uint64
+	wake               chan struct{}
 }
 
 func newWorkerLease(worker domain.WorkerInstance, started time.Time) (*workerLease, error) {
@@ -39,12 +41,46 @@ func (l *workerLease) pause() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.epoch++
+	l.verifiedAfterPause = false
 	if l.paused == nil {
 		l.paused = make(chan struct{})
 		select {
 		case l.wake <- struct{}{}:
 		default:
 		}
+	}
+}
+
+// Hold the gate until all in-flight receipt lookups are verified. Heartbeats
+// still renew the lease, but cannot release another request's admission hold.
+func (l *workerLease) reconcile() func(bool) {
+	l.mu.Lock()
+	l.resolving++
+	if l.paused == nil {
+		l.paused = make(chan struct{})
+		l.verifiedAfterPause = true
+	}
+	l.mu.Unlock()
+	return func(verified bool) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.resolving--
+		if !verified {
+			l.verifiedAfterPause = false
+			l.epoch++
+			select {
+			case l.wake <- struct{}{}:
+			default:
+			}
+		}
+		l.resumeIfVerified()
+	}
+}
+
+func (l *workerLease) resumeIfVerified() {
+	if l.resolving == 0 && l.paused != nil && l.verifiedAfterPause {
+		close(l.paused)
+		l.paused = nil
 	}
 }
 
@@ -59,8 +95,8 @@ func (l *workerLease) confirm(started time.Time, epoch uint64) error {
 	// A request already in flight when another loop lost connectivity cannot
 	// release admission. The heartbeat loop must validate again after the loss.
 	if l.paused != nil && epoch == l.epoch {
-		close(l.paused)
-		l.paused = nil
+		l.verifiedAfterPause = true
+		l.resumeIfVerified()
 	}
 	return nil
 }
@@ -95,19 +131,19 @@ func (l *workerLease) request(ctx context.Context) (context.Context, context.Can
 		return context.WithCancel(ctx)
 	}
 	until, _, _ := l.snapshot()
-	return context.WithDeadline(ctx, until)
+	return context.WithDeadline(workerclient.WithReconciliation(ctx, l.reconcile), until)
 }
 
 func (l *workerLease) poll(ctx context.Context, wait time.Duration) (context.Context, context.CancelFunc, int) {
 	until, _, _ := l.snapshot()
 	wait = min(wait, max(0, time.Until(until)/2))
 	seconds := int(wait / time.Second)
-	budget := time.Duration(seconds)*time.Second + min(2*time.Second, l.ttl/4)
+	budget := time.Duration(seconds)*time.Second + min(5*time.Second, l.ttl/3)
 	deadline := time.Now().Add(budget)
 	if until.Before(deadline) {
 		deadline = until
 	}
-	child, cancel := context.WithDeadline(ctx, deadline)
+	child, cancel := context.WithDeadline(workerclient.WithReconciliation(ctx, l.reconcile), deadline)
 	return child, cancel, seconds
 }
 

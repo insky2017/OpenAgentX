@@ -104,6 +104,7 @@ func (c WorkerCredential) AuthorizeReleased(guard WorkerWriteGuard) error {
 }
 
 type WorkerWriteGuard struct {
+	Operation *WorkerOperation `json:"-"`
 	WorkerInstanceID   string
 	AgentID            string
 	PrincipalID        string

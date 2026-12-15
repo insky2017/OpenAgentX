@@ -347,9 +347,13 @@ func (r *Repository) CreateSessionBinding(ctx context.Context, binding *domain.S
 }
 
 func (r *Repository) GetSessionBinding(ctx context.Context, contextID string, agentID string, backendID string) (*domain.SessionBinding, error) {
+	return readTaskBinding(ctx, r.readDB(), contextID, agentID, backendID)
+}
+
+func readTaskBinding(ctx context.Context, q sessionQuery, contextID, agentID, backendID string) (*domain.SessionBinding, error) {
 	var binding domain.SessionBinding
 	var createdAt, updatedAt string
-	err := r.readDB().QueryRowContext(ctx, `SELECT session_binding_id, context_id, agent_id, backend_id,
+	err := q.QueryRowContext(ctx, `SELECT session_binding_id, context_id, agent_id, backend_id,
 		provider_session_id, state, version, created_at, updated_at FROM session_bindings
 		WHERE context_id = ? AND agent_id = ? AND backend_id = ?`, contextID, agentID, backendID).Scan(
 		&binding.ID, &binding.ContextID, &binding.AgentID, &binding.BackendID,

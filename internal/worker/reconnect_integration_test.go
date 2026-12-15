@@ -258,6 +258,12 @@ func TestWorkerReconnectDoesNotReplayCommittedClaim(t *testing.T) {
 			var claims, acks atomic.Int32
 			var db *sqlite.Repository
 			f := newReconnectFixture(t, "tcp", 1500*time.Millisecond, func(w http.ResponseWriter, r *http.Request, h http.Handler) {
+				// The receipt service is unreachable too: no positive evidence
+				// authorizes the claimed action. Exercise the fail-closed branch.
+				if strings.HasSuffix(r.URL.Path, "/operations/resolve") {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
 				if strings.HasSuffix(r.URL.Path, "/ack") {
 					acks.Add(1)
 				}
@@ -525,4 +531,96 @@ func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) 
 		t.Fatalf("mailbox_claims=%d begin_requests=%d commit_count=%d", claims.Load(), starts.Load(), commits)
 	}
 	t.Log("committed_mailbox_claims=1 claim_requests=1 premature_begins=0 verified_begin_requests=1")
+}
+
+// Hold only the response of the first real claim. The delay exceeds the
+// Worker RPC budget in the last two cases, but remains within the lease.
+// The next poll is a new ordinal and must not claim the same command again.
+func TestWorkerRecoversDelayedClaimWhileRenewing(t *testing.T) {
+	for _, seconds := range []int{1, 3, 5, 10} {
+		delay := time.Duration(seconds) * time.Second
+		t.Run(delay.String(), func(t *testing.T) {
+			t.Parallel()
+			var db *sqlite.Repository
+			var claims, acks, registrations, receipts, beats atomic.Int32
+			firstDone, resumed := make(chan struct{}), make(chan struct{}, 1)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			f := newReconnectFixture(t, "unix", 30*time.Second, func(w http.ResponseWriter, r *http.Request, h http.Handler) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/register"):
+					registrations.Add(1)
+				case strings.HasSuffix(r.URL.Path, "/heartbeat"):
+					beats.Add(1)
+				case strings.HasSuffix(r.URL.Path, "/operations/resolve"):
+					receipts.Add(1)
+				case strings.HasSuffix(r.URL.Path, "/control/claim"):
+					if claims.Add(1) == 1 {
+						defer close(firstDone)
+						if err := queueHealthCheck(r.Context(), db); err != nil {
+							t.Error(err)
+							return
+						}
+						out := httptest.NewRecorder()
+						h.ServeHTTP(out, r)
+						var got api.ControlClaimResponse
+						if out.Code != 200 || json.Unmarshal(out.Body.Bytes(), &got) != nil || got.Command == nil {
+							t.Error("command did not commit")
+							return
+						}
+						select {
+						case <-time.After(delay):
+						case <-ctx.Done():
+							return
+						}
+						w.WriteHeader(out.Code)
+						w.Write(out.Body.Bytes())
+						return
+					}
+					if r.Header.Get(api.WorkerOperationHeader) == "1" {
+						t.Error("repeated control claim")
+					}
+					if acks.Load() > 0 {
+						signal(resumed)
+					}
+				case strings.HasSuffix(r.URL.Path, "/health/ack"):
+					acks.Add(1)
+				}
+				h.ServeHTTP(w, r)
+			})
+			db = f.db
+			f.runner.config.ControlWait = time.Second
+			done := make(chan error, 1)
+			go func() { done <- f.runner.Run(ctx) }()
+			for _, gate := range []chan struct{}{firstDone, resumed} {
+				select {
+				case <-gate:
+				case err := <-done:
+					t.Fatalf("worker stopped: %v", err)
+				case <-ctx.Done():
+					t.Fatal("worker did not recover")
+				}
+			}
+			cred, err := db.GetWorkerCredential(ctx, "worker-1")
+			if err != nil || cred.Worker.Generation != 1 || cred.Worker.Status != domain.WorkerStatusOnline || !cred.Worker.LeaseUntil.After(time.Now()) {
+				t.Fatalf("worker lease: %v", err)
+			}
+			cancel()
+			if err := waitWorkerExit(t, done); err != nil {
+				t.Fatal(err)
+			}
+			history, err := db.ListJournal(context.Background(), 0, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			counts := map[string]int{}
+			for _, ev := range history {
+				counts[ev.EventType]++
+			}
+			if counts["worker_command.claimed"] != 1 || counts["worker_command.acknowledged"] != 1 || acks.Load() != 1 || registrations.Load() != 1 || beats.Load() < 2 || (seconds >= 5 && receipts.Load() < 1) {
+				t.Fatalf("commits=%v acks=%d registrations=%d renewals=%d receipts=%d", counts, acks.Load(), registrations.Load(), beats.Load(), receipts.Load())
+			}
+			t.Logf("delayed=%s registrations=1 G1 renewals=%d committed_claims=1 acks=1 receipts=%d", delay, beats.Load(), receipts.Load())
+		})
+	}
 }
