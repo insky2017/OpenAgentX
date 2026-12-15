@@ -12,7 +12,7 @@ import (
 	"openagentx/internal/domain"
 )
 
-func (r *Repository) CreateWebSession(ctx context.Context, record *domain.WebSessionRecord) error {
+func (r *Repository) CreateWebSession(ctx context.Context, record *domain.WebSessionRecord, passwordSetAt time.Time) error {
 	if record == nil {
 		return domain.ErrInvalidInput("Web Session is required")
 	}
@@ -25,9 +25,10 @@ func (r *Repository) CreateWebSession(ctx context.Context, record *domain.WebSes
 	) SELECT ?, ?, ?, ?, ?, ?, ?, ?, NULL WHERE EXISTS (
  SELECT 1 FROM web_users u JOIN principals p ON p.principal_id=u.principal_id
  WHERE u.web_user_id=? AND u.status='active' AND p.status='active' AND p.kind='human'
- AND julianday(u.password_changed_at)<=julianday(?))`, record.ID, record.WebUserID, record.SessionDigest,
+ AND openagentx_rfc3339nano_key(u.password_changed_at)=openagentx_rfc3339nano_key(?)
+ AND openagentx_rfc3339nano_key(u.password_changed_at)<=openagentx_rfc3339nano_key(?))`, record.ID, record.WebUserID, record.SessionDigest,
 		record.CSRFDigest, formatTime(record.CreatedAt), formatTime(record.LastActivityAt),
-		formatTime(record.IdleExpiresAt), formatTime(record.AbsoluteExpiresAt), record.WebUserID, formatTime(record.CreatedAt))
+		formatTime(record.IdleExpiresAt), formatTime(record.AbsoluteExpiresAt), record.WebUserID, formatTime(passwordSetAt), formatTime(record.CreatedAt))
 	if err != nil {
 		return fmt.Errorf("create Web Session: %w", err)
 	}

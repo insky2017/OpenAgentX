@@ -98,6 +98,24 @@ svg {
   padding: 11px;
   margin-top: 24px;
 }
+.login-recovery {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.login-recovery summary {
+  padding-block: 5px;
+  color: var(--teal);
+}
+.login-recovery p {
+  margin: 6px 0;
+}
+.login-recovery code {
+  color: var(--ink);
+  user-select: all;
+}
 .error {
   color: #9b3321;
 }

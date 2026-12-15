@@ -104,7 +104,7 @@ func (r *consoleCLIRepository) GetWebUserByID(_ context.Context, id string) (*do
 	user := r.user
 	return &user, nil
 }
-func (r *consoleCLIRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord) error {
+func (r *consoleCLIRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord, _ time.Time) error {
 	r.tokens[record.TokenDigest] = *record
 	return nil
 }

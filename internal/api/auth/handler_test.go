@@ -370,7 +370,7 @@ func (stubCLIRepo) GetWebUserByUsername(context.Context, string) (*domain.WebUse
 func (stubCLIRepo) GetWebUserByID(context.Context, string) (*domain.WebUserRecord, error) {
 	return nil, domain.ErrNotFound
 }
-func (stubCLIRepo) ReplaceCLIToken(context.Context, *domain.CLITokenRecord) error { return nil }
+func (stubCLIRepo) ReplaceCLIToken(context.Context, *domain.CLITokenRecord, time.Time) error { return nil }
 func (stubCLIRepo) GetCLITokenByDigest(context.Context, string) (*domain.CLITokenRecord, error) {
 	return nil, domain.ErrNotFound
 }

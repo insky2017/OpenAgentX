@@ -94,6 +94,8 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 ./bin/openagentx init --db data/openagentx.db
 ```
 
+**忘记初始管理员密码**时，用安装 OpenAgentX 的系统账号在主机独立前台终端执行 `openagentx user reset-password`。自定义数据库加 `--db PATH`。核对路径和账号，按提示输入 `reset <用户名>`，再隐藏输入两次至少 12 个字符的新密码。只处理当前版本已有库，不迁移、不重启。该账号的 Web 会话、CLI 令牌和 MCP 应用授权同时失效，其他账号不变。新密码请保存在自己的密码管理器中。
+
 随后由 owner 应用逻辑 Agent 身份。`identity.yaml` 只描述稳定的 Agent Principal、AgentIdentity 和 AgentProfile；Worker 进程配置仍单独保存在 `agent.yaml`：
 
 ```bash

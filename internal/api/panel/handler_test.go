@@ -136,7 +136,7 @@ func (r *panelCLIRepository) GetWebUserByID(_ context.Context, id string) (*doma
 	user := r.user
 	return &user, nil
 }
-func (r *panelCLIRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord) error {
+func (r *panelCLIRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord, _ time.Time) error {
 	r.tokens[record.TokenDigest] = *record
 	return nil
 }

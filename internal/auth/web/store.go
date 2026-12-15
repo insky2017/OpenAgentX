@@ -9,7 +9,7 @@ import (
 )
 
 type SessionStore interface {
-	CreateWebSession(context.Context, *domain.WebSessionRecord) error
+	CreateWebSession(context.Context, *domain.WebSessionRecord, time.Time) error
 	GetWebSession(context.Context, string) (*domain.WebSessionRecord, error)
 	RenewWebSession(context.Context, string, string, time.Time, time.Duration, time.Duration) (*domain.WebSessionRecord, bool, error)
 	RotateWebSessionCSRF(context.Context, string, string, time.Time) error
@@ -25,7 +25,7 @@ func NewMemorySessionStore() SessionStore {
 	return &memorySessionStore{sessions: make(map[string]domain.WebSessionRecord)}
 }
 
-func (s *memorySessionStore) CreateWebSession(_ context.Context, record *domain.WebSessionRecord) error {
+func (s *memorySessionStore) CreateWebSession(_ context.Context, record *domain.WebSessionRecord, _ time.Time) error {
 	if record == nil {
 		return domain.ErrInvalidInput("Web Session is required")
 	}

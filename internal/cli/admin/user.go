@@ -28,6 +28,9 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 	if command == "list" {
 		return listUsers(args[1:], deps)
 	}
+	if command == "reset-password" {
+		return resetOwnerPassword(args[1:], deps)
+	}
 	if command != "create" && command != "disable" {
 		userUsage(deps.Err)
 		return 2
@@ -107,18 +110,9 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 		}
 		return 0
 	}
-	password, err = deps.ReadPassword("新账号密码（至少 12 个字符）：")
+	password, err = readNewPassword(deps)
 	if err != nil {
-		fmt.Fprintln(deps.Err, "读取新密码失败；需要交互终端隐藏输入。")
-		return 1
-	}
-	confirmation, err := deps.ReadPassword("再次输入新账号密码：")
-	if err != nil || password != confirmation {
-		fmt.Fprintln(deps.Err, "密码确认失败，两次输入必须一致。")
-		return 1
-	}
-	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 12 || strings.TrimSpace(password) == "" {
-		fmt.Fprintln(deps.Err, "密码至少需要 12 个字符，且不能全为空白。")
+		fmt.Fprintln(deps.Err, err)
 		return 1
 	}
 	digest, err := webauth.HashPassword(password)
@@ -135,6 +129,21 @@ func ExecuteUser(args []string, dependencies Dependencies) int {
 	return 0
 }
 
+func readNewPassword(deps Dependencies) (string, error) {
+	password, err := deps.ReadPassword("新密码（至少 12 个字符）：")
+	if err != nil {
+		return "", errors.New("读取新密码失败，需要交互终端隐藏输入。")
+	}
+	confirmation, err := deps.ReadPassword("再次输入新密码：")
+	if err != nil || password != confirmation {
+		return "", errors.New("密码确认失败，两次输入必须一致。")
+	}
+	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 12 || strings.TrimSpace(password) == "" {
+		return "", errors.New("密码至少需要 12 个字符，且不能全为空白。")
+	}
+	return password, nil
+}
+
 func validUserText(value string) bool {
 	return value != "" && utf8.ValidString(value) && strings.IndexFunc(value, unicode.IsControl) < 0
 }
@@ -142,6 +151,7 @@ func validUserText(value string) bool {
 func userUsage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: openagentx user create --username NAME [--display-name NAME] --role viewer|caller [--owner-username owner] [--db PATH]")
 	fmt.Fprintln(w, "       openagentx user list [--db PATH] [--json]")
+	fmt.Fprintln(w, "       openagentx user reset-password [--db PATH]  本机独立终端重置初始管理员密码，撤销该账号 Web、CLI 和 MCP 授权")
 	fmt.Fprintln(w, "       openagentx user disable --username NAME [--owner-username owner] [--db PATH]")
 	fmt.Fprintln(w, "list 本机只读列出账号，不要求密码，不创建或迁移数据库，不读取密码哈希。")
 	fmt.Fprintln(w, "create/disable 需要现有 human owner 的密码；新密码隐藏输入两次，至少 12 个字符。仅能禁用单一 viewer/caller 角色的 human 账号（包括已有账号），不修改 owner。")

@@ -29,7 +29,7 @@ type Repository interface {
 	InstallationID(context.Context) (string, error)
 	GetWebUserByUsername(context.Context, string) (*domain.WebUserRecord, error)
 	GetWebUserByID(context.Context, string) (*domain.WebUserRecord, error)
-	ReplaceCLIToken(context.Context, *domain.CLITokenRecord) error
+	ReplaceCLIToken(context.Context, *domain.CLITokenRecord, time.Time) error
 	GetCLITokenByDigest(context.Context, string) (*domain.CLITokenRecord, error)
 	TouchCLIToken(context.Context, string, time.Time) error
 	RevokeCLIToken(context.Context, string, string, time.Time) error
@@ -172,7 +172,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (IssuedT
 	record := &domain.CLITokenRecord{ID: tokenID, TokenDigest: tokenDigest(token), WebUserID: user.ID,
 		PrincipalID: user.PrincipalID, Scopes: scopes, InstallationID: installationID,
 		CreatedAt: now, LastUsedAt: now, AbsoluteExpiresAt: now.Add(s.ttl)}
-	if err := s.repository.ReplaceCLIToken(ctx, record); err != nil {
+	if err := s.repository.ReplaceCLIToken(ctx, record, user.PasswordSetAt); err != nil {
 		return IssuedToken{}, err
 	}
 	return IssuedToken{Token: token, Principal: principalFrom(user, record)}, nil

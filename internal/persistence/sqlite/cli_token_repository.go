@@ -22,7 +22,7 @@ func (r *Repository) InstallationID(ctx context.Context) (string, error) {
 	return installationID, nil
 }
 
-func (r *Repository) ReplaceCLIToken(ctx context.Context, record *domain.CLITokenRecord) error {
+func (r *Repository) ReplaceCLIToken(ctx context.Context, record *domain.CLITokenRecord, passwordSetAt time.Time) error {
 	if record == nil {
 		return domain.ErrInvalidInput("CLI Token is required")
 	}
@@ -44,6 +44,19 @@ func (r *Repository) ReplaceCLIToken(ctx context.Context, record *domain.CLIToke
 	}
 	if installationID != record.InstallationID {
 		return domain.ErrInvalidInput("CLI Token installation audience does not match")
+	}
+	// A password reset may finish while Argon2 is checking the old password.
+	// Match the credential epoch under the same lock as token replacement.
+	var current bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM web_users u JOIN principals p ON p.principal_id=u.principal_id
+		WHERE u.web_user_id=? AND p.principal_id=? AND u.status='active' AND p.status='active'
+		AND openagentx_rfc3339nano_key(u.password_changed_at)=openagentx_rfc3339nano_key(?))`,
+		record.WebUserID, record.PrincipalID, formatTime(passwordSetAt)).Scan(&current); err != nil {
+		return err
+	}
+	if !current {
+		return domain.ErrUnauthorized
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE cli_tokens SET revoked_at=COALESCE(revoked_at, ?)
 		WHERE web_user_id=? AND installation_id=? AND revoked_at IS NULL`, formatTime(record.CreatedAt), record.WebUserID, record.InstallationID); err != nil {

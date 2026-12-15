@@ -41,7 +41,7 @@ func TestCLITokenRepositoryStoresDigestAndReplaceIsAtomic(t *testing.T) {
 	first := &domain.CLITokenRecord{ID: "public-token-1", TokenDigest: "sha256-digest-1", WebUserID: user.ID,
 		PrincipalID: user.PrincipalID, Scopes: []domain.CLIScope{domain.CLIScopeConsoleRead}, InstallationID: installationID,
 		CreatedAt: now, LastUsedAt: now, AbsoluteExpiresAt: now.Add(time.Hour)}
-	if err := repository.ReplaceCLIToken(ctx, first); err != nil {
+	if err := repository.ReplaceCLIToken(ctx, first, user.PasswordSetAt); err != nil {
 		t.Fatal(err)
 	}
 	var rawMatches int
@@ -61,7 +61,7 @@ func TestCLITokenRepositoryStoresDigestAndReplaceIsAtomic(t *testing.T) {
 	second.CreatedAt = now.Add(time.Minute)
 	second.LastUsedAt = second.CreatedAt
 	second.AbsoluteExpiresAt = second.CreatedAt.Add(time.Hour)
-	if err := failing.ReplaceCLIToken(ctx, &second); !errors.Is(err, injected) {
+	if err := failing.ReplaceCLIToken(ctx, &second, user.PasswordSetAt); !errors.Is(err, injected) {
 		t.Fatalf("replace error=%v", err)
 	}
 	loaded, err := repository.GetCLITokenByDigest(ctx, first.TokenDigest)

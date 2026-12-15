@@ -212,6 +212,12 @@ function Login({ onLogin, logoutState }) {
         <button className="primary" type="submit" disabled={submitting || logoutState === 'pending'}>
           {submitting ? '登录中...' : '登录'}
         </button>
+        <details className="login-recovery">
+          <summary>忘记管理员密码？</summary>
+          <p>用安装 OpenAgentX 的系统账号，在主机的独立终端运行</p>
+          <code>openagentx user reset-password</code>
+          <p>仅重置初始管理员。该账号的网页登录、CLI 令牌和 MCP 授权会失效。</p>
+        </details>
       </form>
     </main>
   )

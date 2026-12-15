@@ -35,7 +35,8 @@ const (
 type User struct {
 	ID, WebUserID, Username string
 	Roles                   []Role
-	PasswordDigest          string
+	PasswordDigest          string    `json:"-"`
+	PasswordSetAt           time.Time `json:"-"`
 }
 type Session struct {
 	IDDigest, token, CSRFDigest                           string
@@ -107,7 +108,7 @@ func VerifyPassword(encoded, password string) bool {
 	}
 	salt, e1 := base64.RawStdEncoding.DecodeString(parts[1])
 	want, e2 := base64.RawStdEncoding.DecodeString(parts[2])
-	if e1 != nil || e2 != nil {
+	if e1 != nil || e2 != nil || len(salt) != 16 || len(want) != 32 {
 		return false
 	}
 	got := argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, uint32(len(want)))
@@ -162,7 +163,7 @@ func (m *Manager) Login(username, password string) (*Session, error) {
 	record := &domain.WebSessionRecord{ID: s.IDDigest, WebUserID: user.WebUserID, SessionDigest: s.IDDigest,
 		CSRFDigest: s.CSRFDigest, CreatedAt: s.CreatedAt, LastActivityAt: s.LastSeen,
 		IdleExpiresAt: s.IdleExpiresAt, AbsoluteExpiresAt: s.AbsoluteExpiresAt}
-	if err := m.config.Store.CreateWebSession(context.Background(), record); err != nil {
+	if err := m.config.Store.CreateWebSession(context.Background(), record, user.PasswordSetAt); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -264,7 +265,7 @@ func (m *Manager) lookupUser(ctx context.Context, value string, byID bool) (User
 		if err != nil || record.Status != domain.IdentityActive || record.Validate() != nil {
 			return User{}, false
 		}
-		user := User{ID: record.PrincipalID, WebUserID: record.ID, Username: record.Username, PasswordDigest: record.PasswordDigest}
+		user := User{ID: record.PrincipalID, WebUserID: record.ID, Username: record.Username, PasswordDigest: record.PasswordDigest, PasswordSetAt: record.PasswordSetAt}
 		for _, role := range record.Roles {
 			user.Roles = append(user.Roles, Role(role))
 		}

@@ -11,12 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	openapi "openagentx/internal/api"
 	admincli "openagentx/internal/cli/admin"
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
+	"openagentx/internal/localprofile"
 	"openagentx/internal/persistence/sqlite"
 	"openagentx/internal/runtime/codex"
 	"openagentx/internal/worker"
@@ -163,17 +162,8 @@ func workerOwnsThread(ctx context.Context, o agentOptions, p handoffProof) bool 
 }
 
 func independentTerminal(deps Dependencies) bool {
-	for _, key := range []string{"CODEX_THREAD_ID", "CODEX_SESSION_ID", "OPENAGENTX_TASK_CONTEXT", "OPENAGENTX_AGENT_ID", "OPENAGENTX_ACTIVE_TASK_ID"} {
-		if os.Getenv(key) != "" {
-			return false
-		}
-	}
 	in, ok := deps.In.(*os.File)
-	if !ok || !deps.IsInteractive() {
-		return false
-	}
-	pgid, err := unix.IoctlGetInt(int(in.Fd()), unix.TIOCGPGRP)
-	return err == nil && pgid == unix.Getpgrp()
+	return ok && deps.IsInteractive() && localprofile.IndependentTerminal(in)
 }
 
 func confirmHandoff(o agentOptions, p handoffProof, deps Dependencies) error {

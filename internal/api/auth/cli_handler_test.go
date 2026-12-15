@@ -37,7 +37,7 @@ func (r *cliAuthRepository) GetWebUserByID(_ context.Context, id string) (*domai
 	value := r.user
 	return &value, nil
 }
-func (r *cliAuthRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord) error {
+func (r *cliAuthRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord, _ time.Time) error {
 	for digest, token := range r.tokens {
 		if token.WebUserID == record.WebUserID && token.RevokedAt == nil {
 			now := record.CreatedAt

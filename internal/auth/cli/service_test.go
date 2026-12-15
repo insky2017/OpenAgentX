@@ -51,7 +51,7 @@ func (r *memoryRepository) GetWebUserByID(_ context.Context, id string) (*domain
 	copy := user
 	return &copy, nil
 }
-func (r *memoryRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord) error {
+func (r *memoryRepository) ReplaceCLIToken(_ context.Context, record *domain.CLITokenRecord, _ time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for digest, candidate := range r.tokens {
