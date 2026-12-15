@@ -114,12 +114,21 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	group.Go(func() error { return r.networkWorkLoop(groupContext, session) })
 	group.Go(func() error { return r.mailboxPump(groupContext, session, manager) })
-	group.Go(func() error { return manager.Run(groupContext) })
+	var managerErr error
+	group.Go(func() error {
+		managerErr = manager.Run(groupContext)
+		return managerErr
+	})
 	group.Go(func() error { return r.workerControlLoop(groupContext, session, manager, stopCommands) })
 
 	err = group.Wait()
 	if ctx.Err() != nil && err == ctx.Err() {
-		err = nil
+		// A poll may have returned the parent cancellation before the run
+		// manager finished reconciling. Never mask a failed final receipt.
+		err = managerErr
+		if err == ctx.Err() {
+			err = nil
+		}
 	}
 	if errors.Is(err, errControlledStop) {
 		select {

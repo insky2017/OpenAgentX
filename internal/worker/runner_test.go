@@ -751,6 +751,58 @@ func newTestRunner(t *testing.T, client *fakeWorkerClient, pool *BackendPool, en
 	return runner
 }
 
+type heldFinishClient struct {
+	*fakeWorkerClient
+	stop      context.CancelFunc
+	loseReply bool
+}
+
+func (c *heldFinishClient) FinishRun(ctx context.Context, id string, req api.FinishRunRequest) error {
+	if err := c.fakeWorkerClient.FinishRun(ctx, id, req); err != nil {
+		return err
+	}
+	// The server has committed but has not returned the receipt yet.
+	c.stop()
+	if c.loseReply {
+		<-ctx.Done()
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("await finish response: %w", err)
+	}
+	return nil
+}
+
+func TestWorkerShutdownDuringFinish(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		t.Run(fmt.Sprintf("lost=%t", lost), func(t *testing.T) {
+			runner, client, adapter := newRunnerFixture(t, false)
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			runner.config.ShutdownTimeout = 100 * time.Millisecond
+			runner.client = &heldFinishClient{client, stop, lost}
+			result := make(chan error, 1)
+			go func() { result <- runner.Run(ctx) }()
+			waitSignal(t, client.heartbeatHit, "initial heartbeat")
+			client.enqueueMailbox(workItem("mailbox-shutdown", 1))
+			handle, err := adapter.NextHandle(testContext(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			handle.Complete(openruntime.TurnResult{Status: openruntime.TurnResultSucceeded, Result: "done", SideEffectsKnown: true})
+			err = waitWorkerExit(t, result)
+			client.mu.Lock()
+			defer client.mu.Unlock()
+			wantReleases := 1
+			if lost {
+				wantReleases = 0
+			}
+			if len(client.finishes) != 1 || (err != nil) != lost || len(client.releases) != wantReleases {
+				t.Fatalf("finishes=%d releases=%d err=%v", len(client.finishes), len(client.releases), err)
+			}
+		})
+	}
+}
+
 func TestTurnCompletionRacesAllControlOperationsWithoutDeadlockOrDuplicateFinish(t *testing.T) {
 	runner, client, adapter := newRunnerFixture(t, false)
 	ctx, cancel := context.WithCancel(context.Background())

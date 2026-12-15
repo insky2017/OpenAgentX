@@ -152,12 +152,36 @@ func (m *ActiveRunManager) Run(ctx context.Context) error {
 				}
 				return m.finish(finishCtx, active, completion)
 			}
-			if err := m.finish(ctx, active, completion); err != nil {
-				return err
+			finishCtx, cancel := m.finalizationContext(ctx)
+			err := m.finish(finishCtx, active, completion)
+			cancel()
+			if err != nil {
+				return fmt.Errorf("finish completed turn: %w", err)
 			}
 			active = nil
 			m.releaseCapacity()
 		}
+	}
+}
+
+// A stop can race the receipt even after the server has committed FinishRun.
+// Give that single in-flight operation (including receipt lookup) the same
+// grace as shutdownActive. The lease still bounds every request. No runtime
+// work, new claims or business retries are detached from the runner.
+func (m *ActiveRunManager) finalizationContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
+	stop := context.AfterFunc(parent, func() {
+		timer := time.NewTimer(m.shutdown)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+		case <-timer.C:
+			cancel()
+		}
+	})
+	return ctx, func() {
+		stop()
+		cancel()
 	}
 }
 
@@ -246,9 +270,6 @@ func (m *ActiveRunManager) failStartedRun(ctx context.Context, request openrunti
 	kind := openruntime.TerminationRuntimeFailure
 	if ctx.Err() != nil {
 		kind = openruntime.TerminationWorkerShutdown
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), m.shutdown)
-		defer cancel()
 	} else if deadline := request.Execution.DeadlineAt; !deadline.IsZero() && !time.Now().Before(deadline) {
 		kind = openruntime.TerminationExecutionDeadline
 	}
@@ -257,6 +278,8 @@ func (m *ActiveRunManager) failStartedRun(ctx context.Context, request openrunti
 		Status:      openruntime.TurnResultUncertain, Error: "Runtime Backend could not establish a controlled turn",
 		SideEffectsKnown: false,
 	}
+	ctx, stop := m.finalizationContext(ctx)
+	defer stop()
 	ctx, cancel := m.lease.request(ctx)
 	defer cancel()
 	finishErr := m.client.FinishRun(ctx, request.RunAttempt.ID, api.FinishRunRequest{

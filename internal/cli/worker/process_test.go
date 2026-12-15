@@ -279,6 +279,11 @@ func assertMultiTurnWorkerProcessAudit(t *testing.T, repository *openagentsqlite
 
 func seedWorkerProcessIdentity(t *testing.T, repository *openagentsqlite.Repository) {
 	t.Helper()
+	// The real worker projects status into tmux, even without a foreground.
+	t.Setenv("TMUX", "")
+	t.Setenv("TMUX_PANE", "")
+	t.Setenv("TMUX_TMPDIR", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	ctx := context.Background()
 	principals := []domain.Principal{
 		{ID: "human-owner", Kind: domain.PrincipalHuman, DisplayName: "Owner", Status: domain.IdentityActive},

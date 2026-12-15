@@ -134,7 +134,7 @@ class Fixture:
                         OPENAGENTX_SOCKET_PATH=str(self.socket), TERM='xterm-256color', LANG='C.UTF-8',
                         PATH=f'{self.bin.parent}:{args.node.parent}:/usr/bin:/bin',
                         DBUS_SESSION_BUS_ADDRESS=f'unix:path={directory}/no-bus')
-        for key in ('XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'CODEX_HOME', 'TMPDIR'):
+        for key in ('XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'CODEX_HOME', 'TMPDIR', 'TMUX_TMPDIR'):
             (directory/key).mkdir()
             self.env[key] = str(directory/key)
         self.home.mkdir()
