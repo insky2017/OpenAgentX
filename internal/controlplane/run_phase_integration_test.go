@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -202,9 +203,15 @@ func TestPhaseControlCAS(t *testing.T) {
 	if err != nil || storedBinding.Version != 1 || storedBinding.ProviderSessionID != proof.ProviderSessionID {
 		t.Fatal("rollback lost or replaced the session binding")
 	}
-	errs := make(chan error, 8)
+	// Duplicate acknowledgements can arrive in one batch and on competing
+	// requests. All 100 observations must yield exactly one journal event.
+	errs := make(chan error, 10)
+	duplicates := make([]openruntime.RuntimeEvent, 10)
+	for i := range duplicates {
+		duplicates[i] = start
+	}
 	for range cap(errs) {
-		go func() { errs <- x.emit(start, start) }()
+		go func() { errs <- x.emit(duplicates...) }()
 	}
 	for range cap(errs) {
 		if err := <-errs; err != nil {
@@ -289,6 +296,16 @@ echo '{"event":"result","result":{"conversation_id":"fixture","status":"SUCCESS"
 	handle, err := adapter.StartTurn(ctx, x.turn, openruntime.EventSinkFunc(func(ctx context.Context, event openruntime.RuntimeEvent) error {
 		if event.Type == openruntime.ExecutionStartedEvent {
 			seen++
+			at := time.Now()
+			if err := x.emit(event); err != nil {
+				return err
+			}
+			current, err := x.repository.ConsoleTaskSnapshot(ctx, x.agentID, x.turn.Task.ID)
+			if err != nil || current.LatestRun == nil || current.LatestRun.Status != domain.RunAttemptRunning || current.LatestRun.PhaseSequence <= 0 {
+				return errors.New("AGY phase not visible while the input step is being handled")
+			}
+			t.Logf("AGY fixture evidence to committed Console projection: %d us", time.Since(at).Microseconds())
+			return nil
 		}
 		if event.Type == "agy.step_update" {
 			if seen != 1 || !strings.Contains(string(event.Payload), `"status":"running"`) || strings.Contains(string(event.Payload), "private-delta") {
@@ -397,4 +414,81 @@ func TestPhaseCancelBeforeStart(t *testing.T) {
 	if result == nil || result.Termination == nil || result.Termination.ActorKnown || result.Termination.Kind != openruntime.TerminationNativeInterrupt {
 		t.Fatal("native interruption incorrectly attributed to control")
 	}
+}
+
+// Exercise the real wrapper and child without using a logged-in profile or
+// a model. An authentication failure before a live step must never advance
+// the Run or deliver output. TestPhaseAGYProcess verifies the positive path.
+func TestPhaseAGYOfflineProcess(t *testing.T) {
+	if os.Getenv("OAX_AGY_OFFLINE_PROBE") != "1" {
+		t.Skip("requires local agy, agy-graft and mgraftcp")
+	}
+	wrapper, err := exec.LookPath("agy-graft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, err := exec.LookPath("agy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper, err := exec.LookPath("mgraftcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"} {
+		home := filepath.Join(dir, key)
+		if err := os.Mkdir(home, 0700); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(key, home)
+	}
+	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+		t.Setenv(key, "http://127.0.0.1:1")
+	}
+	for _, key := range []string{"SSH_AUTH_SOCK", "NO_PROXY", "no_proxy", "AGY_GRAFT_CONFIG"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("AGY_GRAFT_REAL_BIN", real)
+	t.Setenv("AGY_GRAFT_MGRAFTCP_BIN", helper)
+	t.Setenv("AGY_GRAFT_NATIVE_PROXY", "1")
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	identity, err := runtimenetwork.InspectRuntimeIdentity(ctx, "agy-batch", "1", wrapper, helper, real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter, err := agy.NewAdapter(agy.Config{Binary: wrapper, HelperBinary: helper, RealBinary: real, WorkingDir: dir, Timeout: 12 * time.Second, RuntimeIdentity: identity, Network: domain.NetworkPolicy{Mode: domain.NetworkInherit}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := adapter.Descriptor(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := startPhaseRun(t, func(e *workerTestEnvironment) {
+		e.clock.Advance(time.Since(e.clock.Now()))
+		e.backend.Descriptor = descriptor
+	})
+	var events []string
+	handle, err := adapter.StartTurn(ctx, x.turn, openruntime.EventSinkFunc(func(ctx context.Context, event openruntime.RuntimeEvent) error {
+		events = append(events, event.Type)
+		return x.emit(event)
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := handle.Wait(ctx)
+	var cliExit *exec.ExitError
+	if ctx.Err() != nil || !errors.As(err, &cliExit) || cliExit.ExitCode() != 1 || !strings.Contains(strings.ToLower(result.Error), "auth") ||
+		result.FinalReply || result.Status != openruntime.TurnResultUncertain || result.Termination == nil ||
+		result.Termination.Kind != openruntime.TerminationRuntimeFailure || len(events) != 1 || events[0] != "agy.result" {
+		t.Fatal("expected an isolated pre-execution authentication failure")
+	}
+	x.check(t, domain.RunAttemptStarting, 1, false)
+	if err = x.finish(result); err != nil {
+		t.Fatal(err)
+	}
+	x.check(t, domain.RunAttemptUncertain, 2, false)
+	t.Logf("real AGY rejected before input: exit=%d event=%s phase_sequence=0 status=%s final_reply=%v", cliExit.ExitCode(), events[0], result.Status, result.FinalReply)
 }

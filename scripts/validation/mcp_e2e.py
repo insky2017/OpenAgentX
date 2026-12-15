@@ -187,6 +187,44 @@ async def direct(f, a, b, check):
         return effect, recovered
 
 
+async def measure_progress(f, a, b, check):
+    """Hold back only the loopback provider. Observe real Codex turns over TLS."""
+    samples = []
+    async with session(a, f) as first, session(b, f) as second:
+        for i in range(20):
+            f.model.waiting.clear()
+            f.model.release.clear()
+            receipt = await first('dispatch', **request('MCP_HOLD %d' % i))
+            task_id = receipt['task_id']
+            try:
+                assert await asyncio.to_thread(f.model.waiting.wait, 12)
+                at = time.monotonic()
+                progress = await second('wait_task', task_id=task_id, timeout_seconds=5,
+                                        return_on_progress=True, after_activity_sequence=0)
+                observed = datetime.now(timezone.utc)
+                delay = time.monotonic() - at
+                assert progress['wait_reason'] == 'progress' and progress['run_status'] == 'running'
+                assert progress['execution']['execution_confirmed'] and not progress['delivery']['has_result']
+                run_id = progress['run_id']
+                row, = f.rows("SELECT created_at FROM event_journal WHERE aggregate_type='run_attempt' "
+                              "AND aggregate_id=? AND event_type='run_attempt.running'", run_id)
+                # The server stamps this inside the write transaction, before COMMIT.
+                published = datetime.fromisoformat(row['created_at'])
+                age = (observed - published).total_seconds()
+                assert 0 <= age
+                samples.append(dict(task_id=task_id, run_id=run_id, provider_to_read_ms=round(delay*1000, 3),
+                                    journal_stamp_to_read_ms=round(age*1000, 3)))
+            finally:
+                f.model.release.set()
+            done = await settled(second, task_id)
+            assert done['run_id'] == run_id
+            ledger(f, done, 'QUEUE_FINISHED')
+    assert len({s['run_id'] for s in samples}) == len(samples)
+    p95 = {key: sorted(s[key] for s in samples)[18] for key in ('journal_stamp_to_read_ms', 'provider_to_read_ms')}
+    check('progress_latency', samples=samples, p95=p95)
+    assert p95['journal_stamp_to_read_ms'] < 2000
+
+
 async def controls(f, a, b, page, check):
     async with session(a, f) as first, session(b, f) as second:
         busy = await first('dispatch', **request('MCP_HOLD'))
@@ -277,6 +315,9 @@ async def exercise(f, check):
             check('browser', chromium=browser.version, playwright=version('playwright'))
             await discover(http, check)
             a, b, page = await authorize_pair(http, browser, f, check)
+            if f.args.measure_progress:
+                await measure_progress(f, a, b, check)
+                return
             if f.args.onboarding:
                 import mcp_onboarding
                 try:
@@ -327,6 +368,7 @@ def main():
     for key in ('binary', 'web', 'codex', 'node', 'chromium', 'evidence'):
         parser.add_argument('--'+key, type=lambda path: Path(path).absolute(), required=True)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--measure-progress', action='store_true', help='Measure twenty independent turns before completion')
     modes.add_argument('--onboarding', action='store_true', help='Exercise dynamic onboarding in two MCP clients')
     modes.add_argument('--router', action='store_true', help='Enable the isolated Router after the restart')
     args = parser.parse_args()
