@@ -30,7 +30,7 @@ func (r *Repository) ListConsoleTasks(
 		}
 	}
 	var exists int
-	if err := r.db.QueryRowContext(ctx, `SELECT 1 FROM agents WHERE agent_id=?`, agentID).Scan(&exists); errors.Is(err, sql.ErrNoRows) {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT 1 FROM agents WHERE agent_id=?`, agentID).Scan(&exists); errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrAgentNotFound
 	} else if err != nil {
 		return nil, fmt.Errorf("read Console Task Agent: %w", err)
@@ -46,7 +46,7 @@ func (r *Repository) ListConsoleTasks(
 	}
 	query += ` ORDER BY ` + taskUpdatedTimeValue + ` DESC, task_id DESC LIMIT ?`
 	args = append(args, limit)
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.readDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list Console Tasks: %w", err)
 	}
@@ -83,7 +83,7 @@ func (r *Repository) consoleTaskSnapshot(
 	if err := domain.ValidateOpaqueID("task_id", taskID); err != nil {
 		return snapshot, err
 	}
-	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return snapshot, fmt.Errorf("begin Console Task snapshot transaction: %w", err)
 	}

@@ -233,7 +233,7 @@ func (r *Repository) RevokeExternalSession(ctx context.Context, owner, agentID s
 }
 
 func (r *Repository) GetExternalSessionForOwner(ctx context.Context, owner, agentID string) (*domain.ExternalSessionBinding, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +244,7 @@ func (r *Repository) GetExternalSessionForOwner(ctx context.Context, owner, agen
 	return scanExternalBinding(tx.QueryRowContext(ctx, `SELECT `+externalBindingColumns+externalBindingJoin+` WHERE b.agent_id=?`, agentID))
 }
 func (r *Repository) AuthenticateExternalSession(ctx context.Context, digest string) (*domain.ExternalSessionBinding, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +473,7 @@ func (r *Repository) listExternalMessages(ctx context.Context, digest string, af
 	if after < 0 || limit < 1 || limit > 200 {
 		return nil, domain.ErrInvalidInput("invalid inbox cursor or limit")
 	}
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -502,7 +502,7 @@ func (r *Repository) listExternalMessages(ctx context.Context, digest string, af
 	return out, rows.Err()
 }
 func (r *Repository) GetExternalMessage(ctx context.Context, digest, id string) (*domain.ExternalMessage, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}

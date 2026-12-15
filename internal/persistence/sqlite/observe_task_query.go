@@ -66,7 +66,7 @@ func (r *Repository) QueryTasks(
 	}
 	query += ` ORDER BY ` + taskUpdatedTimeValue + ` DESC, task_id DESC LIMIT ?`
 	args = append(args, limit)
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.readDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query tasks: %w", err)
 	}
@@ -120,7 +120,7 @@ func (r *Repository) HasTaskJournalThrough(ctx context.Context, taskID string, t
 		return false, domain.ErrInvalidInput("invalid task journal snapshot")
 	}
 	var exists bool
-	if err := r.db.QueryRowContext(ctx, taskJournalExistsSQL, taskID, throughSequence, taskID, throughSequence).Scan(&exists); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, taskJournalExistsSQL, taskID, throughSequence, taskID, throughSequence).Scan(&exists); err != nil {
 		return false, fmt.Errorf("check task journal history: %w", err)
 	}
 	return exists, nil
@@ -138,7 +138,7 @@ func (r *Repository) ListTaskJournalBefore(ctx context.Context, taskID string, b
 	if limit <= 0 || limit > 501 {
 		return nil, domain.ErrInvalidInput("task journal limit must be between 1 and 501")
 	}
-	rows, err := r.db.QueryContext(ctx, taskJournalBeforeSQL, taskID, beforeSequence, taskID, beforeSequence, limit)
+	rows, err := r.readDB().QueryContext(ctx, taskJournalBeforeSQL, taskID, beforeSequence, taskID, beforeSequence, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list task journal history: %w", err)
 	}
@@ -166,7 +166,7 @@ func (r *Repository) ListTaskJournalRange(ctx context.Context, taskID string, af
 	if limit <= 0 || limit > 500 {
 		return nil, domain.ErrInvalidInput("task journal range limit must be between 1 and 500")
 	}
-	rows, err := r.db.QueryContext(ctx, taskJournalRangeSQL, taskID, afterSequence, throughSequence, taskID, afterSequence, throughSequence, limit)
+	rows, err := r.readDB().QueryContext(ctx, taskJournalRangeSQL, taskID, afterSequence, throughSequence, taskID, afterSequence, throughSequence, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list task journal range: %w", err)
 	}

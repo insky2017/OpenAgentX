@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -27,11 +28,12 @@ const (
 type Options struct {
 	Now           func() time.Time
 	FaultInjector func(FaultPoint) error
-	MaxOpenConns  int
+	MaxOpenConns  int // Reader pool size. SQLite permits one WAL writer at a time.
 }
 
 type Repository struct {
 	db                 *sql.DB
+	readers            *sql.DB
 	lifecycleLock      *os.File
 	journalMaintenance bool
 	now                func() time.Time
@@ -60,35 +62,78 @@ func Open(ctx context.Context, databasePath string, options Options) (*Repositor
 		}
 	}()
 
-	query := make(url.Values)
-	query.Set("_journal_mode", "WAL")
-	query.Set("_busy_timeout", "5000")
-	query.Set("_foreign_keys", "ON")
-	query.Set("_txlock", "immediate")
-	dsn := (&url.URL{Scheme: "file", Path: absPath, RawQuery: query.Encode()}).String()
-	db, err := sql.Open(openAgentXSQLiteDriver, dsn)
+	// Serialize local writers in database/sql, where waiting respects context
+	// cancellation. BEGIN IMMEDIATE still protects CAS against other processes.
+	db, err := openPool(ctx, absPath, false, 1)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
-	}
-	maxOpenConns := options.MaxOpenConns
-	if maxOpenConns <= 0 {
-		maxOpenConns = 8
-	}
-	db.SetMaxOpenConns(maxOpenConns)
-	db.SetMaxIdleConns(maxOpenConns)
-
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("ping sqlite: %w", err)
+		return nil, err
 	}
 	if err := migrations.Apply(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
+	maxReaders := options.MaxOpenConns
+	if maxReaders <= 0 {
+		maxReaders = 8
+	}
+	readers, err := openPool(ctx, absPath, true, maxReaders)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	repository := newRepository(db, options)
+	repository.readers = readers
 	repository.lifecycleLock = lifecycleLock
 	lifecycleLock = nil
 	return repository, nil
+}
+
+func openPool(ctx context.Context, path string, readOnly bool, size int) (*sql.DB, error) {
+	query := url.Values{"_busy_timeout": {"5000"}, "_foreign_keys": {"ON"}}
+	if readOnly {
+		// go-sqlite3 ignores sql.TxOptions.ReadOnly. Enforce the mode for
+		// every connection and never request a journal mode change here.
+		query.Set("mode", "ro")
+		query.Set("_query_only", "ON")
+		query.Set("_txlock", "deferred")
+	} else {
+		query.Set("_journal_mode", "WAL")
+		query.Set("_txlock", "immediate")
+	}
+	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: query.Encode()}).String()
+	db, err := sql.Open(openAgentXSQLiteDriver, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	db.SetMaxOpenConns(size)
+	db.SetMaxIdleConns(size)
+	var mode string
+	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("read sqlite journal mode: %w", err)
+	}
+	if mode != "wal" {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite requires WAL journal mode")
+	}
+	return db, nil
+}
+
+// Maintenance, isolated in-memory handles and fault-injection fixtures keep
+// their original single database and locking semantics.
+func (r *Repository) readDB() *sql.DB {
+	if r.readers != nil {
+		return r.readers
+	}
+	return r.db
+}
+
+func (r *Repository) PoolStats() (writer, reader sql.DBStats) {
+	writer = r.db.Stats()
+	if r.readers != nil {
+		reader = r.readers.Stats()
+	}
+	return writer, reader
 }
 
 func newRepository(db *sql.DB, options Options) *Repository {
@@ -103,18 +148,20 @@ func (r *Repository) Close() error {
 	if r == nil || r.db == nil {
 		return nil
 	}
-	err := r.db.Close()
+	var err error
+	if r.readers != nil {
+		err = r.readers.Close()
+	}
+	err = errors.Join(err, r.db.Close())
 	if r.lifecycleLock != nil {
-		if lockErr := r.lifecycleLock.Close(); err == nil {
-			err = lockErr
-		}
+		err = errors.Join(err, r.lifecycleLock.Close())
 		r.lifecycleLock = nil
 	}
 	return err
 }
 
 func (r *Repository) SchemaVersion(ctx context.Context) (int, error) {
-	return migrations.Version(ctx, r.db)
+	return migrations.Version(ctx, r.readDB())
 }
 
 func (r *Repository) inject(point FaultPoint) error {
@@ -125,6 +172,10 @@ func (r *Repository) inject(point FaultPoint) error {
 		return fmt.Errorf("fault injected at %s: %w", point, err)
 	}
 	return nil
+}
+
+func (r *Repository) beginRead(ctx context.Context) (*sql.Tx, error) {
+	return r.readDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 }
 
 func (r *Repository) begin(ctx context.Context) (*sql.Tx, error) {

@@ -41,7 +41,7 @@ func (r *Repository) ListJournal(ctx context.Context, afterSequence int64, limit
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("journal limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT sequence, event_id, organization_id, aggregate_type,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT sequence, event_id, organization_id, aggregate_type,
 		aggregate_id, event_type, actor_principal_id, payload_json, created_at
 		FROM event_journal WHERE sequence > ? ORDER BY sequence ASC LIMIT ?`, afterSequence, limit)
 	if err != nil {
@@ -77,7 +77,7 @@ func (r *Repository) ListJournal(ctx context.Context, afterSequence int64, limit
 
 func (r *Repository) JournalSequenceBounds(ctx context.Context) (domain.JournalSequenceBounds, error) {
 	var bounds domain.JournalSequenceBounds
-	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(MIN(sequence), 0), COALESCE(MAX(sequence), 0)
+	if err := r.readDB().QueryRowContext(ctx, `SELECT COALESCE(MIN(sequence), 0), COALESCE(MAX(sequence), 0)
 		FROM event_journal`).Scan(&bounds.Earliest, &bounds.Latest); err != nil {
 		return bounds, fmt.Errorf("read Event Journal sequence bounds: %w", err)
 	}
@@ -94,7 +94,7 @@ func (r *Repository) ListTaskJournal(ctx context.Context, taskID string, afterSe
 	if limit <= 0 || limit > 500 {
 		return nil, domain.ErrInvalidInput("task journal limit must be between 1 and 500")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT e.sequence, e.event_id, e.organization_id,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT e.sequence, e.event_id, e.organization_id,
 		e.aggregate_type, e.aggregate_id, e.event_type, e.actor_principal_id,
 		e.payload_json, e.created_at
 		FROM event_journal e

@@ -110,7 +110,7 @@ func scanMailbox(scanner rowScanner) (*domain.MailboxItem, error) {
 }
 
 func (r *Repository) GetMailboxItem(ctx context.Context, itemID string) (*domain.MailboxItem, error) {
-	item, err := scanMailbox(r.db.QueryRowContext(ctx, `SELECT `+mailboxColumns+`
+	item, err := scanMailbox(r.readDB().QueryRowContext(ctx, `SELECT `+mailboxColumns+`
 		FROM mailbox_items WHERE mailbox_item_id = ?`, itemID))
 	if err == sql.ErrNoRows {
 		return nil, domain.ErrNotFound
@@ -122,7 +122,7 @@ func (r *Repository) GetMailboxItem(ctx context.Context, itemID string) (*domain
 }
 
 func (r *Repository) ResolveMailboxPayload(ctx context.Context, guard domain.WorkerWriteGuard, itemID string) (*domain.MailboxPayload, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func (r *Repository) ListMailbox(ctx context.Context, agentID string, afterSeque
 	if limit <= 0 || limit > 1000 || afterSequence < 0 {
 		return nil, domain.ErrInvalidInput("invalid mailbox pagination")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT `+mailboxColumns+`
+	rows, err := r.readDB().QueryContext(ctx, `SELECT `+mailboxColumns+`
 		FROM mailbox_items WHERE target_agent_id = ? AND sequence > ?
 		ORDER BY sequence ASC LIMIT ?`,
 		agentID, afterSequence, limit)

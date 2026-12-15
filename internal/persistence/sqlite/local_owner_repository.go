@@ -11,7 +11,7 @@ import (
 // Initialize. It never selects an arbitrary current owner or creates identity.
 // Repeating this query also rechecks the live human/user status on every request.
 func (r *Repository) InitialLocalOwner(ctx context.Context) (*domain.WebUserRecord, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT u.web_user_id, e.payload_json, p.status, p.kind
+	rows, err := r.readDB().QueryContext(ctx, `SELECT u.web_user_id, e.payload_json, p.status, p.kind
 		FROM web_users u JOIN principals p ON p.principal_id=u.principal_id
 		JOIN event_journal e ON e.aggregate_id=u.web_user_id AND e.aggregate_type='web_user'
 		AND e.event_type='web_user.created' AND e.actor_principal_id=u.principal_id`)

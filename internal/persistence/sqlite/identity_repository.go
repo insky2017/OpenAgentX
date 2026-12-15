@@ -145,7 +145,7 @@ func (r *Repository) CreateAgent(ctx context.Context, agent *domain.AgentIdentit
 }
 
 func (r *Repository) GetAgent(ctx context.Context, agentID string) (*domain.AgentIdentity, *domain.AgentProfileRecord, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT
+	row := r.readDB().QueryRowContext(ctx, `SELECT
 		a.agent_id, a.principal_id, a.organization_id, a.display_name, a.status, a.version,
 		a.created_at, a.updated_at, p.profile_version, p.instructions_path, p.workspace_root,
 		p.default_execution_profile_id, p.capabilities_json, p.created_at, p.updated_at
@@ -183,7 +183,7 @@ func (r *Repository) GetAgent(ctx context.Context, agentID string) (*domain.Agen
 	if profile.UpdatedAt, err = parseTime(profileUpdated); err != nil {
 		return nil, nil, err
 	}
-	profile.Summary, err = loadAgentSummary(ctx, r.db, agent.ID)
+	profile.Summary, err = loadAgentSummary(ctx, r.readDB(), agent.ID)
 	if err != nil {
 		return nil, nil, err
 	}

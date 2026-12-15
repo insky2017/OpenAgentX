@@ -114,7 +114,7 @@ func (c *taskCommandTx) ReviewTaskResult(ctx context.Context, expectedVersion in
 func (r *Repository) GetTaskReview(ctx context.Context, taskID string) (*domain.TaskReview, error) {
 	var payload string
 	var sequence int64
-	err := r.db.QueryRowContext(ctx, `SELECT payload_json, sequence FROM event_journal WHERE aggregate_type='task' AND aggregate_id=? AND event_type='task.result_reviewed' ORDER BY sequence DESC LIMIT 1`, taskID).Scan(&payload, &sequence)
+	err := r.readDB().QueryRowContext(ctx, `SELECT payload_json, sequence FROM event_journal WHERE aggregate_type='task' AND aggregate_id=? AND event_type='task.result_reviewed' ORDER BY sequence DESC LIMIT 1`, taskID).Scan(&payload, &sequence)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

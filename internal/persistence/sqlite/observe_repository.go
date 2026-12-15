@@ -16,7 +16,7 @@ func (r *Repository) ListAgentPage(ctx context.Context, after string, limit int)
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("agent limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT agent_id, principal_id, organization_id, display_name, status, version, created_at, updated_at FROM agents WHERE agent_id>? ORDER BY agent_id LIMIT ?`, after, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT agent_id, principal_id, organization_id, display_name, status, version, created_at, updated_at FROM agents WHERE agent_id>? ORDER BY agent_id LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}
@@ -43,7 +43,7 @@ func (r *Repository) ListAgentPage(ctx context.Context, after string, limit int)
 
 func (r *Repository) LatestJournalSequence(ctx context.Context) (int64, error) {
 	var sequence int64
-	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) FROM event_journal`).Scan(&sequence); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) FROM event_journal`).Scan(&sequence); err != nil {
 		return 0, fmt.Errorf("read latest Event Journal sequence: %w", err)
 	}
 	return sequence, nil
@@ -53,7 +53,7 @@ func (r *Repository) ListWorkers(ctx context.Context, limit int) ([]domain.Worke
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("worker limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT worker_instance_id, agent_id, generation, transport, authenticated_principal, capabilities_json, status, last_heartbeat_at, lease_until, fencing_token, started_at, updated_at FROM worker_instances ORDER BY updated_at DESC LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT worker_instance_id, agent_id, generation, transport, authenticated_principal, capabilities_json, status, last_heartbeat_at, lease_until, fencing_token, started_at, updated_at FROM worker_instances ORDER BY updated_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list workers: %w", err)
 	}
@@ -88,12 +88,12 @@ func (r *Repository) ListWorkers(ctx context.Context, limit int) ([]domain.Worke
 
 func (r *Repository) CountPendingMailbox(ctx context.Context, agentID string) (int, error) {
 	var count int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM mailbox_items WHERE target_agent_id=? AND state IN ('pending','claimed')`, agentID).Scan(&count)
+	err := r.readDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM mailbox_items WHERE target_agent_id=? AND state IN ('pending','claimed')`, agentID).Scan(&count)
 	return count, err
 }
 
 func (r *Repository) GetActiveRunForAgent(ctx context.Context, agentID string) (*domain.RunAttempt, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT run_id FROM run_attempts WHERE agent_id=? AND status IN ('starting','running','waiting_approval','finishing') ORDER BY started_at DESC LIMIT 1`, agentID)
+	row := r.readDB().QueryRowContext(ctx, `SELECT run_id FROM run_attempts WHERE agent_id=? AND status IN ('starting','running','waiting_approval','finishing') ORDER BY started_at DESC LIMIT 1`, agentID)
 	var id string
 	if err := row.Scan(&id); err != nil {
 		if err == sql.ErrNoRows {
@@ -105,7 +105,7 @@ func (r *Repository) GetActiveRunForAgent(ctx context.Context, agentID string) (
 }
 
 func (r *Repository) ListPendingApprovals(ctx context.Context) ([]domain.ApprovalRequest, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT approval_request_id, task_id, mode, target_run_id, expected_run_version, scope_digest, state, expires_at, created_at FROM approval_requests WHERE state='pending' ORDER BY created_at ASC, approval_request_id ASC`)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT approval_request_id, task_id, mode, target_run_id, expected_run_version, scope_digest, state, expires_at, created_at FROM approval_requests WHERE state='pending' ORDER BY created_at ASC, approval_request_id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +128,7 @@ func (r *Repository) ListLatestWorkers(ctx context.Context, limit int) ([]domain
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("worker limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT w.worker_instance_id, w.agent_id, w.generation,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT w.worker_instance_id, w.agent_id, w.generation,
  w.transport, w.authenticated_principal, w.capabilities_json, w.status,
  w.last_heartbeat_at, w.lease_until, w.fencing_token, w.started_at, w.updated_at
  FROM agents a JOIN worker_instances w ON w.worker_instance_id=(

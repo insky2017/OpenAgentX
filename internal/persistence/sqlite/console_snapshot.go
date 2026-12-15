@@ -21,7 +21,7 @@ func (r *Repository) consoleSnapshot(ctx context.Context, agentID string, afterS
 	if err := domain.ValidateIdentifier("agent_id", agentID); err != nil {
 		return snapshot, err
 	}
-	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return snapshot, fmt.Errorf("begin Console snapshot transaction: %w", err)
 	}

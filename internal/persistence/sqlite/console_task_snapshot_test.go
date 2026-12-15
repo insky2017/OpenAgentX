@@ -99,57 +99,47 @@ func TestConsoleTaskSnapshotConcurrentNPlusOneIsIncludedOrReplayable(t *testing.
 		t.Fatal(err)
 	}
 
-	writeAttempted := make(chan struct{})
-	writeDone := make(chan error, 1)
 	var committedSequence int64
 	snapshot, err := repository.consoleTaskSnapshot(context.Background(), fixture.agentID, created.Task.ID, func() {
-		go func() {
-			close(writeAttempted)
-			tx, beginErr := repository.begin(context.Background())
-			if beginErr != nil {
-				writeDone <- beginErr
-				return
-			}
-			defer tx.Rollback()
-			changedAt := repositoryTestTime.Add(10 * time.Minute)
-			if _, updateErr := tx.Exec(`UPDATE tasks SET status='running', version=version+1, updated_at=? WHERE task_id=?`,
-				formatTime(changedAt), created.Task.ID); updateErr != nil {
-				writeDone <- updateErr
-				return
-			}
-			result, insertErr := tx.Exec(`INSERT INTO event_journal (event_id, organization_id,
-				aggregate_type, aggregate_id, event_type, actor_principal_id, payload_json, created_at)
-				VALUES (?, ?, 'task', ?, 'task.running', ?, '{}', ?)`, "event-console-task-race-n-plus-one",
-				fixture.organizationID, created.Task.ID, fixture.ownerPrincipal, formatTime(changedAt))
-			if insertErr == nil {
-				committedSequence, insertErr = result.LastInsertId()
-			}
-			if insertErr == nil {
-				insertErr = commit(tx)
-			}
-			writeDone <- insertErr
-		}()
-		<-writeAttempted
+		// Commit N+1 while state N is pinned. A read snapshot must neither
+		// block the writer nor advance its cursor past the unseen event.
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		tx, beginErr := repository.begin(ctx)
+		if beginErr != nil {
+			t.Fatal(beginErr)
+		}
+		defer tx.Rollback()
+		changedAt := repositoryTestTime.Add(10 * time.Minute)
+		if _, updateErr := tx.Exec(`UPDATE tasks SET status='running', version=version+1, updated_at=? WHERE task_id=?`,
+			formatTime(changedAt), created.Task.ID); updateErr != nil {
+			t.Fatal(updateErr)
+		}
+		result, insertErr := tx.Exec(`INSERT INTO event_journal (event_id, organization_id,
+			aggregate_type, aggregate_id, event_type, actor_principal_id, payload_json, created_at)
+			VALUES (?, ?, 'task', ?, 'task.running', ?, '{}', ?)`, "event-console-task-race-n-plus-one",
+			fixture.organizationID, created.Task.ID, fixture.ownerPrincipal, formatTime(changedAt))
+		if insertErr == nil {
+			committedSequence, insertErr = result.LastInsertId()
+		}
+		if insertErr == nil {
+			insertErr = commit(tx)
+		}
+		if insertErr != nil {
+			t.Fatal(insertErr)
+		}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case err := <-writeDone:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("concurrent Console Task N+1 commit did not finish")
+	if snapshot.SnapshotSequence != before {
+		t.Fatalf("snapshot sequence=%d want=%d", snapshot.SnapshotSequence, before)
 	}
 	if committedSequence != before+1 {
 		t.Fatalf("concurrent sequence=%d want=%d", committedSequence, before+1)
 	}
-	if snapshot.Task.Status == domain.TaskStatusRunning {
-		if snapshot.Task.Version < 2 || snapshot.SnapshotSequence < committedSequence {
-			t.Fatalf("snapshot included N+1 state without cursor: %+v", snapshot)
-		}
-		return
+	if snapshot.Task.Status != created.Task.Status || snapshot.Task.Version != created.Task.Version {
+		t.Fatal("snapshot mixed in a later task state")
 	}
 	events, listErr := repository.ListJournal(context.Background(), snapshot.SnapshotSequence, 100)
 	if listErr != nil {

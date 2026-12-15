@@ -38,7 +38,7 @@ func (r *Repository) CreateWebSession(ctx context.Context, record *domain.WebSes
 }
 
 func (r *Repository) GetWebSession(ctx context.Context, sessionDigest string) (*domain.WebSessionRecord, error) {
-	return getWebSession(ctx, r.db, sessionDigest)
+	return getWebSession(ctx, r.readDB(), sessionDigest)
 }
 
 type webSessionQuerier interface {

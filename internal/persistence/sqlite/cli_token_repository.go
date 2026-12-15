@@ -13,7 +13,7 @@ import (
 
 func (r *Repository) InstallationID(ctx context.Context) (string, error) {
 	var installationID string
-	if err := r.db.QueryRowContext(ctx, `SELECT installation_id FROM installation_metadata WHERE singleton=1`).Scan(&installationID); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT installation_id FROM installation_metadata WHERE singleton=1`).Scan(&installationID); err != nil {
 		return "", fmt.Errorf("read installation identity: %w", err)
 	}
 	if err := domain.ValidateOpaqueID("installation_id", installationID); err != nil {
@@ -67,7 +67,7 @@ func (r *Repository) GetCLITokenByDigest(ctx context.Context, digest string) (*d
 	var record domain.CLITokenRecord
 	var scopesJSON, createdAt, lastUsedAt, expiresAt string
 	var revokedAt sql.NullString
-	err := r.db.QueryRowContext(ctx, `SELECT token_id,token_digest,web_user_id,principal_id,scopes_json,
+	err := r.readDB().QueryRowContext(ctx, `SELECT token_id,token_digest,web_user_id,principal_id,scopes_json,
 		installation_id,created_at,last_used_at,absolute_expires_at,revoked_at
 		FROM cli_tokens WHERE token_digest=?`, digest).Scan(&record.ID, &record.TokenDigest, &record.WebUserID,
 		&record.PrincipalID, &scopesJSON, &record.InstallationID, &createdAt, &lastUsedAt, &expiresAt, &revokedAt)

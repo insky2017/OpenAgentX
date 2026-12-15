@@ -14,7 +14,7 @@ import (
 
 func (r *Repository) IsInitialized(ctx context.Context) (bool, error) {
 	var count int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM web_users`).Scan(&count); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM web_users`).Scan(&count); err != nil {
 		return false, fmt.Errorf("inspect OpenAgentX initialization: %w", err)
 	}
 	return count > 0, nil
@@ -140,19 +140,19 @@ func (r *Repository) Initialize(
 }
 
 func (r *Repository) GetWebUserByUsername(ctx context.Context, username string) (*domain.WebUserRecord, error) {
-	return scanWebUser(r.db.QueryRowContext(ctx, `SELECT web_user_id, principal_id, username,
+	return scanWebUser(r.readDB().QueryRowContext(ctx, `SELECT web_user_id, principal_id, username,
 		password_hash, roles_json, status, password_changed_at, created_at, updated_at
 		FROM web_users WHERE username=?`, strings.TrimSpace(username)))
 }
 
 func (r *Repository) GetWebUserByID(ctx context.Context, webUserID string) (*domain.WebUserRecord, error) {
-	return scanWebUser(r.db.QueryRowContext(ctx, `SELECT web_user_id, principal_id, username,
+	return scanWebUser(r.readDB().QueryRowContext(ctx, `SELECT web_user_id, principal_id, username,
 		password_hash, roles_json, status, password_changed_at, created_at, updated_at
 		FROM web_users WHERE web_user_id=?`, strings.TrimSpace(webUserID)))
 }
 
 func (r *Repository) ListWebUsers(ctx context.Context) ([]domain.WebUserRecord, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT web_user_id, principal_id, username,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT web_user_id, principal_id, username,
 		password_hash, roles_json, status, password_changed_at, created_at, updated_at
 		FROM web_users WHERE status='active' ORDER BY username`)
 	if err != nil {

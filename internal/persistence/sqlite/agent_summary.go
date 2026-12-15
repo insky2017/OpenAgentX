@@ -34,7 +34,7 @@ func loadAgentSummary(ctx context.Context, q agentSummaryQuery, id string) (stri
 // command. The registration transaction repeats this check against current state.
 func (r *Repository) AuthorizeAgentOwner(ctx context.Context, principalID, userID string) error {
 	var count int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM web_users u JOIN principals p ON p.principal_id=u.principal_id WHERE u.web_user_id=? AND u.principal_id=? AND u.status='active' AND p.status='active' AND p.kind='human' AND EXISTS(SELECT 1 FROM json_each(u.roles_json) WHERE value='owner')`, userID, principalID).Scan(&count)
+	err := r.readDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM web_users u JOIN principals p ON p.principal_id=u.principal_id WHERE u.web_user_id=? AND u.principal_id=? AND u.status='active' AND p.status='active' AND p.kind='human' AND EXISTS(SELECT 1 FROM json_each(u.roles_json) WHERE value='owner')`, userID, principalID).Scan(&count)
 	if err != nil {
 		return err
 	}

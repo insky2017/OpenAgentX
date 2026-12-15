@@ -18,7 +18,7 @@ func (r *Repository) ListConsoleAgentOptions(ctx context.Context, afterAgentID s
 	if limit <= 0 || limit > 201 {
 		return nil, domain.ErrInvalidInput("Console Agent option limit must be between 1 and 201")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT a.agent_id, a.organization_id, a.display_name,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT a.agent_id, a.organization_id, a.display_name,
 		COALESCE(w.status, 'offline'), COALESCE(w.generation, 0), COALESCE(run.status, '')
 		FROM agents a
 		LEFT JOIN worker_instances w ON w.worker_instance_id = (

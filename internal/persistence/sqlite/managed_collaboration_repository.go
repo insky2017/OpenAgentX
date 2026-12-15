@@ -320,7 +320,7 @@ func (r *Repository) managedContinuationReviewTx(ctx context.Context, tx *sql.Tx
 
 // Notifications are hints. Durable work survives a missed publish or daemon restart.
 func (r *Repository) ManagedCollaborationWakeTargets(ctx context.Context, runID string) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT t.target_agent_id FROM managed_message_tasks source JOIN managed_message_tasks follow ON follow.message_id=source.result_message_id JOIN tasks t ON t.task_id=follow.task_id WHERE source.completed_run_id=? AND follow.state='queued'`, runID)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT DISTINCT t.target_agent_id FROM managed_message_tasks source JOIN managed_message_tasks follow ON follow.message_id=source.result_message_id JOIN tasks t ON t.task_id=follow.task_id WHERE source.completed_run_id=? AND follow.state='queued'`, runID)
 	if err != nil {
 		return nil, err
 	}

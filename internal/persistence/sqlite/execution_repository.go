@@ -69,7 +69,7 @@ func (r *Repository) GetWorkerInstance(ctx context.Context, workerID string) (*d
 	var worker domain.WorkerInstance
 	var capabilitiesJSON string
 	var lastHeartbeat, leaseUntil, startedAt, updatedAt string
-	err := r.db.QueryRowContext(ctx, `SELECT worker_instance_id, agent_id, generation, transport,
+	err := r.readDB().QueryRowContext(ctx, `SELECT worker_instance_id, agent_id, generation, transport,
 		authenticated_principal, capabilities_json, status, last_heartbeat_at, lease_until,
 		fencing_token, started_at, updated_at FROM worker_instances WHERE worker_instance_id = ?`, workerID).Scan(
 		&worker.ID, &worker.AgentID, &worker.Generation, &worker.Transport, &worker.AuthenticatedPrincipal,
@@ -218,7 +218,7 @@ func nullableJSON(value string) any {
 }
 
 func (r *Repository) GetRunAttempt(ctx context.Context, runID string) (*domain.RunAttempt, error) {
-	return scanRunAttempt(r.db.QueryRowContext(ctx, `SELECT run_id, task_id, agent_id, version,
+	return scanRunAttempt(r.readDB().QueryRowContext(ctx, `SELECT run_id, task_id, agent_id, version,
 		status, worker_instance_id, fencing_token, lease_until, execution_spec_version,
 		requested_execution_json, resolved_execution_json, adapter_id, backend_id, model,
 		reasoning_mode, reasoning_value, started_at, finished_at, result_json, created_at, updated_at
@@ -232,7 +232,7 @@ func (r *Repository) ListRunAttemptsForTask(ctx context.Context, taskID string, 
 	if limit <= 0 || limit > 100 {
 		return nil, domain.ErrInvalidInput("run attempt limit must be between 1 and 100")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT run_id, task_id, agent_id, version,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT run_id, task_id, agent_id, version,
 		status, worker_instance_id, fencing_token, lease_until, execution_spec_version,
 		requested_execution_json, resolved_execution_json, adapter_id, backend_id, model,
 		reasoning_mode, reasoning_value, started_at, finished_at, result_json, created_at, updated_at
@@ -336,7 +336,7 @@ func (r *Repository) CreateSessionBinding(ctx context.Context, binding *domain.S
 func (r *Repository) GetSessionBinding(ctx context.Context, contextID string, agentID string, backendID string) (*domain.SessionBinding, error) {
 	var binding domain.SessionBinding
 	var createdAt, updatedAt string
-	err := r.db.QueryRowContext(ctx, `SELECT session_binding_id, context_id, agent_id, backend_id,
+	err := r.readDB().QueryRowContext(ctx, `SELECT session_binding_id, context_id, agent_id, backend_id,
 		provider_session_id, state, version, created_at, updated_at FROM session_bindings
 		WHERE context_id = ? AND agent_id = ? AND backend_id = ?`, contextID, agentID, backendID).Scan(
 		&binding.ID, &binding.ContextID, &binding.AgentID, &binding.BackendID,

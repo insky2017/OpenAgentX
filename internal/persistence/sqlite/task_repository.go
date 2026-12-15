@@ -339,7 +339,7 @@ func insertMessage(ctx context.Context, tx *sql.Tx, message *domain.Message) err
 }
 
 func (r *Repository) GetTask(ctx context.Context, taskID string) (*domain.Task, error) {
-	return getTask(ctx, r.db, taskID)
+	return getTask(ctx, r.readDB(), taskID)
 }
 
 func getTask(ctx context.Context, q sessionQuery, taskID string) (*domain.Task, error) {
@@ -403,7 +403,7 @@ func (r *Repository) ListTasks(ctx context.Context, targetAgentID string, limit 
 		query += `WHERE target_agent_id = ? ORDER BY created_at ASC, task_id ASC LIMIT ?`
 		args = []any{targetAgentID, limit}
 	}
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.readDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
@@ -765,7 +765,7 @@ func loadBackendDescriptor(ctx context.Context, tx *sql.Tx, workerID, backendID 
 }
 
 func (r *Repository) ListMessages(ctx context.Context, taskID string) ([]domain.Message, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT message_id, task_id, version, sequence,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT message_id, task_id, version, sequence,
 		sender_principal_id, target_agent_id, kind, content, created_at
 		FROM messages WHERE task_id = ? ORDER BY sequence ASC`, taskID)
 	if err != nil {
@@ -790,7 +790,7 @@ func (r *Repository) ListMessages(ctx context.Context, taskID string) ([]domain.
 
 func (r *Repository) GetMessage(ctx context.Context, messageID string) (*domain.Message, error) {
 	var message domain.Message
-	err := r.db.QueryRowContext(ctx, `SELECT message_id, task_id, version, sequence,
+	err := r.readDB().QueryRowContext(ctx, `SELECT message_id, task_id, version, sequence,
 		sender_principal_id, target_agent_id, kind, content, created_at
 		FROM messages WHERE message_id=?`, messageID).Scan(&message.ID, &message.TaskID, &message.Version,
 		&message.Sequence, &message.SenderPrincipalID, &message.TargetAgentID, &message.Kind,

@@ -174,20 +174,33 @@ func TestSQLiteRFC3339NanoKeyKeepsUTCOverflowYearsOrdered(t *testing.T) {
 }
 
 func TestRepositoryRegistersRFC3339NanoKeyOnEveryConnectionAndReopen(t *testing.T) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	path := filepath.Join(t.TempDir(), "connections.db")
 	repository, err := Open(ctx, path, Options{MaxOpenConns: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	t.Cleanup(func() { _ = repository.Close() })
+	writer, reader := repository.PoolStats()
+	if writer.MaxOpenConnections != 1 || reader.MaxOpenConnections != 3 {
+		t.Fatalf("unexpected pool sizes: writer=%d reader=%d", writer.MaxOpenConnections, reader.MaxOpenConnections)
+	}
 	connections := make([]*sql.Conn, 0, 3)
 	for index := 0; index < 3; index++ {
-		connection, err := repository.db.Conn(ctx)
+		connection, err := repository.readDB().Conn(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		connections = append(connections, connection)
+		var queryOnly int
+		if err := connection.QueryRowContext(ctx, "PRAGMA query_only").Scan(&queryOnly); err != nil || queryOnly != 1 {
+			t.Fatalf("connection %d query_only=%d err=%v", index, queryOnly, err)
+		}
+		if _, err := connection.ExecContext(ctx, "UPDATE schema_meta SET version=version"); err == nil {
+			t.Fatalf("reader %d allowed writes", index)
+		}
 		var key string
 		if err := connection.QueryRowContext(ctx, `SELECT openagentx_rfc3339nano_key(?)`, "2026-09-05T20:00:00.000000001+08:00").Scan(&key); err != nil {
 			t.Fatalf("connection %d time key: %v", index, err)
@@ -205,6 +218,9 @@ func TestRepositoryRegistersRFC3339NanoKeyOnEveryConnectionAndReopen(t *testing.
 		t.Fatal(err)
 	}
 
+	if repository.readDB().PingContext(ctx) == nil || repository.db.PingContext(ctx) == nil {
+		t.Fatal("repository close left a pool open")
+	}
 	reopened, err := Open(ctx, path, Options{})
 	if err != nil {
 		t.Fatal(err)

@@ -98,7 +98,7 @@ func (r *Repository) CreateApprovalRequest(ctx context.Context, request *domain.
 }
 
 func (r *Repository) GetApprovalRequest(ctx context.Context, id string) (*domain.ApprovalRequest, error) {
-	request, err := scanApprovalRequest(r.db.QueryRowContext(ctx, `SELECT `+approvalRequestColumns+` FROM approval_requests WHERE approval_request_id=?`, id))
+	request, err := scanApprovalRequest(r.readDB().QueryRowContext(ctx, `SELECT `+approvalRequestColumns+` FROM approval_requests WHERE approval_request_id=?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -111,7 +111,7 @@ func (r *Repository) GetApprovalRequest(ctx context.Context, id string) (*domain
 func (r *Repository) GetApprovalDecision(ctx context.Context, id string) (*domain.ApprovalDecision, error) {
 	var decision domain.ApprovalDecision
 	var createdAt string
-	err := r.db.QueryRowContext(ctx, `SELECT approval_decision_id, approval_request_id, decided_by,
+	err := r.readDB().QueryRowContext(ctx, `SELECT approval_decision_id, approval_request_id, decided_by,
 		decision, state, idempotency_key, created_at FROM approval_decisions WHERE approval_decision_id=?`, id).Scan(
 		&decision.ID, &decision.ApprovalRequestID, &decision.DecidedBy, &decision.Decision,
 		&decision.State, &decision.IdempotencyKey, &createdAt)

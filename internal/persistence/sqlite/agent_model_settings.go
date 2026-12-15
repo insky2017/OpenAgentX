@@ -29,7 +29,7 @@ func modelProfileID(agentID string) string { return "agent-model:" + agentID }
 // ReadAgentModelPreference is consumed by the authoritative Run planner. It
 // deliberately does not consult mutable Codex config files or the foreground.
 func (r *Repository) ReadAgentModelPreference(ctx context.Context, agentID string) (*domain.AgentModelSettings, error) {
-	return readModelPreference(ctx, r.db, agentID)
+	return readModelPreference(ctx, r.readDB(), agentID)
 }
 
 func readModelPreference(ctx context.Context, q modelSettingsQuery, agentID string) (*domain.AgentModelSettings, error) {
@@ -100,7 +100,7 @@ func effectiveModelSettings(ctx context.Context, q modelSettingsQuery, agentID, 
 }
 
 func (r *Repository) GetAgentModelSettings(ctx context.Context, agentID, backendID string) (domain.AgentModelSettings, error) {
-	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return domain.AgentModelSettings{}, err
 	}

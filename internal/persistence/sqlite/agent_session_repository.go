@@ -51,16 +51,16 @@ func readAgentSession(ctx context.Context, q sessionQuery, agent, backend string
 }
 func (r *Repository) ReadAgentSession(ctx context.Context, agent, backend string) (*domain.AgentSession, error) {
 	var exists int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agents WHERE agent_id=?`, agent).Scan(&exists); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM agents WHERE agent_id=?`, agent).Scan(&exists); err != nil {
 		return nil, err
 	}
 	if exists == 0 {
 		return nil, domain.ErrAgentNotFound
 	}
-	return readAgentSession(ctx, r.db, agent, backend)
+	return readAgentSession(ctx, r.readDB(), agent, backend)
 }
 func (r *Repository) GetSessionHandoff(ctx context.Context, taskID string) (*domain.AgentSession, error) {
-	s, err := scanAgentSession(r.db.QueryRowContext(ctx, `SELECT `+agentSessionColumns+` FROM agent_sessions WHERE pending_task_id=?`, taskID))
+	s, err := scanAgentSession(r.readDB().QueryRowContext(ctx, `SELECT `+agentSessionColumns+` FROM agent_sessions WHERE pending_task_id=?`, taskID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

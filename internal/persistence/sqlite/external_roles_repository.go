@@ -84,7 +84,7 @@ func (r *Repository) ApplyExternalRoles(ctx context.Context, owner string, in do
 	return result, nil
 }
 func (r *Repository) GetExternalRolesForOwner(ctx context.Context, owner, org string) (*domain.ExternalRoleCatalog, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (r *Repository) GetExternalRolesForOwner(ctx context.Context, owner, org st
 	return externalRolesTx(ctx, tx, org)
 }
 func (r *Repository) GetExternalRoles(ctx context.Context, digest string) (*domain.ExternalRoleCatalog, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
