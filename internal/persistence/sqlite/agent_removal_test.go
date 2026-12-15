@@ -187,7 +187,7 @@ func TestAgentRemovalGuardsCannotCommitAndRemainExact(t *testing.T) {
 	}
 }
 
-func TestAgentRemovalV5ReadOnlyAndAdditiveUpgrade(t *testing.T) {
+func TestAgentRemovalLegacySchemasAreReadOnly(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open(openAgentXSQLiteDriver, "file:"+path+"?_foreign_keys=ON&_journal_mode=WAL")
@@ -216,18 +216,24 @@ func TestAgentRemovalV5ReadOnlyAndAdditiveUpgrade(t *testing.T) {
 	if err = db.QueryRow("SELECT version FROM schema_meta").Scan(&v); err != nil || v != 5 {
 		t.Fatal("plan mutated v5", v, err)
 	}
-	rw, err := OpenMaintenance(ctx, path, false, Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rw.Close()
-	if err = rw.UpgradeAgentRemovalSchema(ctx); err != nil {
-		t.Fatal(err)
-	}
-	// An already-open v5-style connection still performs normal writes.
-	removalExec(t, db, `INSERT INTO event_journal(event_id,aggregate_type,aggregate_id,event_type,actor_principal_id,payload_json,created_at) VALUES('after-upgrade','principal','owner','owner.checked','owner','{}','2026-01-01T00:00:00Z')`)
-	if err = db.QueryRow("SELECT version FROM schema_meta").Scan(&v); err != nil || v != migrations.CurrentVersion {
-		t.Fatal("upgrade", v, err)
+	for _, version := range []int{5, 6, 7} {
+		if version > 5 {
+			file := map[int]string{6: "006_agent_removal.sql", 7: "007_agent_sessions.sql"}[version]
+			b, err := os.ReadFile(filepath.Join("migrations", file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			removalExec(t, db, string(b))
+		}
+		if rw, err := OpenMaintenance(ctx, path, false, Options{}); !errors.Is(err, migrations.ErrUnsupportedSchemaVersion) {
+			if rw != nil {
+				rw.Close()
+			}
+			t.Fatalf("opened legacy writer v%d: %v", version, err)
+		}
+		if err = db.QueryRow("SELECT version FROM schema_meta").Scan(&v); err != nil || v != version {
+			t.Fatal("implicit migration", v, err)
+		}
 	}
 	var installation string
 	if err = db.QueryRow("SELECT installation_id FROM installation_metadata").Scan(&installation); err != nil || installation != "old-installation" {
@@ -235,6 +241,34 @@ func TestAgentRemovalV5ReadOnlyAndAdditiveUpgrade(t *testing.T) {
 	}
 	if _, err = OpenMaintenance(ctx, filepath.Join(t.TempDir(), "missing.db"), true, Options{}); !os.IsNotExist(err) {
 		t.Fatal("maintenance created missing database", err)
+	}
+}
+
+func TestAgentRemovalBindsWorkerReceiptsToPlan(t *testing.T) {
+	ctx := context.Background()
+	r, _ := removalFixture(t)
+	removalExec(t, r.db, `INSERT INTO worker_instances(worker_instance_id,agent_id,generation,transport,authenticated_principal,capabilities_json,status,last_heartbeat_at,lease_until,fencing_token,started_at,updated_at)
+		VALUES('worker-kept','kept',1,'unix','p-kept','[]','offline','t','t',1,'t','t');
+		INSERT INTO worker_operation_receipts VALUES
+		('worker-test','work',1,printf('%064d',1),'committed','task-test','t'),
+		('worker-test','control',1,printf('%064d',2),'not_committed','','t'),
+		('worker-kept','work',1,printf('%064d',3),'committed','task-kept','t');`)
+	p := removalPlan(t, r)
+	if p.Counts["worker_operation_receipts"] != 2 || len(p.Blockers) != 0 {
+		t.Fatalf("receipt plan counts=%v blockers=%v", p.Counts, p.Blockers)
+	}
+	removalExec(t, r.db, `UPDATE worker_operation_receipts SET ordinal=2 WHERE worker_instance_id='worker-test' AND kind='work'`)
+	if _, err := r.ApplyAgentRemoval(ctx, "owner", p.AgentIDs, p.Digest); !errors.Is(err, domain.ErrStaleVersion) {
+		t.Fatalf("changed receipt did not invalidate plan: %v", err)
+	}
+	p = removalPlan(t, r)
+	removalExec(t, r.db, `UPDATE worker_operation_receipts SET ordinal=3 WHERE worker_instance_id='worker-kept'`)
+	if _, err := r.ApplyAgentRemoval(ctx, "owner", p.AgentIDs, p.Digest); err != nil {
+		t.Fatal(err)
+	}
+	var worker string
+	if err := r.db.QueryRow("SELECT worker_instance_id FROM worker_operation_receipts").Scan(&worker); err != nil || worker != "worker-kept" || removalCount(t, r.db, "worker_operation_receipts") != 1 {
+		t.Fatal("wrong receipts removed", err)
 	}
 }
 
