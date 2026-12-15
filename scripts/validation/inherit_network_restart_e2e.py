@@ -1,12 +1,33 @@
 #!/usr/bin/env python3
-"""Isolated v7 daemon + real Codex app-server, no model turn/service/tmux action."""
-import argparse, json, os, secrets, shlex, shutil, signal, sqlite3, subprocess, sys, time
+"""Isolated v8 daemon + real Codex app-server, no model turn/service/tmux action."""
+import argparse, http.server, json, os, secrets, shlex, signal, sqlite3, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 sys.dont_write_bytecode = True
 from codex_local_setup import Setup
 from agy_live import owned_stop, write
 
+class Health(http.server.BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(401)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
 class Run(Setup):
+    # This exercise never needs a raw HTTP trace or a persisted login response.
+    def api(self, path, body=None, auth=False):
+        headers={'Content-Type':'application/json'}
+        if list(self.jar):
+            headers['Cookie']='; '.join(c.name+'='+c.value for c in self.jar)
+        if body is not None and not auth:
+            key=body.setdefault('meta',{}).setdefault('idempotency_key',secrets.token_hex(12))
+            headers.update({'X-CSRF-Token':self.csrf,'Idempotency-Key':key})
+        req=urllib.request.Request(self.url+path,data=None if body is None else json.dumps(body).encode(),headers=headers)
+        with self.http.open(req,timeout=15) as response:
+            return json.load(response)
+
     def wait(self, fn, seconds=90):
         deadline=time.monotonic()+seconds
         while time.monotonic()<deadline:
@@ -20,10 +41,38 @@ class Run(Setup):
         status=json.loads(result.stdout)
         if status['readiness']['ready'] is not ready or status['readiness']['can_start_now'] is not ready:raise RuntimeError('agent status readiness mismatch')
         write(self.out/(label+'.json'),status)
+    def crash_private_unit(self):
+        # The Runtime is in its own process group under this fixture's
+        # setsid() leader. A systemd unit stops both groups, not just the
+        # parent. Pin that dedicated child by pidfd. Never signal a daemon.
+        pid = self.worker.pid
+        if self.worker.poll() is not None or os.getsid(pid) != pid or os.getpgid(pid) != pid:
+            raise RuntimeError('isolated Worker identity changed')
+        state=json.loads((self.root/'profile'/'workers'/'codex'/self.aid/'state.json').read_text())
+        child = state['pid']
+        proc=Path('/proc')/str(child)
+        fd=os.pidfd_open(child)
+        try:
+            argv=(proc/'cmdline').read_bytes().split(b'\0')
+            start=int((proc/'stat').read_text().rsplit(')',1)[1].split()[19])
+            if (os.getsid(child) != pid or start != state['process_start']
+                    or (proc/'cwd').resolve() != self.root/'workspace'
+                    or b'app-server' not in argv or b'--managed-daemon' in argv
+                    or not any(a.startswith(('unix://'+self.runtime+'/').encode()) for a in argv)):
+                raise RuntimeError('dedicated app-server identity mismatch')
+            self.worker.kill()
+            self.worker.wait(timeout=10)
+            try:
+                signal.pidfd_send_signal(fd,signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        finally:
+            os.close(fd)
+
     def execute(self):
         self.aid='inherit-restart-'+secrets.token_hex(4)
-        for key,value in os.environ.items():
-            if key.lower() in {'http_proxy','https_proxy','all_proxy','no_proxy'}:self.env[key]=value
+        self.env={key:self.env[key] for key in ('PATH','TERM','OPENAGENTX_HOME','OPENAGENTX_SOCKET_PATH')}
+        self.env.update(LANG='C.UTF-8',XDG_RUNTIME_DIR=self.runtime,OPENAGENTX_CODEX_SHARED_DAEMON='0')
         home=self.root/'home';home.mkdir(mode=0o700)
         codexhome=self.root/'codex-home';codexhome.mkdir(mode=0o700)
         tools=self.root/'tools';tools.mkdir(mode=0o700)
@@ -31,7 +80,7 @@ class Run(Setup):
         for name in ['tmux','systemctl']:
             path=tools/name;path.write_text('#!/bin/sh\nexit 97\n');path.chmod(0o700)
         self.env.update(HOME=str(home),CODEX_HOME=str(codexhome),XDG_CACHE_HOME=str(self.root/'cache'),PATH=str(tools)+os.pathsep+self.env['PATH'])
-        self.env.pop('OPENAI_API_KEY',None);self.env.pop('OPENAI_BASE_URL',None)
+        self.env['OPENAI_BASE_URL']=self.health_url
         w=self.root/'workspace';w.mkdir();(w/'ROLE.md').write_text('Isolated network lifecycle check. No model task is authorized.\n')
         self.cli('01-join',['agent','join','--id',self.aid,'--name',self.aid,'--workspace',str(w),'--role',str(w/'ROLE.md'),'--model','gpt-6-astra','--prepare'])
         self.cli('02-init',['init'])
@@ -39,12 +88,13 @@ class Run(Setup):
         identity=config.parent/'identities'/(self.aid+'.yaml')
         self.cli('03-identity',['agent','apply','--file',str(identity)])
         # Generated file has no active thread; health only starts app-server.
-        self.daemon=self.start('daemon',[str(self.a.binary),'serve','--http-addr','127.0.0.1:'+str(self.port),'--web-dir',str(self.a.web)])
+        self.daemon=self.start('daemon',[str(self.a.binary),'serve','--recover-inherit',self.aid+'/codex','--http-addr','127.0.0.1:'+str(self.port),'--web-dir',str(self.a.web)])
         self.wait(lambda:self.socket.exists())
         login=self.api('/api/auth/v1/login',{'username':'owner','password':self.password},auth=True);self.csrf=login['csrf_token']
         for line in config.with_suffix('.env').read_text().splitlines():
             if line.strip() and not line.startswith('#'):
                 key,value=shlex.split(line)[0].split('=',1);self.env[key]=value
+        self.env.update(OPENAI_BASE_URL=self.health_url,CODEX_HOME=str(codexhome),OPENAGENTX_CODEX_SHARED_DAEMON='0')
         self.worker=self.start('worker-1',[str(self.a.binary),'worker','run','--config',str(config)])
         def attach():return self.api('/api/console/v1/attach?agent_id='+self.aid)
         first=self.wait(lambda:(a if (a:=attach()).get('worker_status')=='online' else None))
@@ -69,6 +119,16 @@ class Run(Setup):
             generations.append(current['generation'])
             self.status('status-after-'+str(generation),True)
             write(self.out/('ready-generation-'+str(generation)+'.json'),current)
+        self.crash_private_unit()
+        self.wait(lambda:attach()['worker_status']=='offline',60)
+        started=time.monotonic()
+        self.worker=self.start('worker-recovery',[str(self.a.binary),'worker','run','--config',str(config)])
+        current=self.wait(lambda:(a if (a:=attach())['readiness']['ready'] and a['generation']==generations[-1]+1 else None),60)
+        elapsed=time.monotonic()-started
+        if elapsed>60:raise RuntimeError('lease recovery exceeded its deadline')
+        generations.append(current['generation'])
+        self.status('revalidated-after-lease-loss',True)
+        write(self.out/'recovered.json',current)
         # The same endpoint stays reachable, but a changed bypass policy must
         # invalidate inheritance. No explicit test/publish occurs on restarts.
         self.worker.send_signal(signal.SIGTERM);self.worker.wait(timeout=40)
@@ -84,17 +144,27 @@ class Run(Setup):
         try:
             schema=db.execute('SELECT version FROM schema_meta').fetchone()[0]
             tasks=db.execute('SELECT COUNT(*) FROM tasks').fetchone()[0]
-            rows=db.execute("SELECT event_type,payload_json FROM event_journal WHERE event_type LIKE 'network_binding.inherit_revalidated.%'").fetchall()
+            rows=db.execute("SELECT event_type,payload_json FROM event_journal WHERE event_type LIKE 'network_binding.inherit_revalidated.%' OR event_type LIKE 'network_binding.recovery_%' ORDER BY sequence").fetchall()
             evidence=[{'event_type':k,'payload':json.loads(v)} for k,v in rows]
-            if tasks or len(evidence)!=3:raise RuntimeError('unexpected task/audit count')
+            if schema!=8 or tasks or [k for k,_ in rows]!=['network_binding.inherit_revalidated.applied']*2+['network_binding.recovery_requested','network_binding.recovery_published','network_binding.inherit_revalidated.applied','network_binding.inherit_revalidated.failed']:
+                raise RuntimeError('unexpected schema, task or audit count')
         finally:db.close()
-        write(self.out/'result.json',{'status':'PASS','generations':generations,'changed_generation':changed['generation'],'schema':schema,'model_tasks':tasks,'audit':evidence,'scope':'real daemon, real Worker generations, real Codex app-server health, real HTTPS transport; zero model turns; isolated profile','binary_sha256':__import__('hashlib').sha256(self.a.binary.read_bytes()).hexdigest()})
+        write(self.out/'result.json',{'status':'PASS','generations':generations,'changed_generation':changed['generation'],'schema':schema,'recovery_seconds':elapsed,'model_tasks':tasks,'audit':evidence,'scope':'real daemon, real Worker generations, real Codex app-server health, loopback HTTP health endpoint; zero model turns; isolated profile','binary_sha256':__import__('hashlib').sha256(self.a.binary.read_bytes()).hexdigest()})
         print(json.dumps({'status':'PASS','root':str(self.root),'generations':generations,'model_tasks':tasks}))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--binary',type=Path,required=True);p.add_argument('--web',type=Path,required=True);p.add_argument('--profile',type=Path,required=True);p.add_argument('--evidence',type=Path,required=True);args=p.parse_args();os.umask(0o077)
     run=Run(args)
-    try:run.execute()
+    try:
+        with tempfile.TemporaryDirectory(prefix="oax-n-") as runtime, http.server.ThreadingHTTPServer(("127.0.0.1",0),Health) as server:
+            run.runtime=runtime
+            run.health_url="http://127.0.0.1:"+str(server.server_port)
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            try:
+                run.execute()
+            finally:
+                server.shutdown()
+                write(run.out/'cleanup.json',owned_stop(run.root))
     except Exception as e:
         write(run.out/'failure.json',{'type':type(e).__name__,'message':str(e).replace(run.password,'[REDACTED]')});raise
-    finally:write(run.out/'cleanup.json',owned_stop(run.root))
+    finally:(run.root/'password').unlink(missing_ok=True)

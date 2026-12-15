@@ -91,11 +91,22 @@ func (h BackendHealth) Valid() bool {
 	return h == BackendHealthy || h == BackendDegraded || h == BackendUnavailable
 }
 
+// Projection-only codes. A Worker cannot declare its own network eligibility.
+const (
+	NetworkMissing            = "NETWORK_BINDING_MISSING"
+	NetworkGenerationMismatch = "NETWORK_GENERATION_MISMATCH"
+	NetworkOwnerRequired      = "NETWORK_OWNER_CONFIRMATION_REQUIRED"
+	NetworkRevalidating       = "NETWORK_REVALIDATING"
+	RuntimeUnresolved         = "RUNTIME_UNRESOLVED"
+)
+
 type BackendRegistration struct {
-	BackendID  string               `json:"backend_id"`
-	Descriptor AdapterDescriptor    `json:"descriptor"`
-	Health     BackendHealth        `json:"health"`
-	Network    domain.NetworkPolicy `json:"network,omitempty"`
+	RuntimeAdmission domain.RuntimeAdmission `json:"-"`
+	ReadinessCode    string                  `json:"-"`
+	BackendID        string                  `json:"backend_id"`
+	Descriptor       AdapterDescriptor       `json:"descriptor"`
+	Health           BackendHealth           `json:"health"`
+	Network          domain.NetworkPolicy    `json:"network,omitempty"`
 }
 
 func (r BackendRegistration) Validate() error {

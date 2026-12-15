@@ -47,7 +47,7 @@ func mcpAgentReadinessTx(ctx context.Context, tx *sql.Tx, org, target string, no
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return api.AgentReadiness{}, err
 	}
-	if worker == nil || worker.Status != domain.WorkerStatusOnline || !worker.LeaseUntil.After(now) {
+	if worker == nil || (worker.Status != domain.WorkerStatusOnline && worker.Status != domain.WorkerStatusDegraded) || !worker.LeaseUntil.After(now) {
 		return api.ProjectAgentReadiness(target, worker, nil, nil, now), nil
 	}
 	var stopping, external, handoff bool
@@ -60,11 +60,11 @@ func mcpAgentReadinessTx(ctx context.Context, tx *sql.Tx, org, target string, no
 	}
 	switch {
 	case stopping:
-		return api.AgentReadiness{Reason: "正在暂停或排空"}, nil
+		return api.AgentReadiness{Reason: "正在暂停或排空", ReasonCode: "DRAINING"}, nil
 	case external:
-		return api.AgentReadiness{Reason: "外部会话不接收托管任务"}, nil
+		return api.AgentReadiness{Reason: "外部会话不接收托管任务", ReasonCode: "EXTERNAL_SESSION"}, nil
 	case handoff:
-		return api.AgentReadiness{Reason: "正在交接会话"}, nil
+		return api.AgentReadiness{Reason: "正在交接会话", ReasonCode: "SESSION_TRANSITION"}, nil
 	}
 	backends, err := listWorkerBackends(ctx, tx, worker.ID)
 	if err != nil {

@@ -75,6 +75,7 @@ type WorkerSession struct {
 }
 
 type NetworkBindingAck struct {
+	RecoveryStage    string                `json:"recovery_stage,omitempty"`
 	Policy           *domain.NetworkPolicy `json:"policy,omitempty"`
 	SourceWorkerID   string                `json:"source_worker_id,omitempty"`
 	SourceGeneration int64                 `json:"source_generation,omitempty"`
@@ -207,12 +208,13 @@ func (r NetworkWorkAckRequest) Validate() error {
 }
 
 type HeartbeatRequest struct {
-	WorkerInstanceID string                           `json:"worker_instance_id"`
-	Generation       int64                            `json:"generation"`
-	FencingToken     int64                            `json:"fencing_token"`
-	Status           domain.WorkerStatus              `json:"status"`
-	BackendHealth    map[string]runtime.BackendHealth `json:"backend_health"`
-	NetworkBindings  map[string]NetworkBindingAck     `json:"network_bindings,omitempty"`
+	RuntimeAdmission map[string]domain.RuntimeAdmission `json:"runtime_admission,omitempty"`
+	WorkerInstanceID string                             `json:"worker_instance_id"`
+	Generation       int64                              `json:"generation"`
+	FencingToken     int64                              `json:"fencing_token"`
+	Status           domain.WorkerStatus                `json:"status"`
+	BackendHealth    map[string]runtime.BackendHealth   `json:"backend_health"`
+	NetworkBindings  map[string]NetworkBindingAck       `json:"network_bindings,omitempty"`
 }
 
 type WorkerReleaseRequest struct {
@@ -244,6 +246,11 @@ func (r HeartbeatRequest) Validate() error {
 	if !r.Status.Valid() {
 		return domain.ErrInvalidInput("unsupported worker status")
 	}
+	for id, state := range r.RuntimeAdmission {
+		if _, ok := r.BackendHealth[id]; !ok || (state != domain.RuntimeBusy && state != domain.RuntimeUnresolved) {
+			return domain.ErrInvalidInput("invalid runtime admission observation")
+		}
+	}
 	for backendID, health := range r.BackendHealth {
 		if err := domain.ValidateIdentifier("backend_id", backendID); err != nil {
 			return err
@@ -260,7 +267,7 @@ func (r HeartbeatRequest) Validate() error {
 			return domain.ErrInvalidInput("network binding acknowledgement does not match map key")
 		}
 		if binding.Policy != nil {
-			application := domain.NetworkBindingApplication{BackendID: backendID, Policy: binding.Policy, SourceWorkerID: binding.SourceWorkerID, SourceGeneration: binding.SourceGeneration, BindingRevision: binding.BindingRevision, ProfileID: binding.ProfileID, ProfileVersion: binding.ProfileVersion, State: binding.State, Diagnostic: binding.Diagnostic, Event: &domain.JournalEvent{}}
+			application := domain.NetworkBindingApplication{RecoveryStage: binding.RecoveryStage, BackendID: backendID, Policy: binding.Policy, SourceWorkerID: binding.SourceWorkerID, SourceGeneration: binding.SourceGeneration, BindingRevision: binding.BindingRevision, ProfileID: binding.ProfileID, ProfileVersion: binding.ProfileVersion, State: binding.State, Diagnostic: binding.Diagnostic, Event: &domain.JournalEvent{}}
 			if err := application.Validate(); err != nil {
 				return err
 			}
@@ -275,7 +282,7 @@ func (r HeartbeatRequest) Validate() error {
 		if err := domain.ValidatePositiveVersion("network binding revision", binding.BindingRevision); err != nil {
 			return err
 		}
-		if binding.State != "applied" && binding.State != "failed" {
+		if binding.State != "applied" && binding.State != "failed" && !(binding.RecoveryStage == domain.InheritProbe && binding.Policy != nil && binding.State == "verified") {
 			return domain.ErrInvalidInput("unsupported network binding acknowledgement state")
 		}
 		if len(binding.Diagnostic) > 4096 {

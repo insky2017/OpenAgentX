@@ -6,6 +6,7 @@ import (
 )
 
 type WorkerRegistration struct {
+	RecoverInherit     map[string]bool `json:"-"` // daemon policy, only on verified local connections
 	WorkerInstanceID   string
 	AgentID            string
 	Transport          WorkerTransport
@@ -103,8 +104,19 @@ func (c WorkerCredential) AuthorizeReleased(guard WorkerWriteGuard) error {
 	return nil
 }
 
+// RuntimeAdmission is a restrictive observation, never an authorization.
+// No restriction is the default for backends without native admission.
+type RuntimeAdmission string
+
+const (
+	RuntimeBusy       RuntimeAdmission = "busy"
+	RuntimeUnresolved RuntimeAdmission = "unresolved"
+)
+
 type WorkerWriteGuard struct {
-	Operation *WorkerOperation `json:"-"`
+	RuntimeAdmission   map[string]RuntimeAdmission `json:"-"`
+	RecoverInherit     map[string]bool             `json:"-"` // daemon policy, only on verified local connections
+	Operation          *WorkerOperation            `json:"-"`
 	WorkerInstanceID   string
 	AgentID            string
 	PrincipalID        string

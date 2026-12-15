@@ -23,6 +23,7 @@ type maintainer struct {
 	Ready                        bool     `json:"ready"`
 	CanStartNow                  bool     `json:"can_start_now"`
 	Reason                       string   `json:"reason"`
+	ReasonCode                   string   `json:"reason_code"`
 }
 
 // Human-authored descriptions sometimes include checkout paths. They are
@@ -49,7 +50,7 @@ func (s *Server) maintainer(ctx context.Context, org, id string) (maintainer, er
 	if err != nil {
 		return m, err
 	}
-	m = maintainer{a.Version, p.Version, a.ID, directoryText(a.DisplayName), directoryText(panel.DirectorySummary(p)), append([]string{}, p.Capabilities...), state.Ready, state.CanStartNow, state.Reason}
+	m = maintainer{a.Version, p.Version, a.ID, directoryText(a.DisplayName), directoryText(panel.DirectorySummary(p)), append([]string{}, p.Capabilities...), state.Ready, state.CanStartNow, state.Reason, state.ReasonCode}
 	return m, nil
 }
 func (s *Server) directory(ctx context.Context, org, after string, limit int) ([]maintainer, string, error) {
@@ -95,7 +96,7 @@ func (s *Server) read(ctx context.Context, g domain.MCPGrant, name string, a obj
 		if err != nil {
 			return nil, err
 		}
-		return object{"agent_id": m.AgentID, "display_name": m.DisplayName, "summary": m.Summary, "capabilities": m.Capabilities, "ready": m.Ready, "can_start_now": m.CanStartNow, "reason": m.Reason}, nil
+		return object{"agent_id": m.AgentID, "display_name": m.DisplayName, "summary": m.Summary, "capabilities": m.Capabilities, "ready": m.Ready, "can_start_now": m.CanStartNow, "reason": m.Reason, "reason_code": m.ReasonCode}, nil
 	case "oax_list_tasks":
 		var cursor [2]string
 		if c := str(a, "cursor"); c != "" {

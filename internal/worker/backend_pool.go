@@ -21,11 +21,13 @@ type RuntimeBackend struct {
 }
 
 type BackendPool struct {
+	admission        map[string]domain.RuntimeAdmission
 	admissionChanged chan struct{}
 	mu               sync.RWMutex
 	backends         map[string]RuntimeBackend
 	available        map[string]bool
 	blocked          map[string]bool
+	recovering       map[string]bool // Gate local claims without falsifying raw health during a two-step proof.
 	materializer     *runtimenetwork.Materializer
 }
 
@@ -208,6 +210,7 @@ func (p *BackendPool) ProcessNetworkWork(ctx context.Context, envelope *openapi.
 	p.mu.Lock()
 	backend.Network = policy
 	p.backends[work.BackendID] = backend
+	delete(p.recovering, work.BackendID)
 	p.blocked[work.BackendID] = false
 	p.available[work.BackendID] = true
 	p.mu.Unlock()
@@ -300,7 +303,8 @@ func NewBackendPool(backends []RuntimeBackend) (*BackendPool, error) {
 	pool := &BackendPool{
 		admissionChanged: make(chan struct{}, 1),
 		backends:         make(map[string]RuntimeBackend, len(backends)), available: make(map[string]bool, len(backends)),
-		blocked: make(map[string]bool, len(backends)),
+		blocked:    make(map[string]bool, len(backends)),
+		recovering: make(map[string]bool, len(backends)),
 	}
 	for _, backend := range backends {
 		if err := domain.ValidateIdentifier("backend_id", backend.ID); err != nil {
@@ -387,10 +391,18 @@ func (p *BackendPool) ApplyNetworkBinding(binding domain.NetworkBinding) error {
 	p.mu.Lock()
 	backend.Network = policy
 	p.backends[binding.BackendID] = backend
+	delete(p.recovering, binding.BackendID)
 	p.blocked[binding.BackendID] = false
 	p.available[binding.BackendID] = true
 	p.mu.Unlock()
 	return nil
+}
+
+// Immutable snapshots keep heartbeat renewal independent of slow adapter locks.
+func (p *BackendPool) runtimeAdmission() map[string]domain.RuntimeAdmission {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.admission
 }
 
 func (p *BackendPool) Observe(ctx context.Context) ([]openruntime.BackendRegistration, map[string]openruntime.BackendHealth, error) {
@@ -411,6 +423,7 @@ func (p *BackendPool) Observe(ctx context.Context) ([]openruntime.BackendRegistr
 	registrations := make([]openruntime.BackendRegistration, 0, len(backends))
 	health := make(map[string]openruntime.BackendHealth, len(backends))
 	available := make(map[string]bool, len(backends))
+	observed := make(map[string]domain.RuntimeAdmission)
 	for _, backend := range backends {
 		descriptor, err := backend.Adapter.Descriptor(ctx)
 		if err != nil {
@@ -423,6 +436,13 @@ func (p *BackendPool) Observe(ctx context.Context) ([]openruntime.BackendRegistr
 		if err := backend.Adapter.Health(ctx); err != nil {
 			backendHealth = openruntime.BackendUnavailable
 		}
+		if source, ok := backend.Adapter.(interface {
+			RuntimeAdmission() domain.RuntimeAdmission
+		}); ok {
+			if observation := source.RuntimeAdmission(); observation != "" {
+				observed[backend.ID] = observation
+			}
+		}
 		if blocked[backend.ID] {
 			backendHealth = openruntime.BackendUnavailable
 		}
@@ -434,8 +454,9 @@ func (p *BackendPool) Observe(ctx context.Context) ([]openruntime.BackendRegistr
 		})
 	}
 	p.mu.Lock()
+	p.admission = observed
 	for backendID, isAvailable := range available {
-		p.available[backendID] = isAvailable
+		p.available[backendID] = isAvailable && !p.blocked[backendID] && !p.recovering[backendID]
 	}
 	p.mu.Unlock()
 	return registrations, health, nil
@@ -530,7 +551,11 @@ func (p *BackendPool) verifyInherit(ctx context.Context, backend RuntimeBackend,
 }
 
 func (p *BackendPool) RevalidateInheritBinding(ctx context.Context, binding domain.NetworkBinding) error {
-	p.blockNetwork(binding.BackendID)
+	if binding.RecoveryStage == domain.InheritApply {
+		p.holdRecovery(binding.BackendID)
+	} else {
+		p.blockNetwork(binding.BackendID)
+	}
 	if binding.Mode != domain.NetworkInherit || binding.DesiredStatus != "applied" || binding.InheritPolicy == nil || binding.InheritPolicy.InheritEvidence == "" {
 		return domain.ErrInvalidManifest
 	}
@@ -551,6 +576,12 @@ func (p *BackendPool) RevalidateInheritBinding(ctx context.Context, binding doma
 	if err != nil || proof != policy.InheritEvidence {
 		return domain.ErrStaleVersion
 	}
+	if binding.RecoveryStage == domain.InheritApply {
+		gate, ok := backend.Adapter.(claimAdmission)
+		if !ok || !gate.ClaimReady() || !gate.CheckClaimReady(ctx) {
+			return domain.ErrAgentNotReady
+		}
+	}
 	applier, ok := backend.Adapter.(openruntime.NetworkPolicyApplier)
 	if !ok {
 		return domain.ErrUnsupportedCapability
@@ -561,7 +592,39 @@ func (p *BackendPool) RevalidateInheritBinding(ctx context.Context, binding doma
 	p.mu.Lock()
 	backend.Network = policy
 	p.backends[binding.BackendID] = backend
+	delete(p.recovering, binding.BackendID)
 	p.blocked[binding.BackendID], p.available[binding.BackendID] = false, true
 	p.mu.Unlock()
 	return nil
+}
+
+func (p *BackendPool) holdRecovery(id string) {
+	p.mu.Lock()
+	p.recovering[id], p.available[id] = true, false
+	p.mu.Unlock()
+}
+
+// An unclean predecessor can leave an unresolved or externally busy thread.
+// Reuse the normal provider probe and additionally require both the actual
+// admission gate and the freshly observed host/network fingerprint. No probe
+// is allowed to change the live adapter's selected policy.
+func (p *BackendPool) probeInheritRecovery(ctx context.Context, b domain.NetworkBinding) (string, error) {
+	p.holdRecovery(b.BackendID)
+	p.mu.RLock()
+	backend, ok := p.backends[b.BackendID]
+	p.mu.RUnlock()
+	if !ok || b.InheritPolicy == nil || b.InheritPolicy.InheritEvidence != "" || b.InheritPolicy.Mode != domain.NetworkInherit ||
+		(backend.Network.Mode != "" && backend.Network.Mode != domain.NetworkInherit) {
+		return "", domain.ErrUnsupportedCapability
+	}
+	gate, ok := backend.Adapter.(claimAdmission)
+	if !ok || !gate.ClaimReady() || !gate.CheckClaimReady(ctx) {
+		return "", domain.ErrAgentNotReady
+	}
+	work := domain.NetworkWork{Kind: domain.NetworkWorkTest, AgentID: b.AgentID, BackendID: b.BackendID, Mode: b.Mode, PolicyVersion: b.PolicyVersion, BindingRevision: b.Version, RuntimeIdentity: b.RuntimeIdentity, ManifestDigest: b.ManifestDigest}
+	ack := p.ProcessNetworkWork(ctx, &openapi.NetworkWorkEnvelope{Work: work})
+	if ack.State != "succeeded" || domain.ValidateNetworkProbeResults(ack.State, ack.ProbeResults) != nil {
+		return "", domain.ErrAgentNotReady
+	}
+	return p.verifyInherit(ctx, backend, *b.InheritPolicy)
 }

@@ -75,6 +75,15 @@ func (r *Repository) RegisterWorker(
 	if validActive != 0 {
 		return nil, nil, domain.ErrConflict("logical Agent already has a valid Active Worker")
 	}
+	var expiredID string
+	if len(registration.RecoverInherit) > 0 {
+		// Register can beat the periodic lease reaper. Distinguish an expired
+		// online Worker from an explicitly fenced, drained or released one.
+		err := tx.QueryRowContext(ctx, `SELECT worker_instance_id FROM worker_instances WHERE agent_id=? AND status='online' AND lease_until<=? ORDER BY generation DESC LIMIT 1`, registration.AgentID, formatTime(now)).Scan(&expiredID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE worker_instances
 		SET status='offline', fencing_token=fencing_token+1, updated_at=?
 		WHERE agent_id=? AND status IN ('bootstrapping','online','degraded','draining')
@@ -176,6 +185,9 @@ func (r *Repository) RegisterWorker(
 	}
 	for i := range bindings {
 		if !inheritBindingEligible(ctx, tx, *worker, bindings[i]) {
+			if err := requestInheritRecovery(ctx, tx, *worker, bindings[i], registration.RecoverInherit, expiredID); err != nil {
+				return nil, nil, err
+			}
 			bindings[i].InheritPolicy = nil
 		}
 	}
@@ -320,14 +332,15 @@ func (r *Repository) HeartbeatWorker(
 	}
 	for backendID, health := range backendHealth {
 		var previous string
-		if err := tx.QueryRowContext(ctx, `SELECT health FROM runtime_backend_registrations
-			WHERE worker_instance_id=? AND backend_id=?`, guard.WorkerInstanceID, backendID).Scan(&previous); err != nil {
+		var priorAdmission domain.RuntimeAdmission
+		if err := tx.QueryRowContext(ctx, `SELECT health, runtime_admission FROM runtime_backend_registrations
+			WHERE worker_instance_id=? AND backend_id=?`, guard.WorkerInstanceID, backendID).Scan(&previous, &priorAdmission); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, domain.ErrInvalidInput("heartbeat references an unregistered Backend")
 			}
 			return nil, err
 		}
-		meaningful = meaningful || previous != string(health)
+		meaningful = meaningful || previous != string(health) || priorAdmission != guard.RuntimeAdmission[backendID]
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE worker_instances SET status=?, last_heartbeat_at=?,
 		lease_until=?, session_token_expires_at=?, updated_at=?
@@ -354,8 +367,8 @@ func (r *Repository) HeartbeatWorker(
 			return nil, domain.ErrInvalidInput("unsupported Backend health")
 		}
 		result, err := tx.ExecContext(ctx, `UPDATE runtime_backend_registrations
-			SET health=?, observed_at=? WHERE worker_instance_id=? AND backend_id=?`,
-			health, formatTime(guard.CheckedAt), guard.WorkerInstanceID, backendID)
+			SET health=?, runtime_admission=?, observed_at=? WHERE worker_instance_id=? AND backend_id=?`,
+			health, guard.RuntimeAdmission[backendID], formatTime(guard.CheckedAt), guard.WorkerInstanceID, backendID)
 		if err != nil {
 			return nil, fmt.Errorf("update Backend health: %w", err)
 		}
@@ -366,6 +379,9 @@ func (r *Repository) HeartbeatWorker(
 	}
 	for _, application := range applications {
 		if application.Policy != nil {
+			if application.RecoveryStage != "" && (credential.Worker.Status != domain.WorkerStatusOnline || status != domain.WorkerStatusOnline) {
+				return nil, domain.ErrStaleVersion
+			}
 			if err := acknowledgeInheritBinding(ctx, tx, credential.Worker, guard, application); err != nil {
 				return nil, err
 			}

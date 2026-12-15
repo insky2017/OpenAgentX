@@ -291,6 +291,10 @@ func (r *Runner) networkBindingLoop(ctx context.Context, session *api.WorkerSess
 				if ctx.Err() != nil {
 					return nil
 				}
+				if errors.Is(err, domain.ErrStaleVersion) || workerclient.CanReconnect(err) {
+					r.lease.pause()
+					continue
+				}
 				return fmt.Errorf("acknowledge Worker network bindings: %w", err)
 			}
 		}
@@ -369,7 +373,7 @@ func (r *Runner) heartbeat(ctx context.Context, session *api.WorkerSession, stat
 	defer cancel()
 	return r.client.Heartbeat(requestCtx, api.HeartbeatRequest{
 		WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
-		FencingToken: session.Worker.FencingToken, Status: status, BackendHealth: r.getHealth(), NetworkBindings: networkAcks,
+		FencingToken: session.Worker.FencingToken, Status: status, BackendHealth: r.getHealth(), NetworkBindings: networkAcks, RuntimeAdmission: r.backends.runtimeAdmission(),
 	})
 }
 
@@ -377,9 +381,17 @@ func (r *Runner) applyNetworkBindings(ctx context.Context, bindings []domain.Net
 	acks := make(map[string]api.NetworkBindingAck, len(bindings))
 	for _, binding := range bindings {
 		if binding.Mode == domain.NetworkInherit && binding.InheritPolicy != nil {
-			ack := api.NetworkBindingAck{BackendID: binding.BackendID, BindingRevision: binding.Version, State: "applied", Policy: binding.InheritPolicy, SourceWorkerID: binding.AppliedWorkerID, SourceGeneration: binding.AppliedGeneration}
+			ack := api.NetworkBindingAck{RecoveryStage: binding.RecoveryStage, BackendID: binding.BackendID, BindingRevision: binding.Version, State: "applied", Policy: binding.InheritPolicy, SourceWorkerID: binding.AppliedWorkerID, SourceGeneration: binding.AppliedGeneration}
 			probeCtx, cancel := context.WithTimeout(ctx, networkWorkTimeout)
-			err := r.backends.RevalidateInheritBinding(probeCtx, binding)
+			var err error
+			if binding.RecoveryStage == domain.InheritProbe {
+				policy := *binding.InheritPolicy
+				policy.InheritEvidence, err = r.backends.probeInheritRecovery(probeCtx, binding)
+				ack.Policy = &policy
+				ack.State = "verified"
+			} else {
+				err = r.backends.RevalidateInheritBinding(probeCtx, binding)
+			}
 			cancel()
 			if err != nil {
 				ack.State = "failed"

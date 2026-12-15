@@ -525,7 +525,7 @@ func validateSchemaShape(ctx context.Context, q schemaQueryer, version int) erro
 			return
 		}
 		defer db.Close()
-		if _, err := db.Exec(targetSchema); err != nil {
+		if _, err := db.Exec(targetSchema + ";" + backendAdmissionDDL); err != nil {
 			schemaShapeErr = err
 			return
 		}
@@ -564,6 +564,9 @@ func validateSchemaShape(ctx context.Context, q schemaQueryer, version int) erro
 		}
 		want := make([]schemaColumn, 0, len(expected))
 		for _, column := range expected {
+			if version < 8 && table == "runtime_backend_registrations" && column.Name == "runtime_admission" {
+				continue
+			}
 			if version == 1 && table == "tasks" && (column.Name == "intent" || column.Name == "completion_basis") {
 				continue
 			}

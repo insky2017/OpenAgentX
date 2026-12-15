@@ -79,11 +79,11 @@ func TestPanelReadinessOfficialRepositoryRejectsUnappliedAndExpiredWorker(t *tes
 	// This fixture registers a Worker without a proven applied network policy.
 	// Presence and an active Task therefore cannot make the Agent ready.
 	for _, tc := range []struct {
-		now    time.Time
-		reason string
+		now          time.Time
+		reason, code string
 	}{
-		{fixture.guard.CheckedAt, "尚未就绪"},
-		{fixture.worker.LeaseUntil, "过期"},
+		{fixture.guard.CheckedAt, "尚未绑定网络配置", "NETWORK_BINDING_MISSING"},
+		{fixture.worker.LeaseUntil, "过期", "LEASE_EXPIRED"},
 	} {
 		panel.handler.now = func() time.Time { return tc.now }
 		request := httptest.NewRequest(http.MethodGet, openapi.ObserveOverviewPath, nil)
@@ -97,7 +97,7 @@ func TestPanelReadinessOfficialRepositoryRejectsUnappliedAndExpiredWorker(t *tes
 			t.Fatalf("repository readiness status=%d body=%s", response.Code, response.Body.String())
 		}
 		got := overview.Agents[0].Readiness
-		if got.Ready || got.CanStartNow || !strings.Contains(got.Reason, tc.reason) {
+		if got.Ready || got.CanStartNow || got.ReasonCode != tc.code || !strings.Contains(got.Reason, tc.reason) {
 			t.Fatalf("repository readiness=%+v want reason=%s", got, tc.reason)
 		}
 	}

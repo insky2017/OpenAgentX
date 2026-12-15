@@ -19,7 +19,7 @@ func TestSchemaUpgradeIsOfflineAndExplicit(t *testing.T) {
 	if err := os.Chmod(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.db.Exec("DROP TABLE worker_operation_receipts; UPDATE schema_meta SET version=7"); err != nil {
+	if _, err := r.db.Exec("DROP TABLE worker_operation_receipts; ALTER TABLE runtime_backend_registrations DROP COLUMN runtime_admission; UPDATE schema_meta SET version=7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := MigrateOffline(ctx, path); err == nil {

@@ -1671,3 +1671,62 @@ func TestHeartbeatPureRenewalsAreSilentButTransitionsRemainDurable(t *testing.T)
 		t.Fatal("rejected heartbeat appended event")
 	}
 }
+
+func TestHeartbeatRuntimeAdmissionChangesAreFencedAndObservable(t *testing.T) {
+	e := newWorkerTestEnvironment(t, nil)
+	session := e.register(t, "worker-observations")
+	ctx := context.Background()
+	e.heartbeat(t, session)
+	backend := e.backend.BackendID
+	req := api.HeartbeatRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken, Status: domain.WorkerStatusOnline, BackendHealth: map[string]openruntime.BackendHealth{backend: openruntime.BackendHealthy}}
+	send := func() error { return e.service.Heartbeat(ctx, e.workerID, session.SessionToken, req) }
+	read := func(code string, ready, start bool) {
+		t.Helper()
+		state, err := e.repository.MCPAgentReadiness(ctx, e.orgID, session.Worker.AgentID)
+		if err != nil || state.ReasonCode != code || state.Ready != ready || state.CanStartNow != start {
+			t.Fatalf("readiness=%+v err=%v want %s", state, err, code)
+		}
+	}
+	seq := func() int64 {
+		t.Helper()
+		n, err := e.repository.LatestJournalSequence(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	read("READY", true, true)
+	initial := seq()
+	req.RuntimeAdmission = map[string]domain.RuntimeAdmission{backend: domain.RuntimeBusy}
+	if err := send(); err != nil {
+		t.Fatal(err)
+	}
+	read("READY_BUSY", true, false)
+	req.RuntimeAdmission[backend] = domain.RuntimeUnresolved
+	req.FencingToken++
+	if err := send(); !errors.Is(err, domain.ErrFencingRejected) {
+		t.Fatal("stale fence changed admission")
+	}
+	read("READY_BUSY", true, false)
+	req.FencingToken--
+	for i := 0; i < 3; i++ {
+		e.clock.Advance(time.Second)
+		if err := send(); err != nil {
+			t.Fatal(err)
+		}
+		read("RUNTIME_UNRESOLVED", false, false)
+	}
+	req.RuntimeAdmission[backend] = "not-a-state"
+	if err := send(); err == nil {
+		t.Fatal("invalid admission accepted")
+	}
+	read("RUNTIME_UNRESOLVED", false, false)
+	req.RuntimeAdmission = nil
+	if err := send(); err != nil {
+		t.Fatal(err)
+	}
+	read("READY", true, true)
+	if seq() != initial+3 {
+		t.Fatalf("wanted three meaningful transitions, got %d", seq()-initial)
+	}
+}

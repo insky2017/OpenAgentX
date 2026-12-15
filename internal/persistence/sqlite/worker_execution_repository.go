@@ -31,7 +31,7 @@ func listWorkerBackends(ctx context.Context, tx *sql.Tx, workerID string) ([]ope
 	if err := tx.QueryRowContext(ctx, `SELECT agent_id, generation FROM worker_instances WHERE worker_instance_id=?`, workerID).Scan(&agentID, &generation); err != nil {
 		return nil, fmt.Errorf("resolve Worker Agent: %w", err)
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT backend_id, descriptor_json, network_json, health
+	rows, err := tx.QueryContext(ctx, `SELECT backend_id, descriptor_json, network_json, health,runtime_admission
 		FROM runtime_backend_registrations WHERE worker_instance_id=? ORDER BY backend_id ASC`, workerID)
 	if err != nil {
 		return nil, fmt.Errorf("list Worker Backends: %w", err)
@@ -41,7 +41,7 @@ func listWorkerBackends(ctx context.Context, tx *sql.Tx, workerID string) ([]ope
 	for rows.Next() {
 		var registration openruntime.BackendRegistration
 		var descriptorJSON, networkJSON string
-		if err := rows.Scan(&registration.BackendID, &descriptorJSON, &networkJSON, &registration.Health); err != nil {
+		if err := rows.Scan(&registration.BackendID, &descriptorJSON, &networkJSON, &registration.Health, &registration.RuntimeAdmission); err != nil {
 			return nil, fmt.Errorf("scan Worker Backend: %w", err)
 		}
 		if err := json.Unmarshal([]byte(descriptorJSON), &registration.Descriptor); err != nil {
@@ -74,16 +74,43 @@ func listWorkerBackends(ctx context.Context, tx *sql.Tx, workerID string) ([]ope
 	for _, binding := range bindings {
 		bound[binding.BackendID] = binding
 	}
+	// The Worker serializes its mailbox across all local backends.
+	for _, reg := range registrations {
+		if reg.RuntimeAdmission == domain.RuntimeUnresolved {
+			for i := range registrations {
+				registrations[i].Health = openruntime.BackendUnavailable
+				registrations[i].ReadinessCode = openruntime.RuntimeUnresolved
+			}
+			return registrations, nil
+		}
+	}
 	for i := range registrations {
 		registration := &registrations[i]
 		binding, exists := bound[registration.BackendID]
 		if !exists {
 			registration.Health = openruntime.BackendUnavailable
+			registration.ReadinessCode = openruntime.NetworkMissing
 			continue
 		}
-		if binding.DesiredStatus != "applied" || binding.AppliedWorkerID != workerID || binding.AppliedGeneration != generation ||
-			binding.AppliedMode != binding.Mode || binding.AppliedBindingRevision != binding.Version {
+		registration.ReadinessCode = openruntime.NetworkOwnerRequired
+		if binding.DesiredStatus != "applied" || binding.AppliedMode != binding.Mode || binding.AppliedBindingRevision != binding.Version {
 			registration.Health = openruntime.BackendUnavailable
+			continue
+		}
+		if binding.AppliedWorkerID != workerID || binding.AppliedGeneration != generation {
+			registration.Health = openruntime.BackendUnavailable
+			registration.ReadinessCode = openruntime.NetworkGenerationMismatch
+			if binding.Mode == domain.NetworkInherit {
+				stage, err := inheritRecoveryStage(ctx, tx, workerID, generation, binding)
+				if err != nil {
+					return nil, err
+				}
+				if stage == domain.InheritProbe || stage == domain.InheritApply {
+					registration.ReadinessCode = openruntime.NetworkRevalidating
+				} else if stage == recoveryRejected {
+					registration.ReadinessCode = openruntime.NetworkOwnerRequired
+				}
+			}
 			continue
 		}
 		var policy domain.NetworkPolicy
@@ -110,6 +137,7 @@ func listWorkerBackends(ctx context.Context, tx *sql.Tx, workerID string) ([]ope
 			registration.Health = openruntime.BackendUnavailable
 			continue
 		}
+		registration.ReadinessCode = ""
 		registration.Network = policy
 	}
 	return registrations, nil

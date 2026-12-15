@@ -382,14 +382,23 @@ func TestReplaceNetworkSecretCleansFailedMetadataAndRetriesDeterministically(t *
 
 func registerModeWorker(t *testing.T, repository *Repository, fixture repositoryFixture, descriptor openruntime.AdapterDescriptor) (*domain.WorkerInstance, domain.WorkerWriteGuard) {
 	t.Helper()
+	return registerModeWorkerWithOrigin(t, repository, fixture, descriptor, false)
+}
+
+func registerModeWorkerWithOrigin(t *testing.T, repository *Repository, fixture repositoryFixture, descriptor openruntime.AdapterDescriptor, local bool) (*domain.WorkerInstance, domain.WorkerWriteGuard) {
+	t.Helper()
 	registration := domain.WorkerRegistration{
 		WorkerInstanceID: "worker-mode", AgentID: fixture.agentID, Transport: domain.WorkerTransportUnix,
 		PrincipalID: fixture.agentPrincipal, Capabilities: []string{"coding"}, SessionTokenDigest: "mode-token-digest",
 		TokenExpiresAt: repositoryTestTime.Add(time.Hour), LeaseUntil: repositoryTestTime.Add(time.Hour),
 	}
+	event := journalEvent("event-worker-mode", "worker.registered", fixture.agentPrincipal, fixture.organizationID)
+	if local {
+		event.Payload = []byte(`{"verified_local":true}`)
+	}
 	worker, _, err := repository.RegisterWorker(context.Background(), registration, []openruntime.BackendRegistration{{
 		BackendID: "local", Descriptor: descriptor, Health: openruntime.BackendHealthy, Network: domain.NetworkPolicy{Mode: domain.NetworkInherit},
-	}}, journalEvent("event-worker-mode", "worker.registered", fixture.ownerPrincipal, fixture.organizationID))
+	}}, event)
 	if err != nil {
 		t.Fatal(err)
 	}

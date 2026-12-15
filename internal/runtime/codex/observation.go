@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"openagentx/internal/domain"
 )
 
 // ThreadObservation carries only metadata for the configured managed thread.
@@ -38,6 +40,18 @@ func (a *Adapter) SetAdmissionListener(listener func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.observation.admissionChanged = listener
+}
+
+func (a *Adapter) RuntimeAdmission() domain.RuntimeAdmission {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.unresolved || a.state.InitialStartPending || a.state.InitialThreadID != "" {
+		return domain.RuntimeUnresolved
+	}
+	if a.active != nil || a.starting || a.observation.status == "active" {
+		return domain.RuntimeBusy
+	}
+	return ""
 }
 
 func (a *Adapter) ClaimReady() bool {

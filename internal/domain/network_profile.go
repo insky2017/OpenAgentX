@@ -87,7 +87,14 @@ func (p ProxyProfile) Validate() error {
 	return nil
 }
 
+const (
+	InheritProbe          = "probe"
+	InheritApply          = "apply"
+	InheritRecoveryWindow = time.Minute
+)
+
 type NetworkBinding struct {
+	RecoveryStage          string          `json:"recovery_stage,omitempty"`
 	InheritPolicy          *NetworkPolicy  `json:"inherit_policy,omitempty"`
 	AgentID                string          `json:"agent_id"`
 	BackendID              string          `json:"backend_id"`
@@ -113,6 +120,7 @@ type NetworkBinding struct {
 }
 
 type NetworkBindingApplication struct {
+	RecoveryStage    string
 	Policy           *NetworkPolicy
 	SourceWorkerID   string
 	SourceGeneration int64
@@ -131,8 +139,14 @@ func (a NetworkBindingApplication) Validate() error {
 	if err := ValidateIdentifier("network binding backend_id", a.BackendID); err != nil {
 		return err
 	}
+	if a.RecoveryStage != "" && (a.Policy == nil || (a.RecoveryStage != InheritProbe && a.RecoveryStage != InheritApply)) {
+		return ErrInvalidInput("invalid network recovery stage")
+	}
+	if (a.State == "verified") != (a.RecoveryStage == InheritProbe && a.State != "failed") {
+		return ErrInvalidInput("network probe must precede application")
+	}
 	if a.Policy != nil {
-		if a.Policy.Mode != NetworkInherit || a.Policy.InheritEvidence == "" || a.Policy.BindingRevision != a.BindingRevision || a.ProfileID != "" || a.ProfileVersion != 0 {
+		if a.Policy.Mode != NetworkInherit || (a.Policy.InheritEvidence == "" && !(a.RecoveryStage == InheritProbe && a.State == "failed")) || a.Policy.BindingRevision != a.BindingRevision || a.ProfileID != "" || a.ProfileVersion != 0 {
 			return ErrInvalidInput("invalid inherit acknowledgement policy")
 		}
 		if err := a.Policy.Validate(); err != nil {
@@ -155,10 +169,10 @@ func (a NetworkBindingApplication) Validate() error {
 	if err := ValidatePositiveVersion("network binding revision", a.BindingRevision); err != nil {
 		return err
 	}
-	if a.State != "applied" && a.State != "failed" {
+	if a.State != "applied" && a.State != "failed" && a.State != "verified" {
 		return ErrInvalidInput("unsupported network binding acknowledgement state")
 	}
-	if a.State == "applied" && a.Diagnostic != "" {
+	if a.State != "failed" && a.Diagnostic != "" {
 		return ErrInvalidInput("applied network binding diagnostic must be empty")
 	}
 	if a.State == "failed" && a.Diagnostic != NetworkApplyFailedDiagnostic {

@@ -265,6 +265,20 @@ func (r *Repository) ListWorkerNetworkBindings(ctx context.Context, guard domain
 			result = append(result, binding)
 			continue
 		}
+		if capable[binding.BackendID] && binding.Mode == domain.NetworkInherit {
+			stage, err := recoveryOffer(ctx, tx, credential.Worker, guard, binding)
+			if err != nil {
+				return nil, err
+			}
+			if stage != "" {
+				binding.RecoveryStage = stage
+				if stage == domain.InheritProbe {
+					binding.InheritPolicy.InheritEvidence = ""
+				}
+				result = append(result, binding)
+			}
+			continue
+		}
 		// Manifest-backed bindings are delivered through immutable network
 		// work items together with their transient secret payload. The legacy
 		// heartbeat path cannot safely materialize them.

@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"openagentx/internal/api"
+	"openagentx/internal/auth/localpeer"
 	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
@@ -63,6 +64,7 @@ type TurnPlanner interface {
 }
 
 type WorkerServiceOptions struct {
+	RecoverInherit  map[string]bool
 	Now             func() time.Time
 	NewID           func(prefix string) string
 	NewSessionToken func() (string, error)
@@ -78,6 +80,7 @@ type WorkerServiceOptions struct {
 }
 
 type WorkerService struct {
+	recoverInherit  map[string]bool
 	state           WorkerState
 	broker          WakeupBroker
 	now             func() time.Time
@@ -134,7 +137,7 @@ func NewWorkerService(state WorkerState, broker WakeupBroker, options WorkerServ
 		state: state, broker: broker, now: options.Now, newID: options.NewID,
 		newSessionToken: options.NewSessionToken, workerLease: options.WorkerLease,
 		tokenLifetime: options.TokenLifetime, mailboxLease: options.MailboxLease,
-		runLease: options.RunLease, planner: options.Planner, networkWorkflow: options.NetworkWorkflow,
+		recoverInherit: options.RecoverInherit, runLease: options.RunLease, planner: options.Planner, networkWorkflow: options.NetworkWorkflow,
 		stopClaims: options.StopClaims,
 	}, nil
 }
@@ -201,8 +204,12 @@ func (s *WorkerService) Register(ctx context.Context, principalID string, reques
 		SessionTokenDigest: workerTokenDigest(token), TokenExpiresAt: now.Add(s.tokenLifetime),
 		LeaseUntil: now.Add(s.workerLease),
 	}
+	local := request.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx)
+	if local {
+		registration.RecoverInherit = s.recoverInherit
+	}
 	event := s.event("worker", "worker.registered", principalID, "", request.WorkerInstanceID, map[string]any{
-		"agent_id": request.AgentID, "transport": request.Transport,
+		"agent_id": request.AgentID, "transport": request.Transport, "verified_local": local,
 	})
 	worker, bindings, err := s.state.RegisterWorker(ctx, registration, request.Backends, event)
 	if err != nil {
@@ -240,18 +247,17 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 	if err := request.Validate(); err != nil {
 		return err
 	}
+	guard.RuntimeAdmission = request.RuntimeAdmission
 	event := s.event("heartbeat", "worker.heartbeat", principalID, "", request.WorkerInstanceID, map[string]any{
-		"status": request.Status, "backend_health": request.BackendHealth, "heartbeat_format": 2,
+		"status": request.Status, "backend_health": request.BackendHealth, "runtime_admission": request.RuntimeAdmission, "heartbeat_format": 2,
 	})
 	applications := make([]domain.NetworkBindingApplication, 0, len(request.NetworkBindings))
 	for backendID, ack := range request.NetworkBindings {
 		diagnostic := ""
-		if ack.State == "applied" {
-			diagnostic = ""
-		} else {
+		if ack.State == "failed" {
 			diagnostic = domain.NetworkApplyFailedDiagnostic
 		}
-		application := domain.NetworkBindingApplication{
+		application := domain.NetworkBindingApplication{RecoveryStage: ack.RecoveryStage,
 			BackendID: backendID, ProfileID: ack.ProfileID, ProfileVersion: ack.ProfileVersion,
 			BindingRevision: ack.BindingRevision, State: ack.State, Diagnostic: diagnostic,
 			Policy: ack.Policy, SourceWorkerID: ack.SourceWorkerID, SourceGeneration: ack.SourceGeneration,
@@ -261,7 +267,7 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 			"profile_version": ack.ProfileVersion, "binding_revision": ack.BindingRevision,
 			"worker_instance_id": guard.WorkerInstanceID, "worker_generation": guard.Generation,
 			"state": ack.State, "diagnostic": diagnostic,
-			"source_worker_id": ack.SourceWorkerID, "source_generation": ack.SourceGeneration,
+			"source_worker_id": ack.SourceWorkerID, "source_generation": ack.SourceGeneration, "recovery_stage": ack.RecoveryStage,
 		})
 		if ack.Policy != nil {
 			application.Event.EventType = "network_binding.inherit_revalidated." + ack.State
@@ -295,6 +301,9 @@ func (s *WorkerService) heartbeatGuard(ctx context.Context, principalID, token s
 		return domain.WorkerWriteGuard{}, err
 	}
 	guard.Operation = api.WorkerOperationFrom(ctx)
+	if credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx) {
+		guard.RecoverInherit = s.recoverInherit
+	}
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }
@@ -946,6 +955,9 @@ func (s *WorkerService) guard(ctx context.Context, principalID string, token str
 		return domain.WorkerWriteGuard{}, domain.ErrForbidden("Worker is not bound to requested Agent")
 	}
 	guard.Operation = api.WorkerOperationFrom(ctx)
+	if credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx) {
+		guard.RecoverInherit = s.recoverInherit
+	}
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }

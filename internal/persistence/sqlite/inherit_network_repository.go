@@ -47,7 +47,12 @@ func acknowledgeInheritBinding(ctx context.Context, tx *sql.Tx, worker domain.Wo
 	if application.State == "applied" && target.AppliedWorkerID == guard.WorkerInstanceID && target.AppliedGeneration == guard.Generation && reflect.DeepEqual(target.InheritPolicy, application.Policy) {
 		return nil
 	}
-	if !inheritBindingEligible(ctx, tx, worker, *target) || target.AppliedWorkerID != application.SourceWorkerID || target.AppliedGeneration != application.SourceGeneration || !reflect.DeepEqual(target.InheritPolicy, application.Policy) {
+	if application.RecoveryStage != "" {
+		proceed, err := checkRecoveryAck(ctx, tx, worker, guard, *target, application)
+		if err != nil || !proceed {
+			return err
+		}
+	} else if !inheritBindingEligible(ctx, tx, worker, *target) || target.AppliedWorkerID != application.SourceWorkerID || target.AppliedGeneration != application.SourceGeneration || !reflect.DeepEqual(target.InheritPolicy, application.Policy) {
 		return domain.ErrStaleVersion
 	}
 	var descriptorJSON, health string

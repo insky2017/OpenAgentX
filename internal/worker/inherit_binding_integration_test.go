@@ -30,6 +30,14 @@ func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
 	if err = os.Mkdir(home, 0700); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("OPENAGENTX_CODEX_SHARED_DAEMON", "0")
+	t.Setenv("CODEX_HOME", home)
+	runtimeDir, err := os.MkdirTemp("", "oax-net-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(runtimeDir) })
+	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
 	defer endpoint.Close()
 	identity, err := runtimenetwork.InspectRuntimeIdentity(context.Background(), codex.AdapterID, "1", binary, "")
@@ -57,6 +65,26 @@ func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
 	if ack.State != "succeeded" || ack.Policy == nil || ack.Policy.InheritEvidence == "" {
 		t.Fatalf("explicit inherit apply did not health-check actual target: state=%s diagnostic=%s", ack.State, ack.DiagnosticCode)
 	}
+	binding := domain.NetworkBinding{AgentID: "agent", BackendID: "codex", Mode: domain.NetworkInherit, PolicyVersion: 1, Version: 1, DesiredStatus: "applied", ManifestDigest: work.ManifestDigest, RuntimeIdentity: identity, InheritPolicy: ack.Policy}
+	original := *ack.Policy
+	redacted := original
+	redacted.InheritEvidence = ""
+	binding.RecoveryStage, binding.InheritPolicy = domain.InheritProbe, &redacted
+	started := time.Now()
+	proof, err := pool.probeInheritRecovery(ctx, binding)
+	if err != nil || proof == "" || proof != original.InheritEvidence {
+		t.Fatalf("independent probe did not reproduce local fingerprint: %v", err)
+	}
+	_, observed, err := pool.Observe(ctx)
+	if err != nil || observed["codex"] != "healthy" || pool.HasAvailableBackend() {
+		t.Fatalf("raw health and admission mixed: %v, %v", observed, err)
+	}
+	binding.RecoveryStage, binding.InheritPolicy = domain.InheritApply, &original
+	if err = pool.RevalidateInheritBinding(ctx, binding); err != nil || !pool.HasAvailableBackend() {
+		t.Fatalf("published policy did not open gate: %v", err)
+	}
+	t.Logf("independent probe and apply complete; elapsed=%s", time.Since(started))
+	binding.RecoveryStage = ""
 	// The same Adapter proves actual inherit after the explicit switch. Changing
 	// local policy is then rejected before a prior binding can override it.
 	if _, err = adapter.InheritNetworkEnvironment(); err != nil {
@@ -73,7 +101,7 @@ func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
 	b.Network = domain.NetworkPolicy{Mode: domain.NetworkDirect}
 	pool.backends["codex"] = b
 	pool.mu.Unlock()
-	binding := domain.NetworkBinding{AgentID: "agent", BackendID: "codex", Mode: domain.NetworkInherit, PolicyVersion: 1, Version: 1, DesiredStatus: "applied", ManifestDigest: work.ManifestDigest, RuntimeIdentity: identity, InheritPolicy: ack.Policy}
+
 	if err = pool.RevalidateInheritBinding(ctx, binding); err == nil || pool.HasAvailableBackend() {
 		t.Fatal("changed local mode reused prior authorization")
 	}
