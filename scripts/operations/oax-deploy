@@ -666,6 +666,7 @@ class Deployment:
         self.writes_reopened = False
         self.observed_threads = set()
         self.runtime_identities = {}
+        self.batch_sessions = {}
         self.original = {}
         self.runtime_map = {}
         self.expected_web = {}
@@ -789,6 +790,47 @@ class Deployment:
         require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active')
         return result
 
+    @staticmethod
+    def worker_alone(unit):
+        # AGY tools can leave their original process group. Check the entire
+        # service cgroup, including descendants, rather than just direct children.
+        group, pid = unit.get('ControlGroup', ''), unit['MainPID']
+        require(group.startswith('/') and group != '/' and '..' not in Path(group).parts
+                and pid.isdigit() and int(pid) > 0, 'invalid batch Worker cgroup')
+        proc = Path('/proc') / pid
+        require(proc.stat().st_uid == os.getuid() and
+                (proc / 'cgroup').read_text().splitlines() == ['0::' + group],
+                'batch Worker process identity mismatch')
+        directory = Path('/sys/fs/cgroup') / group.lstrip('/')
+        members = (directory / 'cgroup.procs').read_text().splitlines()
+        require(pid in members, 'batch Worker missing from cgroup')
+        return set(members) == {pid} and not any(p.is_dir() for p in directory.iterdir())
+
+    def batch_runtime(self, agent, view, backend):
+        # Attach supplies live lease/health but not the adapter descriptor.
+        # Corroborate that exact instance against its read-only registration.
+        require(agent not in self.runtime_identities and (agent, backend) in self.network_baseline
+                and view['worker_status'] == 'online', 'unexpected batch Worker binding')
+        with closing(sqlite3.connect(Path(self.args.database).as_uri() + '?mode=ro', uri=True, timeout=5)) as db:
+            rows = db.execute("""
+                SELECT r.backend_id, r.adapter_id, json_extract(r.descriptor_json, '$.backend_type'),
+                       json_extract(r.descriptor_json, '$.launch_protocol')
+                FROM runtime_backend_registrations r JOIN worker_instances w USING (worker_instance_id)
+                WHERE w.worker_instance_id=? AND w.agent_id=? AND w.generation=?
+                """, (view['worker_instance_id'], agent, view['generation'])).fetchall()
+        require(rows == [(backend, 'agy-batch', 'agy', 'argv')], 'unverified batch Worker adapter')
+        session = self.api.get('/api/console/v1/agents/' + agent + '/session?' + urlencode({'backend_id': backend}))
+        tid, version = session.get('thread_id', ''), session.get('version')
+        require(session.get('agent_id') == agent and session.get('backend_id') == backend
+                and not session.get('pending_task_id') and type(version) is int and version >= 0
+                and isinstance(tid, str) and (tid or version == 0), 'unverified batch Worker session')
+        identity = (backend, tid, version)
+        require(self.batch_sessions.setdefault(agent, identity) == identity, 'batch Worker session changed')
+        idle = not view.get('active_run') and self.worker_alone(self.current[agent]['service'])
+        self.receipt['checks'].setdefault('batch_workers', {})[agent] = {
+            'adapter': 'agy-batch', 'generation': view['generation'], 'idle': idle}
+        return 'idle' if idle else 'active'
+
     def runtime(self, agent, info):
         spec = self.runtime_map.get(agent, {})
         require(isinstance(spec, dict), 'invalid runtime map entry')
@@ -863,14 +905,24 @@ class Deployment:
                     self.observed_threads.add(known[1])
                     if thread_status(*known, shared_pid=self.shared_pids[agent], stopped=True) == 'active':
                         blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
-                elif agent in self.temporarily_stopped:
+                elif agent in self.temporarily_stopped and agent not in self.batch_sessions:
                     self.observed_threads.add(self.runtime_identities[agent][1])
                 continue
             current = self.current[agent]
             require(self.unit_info(agent) == current['service'] and
                     all(view.get(k) == current[k] for k in ('worker_instance_id', 'generation')),
                     'Worker changed during deployment')
-            if self.runtime(agent, info) != 'idle':
+            health = view.get('backend_health')
+            require(isinstance(health, dict) and len(health) == 1, 'ambiguous Worker runtime')
+            backend = next(iter(health))
+            if agent not in self.runtime_map and backend != 'codex':
+                status = self.batch_runtime(agent, view, backend)
+            else:
+                require(agent not in self.batch_sessions and
+                        self.runtime_map.get(agent, {}).get('backend_id', 'codex') == backend,
+                        'Worker backend changed')
+                status = self.runtime(agent, info)
+            if status != 'idle':
                 blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
         if self.args.operator_thread and self.args.operator_thread not in self.observed_threads:
             # An unrelated client of the verified shared daemon survives this

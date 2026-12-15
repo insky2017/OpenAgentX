@@ -211,7 +211,8 @@ def network_fixture(root):
         bindings = []
         for agent in ('alpha', 'beta'):
             unit = unit_state(root, 'openagentx-worker@' + agent + '.service')
-            bindings.append({'agent_id': agent, 'backend_id': 'codex', 'mode': 'inherit', 'version': 1, 'policy_version': 1,
+            backend = 'agy' if control(root).get('batch') == agent else 'codex'
+            bindings.append({'agent_id': agent, 'backend_id': backend, 'mode': 'inherit', 'version': 1, 'policy_version': 1,
                              'desired_status': 'applied', 'applied_worker_id': agent + '-' + str(unit['generation']),
                              'applied_generation': unit['generation'], 'applied_mode': 'inherit', 'applied_policy_version': 1,
                              'applied_binding_revision': 1})
@@ -239,11 +240,15 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             network_ready = not state.get('network_recheck') or any(b['agent_id'] == a and b.get('applied_generation') == unit['generation'] and b.get('desired_status') == 'applied' for b in network_fixture(root)['bindings'])
             lease_active = unit.get('lease_pending_until', 0) > time.monotonic()
             obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] or lease_active else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['generation'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad and network_ready else 'unavailable'}}
+            if state.get('batch') == a:
+                obj['backend_health'] = {'agy': obj['backend_health']['codex']}
             if state.get('lease_identity_changed') and lease_active and not unit['active']:
                 obj.update(worker_instance_id='unexpected-worker', generation=unit['generation'] + 1)
         elif route.path.endswith('/session'):
             a = route.path.split('/')[-2]
             obj = {'agent_id': a, 'backend_id': 'codex', 'thread_id': '' if a in state.get('empty_threads', []) else a + '-thread', 'version': 0}
+            if state.get('batch') == a:
+                obj.update(backend_id=query['backend_id'][0], thread_id=state.get('batch_thread', a + '-thread'))
         elif route.path == '/api/observe/v1/tasks':
             self.send_error(403)
             return
@@ -627,6 +632,80 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse(receipt['checks']['safe_to_apply'])
         self.assertEqual(len(receipt['checks']['blockers']), 2)
         self.assertEqual(self.fixture.actions(), [])
+
+    def batch_fixture(self):
+        write(self.root / 'control.json', {'batch': 'alpha'})
+        db = self.root / 'home/data/openagentx.db'
+        with sqlite3.connect(db) as con:
+            con.executescript("""
+                CREATE TABLE worker_instances(worker_instance_id,agent_id,generation);
+                CREATE TABLE runtime_backend_registrations(worker_instance_id,backend_id,adapter_id,descriptor_json);
+                INSERT INTO worker_instances VALUES('alpha-1','alpha',1),('alpha-2','alpha',2);
+                INSERT INTO runtime_backend_registrations
+                    SELECT worker_instance_id,'agy','agy-batch','{"backend_type":"agy","launch_protocol":"argv"}'
+                    FROM worker_instances;
+            """)
+        con.close()
+        argv = ['--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'),
+                '--bin-dir', str(self.root / 'bin'), '--state-dir', str(self.root / 'receipts'),
+                '--systemctl', str(self.fixture.adapter), '--http-url', self.fixture.http_url,
+                '--operator-thread', '', '--drain-timeout', '0s']
+        return deploy.Deployment(deploy.arguments(argv))
+
+    def test_mixed_batch_and_codex_drain_preserves_session_and_rechecks_generation(self):
+        op = self.batch_fixture()
+        # The isolated service adapter has no systemd cgroup. Only substitute
+        # the kernel probe, keeping CLI, API, database and process lifecycle.
+        with mock.patch.object(op, 'worker_alone', return_value=False) as alone:
+            op.preflight()
+            self.assertEqual(op.receipt['checks']['blockers'],
+                             [{'kind': 'runtime', 'agent_id': 'alpha', 'status': 'active'}])
+            self.assertEqual(self.fixture.actions(), [])
+            alone.return_value = True
+            result = op.execute()
+        self.assertEqual(result['status'], 'succeeded', result)
+        self.assertEqual(result['checks']['batch_workers']['alpha'],
+                         {'adapter': 'agy-batch', 'generation': 2, 'idle': True})
+        self.assertEqual(op.observed_threads, {'beta-thread'})
+        self.assertEqual(op.batch_sessions['alpha'], ('agy', 'alpha-thread', 0))
+        self.assertNotEqual(alone.call_args_list[0].args[0]['MainPID'], alone.call_args.args[0]['MainPID'])
+
+    def test_batch_unverified_cgroup_session_or_registration_refuses_switch(self):
+        op = self.batch_fixture()
+        with self.assertRaisesRegex(deploy.DeployError, 'cgroup'):
+            op.preflight()
+        with mock.patch.object(op, 'worker_alone', return_value=True):
+            op.preflight()
+            write(self.root / 'control.json', {'batch': 'alpha', 'batch_thread': 'other'})
+            with self.assertRaisesRegex(deploy.DeployError, 'session changed'):
+                op.observe_drain()
+            with sqlite3.connect(op.args.database) as con:
+                con.execute("UPDATE runtime_backend_registrations SET adapter_id='codex-app-server'")
+            con.close()
+            with self.assertRaisesRegex(deploy.DeployError, 'unverified batch Worker adapter'):
+                op.observe_drain()
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_batch_drain_checks_whole_unit_not_only_main_pid(self):
+        proc = self.root / 'proc/217'
+        group = self.root / 'cgroup/alpha.service'
+        proc.mkdir(parents=True)
+        group.mkdir(parents=True)
+        (proc / 'cgroup').write_text('0::/alpha.service\n')
+        unit = {'ControlGroup': '/alpha.service', 'MainPID': '217'}
+        roots = {'/proc': proc.parent, '/sys/fs/cgroup': group.parent}
+        with mock.patch.object(deploy, 'Path', side_effect=lambda name: roots.get(name, Path(name))):
+            members = group / 'cgroup.procs'
+            members.write_text('217\n')
+            self.assertTrue(deploy.Deployment.worker_alone(unit))
+            members.write_text('217\n218\n')
+            self.assertFalse(deploy.Deployment.worker_alone(unit))
+            members.write_text('217\n')
+            (group / 'tools').mkdir()
+            self.assertFalse(deploy.Deployment.worker_alone(unit))
+            (proc / 'cgroup').write_text('0::/other.service\n')
+            with self.assertRaisesRegex(deploy.DeployError, 'identity mismatch'):
+                deploy.Deployment.worker_alone(unit)
 
     def prepare_v7(self, build=True):
         db = self.root / 'home/data/openagentx.db'
