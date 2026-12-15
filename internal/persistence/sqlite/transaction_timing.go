@@ -16,7 +16,7 @@ import (
 	"openagentx/internal/diagnostics"
 )
 
-const slowTransaction = 250 * time.Millisecond
+const slowTransaction = 100 * time.Millisecond
 
 type timingKey struct{}
 
@@ -25,13 +25,14 @@ type timingKey struct{}
 type transactionTiming struct {
 	db                         *sql.DB
 	requestID                  string
+	trace                      *diagnostics.Trace
 	pool                       string
 	callers                    [2]uintptr
 	requested, acquired, began time.Time
 }
 
 func beginMeasured(ctx context.Context, db *sql.DB, readOnly bool) (*sql.Tx, error) {
-	t := &transactionTiming{db: db, requestID: diagnostics.RequestID(ctx), pool: "writer"}
+	t := &transactionTiming{db: db, requestID: diagnostics.RequestID(ctx), trace: diagnostics.From(ctx), pool: "writer"}
 	if readOnly {
 		t.pool = "reader"
 	}
@@ -96,6 +97,18 @@ func (tx timedTx) Rollback() error {
 
 func (t *transactionTiming) report(phase string, finishStart, end time.Time, err error) {
 	total := end.Sub(t.requested)
+	var failure string
+	var commit, rollback time.Duration
+	if err != nil {
+		failure = phase
+	}
+	switch phase {
+	case "commit":
+		commit = end.Sub(finishStart)
+	case "rollback":
+		rollback = end.Sub(finishStart)
+	}
+	t.trace.Transaction(t.acquired.Sub(t.requested), t.began.Sub(t.acquired), finishStart.Sub(t.began), commit, t.pool == "writer" && phase == "commit" && err == nil, failure)
 	if total < slowTransaction && err == nil {
 		return
 	}
@@ -116,13 +129,6 @@ func (t *transactionTiming) report(phase string, finishStart, end time.Time, err
 		outcome = "sqlite_error"
 	case err != nil:
 		outcome = "error"
-	}
-	var commit, rollback time.Duration
-	switch phase {
-	case "commit":
-		commit = end.Sub(finishStart)
-	case "rollback":
-		rollback = end.Sub(finishStart)
 	}
 	// Acquisition includes reconnects. DBStats.WaitDuration is the cumulative
 	// time actually queued across all requests to this pool.

@@ -7,6 +7,7 @@ import (
 
 	openapi "openagentx/internal/api"
 	requestauth "openagentx/internal/auth"
+	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 )
 
@@ -18,6 +19,10 @@ type modelSettingsState interface {
 }
 
 func (h *Handler) modelSettings(w http.ResponseWriter, r *http.Request) {
+	diagnostics.MeasureJSON(w, r, r.Method+" "+AgentModelSettingsPath, h.serveModelSettings)
+}
+
+func (h *Handler) serveModelSettings(w http.ResponseWriter, r *http.Request) {
 	write := r.Method == http.MethodPut
 	req := requestauth.Requirement{Role: domain.WebRoleViewer, Scope: domain.CLIScopeConsoleRead}
 	if write {

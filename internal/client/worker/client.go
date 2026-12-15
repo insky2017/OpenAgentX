@@ -16,6 +16,7 @@ import (
 	"time"
 
 	openapi "openagentx/internal/api"
+	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 )
 
@@ -272,9 +273,10 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path strin
 		}
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
+	requestID := diagnostics.ClientRequest(request)
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("call Worker API: %w", classifyTransportFailure(err, requestBody, true))
+		return fmt.Errorf("call Worker API request_id=%s: %w", requestID, classifyTransportFailure(err, requestBody, true))
 	}
 	defer response.Body.Close()
 	responseBytes, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
@@ -282,7 +284,7 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method string, path strin
 		if response.StatusCode < 200 || response.StatusCode >= 300 {
 			return &APIError{StatusCode: response.StatusCode, Code: openapi.ErrorInternal, Message: "incomplete error response"}
 		}
-		return fmt.Errorf("read Worker API response: %w", classifyTransportFailure(err, requestBody, false))
+		return fmt.Errorf("read Worker API response request_id=%s: %w", requestID, classifyTransportFailure(err, requestBody, false))
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		var apiError openapi.ErrorResponse

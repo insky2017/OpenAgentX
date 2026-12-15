@@ -2,7 +2,9 @@ package workercli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -67,39 +69,87 @@ func persistThreadSettings(ctx context.Context, socket, agentID, backendID strin
 		select {
 		case <-ctx.Done():
 			return
-		case event := <-updates:
+		case event, ok := <-updates:
+			if !ok {
+				return
+			}
 			if event.ThreadID != adapter.ThreadID() || event.Model == "" {
 				continue
 			}
-			bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
 			var err error
 			if client == nil {
 				client, err = console.NewUnixClient(socket)
 				if err == nil {
+					bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
 					_, err = console.LocalSession(bounded, client)
+					cancel()
 				}
 			}
 			if err == nil {
-				var current domain.AgentModelSettings
-				current, err = client.GetAgentModelSettings(bounded, agentID, backendID)
-				if err == nil {
-					effort := current.Effort
-					if event.EffortPresent {
-						effort = event.Effort
-					}
-					if (current.Model != event.Model || current.Effort != effort) && adapter.ThreadID() == event.ThreadID {
-						_, err = client.SetAgentModelSettings(bounded, agentID, domain.AgentModelSettingsUpdate{
-							BackendID: backendID, Model: event.Model, Effort: effort,
-							ExpectedVersion: current.Version, ExpectedThreadID: event.ThreadID,
-						})
-					}
-				}
+				err = syncModelPreference(ctx, client, agentID, backendID, adapter.ThreadID, event)
 			}
-			cancel()
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "同步 %s 的原生模型设置失败：%v\n", agentID, err)
+			if err != nil && ctx.Err() == nil {
+				fmt.Fprintf(os.Stderr, "同步 %s 的原生模型设置失败，未自动重发。\n", agentID)
 				client = nil
 			}
 		}
 	}
+}
+
+type modelSettingsClient interface {
+	GetAgentModelSettings(context.Context, string, string) (domain.AgentModelSettings, error)
+	SetAgentModelSettings(context.Context, string, domain.AgentModelSettingsUpdate) (domain.AgentModelSettings, error)
+}
+
+// Client deadlines are independent of the Worker supervisor and of each
+// other. A lost PUT response can only trigger GETs, never a second PUT.
+func syncModelPreference(ctx context.Context, c modelSettingsClient, agent, backend string, thread func() string, event codex.ThreadObservation) error {
+	read := func() (domain.AgentModelSettings, error) {
+		bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		return c.GetAgentModelSettings(bounded, agent, backend)
+	}
+	current, err := read()
+	if err != nil {
+		return err
+	}
+	effort := current.Effort
+	if event.EffortPresent {
+		effort = event.Effort
+	}
+	if current.Model == event.Model && current.Effort == effort || event.ThreadID == "" || thread() != event.ThreadID {
+		return nil
+	}
+	want := domain.AgentModelSettingsUpdate{BackendID: backend, Model: event.Model, Effort: effort, ExpectedVersion: current.Version, ExpectedThreadID: event.ThreadID}
+	bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
+	_, err = c.SetAgentModelSettings(bounded, agent, want)
+	cancel()
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	var apiErr *console.APIError
+	if errors.As(err, &apiErr) && apiErr.StatusCode < 500 {
+		return err
+	}
+	for attempt := 0; attempt < 2 && thread() == event.ThreadID; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(150 * time.Millisecond):
+			}
+		}
+		got, e := read()
+		if e != nil {
+			continue
+		}
+		if got.AgentID == agent && got.BackendID == backend && got.Version == want.ExpectedVersion+1 && got.Model == want.Model && got.Effort == want.Effort && thread() == event.ThreadID {
+			slog.Info("model_settings_reconciled", "agent", agent, "version", got.Version)
+			return nil
+		}
+		if got.Version > current.Version {
+			break
+		} // another change wins
+	}
+	return err
 }

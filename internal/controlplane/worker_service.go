@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"openagentx/internal/api"
+	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
 	"openagentx/internal/safeoutput"
@@ -292,6 +293,7 @@ func (s *WorkerService) heartbeatGuard(ctx context.Context, principalID, token s
 	if err := credential.Authorize(guard); err != nil {
 		return domain.WorkerWriteGuard{}, err
 	}
+	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }
 
@@ -389,21 +391,31 @@ func (s *WorkerService) ClaimMailbox(ctx context.Context, principalID string, to
 			unsubscribe()
 			return item, err
 		}
+		remaining = time.Until(deadline)
+		if remaining <= 0 {
+			unsubscribe()
+			return nil, nil
+		}
+		waitStart := time.Now()
 		timer := time.NewTimer(remaining)
 		select {
 		case <-s.stopClaims:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			return nil, nil
 		case <-ctx.Done():
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			return nil, ctx.Err()
 		case <-wakeup:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			continue
 		case <-timer.C:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			unsubscribe()
 			return claim(nil)
 		}
@@ -827,21 +839,31 @@ func (s *WorkerService) ClaimWorkerCommand(ctx context.Context, principalID stri
 			unsubscribe()
 			return command, err
 		}
+		remaining = time.Until(deadline)
+		if remaining <= 0 {
+			unsubscribe()
+			return nil, nil
+		}
+		waitStart := time.Now()
 		timer := time.NewTimer(remaining)
 		select {
 		case <-s.stopClaims:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			return nil, nil
 		case <-ctx.Done():
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			return nil, ctx.Err()
 		case <-wakeup:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			stopAndDrainTimer(timer)
 			unsubscribe()
 			continue
 		case <-timer.C:
+			diagnostics.PollWait(ctx, time.Since(waitStart))
 			unsubscribe()
 			return claim()
 		}
@@ -893,6 +915,7 @@ func (s *WorkerService) guard(ctx context.Context, principalID string, token str
 	if requestedAgentID != "" && requestedAgentID != guard.AgentID {
 		return domain.WorkerWriteGuard{}, domain.ErrForbidden("Worker is not bound to requested Agent")
 	}
+	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }
 

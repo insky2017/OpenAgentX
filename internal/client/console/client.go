@@ -18,6 +18,7 @@ import (
 
 	openapi "openagentx/internal/api"
 	consoleapi "openagentx/internal/api/console"
+	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 )
 
@@ -566,8 +567,15 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		once.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		httpClient = &once
 	}
+	var modelRequestID string
+	if strings.HasSuffix(path, "/model-settings") {
+		modelRequestID = diagnostics.ClientRequest(request)
+	}
 	response, err := httpClient.Do(request)
 	if err != nil {
+		if modelRequestID != "" {
+			return nil, fmt.Errorf("model settings request_id=%s: %w", modelRequestID, err)
+		}
 		return nil, err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {

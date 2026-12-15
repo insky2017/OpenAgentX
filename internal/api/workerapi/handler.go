@@ -10,6 +10,7 @@ import (
 	"time"
 
 	openapi "openagentx/internal/api"
+	"openagentx/internal/diagnostics"
 	"openagentx/internal/domain"
 )
 
@@ -258,7 +259,8 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 	response.Header().Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 	response.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 	request.Body = http.MaxBytesReader(response, request.Body, openapi.DefaultMaxRequestBodyBytes)
-	h.mux.ServeHTTP(response, request)
+	_, pattern := h.mux.Handler(request)
+	diagnostics.MeasureJSON(response, request, pattern, h.mux.ServeHTTP)
 }
 
 func (h *Handler) decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
