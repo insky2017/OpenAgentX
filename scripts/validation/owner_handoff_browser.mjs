@@ -59,8 +59,8 @@ async function login(mobile, user) {
   return { context, page, click, writes, documents: () => documents }
 }
 
-async function preview(p) {
-  await p.click('检查交接条件')
+async function preview(p, label = '检查交接条件') {
+  await p.click(label)
   await button(p.page, '确认交接并启动').waitFor()
   checked('summary-and-layout', (await drawer(p.page).innerText()).includes(cfg.summary) &&
     await p.page.locator('.drawer-body').evaluate(n => n.scrollWidth <= n.clientWidth + 1))
@@ -71,8 +71,18 @@ try {
   await login(true, 'caller')
   const desktop = await login(false, 'owner')
   const mobile = await login(true, 'owner')
+  step = 'desktop-conflict'
+  await desktop.click('检查交接条件')
+  await drawer(desktop.page).getByText(/原会话已关联其他负责人/).waitFor()
+  checked('conflict-blocks-confirmation', await button(desktop.page, '确认交接并启动').count() === 0 &&
+    !(await drawer(desktop.page).innerText()).includes('retired-payment'))
+  await desktop.page.screenshot({ path: file('thread-conflict.png') })
+  if (!/^\/tmp\/oax-own-[^/]+\/.+\/workers\/codex\/retired-payment\/state\.json$/.test(fs.realpathSync(cfg.peerFile))) {
+    throw Error('expected isolated handoff fixture')
+  }
+  fs.writeFileSync(cfg.peerFile, cfg.unrelated)
   step = 'desktop-preview'
-  await preview(desktop)
+  await preview(desktop, '重新预检')
   await desktop.page.screenshot({ path: file('desktop-preview.png') })
   step = 'mobile-preview'
   await preview(mobile)

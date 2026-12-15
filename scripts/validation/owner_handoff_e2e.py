@@ -127,6 +127,47 @@ def verify(f, report):
         assert owner.get(preview, headers={'X-CSRF-Token': ''}).status_code == 403
         assert owner.post(confirm, json={'revision': 'unknown', 'workspace': str(f.work)}).status_code == 400
         checks.append('anonymous-uds-mixed-identity-limited-roles-csrf-and-arbitrary-path-denied')
+        # A retired Worker has a private closed snapshot without agent_id.
+        # Its unrelated thread must neither block the handoff nor be rewritten.
+        peer = f.profile/'workers'/'codex'/'retired-payment'/'state.json'
+        peer.parent.mkdir(mode=0o700, parents=True)
+        unrelated = json.dumps(dict(state='closed', thread_id=side)).encode()
+        peer.write_bytes(unrelated)
+        cli = json.loads(f.cli('agent', 'handoff', agent, '--check', '--json'))
+        assert cli['handoff']['can_handoff'] and not cli['registered']
+        assert owner.get(preview).json()['can_handoff'] and peer.read_bytes() == unrelated
+        checks.append('unrelated-closed-snapshot-cli-and-web')
+        # Recheck ownership during confirmation, even after a successful preview.
+        conflict = json.dumps(dict(state='closed', thread_id=tid)).encode()
+        stale = dict(revision=owner.get(preview).json()['revision'])
+        peer.write_bytes(conflict)
+        assert owner.post(confirm, json=stale).status_code == 409
+        blocked = owner.get(preview).json()
+        assert not blocked['can_handoff'] and 'revision' not in blocked
+        assert '原会话已关联其他负责人' in blocked['reason']
+        assert all(x not in json.dumps(blocked) for x in (tid, str(f.path), peer.parent.name))
+        peer.write_bytes(b'{')
+        invalid = owner.get(preview).json()
+        assert not invalid['can_handoff'] and '无法核实本机后台的会话记录' in invalid['reason']
+        peer.write_bytes(unrelated)
+        checks.append('changed-thread-owner-at-confirmation-and-invalid-record-denied')
+        # Keep the confirmed draft intact. Change just one private input per check.
+        worker = f.profile/'workers'/(agent + '.yaml')
+        role_file = f.profile/'workers'/'identities'/(agent + '.role.md')
+        for path, changed, reason in [
+            (worker, worker.read_bytes().replace(str(f.work).encode(), str(f.path).encode()), '工作区与原草案或原会话不一致'),
+            (role_file, role_file.read_bytes() + b'\n', '交接资料与原草案不一致'),
+        ]:
+            original_bytes = path.read_bytes()
+            assert changed != original_bytes
+            try:
+                path.write_bytes(changed)
+                blocked = owner.get(preview).json()
+                assert not blocked['can_handoff'] and 'revision' not in blocked and reason in blocked['reason']
+                assert str(f.path) not in blocked['reason']
+            finally:
+                path.write_bytes(original_bytes)
+        checks.append('workspace-and-intake-diagnostics-are-distinct')
         view = owner.get(preview).json()
         assert view['can_handoff'] and view['writer'] == 'same_daemon' and view['thread_status'] == 'idle'
         action = dict(revision=view['revision'])
@@ -160,13 +201,16 @@ def verify(f, report):
         (f.path/(agent + '.fail-start-once')).touch()
         before = len(f.model.records)
         script = Path(__file__).with_name('owner_handoff_browser.mjs')
+        peer.write_bytes(conflict)
         config = dict(url=f.tls.base, userPassword=f.password, ownerPassword=owner_password, id=agent,
+                      peerFile=str(peer), unrelated=unrelated.decode(),
                       name=fields['name'], summary=fields['summary'], output=str(f.args.evidence), age=f.args.age)
         browser = subprocess.run([f.args.node, script], input=json.dumps(config).encode(), capture_output=True,
                                  cwd=f.path, timeout=490 if f.args.age else 175,
                                  env={**f.env, **{k: os.environ[k] for k in
                                       ('PLAYWRIGHT_MODULE_ROOT', 'PLAYWRIGHT_CHROMIUM_EXECUTABLE')}})
         assert browser.returncode == 0, 'see browser.json'
+        assert peer.read_bytes() == unrelated
         assert owner.get(BASE).json()['handoffs'] == []
         assert owner.get(preview).status_code == 404
         assert owner.get(SESSION).status_code == 200 and f.daemon.poll() is None

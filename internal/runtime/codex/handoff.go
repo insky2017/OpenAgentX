@@ -18,6 +18,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+var ErrHandoffWorkspace = errors.New("original Codex workspace does not match the prepared workspace")
+
 // HandoffObservation describes a snapshot only. Neither idle nor a successful
 // read authorizes the caller to resume the thread.
 type HandoffObservation struct {
@@ -89,8 +91,11 @@ func InspectHandoff(ctx context.Context, home, thread, workspace string) (Handof
 		} `json:"thread"`
 	}
 	if c.Call(probe, "thread/read", map[string]any{"threadId": thread, "includeTurns": false}, &read) != nil ||
-		read.Thread.ID != thread || read.Thread.CWD != workspace || read.Thread.Ephemeral == nil || *read.Thread.Ephemeral || read.Thread.Parent != nil || read.Thread.Attached != nil {
+		read.Thread.ID != thread || read.Thread.CWD == "" || read.Thread.Ephemeral == nil || *read.Thread.Ephemeral || read.Thread.Parent != nil || read.Thread.Attached != nil {
 		return obs, errors.New("thread identity or workspace not verified")
+	}
+	if read.Thread.CWD != workspace {
+		return obs, ErrHandoffWorkspace
 	}
 	status := read.Thread.Status.Type
 	if (loaded && (status == "idle" || status == "active")) || (!loaded && status == "notLoaded") {

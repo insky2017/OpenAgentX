@@ -219,16 +219,10 @@ func (w *WebHandoffs) Preview(ctx context.Context, owner openapi.HandoffOwner, i
 	proof, err := handoffCheck(ctx, o, *r, session, out.Registered, deps)
 	out.Thread, out.Writer, out.Target = proof.Report.Thread, proof.Report.Writer, proof.Report.Target
 	if err != nil {
-		switch {
-		case out.Thread == "active":
-			out.Reason = "原会话正在工作或等待输入，等本轮结束再检查。"
-		case out.Writer == "occupied" || out.Writer == "same_daemon" && out.Target == "dedicated":
-			out.Reason = "原会话仍由其他客户端独占。请在原窗口结束本轮并退出该会话，保留共享后台。"
-		case errors.Is(err, errHandoffInputs) || errors.Is(err, errThreadConflict):
-			out.Reason = "交接资料或会话归属不一致，请在主机核对原草案。"
-		default:
-			out.Reason = "未能核实本机配置、服务模板或原会话，请在主机运行交接预检。"
+		if errors.Is(err, domain.ErrUnauthorized) {
+			return out, err
 		}
+		out.Reason = webHandoffReason(proof.Report, err)
 		return out, nil
 	}
 	if out.Registered {
@@ -249,6 +243,24 @@ func (w *WebHandoffs) Preview(ctx context.Context, owner openapi.HandoffOwner, i
 	out.ExpiresAt = &expiry
 	out.CanHandoff = true
 	return out, nil
+}
+
+func webHandoffReason(report handoffReport, err error) string {
+	// Only fixed messages cross the Web boundary. Wrapped errors can contain
+	// private local directory names, Worker identities or service diagnostics.
+	for _, reason := range []error{errHandoffInputs, errHandoffWorkspace, errThreadConflict, errHandoffState, errHandoffConfig, errHandoffOwnership} {
+		if errors.Is(err, reason) {
+			return reason.Error() + "。"
+		}
+	}
+	switch {
+	case report.Thread == "active":
+		return "原会话正在工作或等待输入，等本轮结束再检查。"
+	case report.Writer == "occupied" || report.Writer == "same_daemon" && report.Target == "dedicated":
+		return "原会话仍由其他客户端独占。请在原窗口结束本轮并退出该会话，保留共享后台。"
+	default:
+		return "未能核实本机配置、服务模板或原会话，请在主机运行交接预检。"
+	}
 }
 
 // Caller holds w.mu. A new check supersedes the previous one for this

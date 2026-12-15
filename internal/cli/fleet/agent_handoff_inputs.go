@@ -25,8 +25,14 @@ import (
 	"openagentx/internal/worker"
 )
 
-var errHandoffInputs = errors.New("交接身份、工作区、原线程或准备文件不一致，请核对原草案及本机配置")
-var errThreadConflict = errors.New("原线程已关联其他后台或本机归属不明，请核对已有负责人及会话")
+var (
+	errHandoffInputs    = errors.New("交接资料与原草案不一致，请核对本机身份、职责和交接回执")
+	errHandoffWorkspace = errors.New("工作区与原草案或原会话不一致，请在主机核对原目录是否移动或被替换")
+	errThreadConflict   = errors.New("原会话已关联其他负责人，请核对会话归属，勿重复接入")
+	errHandoffState     = errors.New("无法核实本机后台的会话记录，请检查状态文件及其权限，保留原会话")
+	errHandoffConfig    = errors.New("无法核实本机后台配置，请检查负责人清单和 Worker 配置")
+	errHandoffOwnership = errors.New("登记信息或会话归属与控制中枢不一致，请核对已有负责人和交接记录")
+)
 
 func privateInput(path string) ([]byte, error) {
 	return fleetmodel.ReadSecureFile(path, fleetmodel.SecureFileOptions{MaximumBytes: 1 << 20, RequirePrivate: true})
@@ -105,9 +111,12 @@ func checkIntake(o agentOptions, r joinReceipt, d *domain.AgentDefinition, role,
 		return err
 	}
 	f := draft.Fields
+	if draft.Workspace != r.Workspace || !slices.Equal(draft.Identity, []uint64{uint64(st.Dev), st.Ino}) {
+		return errHandoffWorkspace
+	}
 	if f.ID != r.AgentID || f.Name != d.DisplayName || d.PrincipalID != "agent-"+r.AgentID || d.OrganizationID != "default" ||
-		f.History != "current" || f.Runtime != "codex" || f.Thread != r.ThreadID || draft.Workspace != r.Workspace ||
-		!slices.Equal(draft.Identity, []uint64{uint64(st.Dev), st.Ino}) || f.Summary != d.Profile.Summary || !slices.Equal(f.Capabilities, d.Profile.Capabilities) ||
+		f.History != "current" || f.Runtime != "codex" || f.Thread != r.ThreadID ||
+		f.Summary != d.Profile.Summary || !slices.Equal(f.Capabilities, d.Profile.Capabilities) ||
 		!bytes.Contains(role, []byte("\n## 职责\n\n"+f.Role+"\n\n## 协作意向\n")) {
 		return errHandoffInputs
 	}
@@ -116,12 +125,15 @@ func checkIntake(o agentOptions, r joinReceipt, d *domain.AgentDefinition, role,
 
 func handoffInputs(o agentOptions, r joinReceipt) (string, error) {
 	tid, e := uuid.Parse(r.ThreadID)
-	if e != nil || tid == uuid.Nil || tid.String() != r.ThreadID || r.Runtime != "codex" || controlplane.ValidateAgentWorkspace(r.Workspace, false) != nil {
+	if e != nil || tid == uuid.Nil || tid.String() != r.ThreadID || r.Runtime != "codex" {
 		return "", errHandoffInputs
+	}
+	if controlplane.ValidateAgentWorkspace(r.Workspace, false) != nil {
+		return "", errHandoffWorkspace
 	}
 	ws, err := os.Stat(r.Workspace)
 	if err != nil {
-		return "", errHandoffInputs
+		return "", errHandoffWorkspace
 	}
 	st := ws.Sys().(*syscall.Stat_t)
 	root := o.paths.workerDir
@@ -135,6 +147,9 @@ func handoffInputs(o agentOptions, r joinReceipt) (string, error) {
 		}
 		data, e := privateInput(path)
 		if e != nil {
+			if path == configPath || path == filepath.Join(root, o.id+".env") {
+				return "", errHandoffConfig
+			}
 			return "", errHandoffInputs
 		}
 		files[path] = data
@@ -148,18 +163,24 @@ func handoffInputs(o agentOptions, r joinReceipt) (string, error) {
 		return "", errHandoffInputs
 	}
 	d, err := admincli.LoadAgentDefinition(r.IdentityFile)
-	if err != nil || d.AgentID != o.id || d.Profile.WorkspaceRoot != r.Workspace || d.Profile.InstructionsPath != r.Role || len(files[r.Role]) == 0 {
+	if err != nil || d.AgentID != o.id || d.Profile.InstructionsPath != r.Role || len(files[r.Role]) == 0 {
 		return "", errHandoffInputs
+	}
+	if d.Profile.WorkspaceRoot != r.Workspace {
+		return "", errHandoffWorkspace
 	}
 	if err = checkIntake(o, r, d, files[r.Role], files[r.HandoffFile], st); err != nil {
 		return "", err
 	}
 	cfg, err := validateWorkerConfig(files[configPath], o.id, o.paths.socket)
 	if err != nil || cfg.Transport != domain.WorkerTransportUnix || len(cfg.RuntimeBackendConfig) != 1 {
-		return "", errHandoffInputs
+		return "", errHandoffConfig
 	}
 	b := cfg.RuntimeBackendConfig[0]
-	if b.AdapterID != codex.AdapterID || b.BackendID != "codex" || b.Options["thread_id"] != r.ThreadID || b.Options["working_dir"] != r.Workspace ||
+	if b.Options["working_dir"] != r.Workspace {
+		return "", errHandoffWorkspace
+	}
+	if b.AdapterID != codex.AdapterID || b.BackendID != "codex" || b.Options["thread_id"] != r.ThreadID ||
 		b.Options["state_dir"] != filepath.Join(root, "codex", o.id) {
 		return "", errHandoffInputs
 	}
@@ -170,11 +191,11 @@ func handoffInputs(o agentOptions, r joinReceipt) (string, error) {
 	}
 	raw, err := privateInput(o.paths.manifest)
 	if err != nil {
-		return "", errHandoffInputs
+		return "", errHandoffConfig
 	}
 	m, err := fleetmodel.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return "", errHandoffInputs
+		return "", errHandoffConfig
 	}
 	found := false
 	for _, entry := range m.Agents {
@@ -194,55 +215,104 @@ func handoffInputs(o agentOptions, r joinReceipt) (string, error) {
 		}
 		other, e := worker.LoadProcessConfig(path)
 		if e != nil || other.AgentID != entry.AgentID {
-			return "", errThreadConflict
+			return "", fmt.Errorf("%w（%s）", errHandoffConfig, entry.AgentID)
 		}
 		for _, backend := range other.RuntimeBackendConfig {
-			if backend.AdapterID == codex.AdapterID && backend.Options["thread_id"] == r.ThreadID {
-				return "", errThreadConflict
+			if id, _ := backend.Options["thread_id"].(string); backend.AdapterID == codex.AdapterID && sameThread(id, tid) {
+				return "", fmt.Errorf("%w（%s）", errThreadConflict, entry.AgentID)
 			}
 		}
 	}
 	if !found {
 		return "", errHandoffInputs
 	}
-	dirs, err := os.ReadDir(filepath.Join(root, "codex"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", errThreadConflict
-	}
-	for _, dir := range dirs {
-		if dir.Type()&os.ModeSymlink != 0 {
-			return "", errThreadConflict
-		}
-		if !dir.IsDir() {
-			continue
-		}
-		s, e := readWorkerState(root, dir.Name())
-		if e != nil {
-			return "", errThreadConflict
-		}
-		if s == nil {
-			continue
-		}
-		if dir.Name() == o.id {
-			if (s.ThreadID != "" && s.ThreadID != r.ThreadID) || (s.JoinedThreadID != "" && s.JoinedThreadID != r.ThreadID) || s.InitialThreadID != "" || s.InitialStartPending ||
-				(s.State != "idle" && s.State != "closed" && s.State != "restored_unconfirmed") {
-				return "", errThreadConflict
-			}
-		} else if s.ThreadID == r.ThreadID || s.JoinedThreadID == r.ThreadID || s.InitialThreadID == r.ThreadID {
-			return "", errThreadConflict
-		}
+	if err := checkHandoffStates(root, o.id, tid); err != nil {
+		return "", err
 	}
 	return fmt.Sprintf("%x", dig.Sum(nil)), nil
 }
 
+func sameThread(value string, want uuid.UUID) bool {
+	id, err := uuid.Parse(strings.TrimSpace(value))
+	return err == nil && id == want
+}
+
+func checkHandoffStates(root, target string, tid uuid.UUID) error {
+	dirs, err := os.ReadDir(filepath.Join(root, "codex"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return errHandoffState
+	}
+	for _, dir := range dirs {
+		if dir.Type()&os.ModeSymlink != 0 {
+			return errHandoffState
+		}
+		if !dir.IsDir() {
+			continue
+		}
+		id := dir.Name()
+		if id == target {
+			s, err := readWorkerState(root, id)
+			if err != nil {
+				return err
+			}
+			if s == nil {
+				continue
+			}
+			if (s.ThreadID != "" && s.ThreadID != tid.String()) || (s.JoinedThreadID != "" && s.JoinedThreadID != tid.String()) ||
+				s.InitialThreadID != "" || s.InitialStartPending || (s.State != "idle" && s.State != "closed" && s.State != "restored_unconfirmed") {
+				return errHandoffState
+			}
+		} else if err := checkPeerThreads(root, id, tid); err != nil {
+			if domain.ValidateIdentifier("agent_id", id) == nil && strings.TrimSpace(id) == id {
+				return fmt.Errorf("%w（%s）", err, id)
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+// Peer records can disprove a collision, never authorize the target. Check all
+// thread references even for retired Workers outside the Fleet manifest.
+func checkPeerThreads(root, id string, target uuid.UUID) error {
+	peer, err := readStateSnapshot(root, id)
+	if err != nil || peer == nil {
+		return err
+	}
+	for _, ref := range []string{peer.ThreadID, peer.JoinedThreadID, peer.InitialThreadID} {
+		if sameThread(ref, target) {
+			return errThreadConflict
+		}
+	}
+	if peer.AgentID == id {
+		return nil
+	}
+	// Closed snapshots can predate agent_id. Require a verifiable, different
+	// thread and no pending start. Never infer an owner from the directory.
+	old, err := uuid.Parse(peer.ThreadID)
+	if peer.AgentID == "" && peer.State == "closed" && !peer.InitialStartPending && peer.InitialThreadID == "" &&
+		err == nil && old != uuid.Nil && (peer.JoinedThreadID == "" || sameThread(peer.JoinedThreadID, old)) {
+		return nil
+	}
+	return errHandoffState
+}
+
 func readWorkerState(root, id string) (*codex.SessionState, error) {
+	s, err := readStateSnapshot(root, id)
+	if s != nil && s.AgentID != id {
+		return nil, errHandoffState
+	}
+	return s, err
+}
+
+func readStateSnapshot(root, id string) (*codex.SessionState, error) {
 	raw, e := privateInput(filepath.Join(root, "codex", id, "state.json"))
 	if errors.Is(e, os.ErrNotExist) {
 		return nil, nil
 	}
 	var s codex.SessionState
-	if e != nil || json.Unmarshal(raw, &s) != nil || s.AgentID != id {
-		return nil, errThreadConflict
+	if e != nil || json.Unmarshal(raw, &s) != nil {
+		return nil, errHandoffState
 	}
 	return &s, nil
 }

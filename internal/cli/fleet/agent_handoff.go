@@ -114,9 +114,15 @@ func handoffCheck(ctx context.Context, o agentOptions, r joinReceipt, session op
 		return proof, errors.New("无法核验本机安装和会话归属，请检查当前 profile")
 	}
 	defer repo.Close()
-	if repo.AuthorizeAgentOwner(ctx, session.Principal.PrincipalID, session.Principal.UserID) != nil ||
-		repo.CheckPreparedHandoff(ctx, proof.Guard, registered) != nil {
-		return proof, errors.New("核对本机安装、现有身份与原线程归属，禁止重复登记或覆盖")
+	if repo.AuthorizeAgentOwner(ctx, session.Principal.PrincipalID, session.Principal.UserID) != nil {
+		return proof, domain.ErrUnauthorized
+	}
+	if err := repo.CheckPreparedHandoff(ctx, proof.Guard, registered); err != nil {
+		var conflict *domain.DomainError
+		if errors.As(err, &conflict) && conflict.Code == "CONFLICT" {
+			return proof, errHandoffOwnership
+		}
+		return proof, errors.New("无法核验本机安装和会话归属，请检查当前 profile")
 	}
 	if saved, e := privateInput(joinReceiptPath(o) + ".registered"); e == nil {
 		if !registered || string(saved) != digest+"\n" {
@@ -135,6 +141,8 @@ func handoffCheck(ctx context.Context, o agentOptions, r joinReceipt, session op
 	}
 	report.HandoffObservation, err = codex.InspectHandoff(ctx, home, r.ThreadID, r.Workspace)
 	switch {
+	case errors.Is(err, codex.ErrHandoffWorkspace):
+		return proof, errHandoffWorkspace
 	case err != nil:
 		return proof, errors.New("原线程、宿主或写锁证据不足，核对 CODEX_HOME、原工作区及后台后重新检查")
 	case report.Thread == "active":
