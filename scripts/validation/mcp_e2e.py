@@ -102,6 +102,9 @@ def ledger(f, task, result):
     assert run['version'] == task['run_version'] and run['model'] == 'gpt-6-astra'
     events = [event['event_type'] for event in detail['events']]
     assert {'task.created', 'task.running', 'task.settled', 'task.mcp_command'} <= set(events)
+    assert events.count('run_attempt.running') == 1
+    assert task['execution']['execution_confirmed'] and task['execution']['last_activity_at']
+    assert task['delivery']['final_reply_received'] and not task['delivery']['result_truncated']
     mail = f.rows('SELECT kind,state FROM mailbox_items WHERE task_id=?', task_id)
     assert mail == [{'kind': 'task', 'state': 'accepted'}]
     assert f.rows("SELECT version FROM session_bindings WHERE agent_id=? AND state='active'", task['target'])
@@ -188,8 +191,24 @@ async def controls(f, a, b, page, check):
     async with session(a, f) as first, session(b, f) as second:
         busy = await first('dispatch', **request('MCP_HOLD'))
         assert await asyncio.to_thread(f.model.waiting.wait, 12)
+        observed_at = time.monotonic()
+        progress = await second('wait_task', task_id=busy['task_id'], timeout_seconds=5,
+                                return_on_progress=True, after_activity_sequence=0)
+        latency = time.monotonic()-observed_at
+        assert progress['wait_reason'] == 'progress' and progress['run_status'] == 'running'
+        assert progress['execution']['execution_confirmed'] and progress['execution']['last_activity_at']
+        assert not progress['delivery']['has_result']
+        by_id = await first('get_task', task_id=busy['task_id'])
+        item = next(item for item in (await second('list_tasks'))['tasks'] if item['task_id']==busy['task_id'])
+        live = f.web.get('/api/observe/v1/tasks/'+busy['task_id']).json()
+        run, = live['run_attempts']
+        assert run['status'] == by_id['run_status'] == item['run_status'] == 'running'
+        assert run['run_id'] == by_id['run_id'] == item['run_id'] == progress['run_id']
+        assert sum(e['event_type']=='run_attempt.running' for e in live['events']) == 1
+        check('confirmed_running_across_clients', task=busy['task_id'], run=run['run_id'],
+              phase=progress['execution']['phase'], model_request_to_progress_ms=round(latency*1000,2))
         timed = await second('wait_task', task_id=busy['task_id'], timeout_seconds=2)
-        assert timed['timed_out'] and timed['status'] == 'running'
+        assert timed['timed_out'] and timed['status'] == 'running' and timed['run_id']==run['run_id']
         target = await second('get_maintainer', agent_id='pay')
         assert target['ready'] and not target['can_start_now']
         queued = await second('dispatch', **request('QUEUE_FINISHED'))
@@ -227,6 +246,8 @@ async def controls(f, a, b, page, check):
         final = await second('wait_task', task_id=busy['task_id'], timeout_seconds=30)
         f.model.release.set()
         assert not final['timed_out'] and final['status'] == 'canceled'
+        assert final['termination']['kind'] == 'control_cancel' and final['termination']['actor_known']
+        assert not final['delivery']['final_reply_received'] and final['run_id']==run['run_id']
         assert not final['completion_basis']
         observed = f.web.get('/api/observe/v1/tasks/'+busy['task_id']).json()
         assert observed['task']['status'] == final['status']
