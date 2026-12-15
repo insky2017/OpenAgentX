@@ -14,15 +14,19 @@ const (
 	sqliteTimeKeyTailLayout = "-01-02T15:04:05.000000000Z"
 )
 
+// The cgo implementation also measures driver-level transaction boundaries.
+// With cgo disabled, go-sqlite3's own Open stub still reports the build error.
+type repositoryDriver struct{ *sqlite3.SQLiteDriver }
+
 func init() {
-	sql.Register(openAgentXSQLiteDriver, &sqlite3.SQLiteDriver{
+	sql.Register(openAgentXSQLiteDriver, repositoryDriver{&sqlite3.SQLiteDriver{
 		ConnectHook: func(conn *sqlite3.SQLiteConn) error {
 			if err := conn.RegisterFunc(sqliteTimeKeyFunction, sqliteRFC3339NanoKey, true); err != nil {
 				return fmt.Errorf("register %s: %w", sqliteTimeKeyFunction, err)
 			}
 			return nil
 		},
-	})
+	}})
 }
 
 func sqliteRFC3339NanoKey(value string) (string, error) {

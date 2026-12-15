@@ -175,11 +175,11 @@ func (r *Repository) inject(point FaultPoint) error {
 }
 
 func (r *Repository) beginRead(ctx context.Context) (*sql.Tx, error) {
-	return r.readDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	return beginMeasured(ctx, r.readDB(), true)
 }
 
 func (r *Repository) begin(ctx context.Context) (*sql.Tx, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := beginMeasured(ctx, r.db, false)
 	if err != nil {
 		return nil, fmt.Errorf("begin sqlite transaction: %w", err)
 	}
