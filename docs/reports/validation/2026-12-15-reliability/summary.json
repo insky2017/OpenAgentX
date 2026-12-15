@@ -1,0 +1,182 @@
+{
+  "source": "4d850abae221286a047d7b05556caf506179bcff",
+  "source_tree": "3aa3f10407196ab38eaa53e28af1ee6ad0aae7e5",
+  "source_inputs_sha256": "4c75bd5051c913840a18158a743172b71fd01d117d51f5ed7c038e551d347ac8",
+  "candidate": "candidate-review",
+  "candidate_files_sha256": {
+    "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+    "oax-deploy": "8e504a85e7068efdbf095efcb1b34afdc92394384cd8569fa6ab63e8577cf8cc",
+    "openagentx": "1f8fa7f1ecdc2a9e7bd2ea288e7e092a1baa7cefec69118a89d21c0fdc576b47",
+    "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+    "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "web/assets/app.js": "729eac7bbc57855d3cb43a75792e792403c8d6877baab57aaffea431af87c226",
+    "web/assets/app.css": "ddb25662e11e7a9313677a15fccc15c8b9166bcbf8210895b317d7850a5f77cf"
+  },
+  "installed_sha256": "6e0775a35f02a01e2438a8cfc19ddc2487f91199d15a1d4d876d47eca2af28c2",
+  "deployed": false,
+  "registered_job_search": false,
+  "independent_fixture_checks": {
+    "https4/result.json": 26,
+    "latency3/result.json": 9,
+    "network/run5/result.json": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "joinreview-dedicated.json": 13,
+    "joinreview-shared.json": 17
+  },
+  "progress_p95_ms": {
+    "journal_stamp_to_read_ms": 52.159,
+    "provider_to_read_ms": 27.933
+  },
+  "agy_process_fixture_p95_us": 3674,
+  "soak_source": "01375390311e0c3e7b1d1a5beae7592aa50f4088",
+  "soak_8_workers_30m": {
+    "heartbeat": {
+      "count": 7200,
+      "p50": "1.6195ms",
+      "p99": "27.910666ms",
+      "max": "59.258913ms",
+      "journal_heartbeat_rows": 8
+    },
+    "other_non_claim": {
+      "count": 14400,
+      "p50": "705.606µs",
+      "p99": "2.860317ms",
+      "max": "47.995867ms",
+      "journal_heartbeat_rows": 8
+    },
+    "long_poll": {
+      "count": 2880,
+      "p50": "10.001460935s",
+      "p99": "10.004833715s",
+      "max": "10.034974787s",
+      "journal_heartbeat_rows": 8
+    }
+  },
+  "gates_exit_and_seconds": {
+    "0002": {
+      "deploy": [
+        0,
+        395
+      ],
+      "go": [
+        0,
+        79
+      ],
+      "vet": [
+        0,
+        1
+      ],
+      "release": [
+        0,
+        0
+      ],
+      "web-test": [
+        0,
+        2
+      ],
+      "web-build": [
+        0,
+        2
+      ],
+      "oaxops": [
+        0,
+        13
+      ],
+      "remote": [
+        0,
+        8
+      ]
+    },
+    "0077": {
+      "deploy": [
+        0,
+        418
+      ],
+      "go": [
+        0,
+        76
+      ],
+      "vet": [
+        0,
+        2
+      ],
+      "release": [
+        0,
+        0
+      ],
+      "web-test": [
+        0,
+        1
+      ],
+      "web-build": [
+        0,
+        3
+      ],
+      "oaxops": [
+        0,
+        13
+      ],
+      "remote": [
+        0,
+        8
+      ]
+    }
+  },
+  "deployment_tests_source": "1dcf5c7e95719e1848446314355388ece88f4f43",
+  "private_root": "~/.local/state/openagentx/validation/2026-12-15-reliability/",
+  "evidence_sha256": {
+    "agycheck/preauth.log": "897fd3c1a6d17d61f52a3958979f9b4c0b36c8afd5b3068d1bf1f365b183bde8",
+    "candidate-review/manifest.json": "d5a82430a34339b95d3c43f155b6e9b292fb05ec29fb34fad7f7000e75b9b2f4",
+    "career-strategy-resume.json": "bb9129b2f8d9b4da23513d69aea9f018d15dc18fe165d3f5f58919f2ab0469e5",
+    "evidence-db/summary.json": "0e5ccd502549f0ccfe891ba94cf028a43fac459046544cc2fb7d8e308ab40761",
+    "finish-after.log": "732cd5f47440cdd45799258e19f1fc72bda923d16ca70f175562c2d3672d20cf",
+    "finish-process.log": "f4fca4502731edfdf520987ff745085b856a225c1c13c20973988127ce6e7347",
+    "gatesFinal/0002-deploy.log": "1d61ddc2d34308ed54313c1a9430393d5454d92cbadede92fc19b86ccba1afea",
+    "gatesFinal/0077-deploy.log": "bca3ffc7264268e782178df2e232157cbbe3b73131be44cc6d256ac3fdf68fbb",
+    "gatesFinal/results.tsv": "0c8fe6877c02ad462b4664e914ec9aabffee1143310590c9aaa774fa7566397b",
+    "gatesFinal/source": "5fa16c4831a533f73e20e81e5bc3a5e61c215c05b3a4391bfa418730984bebc0",
+    "gatesPostfix/0002-go.log": "d19905754f6979f05deb619f918c3b070e995e94621580329972721091e06394",
+    "gatesPostfix/0002-oaxops.log": "57a6ad4a5b3b2b104102b366cfe8de6b44d9dbe4e966537b69732185594cecca",
+    "gatesPostfix/0002-release.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "gatesPostfix/0002-remote.log": "6d8bf8aaf3bc0e473e2b57977d1495ac4335a2bd0b175c57b19aa7fed1edb076",
+    "gatesPostfix/0002-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gatesPostfix/0002-web-build.log": "20a97dfab97d93d991edd0ec0d71a3b39654e92fc019ea7b2d49ecc6720e62f5",
+    "gatesPostfix/0002-web-test.log": "506b5c575e1895012242302ba79e437167162e0ed58c84062e5b755104341ea6",
+    "gatesPostfix/0077-go.log": "3fa37f7352d3d1f47197e61520230bc88c69d435f38df6e6ccf1ce1fd88fb9a7",
+    "gatesPostfix/0077-oaxops.log": "ba3925b3ed93baf522e771ea24a07b2d57d3f9a6437f2effaf22048c0919553a",
+    "gatesPostfix/0077-release.log": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362",
+    "gatesPostfix/0077-remote.log": "41f58af95b8dc2c37ebd6d535f45ad3b696105587923def226a57904c2dc403a",
+    "gatesPostfix/0077-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gatesPostfix/0077-web-build.log": "7396ab14dd6094662a4afccc17d27f02e0ee4cf6af4bba81e9d8e48f110cae52",
+    "gatesPostfix/0077-web-test.log": "a9661a4e96ac41982431da7c8d60b80014b056aa05712a7b3baf7cbda89755cc",
+    "gatesPostfix/results.tsv": "080dd85998b76a5e9350f68eedadab5c7578de1e061dcc34d896732b691afd4c",
+    "gatesPostfix/source": "c3ffc4085e9621f3252d9d7957e55ba47723f3f018763731ad1461b7b999dc1c",
+    "https4/result.json": "a396c4ef4362c9b1f97d86f58b480e0f6ea9725d4e01cebcf4317ff0a1f42193",
+    "identity-service-resume.json": "dbd0c91c288c0fb4acaced5fa1ab4190a1b5129b19c5650678ee95676d1a6274",
+    "joinreview-dedicated.json": "7c5f94c193ef40d760d17ff384cdfa5fac084838d1fa5a3de590972274989a59",
+    "joinreview-shared.json": "6b271916989c5c67a08dc114093e54f234935c680e438c515ad4bf06c2d069a8",
+    "latency3/result.json": "42bc252108aa2925492ebd5ee85d39d1df646104979f8949a9c5b4a73093f8fe",
+    "live-final.json": "1bb3650cfeb23459e6c15f5a13ca8dbba344b86c92a7071ac3cb51b037849ca5",
+    "network/run5/result.json": "a4b27f2636eb72f18187c47e5a83be1961b5573e6f26dbdfce9e2164dfdc6458",
+    "pay-service-resume.json": "6f33f5b0c294fcec41e5246104c93e946c03e49f6deecae4b5264a666fcecd3d",
+    "phase-review.log": "f08cd43bac06b63774558ee02cded8f82e83a6599236d67f2d77d3b4e05de7bf",
+    "race-together.log": "f33fbfef253fb4f3b95f80498b55fd9eebe154ec2d0e429677ffdc88fc389cb4",
+    "readiness-final.txt": "efffd6bc120f52daa1f2bf089e97f215f18004c04b827ac7f3aeb3159b404528",
+    "receipt-race.log": "16c3de9c36f6964c1c4c809277c96a2ea0ce2103373e69509b55a727f55192ed",
+    "receipts-100-final.log": "798a04fd70fbfae17c8b8ffcd8d7042c1ef1c6e5e766e9497cdddcc71661c130",
+    "review-source.txt": "c3ffc4085e9621f3252d9d7957e55ba47723f3f018763731ad1461b7b999dc1c",
+    "review-worker-race.log": "ef84bc8e5f5fd5f35efe700c205fcfd5bfd04157e9d7b944908f955b260f90ba",
+    "schema-real.py": "6ba9aaefcd829b1a06f5a80fbfac7c32fc9101b86a7bbe9ad7fc6066e3f567a2",
+    "schema-real5.json": "6093e021b167c17189bd4f1e5f45886df179ae9fd16510fe7523c30edbb69bca",
+    "soak-final-30m.log": "af7a67f9170f91ca3bdb36524593e41f94bdb0cfe72f89e44f7703491a538b88",
+    "soak-final-source.txt": "d21723290d151cfa0ff49fa453fbc231d8d22e59712360e2778590c875664d48"
+  }
+}
