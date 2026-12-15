@@ -1,6 +1,6 @@
 # 当前验证入口与历史边界
 
-- 当前产品只从 `main` 构建同一套 CLI、daemon、Worker 和 schema v7；不以历史 v6 source map、回移植工件或旧 Bridge 作为发布路径。
+- 当前产品只从 `main` 构建配套的 CLI、daemon、Worker 和 schema v8。旧库需要[离线迁移](../../docs/operations/deploy.md#从-schema-v7-升级到-v8)。
 - Codex 前台为 `openagentx agent open <id> --native` → 官方 `codex resume --remote <Worker socket> <thread>`。本机 owner、权威 AgentSession、socket/PID、thread 和 `terminal.lock` 校验成功后才打开客户端。OAX 不代理其请求、不合成输入回执、不重排前台事件。
 - 新负责人可由首个正式 query 建立主 thread；本机 owner 显式执行 `agent create --open` 时，也可经 Worker 与控制面校验初始化空 thread，通过官方 `thread/start`、`thread/name/set` 持久化并验证同 ID 的 `thread/resume`，不启动模型轮次、不创建 Task。已有会话始终复用，初始化响应不确定时拒绝另建。后台 `dispatch`、Mailbox、Task/Run、队列关联和 `recover` 继续使用正式协议。
 - 交接新会话前须关闭官方前台；已打开 view 的发布锁会阻止交接。交接期间的新 view 同样被拒绝。旧 Task、uncertain 和冻结 ADR 保持原语义。
@@ -17,6 +17,10 @@ go build -o bin/openagentx ./cmd/openagentx
 
 | 入口 | 验证内容与边界 |
 | --- | --- |
+| [mcp_e2e.py](mcp_e2e.py) 加 `--measure-progress` | 测量隔离 HTTPS 下真实 Codex 运行至两个 MCP 客户端可见的时延。使用本地确定性模型响应。 |
+| [join_handoff_e2e.py](join_handoff_e2e.py) | 独立 Codex 写者与 `--shared` 共享写者分别验收。验证待交接可见性、本人确认、原线程与正式目录。 |
+| [inherit_network_restart_e2e.py](inherit_network_restart_e2e.py) | 私有 UDS 下验证正常释放、失租、同机继承重核与环境改变拒绝。 |
+| `OAX_LEASE_SOAK=30m go test -timeout 35m -count=1 -v -run '^TestIsolatedWorkerLeaseSoak$' ./internal/worker` | 八个隔离 Worker 同时续租，区分长轮询等待和请求延迟。 |
 | [mcp_e2e.py](mcp_e2e.py) 加 `--router` | 新建私有 HOME、隔离库与回环 HTTPS。官方 Python MCP 客户端、Chromium、真实 daemon 与 Codex Worker 核验授权、跨入口接力、投递恢复、撤权、咨询及自动路由。两个模型上游均为本机确定性夹具。依赖与参数见脚本开头，`--evidence` 必须指向新目录。 |
 | [mcp_e2e.py](mcp_e2e.py) 加 `--onboarding` | 同款独立环境，使用隔离服务适配器启动真实 Worker。验证多宿主技能安装、项目发现、原线程交接、未授权确认拒绝、新负责人上线与已连接的两个 MCP 客户端读写。与 `--router` 互斥。 |
 | `dynamic_agents_e2e.py` + `dynamic_agents_https_browser.mjs` | 隔离 HOME、真实 daemon/常驻 Codex Worker、HTTPS 与 Chromium，验证 owner 热注册、默认私有脚手架、实时目录、新频道职责摘要与动态问答；检查原 daemon/Worker 不重启、权限拒绝与首次原生窗口。服务管理使用 `dynamic_agents_host_adapter.py` 启动隔离进程，模型上游可用确定性夹具，不能据此宣称已操作宿主 systemd。 |

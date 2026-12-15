@@ -547,72 +547,13 @@ Logout 只撤销/删除 CLI credential，不会停止 Worker、Task、Fleet 或 
 
 ## 8. 更新
 
-下面流程适用于已经运行 ADR-008 的 installation。先 graceful drain，并在每个正在运行的 Console 中
-执行 `/quit`，避免升级后继续保留旧 CLI 进程：
+先按[一键部署与恢复](deploy.md)核对源码、已安装工件、实际数据库版本、原在线 Worker 和任务排空条件。现有 v7 实例走[专门的停机迁移流程](deploy.md#从-schema-v7-升级到-v8)。保留原配置、线程、已验证工件和完整备份，避免旧 CLI 或旧 Worker 连接新控制中枢。
 
-```bash
-openagentx fleet down
-
-sqlite3 ~/.openagentx/data/openagentx.db \
-  ".backup '$HOME/.openagentx/backups/openagentx-before-update.db'"
-
-systemctl --user stop openagentx.service
-install -m 0755 /tmp/openagentx-release ~/.local/bin/openagentx
-install -m 0755 /tmp/openagentx-release-agy-graft ~/.local/bin/agy-graft
-cp -a web/dist/. ~/.openagentx/web/
-find ~/.openagentx/web -type d -exec chmod 0755 {} +
-find ~/.openagentx/web -type f -exec chmod 0644 {} +
-install -m 0644 deploy/systemd/user/*.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-openagentx schema verify
-systemctl --user start openagentx.service
-
-openagentx fleet workspace --respawn-dead
-openagentx fleet up
-openagentx fleet status
-```
-
-`schema verify` 会初始化空数据库，或对支持的旧 schema 执行迁移。升级时在备份完成、daemon 停止后执行。
-
-更新后重复 daemon health、运行二进制摘要和 `fleet status` 验证。若显式选择的 CLI credential 已过期、被撤销或
-installation 不匹配，先运行 `openagentx console login`；不要把 Token 放入命令参数。
-
-从 ADR-008 之前的版本首次迁移时，旧 daemon 没有 CLI Token/session API，不能先用新版
-`fleet down` 连接旧 daemon。应先按旧版本支持的正式流程完成 Worker drain。旧格式
-`~/.openagentx/fleet.yaml` 不能由新版静默覆盖；确认它属于待淘汰的 pre-ADR profile 后，本次迁移按
-既定决策直接删除且不备份：
-
-```bash
-rm -- "$HOME/.openagentx/fleet.yaml"
-test ! -e "$HOME/.openagentx/fleet.yaml"
-```
-
-删除成功后，备份数据库和其余 profile，再安装新 binary/Web/units、restart daemon、执行 schema
-验证和 `console login`，最后运行本指南的 `fleet init/up/status`，由新版创建 canonical manifest。已有的
-大小写敏感 `OAX` 按第 6 节原地复用；旧 `agentx` session 不会自动迁移或合并。不要 rename、move、
-kill 既有 tmux 窗口，也不要通过强停掩盖仍活动的 RunAttempt。
+`schema verify` 会初始化空库，遇到 v7 会拒绝自动升级。迁移只在停机锁保护下对备份副本执行。切换后核对 `schema v8`、数据库完整性、事件水位、原在线名单、会话与真实可接单状态。显式 CLI 凭据过期时重新运行 `openagentx console login`。
 
 ## 9. 回滚
 
-安装前保留上一版二进制、unit 和 SQLite 在线备份。如果更新 wrapper 或 canonical Worker YAML，还要在启动
-Worker 前记录 wrapper 原路径是否存在，并备份旧 wrapper、Worker YAML 和 release evidence。启动失败时先
-精确停止受影响 Worker，再按记录恢复旧 wrapper/YAML；原路径此前不存在时删除新 wrapper。daemon 启动失败
-时先停止 daemon，再恢复二进制和 unit；只有确认新版本改变了数据库且旧版本无法打开时，才在 daemon 停止
-状态下恢复数据库备份：
-
-```bash
-systemctl --user stop openagentx.service
-install -m 0755 /path/to/previous/openagentx ~/.local/bin/openagentx
-install -m 0644 /path/to/previous/openagentx.service \
-  ~/.config/systemd/user/openagentx.service
-install -m 0644 /path/to/previous/openagentx-worker@.service \
-  ~/.config/systemd/user/openagentx-worker@.service
-systemctl --user daemon-reload
-systemctl --user start openagentx.service
-systemctl --user status openagentx.service --no-pager
-```
-
-不要在 daemon 运行时覆盖数据库，也不要删除失败现场、日志或备份。
+同版本发布按[部署收据与故障说明](deploy.md#收据与故障)核对备份与恢复点。v7 到 v8 的切换以数据库发布为分界。尚未发布时保留原库及配套工件。已发布 v8 或发布结果有疑问时，停止自动回退，保留备份与收据，先核实库版本和是否已有新写入。禁止只换回旧二进制、覆盖运行中的数据库或丢弃新入账任务。
 
 ## 10. 排查入口
 

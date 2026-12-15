@@ -60,7 +60,7 @@ HTML 可下载后在浏览器离线打开，GitHub 文件页主要用于查看�
 新增 [Buzz 研究与八项目对照](docs/reports/assessment/2026-09-26-buzz/README.md)，
 比较人机协作工作区、Relay/执行 Harness、就绪与停止反馈，以及平台复杂度。
 新增 [用户易用性评估](docs/reports/assessment/2026-12-01-usability/README.md)，按日常使用便捷性列出登录、状态诊断、帮助、文档与协作入口的优化建议。
-[双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域负责人分工。当前主线为 schema v7、同 UID 本机免登、常驻询问与官方原生直连；Step 1 的 v6 记录属于首次上线批次。[认证方案](docs/plans/2026-12-01-step1-auth.md) · [首次上线记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md) · [当前宿主基线](docs/reports/RELEASE-HISTORY.md)
+[双模 Agent 组织与通信/显示解耦方案](docs/plans/2026-12-01-agent-organization-direction.md)说明总指挥与领域负责人分工。当前源码使用 schema v8，支持同 UID 本机免登、常驻询问与官方原生直连。已安装版本须单独核验。[执行证据、回执和交接](docs/plans/2026-12-15-reliability.md) · [认证方案](docs/plans/2026-12-01-step1-auth.md) · [首次上线记录](docs/reports/validation/2026-12-01-step1-auth/DELIVERY.md) · [当前宿主基线](docs/reports/RELEASE-HISTORY.md)
 
 `openagentx ask <在线领域ID> "具体问题"` 向目标常驻主会话提交 query 任务并同步等待，忙时排队；离线、暂停或排空时拒绝。只读为提示词软约束。超时仅撤销仍 queued 的任务，已运行任务用回执 task_id 继续查询。该常驻询问已包含在宿主 `a366f2d` 基线中。[常驻询问契约与演进记录](docs/plans/2026-12-04-resident-ask.md) · [原独立执行版历史验收](docs/reports/validation/2026-12-02-step2-ask/RELEASE.md)
 
@@ -106,7 +106,7 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 
 ## 动态领域负责人
 
-首次执行 `python3 scripts/oax-skill.py install --scope user --all-hosts`，安装本机技能与 `oax-join` 命令。用 Codex 的 `$oax-join` 或 AGY、Claude Code 的 `/oax-join` 让当前会话拟定职责。也可以从 Gemini 向总指挥提出接入请求。新会话经本机 owner 确认后自动注册、启动并核对目录。保留已有 Codex 会话时先交接，释放原 writer 后再启用。[完整流程](docs/operations/codex-agent-entry.md)
+首次执行 `python3 scripts/oax-skill.py install --scope user --all-hosts`，安装本机技能与 `oax-join` 命令。用 Codex 的 `$oax-join` 或 AGY、Claude Code 的 `/oax-join` 让当前会话拟定职责。也可以从 Gemini 向总指挥提出接入请求。新会话经本机 owner 确认后自动注册、启动并核对目录。要保留已有 Codex 会话，先用 `openagentx agent handoff <id> --check --json` 检查。共享后台可在核实同一写者且空闲后由本人确认交接，独立后台需先释放原写者。[完整流程](docs/operations/codex-agent-entry.md)
 
 `openagentx agent list --json` 是当前负责人目录，返回 `{ "agents": [...] }`；每项包含身份、readiness、职责摘要 `summary`、登记工作区 `workspace_root` 和能力 `capabilities`。总指挥按实时目录选负责人，常见六域表只是参考；查事实用 `ask`，已授权行动用 `dispatch`。
 
@@ -233,7 +233,7 @@ openagentx fleet force-stop --confirm-force-stop --confirm-active-run-uncertain
 
 ## 数据与发布
 
-daemon 打开数据库时会初始化空库，或迁移支持的旧 schema。升级前按[安装指南](docs/operations/openagentx-user-install-guide.md)备份数据库。发布前运行以下检查。
+daemon 可初始化空库。已有 v7 安装须先完成[停机备份与显式迁移](docs/operations/deploy.md#从-schema-v7-升级到-v8)，不能用启动或 `schema verify` 自动升级。发布前运行以下检查。
 
 ```bash
 ./scripts/check-legacy-control-paths.sh --release
