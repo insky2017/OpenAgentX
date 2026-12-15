@@ -116,11 +116,7 @@ func (r *Repository) consoleTaskSnapshot(
 		}
 	}
 
-	snapshot.LatestRun, err = scanRunAttempt(tx.QueryRowContext(ctx, `SELECT run_id, task_id,
-		agent_id, version, status, worker_instance_id, fencing_token, lease_until,
-		execution_spec_version, requested_execution_json, resolved_execution_json, adapter_id,
-		backend_id, model, reasoning_mode, reasoning_value, started_at, finished_at, result_json,
-		created_at, updated_at FROM run_attempts WHERE task_id=? AND agent_id=?
+	snapshot.LatestRun, err = scanProjectedRunAttempt(tx.QueryRowContext(ctx, `SELECT `+projectedRunColumns+` FROM run_attempts WHERE task_id=? AND agent_id=?
 		ORDER BY `+sqliteTimeKeyFunction+`(started_at) DESC, run_id DESC LIMIT 1`, taskID, agentID))
 	if errors.Is(err, domain.ErrNotFound) {
 		snapshot.LatestRun = nil

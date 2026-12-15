@@ -861,7 +861,7 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		unsubscribe()
 		return fail(err)
 	}
-	h.clientMessageID, h.prompt = request.RunAttempt.ID, prompt
+	h.clientMessageID, h.prompt, h.taskID = request.RunAttempt.ID, prompt, request.Task.ID
 	h.frozen = frozen
 	if h.processes != nil {
 		go h.processes.watch(h.done)
@@ -877,12 +877,25 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		a.captureRecoveryChildren(h.processes)
 		_ = a.writeStateLocked()
 		unsubscribe()
+		kind := openruntime.TerminationRuntimeFailure
+		switch {
+		case errors.Is(turnCtx.Err(), context.DeadlineExceeded):
+			kind = openruntime.TerminationExecutionDeadline
+		case errors.Is(turnCtx.Err(), context.Canceled):
+			kind = openruntime.TerminationWorkerShutdown
+		default:
+			select {
+			case <-h.client.Done():
+				kind = openruntime.TerminationRuntimeDisconnected
+			default:
+			}
+		}
 		cancel()
-		return &finishedHandle{result: openruntime.TurnResult{Status: openruntime.TurnResultUncertain, ProviderSessionID: tid, Error: "Codex queued dispatch could not be verified; do not retry automatically"}, err: err}, nil
+		return &finishedHandle{result: openruntime.TurnResult{Status: openruntime.TurnResultUncertain, Termination: openruntime.NewTermination(kind, time.Now()), ProviderSessionID: tid, Error: "Codex queued dispatch could not be verified; do not retry automatically"}, err: err}, nil
 	}
 	h.turnID = turnID
 	a.state.TurnID = h.turnID
-	a.state.State = "running"
+	// Remain starting until the first matching input is acknowledged.
 	if err = a.writeStateLocked(); err != nil {
 		h.initialError = err
 	}

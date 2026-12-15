@@ -49,10 +49,17 @@ func (s shutdownCommittedState) ClaimWorkerCommand(ctx context.Context, guard do
 }
 
 func shutdownUDSFixture(t *testing.T) (*workerTestEnvironment, *workerclient.UnixHTTPWorkerClient, *api.WorkerSession, context.CancelFunc, <-chan error) {
+	return workerUDSFixture(t, nil)
+}
+
+func workerUDSFixture(t *testing.T, configure func(*workerTestEnvironment)) (*workerTestEnvironment, *workerclient.UnixHTTPWorkerClient, *api.WorkerSession, context.CancelFunc, <-chan error) {
 	t.Helper()
 	ctx, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	e := newWorkerTestEnvironment(t, func(o *WorkerServiceOptions) { o.StopClaims = ctx.Done() })
+	if configure != nil {
+		configure(e)
+	}
 	handler, err := workerapi.NewHandler(e.service, workerapi.StaticPrincipal(e.workerID))
 	if err != nil {
 		t.Fatal(err)

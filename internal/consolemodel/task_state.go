@@ -282,6 +282,16 @@ func (r *Reducer) ApplyTaskSnapshot(snapshot openapi.ConsoleTaskSnapshot, source
 	}
 	if !ignored {
 		if changed || record.Detail != nil {
+			if current, next := record.LatestRun, snapshot.LatestRun; current != nil && next != nil && current.ID == next.ID {
+				switch {
+				case current.Version > next.Version || current.PhaseSequence > snapshot.SnapshotSequence:
+					snapshot.LatestRun = current
+				case current.Version == next.Version && !sameRun(current, next) && !validPhaseAdvance(current, next):
+					return fmt.Errorf("invalid Console Task snapshot Run phase")
+				case !current.Status.Active() && next.Version > current.Version:
+					return fmt.Errorf("terminal Console Run cannot be overwritten")
+				}
+			}
 			record.WorkDelivery = cloneMailbox(snapshot.WorkDelivery)
 			record.LatestRun = cloneRun(snapshot.LatestRun)
 			if record.LatestRun != nil && record.LatestRun.Status.Active() && !candidate.runTargetsCurrentWorker(record.LatestRun) {
@@ -580,7 +590,7 @@ func validateTaskSnapshot(snapshot openapi.ConsoleTaskSnapshot, agentID string) 
 		}
 	}
 	if snapshot.LatestRun != nil {
-		if err := validateRun(*snapshot.LatestRun, agentID); err != nil || snapshot.LatestRun.TaskID != snapshot.Task.TaskID {
+		if err := validateRun(*snapshot.LatestRun, agentID); err != nil || snapshot.LatestRun.TaskID != snapshot.Task.TaskID || snapshot.LatestRun.PhaseSequence > snapshot.SnapshotSequence {
 			return fmt.Errorf("invalid Console Task Run projection")
 		}
 	}
@@ -736,6 +746,9 @@ func validateRun(run openapi.RunAttemptReadModel, agentID string) error {
 		run.WorkerGeneration == nil || *run.WorkerGeneration <= 0 || run.StartedAt.IsZero() || run.UpdatedAt.IsZero() {
 		return fmt.Errorf("invalid Console Run projection")
 	}
+	if run.PhaseSequence < 0 || run.Status == domain.RunAttemptStarting && run.PhaseSequence != 0 {
+		return fmt.Errorf("invalid Console Run phase")
+	}
 	if run.FinishedAt != nil && run.FinishedAt.IsZero() {
 		return fmt.Errorf("invalid Console Run finished_at")
 	}
@@ -747,6 +760,9 @@ func validateRun(run openapi.RunAttemptReadModel, agentID string) error {
 	case "empty", "available", "truncated":
 		if run.TurnResult == nil || !run.TurnResult.RuntimeStatus.Valid() || !safeResultText(run.TurnResult.Body) || !safeText(run.TurnResult.Error) {
 			return fmt.Errorf("invalid Console Runtime reply projection")
+		}
+		if cause := run.TurnResult.Termination; cause != nil && cause.ValidateStatus(run.TurnResult.RuntimeStatus) != nil {
+			return fmt.Errorf("invalid Console termination evidence")
 		}
 		if !validTruncatedValue(run.TurnResult.Body, run.TurnResult.BodyTruncated) ||
 			!validTruncatedValue(run.TurnResult.Error, run.TurnResult.ErrorTruncated) {
@@ -872,6 +888,10 @@ func cloneRun(source *openapi.RunAttemptReadModel) *openapi.RunAttemptReadModel 
 	clone.FinishedAt = cloneTime(source.FinishedAt)
 	if source.TurnResult != nil {
 		result := *source.TurnResult
+		if source.TurnResult.Termination != nil {
+			termination := *source.TurnResult.Termination
+			result.Termination = &termination
+		}
 		if source.TurnResult.RuntimeSideEffectsKnown != nil {
 			known := *source.TurnResult.RuntimeSideEffectsKnown
 			result.RuntimeSideEffectsKnown = &known

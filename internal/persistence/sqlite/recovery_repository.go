@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"openagentx/internal/domain"
+	openruntime "openagentx/internal/runtime"
 )
 
 // ReconcileExpired applies the startup and periodic recovery policy using the
@@ -71,16 +72,22 @@ func (r *Repository) ReconcileExpired(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	termination := openruntime.NewTermination(openruntime.TerminationLeaseExpired, now)
+	expiredResult, err := json.Marshal(openruntime.TurnResult{Status: openruntime.TurnResultUncertain,
+		Error: "RunAttempt lease expired during recovery", Termination: termination})
+	if err != nil {
+		return err
+	}
 	for _, row := range runRows {
 		result, err := tx.ExecContext(ctx, `UPDATE run_attempts SET status='uncertain', version=version+1, finished_at=?, result_json=?, updated_at=?
 			WHERE run_id=? AND status IN ('starting','running','waiting_approval','finishing') AND lease_until<=?`,
-			nowText, `{"status":"uncertain","side_effects_known":false,"error":"RunAttempt lease expired during recovery"}`, nowText, row.id, nowText)
+			nowText, string(expiredResult), nowText, row.id, nowText)
 		if err != nil {
 			return fmt.Errorf("mark expired RunAttempt %s uncertain: %w", row.id, err)
 		}
 		if changed, _ := result.RowsAffected(); changed == 1 {
 			if err := appendRecoveryEvent(ctx, tx, actor, row.organizationID, "run_attempt", row.id,
-				"run_attempt.uncertain", map[string]any{"from_state": row.status, "to_state": "uncertain", "task_id": row.taskID, "reason": "lease_expired"}, now); err != nil {
+				"run_attempt.uncertain", map[string]any{"from_state": row.status, "to_state": "uncertain", "task_id": row.taskID, "reason": "lease_expired", "termination": termination}, now); err != nil {
 				return err
 			}
 		}

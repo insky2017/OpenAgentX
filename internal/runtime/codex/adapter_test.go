@@ -237,7 +237,16 @@ func TestEarlyBindingBeforeTurnAndAuthoritativeReply(t *testing.T) {
 	f := newFake(t)
 	a := f.adapter(t, nil)
 	bound := false
+	starts := 0
 	sink := openruntime.EventSinkFunc(func(_ context.Context, e openruntime.RuntimeEvent) error {
+		if e.Type == openruntime.ExecutionStartedEvent {
+			starts++
+			proof, err := openruntime.DecodeExecutionStarted(e.Payload)
+			if err != nil || !bound || proof.Evidence != openruntime.CodexQueuedInput || proof.ProviderSessionID != "native-thread" ||
+				proof.RunID != "run-probe" || proof.TaskID != "task-probe" {
+				t.Error("wrong execution identity or order")
+			}
+		}
 		if e.Type == "session.bound" {
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -262,7 +271,7 @@ func TestEarlyBindingBeforeTurnAndAuthoritativeReply(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	result, err := h.Wait(ctx)
-	if err != nil || !bound || result.Status != openruntime.TurnResultSucceeded || !result.FinalReply || result.Result != "Complete authoritative reply" {
+	if err != nil || !bound || starts != 1 || result.Status != openruntime.TurnResultSucceeded || !result.FinalReply || result.Result != "Complete authoritative reply" {
 		t.Fatalf("result=%+v err=%v bound=%v", result, err, bound)
 	}
 	raw, err := os.ReadFile(filepath.Join(a.config.StateDir, "tasks", "task-probe.json"))
@@ -301,7 +310,7 @@ func TestLostStartAckDoesNotRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := h.Wait(context.Background())
-	if err == nil || r.Status != openruntime.TurnResultUncertain || r.FinalReply {
+	if err == nil || r.Status != openruntime.TurnResultUncertain || r.FinalReply || r.Termination == nil || r.Termination.Kind != openruntime.TerminationRuntimeDisconnected {
 		t.Fatalf("result=%+v err=%v", r, err)
 	}
 	if _, err = a.StartTurn(context.Background(), fixtureRequest(), successfulSink()); err == nil {
@@ -560,6 +569,9 @@ func TestCancellationWaitsForExactTerminal(t *testing.T) {
 			if err != nil || r.Status != openruntime.TurnResultCanceled || r.FinalReply {
 				t.Fatalf("%+v %v", r, err)
 			}
+			if r.Termination == nil || r.Termination.ActorKnown || (r.Termination.Kind == openruntime.TerminationExecutionDeadline) != deadlineExpired {
+				t.Fatal("deadline and manual interrupt evidence conflated")
+			}
 			if strings.Contains(r.Error, "deadline_exceeded") != deadlineExpired {
 				t.Fatalf("deadline and manual cancel must remain distinguishable: %+v", r)
 			}
@@ -582,7 +594,8 @@ func TestInterruptedUnfinishedOtherToolsRemainUncertain(t *testing.T) {
 				t.Fatal(err)
 			}
 			r, err := h.Wait(context.Background())
-			if err == nil || r.Status != openruntime.TurnResultUncertain || !a.unresolved {
+			if err == nil || r.Status != openruntime.TurnResultUncertain || !a.unresolved ||
+				r.Termination == nil || r.Termination.Kind != openruntime.TerminationNativeInterrupt || r.Termination.ActorKnown {
 				t.Fatalf("unfinished tool was reported as stopped: %+v %v", r, err)
 			}
 		})

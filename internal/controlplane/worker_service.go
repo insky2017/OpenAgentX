@@ -576,6 +576,7 @@ func (s *WorkerService) BeginAttempt(ctx context.Context, principalID string, to
 	if err != nil {
 		return nil, err
 	}
+	s.broker.Publish(AgentProgressTopic(guard.AgentID))
 	return &api.BeginAttemptResponse{
 		MailboxItem: *acceptedItem,
 		Turn: openruntime.TurnRequest{
@@ -602,7 +603,20 @@ func (s *WorkerService) AppendEvents(ctx context.Context, principalID string, to
 		events = append(events, s.event("runtime", "runtime."+publicType, principalID,
 			"", runID, json.RawMessage(payload)))
 	}
-	return s.state.AppendRunEvents(ctx, guard, runID, batch.ExpectedRunVersion, events)
+	if err := s.state.AppendRunEvents(ctx, guard, runID, batch.ExpectedRunVersion, events); err != nil {
+		return err
+	}
+	for _, event := range events {
+		if event.Sequence == 0 { // replay or capped output
+			continue
+		}
+		switch event.EventType {
+		case "runtime.execution.started", "runtime.turn.output", "runtime.agy.step_update", "runtime.approval.requested":
+			s.broker.Publish(AgentProgressTopic(guard.AgentID))
+			return nil
+		}
+	}
+	return nil
 }
 
 type publicRuntimeEventEnvelope struct {
@@ -614,7 +628,14 @@ type publicRuntimeEventEnvelope struct {
 func publicRuntimeEvent(event openruntime.RuntimeEvent, now time.Time) (string, []byte, error) {
 	publicType := "event"
 	var publicPayload json.RawMessage
-	if event.Type == "session.bound" {
+	if event.Type == openruntime.ExecutionStartedEvent {
+		proof, err := openruntime.DecodeExecutionStarted(event.Payload)
+		if err != nil {
+			return "", nil, err
+		}
+		publicType = event.Type
+		publicPayload, _ = json.Marshal(proof)
+	} else if event.Type == "session.bound" {
 		binding, err := decodeRuntimeSessionPayload(event.Payload)
 		if err != nil {
 			return "", nil, err
@@ -728,12 +749,14 @@ func (s *WorkerService) Finish(ctx context.Context, principalID string, token st
 		return err
 	}
 	payload, err := json.Marshal(struct {
+		Termination                *openruntime.Termination     `json:"termination,omitempty"`
 		RuntimeStatus              openruntime.TurnResultStatus `json:"runtime_status"`
 		HasResult                  bool                         `json:"has_result"`
 		HasError                   bool                         `json:"has_error"`
 		RuntimeSideEffectsKnown    *bool                        `json:"runtime_side_effects_known,omitempty"`
 		BusinessVerificationSource string                       `json:"business_verification_source"`
 	}{
+		Termination:   request.Result.Termination,
 		RuntimeStatus: request.Result.Status, HasResult: request.Result.Result != "",
 		HasError: request.Result.Error != "", RuntimeSideEffectsKnown: request.Result.RuntimeSideEffectsKnown,
 		BusinessVerificationSource: "not_recorded",
@@ -788,6 +811,7 @@ func (s *WorkerService) Finish(ctx context.Context, principalID string, token st
 		request.ExpectedRunVersion, request.Result, binding, expectedBindingVersion, bindingEvent, taskEvent, runEvent); err != nil {
 		return err
 	}
+	s.broker.Publish(AgentProgressTopic(guard.AgentID))
 	// Completion and any collaboration follow-up are already durable. A missed
 	// notification must not turn a committed completion into an apparent error;
 	// the Worker's bounded mailbox wait will discover the same persisted Task.

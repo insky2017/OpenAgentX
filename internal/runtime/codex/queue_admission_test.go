@@ -106,6 +106,7 @@ func TestAutoConsumptionRequiresInitialClientMessage(t *testing.T) {
 		}
 		start("human")
 		user("human", "native-user", "human input")
+		start("human")                                     // replaying turn/started cannot reopen first-input eligibility
 		user("human", req.RunAttempt.ID, buildPrompt(req)) // a steer into this turn cannot establish ownership
 		start("machine")
 		user("machine", req.RunAttempt.ID, buildPrompt(req))
@@ -114,12 +115,47 @@ func TestAutoConsumptionRequiresInitialClientMessage(t *testing.T) {
 		return true
 	}
 	a := f.adapter(t, nil)
-	h, err := a.StartTurn(context.Background(), req, successfulSink())
+	starts := 0
+	h, err := a.StartTurn(context.Background(), req, openruntime.EventSinkFunc(func(_ context.Context, e openruntime.RuntimeEvent) error {
+		if e.Type == openruntime.ExecutionStartedEvent {
+			starts++
+		}
+		return nil
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, err := h.Wait(context.Background())
-	if err != nil || r.Result != "queue answer" || a.State().TurnID != "machine" {
+	if err != nil || starts != 1 || r.Result != "queue answer" || a.State().TurnID != "machine" {
 		t.Fatalf("wrong auto-consumed turn: result=%+v err=%v state=%s", r, err, a.State().TurnID)
+	}
+}
+
+func TestQueueStartReceiptAloneDoesNotAdvanceRun(t *testing.T) {
+	f := newFake(t)
+	req := fixtureRequest()
+	f.queueGuard = func(c *websocket.Conn, m RPCMessage) bool {
+		writeEvent(c, "turn/started", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "wrong-input"}})
+		for _, client := range []string{"human", req.RunAttempt.ID} {
+			writeEvent(c, "item/completed", map[string]any{"threadId": "native-thread", "turnId": "wrong-input", "item": map[string]any{
+				"id": "input-" + client, "type": "userMessage", "clientId": client, "content": []providerInput{{Type: "text", Text: buildPrompt(req)}}}})
+		}
+		writeResult(c, m.ID, map[string]any{"turn": map[string]any{"id": "wrong-input", "status": "inProgress"}})
+		writeEvent(c, "turn/completed", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "wrong-input", "status": "completed"}})
+		return true
+	}
+	a := f.adapter(t, nil)
+	h, err := a.StartTurn(context.Background(), req, openruntime.EventSinkFunc(func(_ context.Context, e openruntime.RuntimeEvent) error {
+		if e.Type == openruntime.ExecutionStartedEvent {
+			t.Error("foreign initial input caused a phase advance")
+		}
+		return nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := h.Wait(context.Background())
+	if err == nil || r.Status != openruntime.TurnResultUncertain || r.FinalReply {
+		t.Fatal("unverified input reported success")
 	}
 }

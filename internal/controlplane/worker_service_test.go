@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -130,9 +131,14 @@ func seedWorkerEnvironment(t *testing.T, environment *workerTestEnvironment) {
 		ID: environment.agentID, PrincipalID: "agent-principal", OrganizationID: environment.orgID,
 		DisplayName: "Quote", Status: domain.AgentIdentityActive, Version: 1,
 	}
+	workspace := t.TempDir()
+	role := filepath.Join(workspace, "role.md")
+	if err := os.WriteFile(role, []byte("Isolated Worker test role."), 0600); err != nil {
+		t.Fatal(err)
+	}
 	profile := &domain.AgentProfileRecord{
-		AgentID: environment.agentID, Version: 1, InstructionsPath: "/roles/quote.md",
-		WorkspaceRoot: "/workspace/quote", Capabilities: []string{"coding"},
+		AgentID: environment.agentID, Version: 1, InstructionsPath: role,
+		WorkspaceRoot: workspace, Capabilities: []string{"coding"},
 	}
 	if err := environment.repository.CreateAgent(ctx, agent, profile, &domain.JournalEvent{
 		ID: "event-agent", OrganizationID: environment.orgID, EventType: "agent.created",

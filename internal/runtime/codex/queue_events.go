@@ -8,6 +8,7 @@ import "encoding/json"
 type queuedTurnEvents struct {
 	threadID, clientID, prompt string
 	candidate, proven          string
+	seen                       map[string]bool
 	identified                 chan string
 }
 
@@ -26,16 +27,35 @@ func (q *queuedTurnEvents) match(m RPCMessage) bool {
 	if json.Unmarshal(m.Params, &p) != nil || p.ThreadID != q.threadID {
 		return false
 	}
+	if p.TurnID != "" && p.Turn.ID != "" && p.TurnID != p.Turn.ID {
+		return false
+	}
 	switch m.Method {
-	case "thread/settings/updated", "turn/completed":
+	case "thread/settings/updated":
+		return true
+	case "turn/completed":
+		if q.seen == nil {
+			q.seen = map[string]bool{}
+		}
+		q.seen[p.Turn.ID] = true
+		if q.candidate == p.Turn.ID {
+			q.candidate = ""
+		}
 		return true
 	case "turn/started":
+		if p.Turn.ID == "" || q.seen[p.Turn.ID] {
+			return false
+		}
+		if q.seen == nil {
+			q.seen = map[string]bool{}
+		}
+		q.seen[p.Turn.ID] = true
 		q.candidate = p.Turn.ID
 		return true
 	case "item/started", "item/completed":
 		if q.proven == "" && q.candidate != "" && q.candidate == p.TurnID && p.Item.Type == "userMessage" {
 			q.candidate = ""
-			if p.Item.ClientID == q.clientID && len(p.Item.Content) == 1 && p.Item.Content[0] == (providerInput{Type: "text", Text: q.prompt}) {
+			if len(m.ID) == 0 && p.Item.ID != "" && p.Item.ClientID == q.clientID && len(p.Item.Content) == 1 && p.Item.Content[0] == (providerInput{Type: "text", Text: q.prompt}) {
 				q.proven = p.TurnID
 				q.identified <- p.TurnID
 			}

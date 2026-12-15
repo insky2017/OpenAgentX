@@ -313,7 +313,8 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		return nil, errors.Join(fmt.Errorf("read AGY process identity: %w", err), cleanupErr)
 	}
 	cancelController.setRoot(processRef{pid: command.Process.Pid, startTime: startTime})
-	handle := &turnHandle{command: command, stdout: stdout, stderr: stderr, sink: sink,
+	handle := &turnHandle{command: command, ctx: turnContext, stdout: stdout, stderr: stderr, sink: sink,
+		proof:       openruntime.ExecutionStarted{TaskID: request.Task.ID, RunID: request.RunAttempt.ID, Evidence: openruntime.AGYStepUpdate},
 		stderrLimit: a.config.StderrLimit, prompt: prompt, cancel: cancel, done: make(chan struct{}), cancelController: cancelController}
 	go handle.collect()
 	return handle, nil
@@ -372,6 +373,8 @@ func buildPrompt(request openruntime.TurnRequest, workingDir string) string {
 }
 
 type turnHandle struct {
+	ctx              context.Context
+	proof            openruntime.ExecutionStarted
 	command          *exec.Cmd
 	stdout           io.ReadCloser
 	stderr           io.ReadCloser
@@ -392,7 +395,7 @@ func (h *turnHandle) collect() {
 	go func() {
 		stderrResult <- captureStderr(h.stderr, h.stderrLimit)
 	}()
-	result, parseErr := parseStreamJSON(h.stdout, h.sink)
+	result, parseErr := parseStreamJSON(h.stdout, h.sink, h.proof)
 	stderr := <-stderrResult
 	waitErr := h.command.Wait()
 	cancelErr := h.cancelController.wait()
@@ -424,6 +427,27 @@ func (h *turnHandle) collect() {
 		result.SideEffectsKnown = false
 		result.FinalReply = false
 		runtimeErr = nil
+	}
+	switch result.Status {
+	case openruntime.TurnResultCanceled:
+		kind := openruntime.TerminationNativeInterrupt
+		if h.cancelController.explicitCancellationStopped() {
+			// Only the Run Manager knows whether a verified process stop was
+			// requested through a control item or Worker shutdown.
+			kind = openruntime.TerminationUnknown
+		}
+		result.Termination = openruntime.NewTermination(kind, time.Now())
+	case openruntime.TurnResultUncertain, openruntime.TurnResultFailed:
+		kind := openruntime.TerminationRuntimeFailure
+		if result.Status == openruntime.TurnResultUncertain {
+			switch h.ctx.Err() {
+			case context.DeadlineExceeded:
+				kind = openruntime.TerminationExecutionDeadline
+			case context.Canceled:
+				kind = openruntime.TerminationWorkerShutdown
+			}
+		}
+		result.Termination = openruntime.NewTermination(kind, time.Now())
 	}
 	h.once.Do(func() {
 		h.result, h.err = result, runtimeErr
