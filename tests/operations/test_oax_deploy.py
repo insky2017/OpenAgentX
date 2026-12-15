@@ -81,6 +81,11 @@ def control(root):
     return read(root / 'control.json', {})
 
 
+def busy_fixture(root, agent, unit):
+    return (unit['active'] and unit['generation'] > 1 and
+            control(root).get('busy_on_restart') == agent)
+
+
 def cli_fixture(root, version, args):
     if args[:2] == ['schema', 'migrate']:
         staged = Path(args[args.index('--db') + 1])
@@ -97,7 +102,10 @@ def cli_fixture(root, version, args):
     if args[:2] == ['agent', 'status']:
         for agent in ('alpha', 'beta', 'gamma'):
             value = unit_state(root, 'openagentx-worker@' + agent + '.service')
-            print(json.dumps({'agent_id': agent, 'readiness': {'ready': value['active'], 'can_start_now': value['active'], 'reason': '可开始工作'}}))
+            readiness = {'ready': value['active'], 'can_start_now': value['active'], 'reason': '可开始工作'}
+            if busy_fixture(root, agent, value):
+                readiness.update(can_start_now=False, reason_code='READY_BUSY', reason='正在工作，新任务将排队')
+            print(json.dumps({'agent_id': agent, 'readiness': readiness}))
     elif args[:2] == ['admin', 'compact-journal']:
         db = args[args.index('--db') + 1]
         con = sqlite3.connect(db)
@@ -242,6 +250,10 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] or lease_active else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['generation'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad and network_ready else 'unavailable'}}
             if state.get('batch') == a:
                 obj['backend_health'] = {'agy': obj['backend_health']['codex']}
+            if busy_fixture(root, a, unit):
+                obj['active_run'] = {'run_id': 'already-working'}
+                if obj['readiness']['ready']:
+                    obj['readiness'].update(can_start_now=False, reason_code='READY_BUSY', reason='正在工作，新任务将排队')
             if state.get('lease_identity_changed') and lease_active and not unit['active']:
                 obj.update(worker_instance_id='unexpected-worker', generation=unit['generation'] + 1)
         elif route.path.endswith('/session'):
@@ -308,7 +320,7 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         write(root / 'network.json', values)
-        if state.get('network_uncertain'):
+        if state.get('network_uncertain') or state.get('lost_response_for') == obj['worker_instance_id']:
             self.close_connection = True
             return
         raw = json.dumps({'receipt': result}).encode()
@@ -659,7 +671,8 @@ class DeploymentTests(unittest.TestCase):
         with mock.patch.object(op, 'worker_alone', return_value=False) as alone:
             op.preflight()
             self.assertEqual(op.receipt['checks']['blockers'],
-                             [{'kind': 'runtime', 'agent_id': 'alpha', 'status': 'active'}])
+                             [{'kind': 'runtime', 'agent_id': 'alpha', 'status': 'unverified'}])
+            self.assertEqual(op.receipt['checks']['batch_workers']['alpha']['reason'], 'cgroup_not_empty')
             self.assertEqual(self.fixture.actions(), [])
             alone.return_value = True
             result = op.execute()
@@ -685,6 +698,43 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaisesRegex(deploy.DeployError, 'unverified batch Worker adapter'):
                 op.observe_drain()
         self.assertEqual(self.fixture.actions(), [])
+
+    def test_batch_transient_child_requires_a_fresh_empty_cgroup_and_matching_lease(self):
+        op = self.batch_fixture()
+        with mock.patch.object(op, 'worker_alone', side_effect=[False, True, True]) as sample:
+            op.preflight()
+            self.assertEqual(sample.call_count, 3)
+        self.assertEqual(op.receipt['checks']['blockers'], [])
+        self.assertEqual(op.receipt['checks']['batch_resamples'], {'alpha': 1})
+        with mock.patch.object(op, 'worker_alone', side_effect=[False, True, False]):
+            self.assertEqual(op.observe_drain(), [{'kind': 'runtime', 'agent_id': 'alpha', 'status': 'unverified'}])
+        self.assertEqual(self.fixture.actions(), [])
+
+    def test_recovered_busy_batch_worker_does_not_pause_peers(self):
+        op = self.batch_fixture()
+        write(self.root / 'control.json', {'batch': 'alpha', 'busy_on_restart': 'alpha'})
+        with mock.patch.object(op, 'worker_alone', return_value=True):
+            receipt = op.execute()
+        self.assertEqual(receipt['status'], 'succeeded', receipt)
+        self.assertEqual(receipt['checks']['ready_busy'], ['alpha'])
+        self.assertEqual([item['status'] for item in receipt['checks']['worker_handoffs']], ['ready_busy', 'ready'])
+        self.assertTrue(any(item['kind'] == 'run' and item['agent_id'] == 'alpha'
+                            for item in receipt['checks']['post_start_activity']))
+        self.assertFalse(receipt['rollback']['attempted'])
+        self.assertEqual([a['action'] for a in self.fixture.actions()], ['stop'] * 3 + ['start'] * 3)
+        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+
+    def test_unexplained_batch_process_cannot_pass_or_block_peer_recovery(self):
+        op = self.batch_fixture()
+        original = unit_state(self.root, 'openagentx-worker@alpha.service')['pid']
+        with mock.patch.object(op, 'worker_alone', side_effect=lambda unit: int(unit['MainPID']) == original):
+            receipt = op.execute()
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertEqual(receipt['checks']['batch_workers']['alpha']['reason'], 'cgroup_not_empty')
+        self.assertEqual(set(receipt['checks']['worker_failures']), {'alpha'})
+        self.assertEqual(receipt['checks']['worker_handoffs'][1]['status'], 'ready')
+        self.assertFalse(receipt['rollback']['attempted'])
+        self.assertEqual([a['action'] for a in self.fixture.actions()], ['stop'] * 3 + ['start'] * 3)
 
     def test_batch_drain_checks_whole_unit_not_only_main_pid(self):
         proc = self.root / 'proc/217'
@@ -845,6 +895,27 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.fixture.actions(), [{'action': action, 'unit': 'openagentx-worker@alpha.service'}
                                                   for action in ('stop', 'start')])
 
+    def test_work_arriving_mid_shutdown_restores_paused_peer_without_touching_busy_service(self):
+        op = self.batch_fixture()
+        stop = op.stop_worker
+        before_pid = unit_state(self.root, 'openagentx-worker@beta.service')['pid']
+
+        def pause(agent):
+            stop(agent)
+            if agent == 'alpha':
+                write(self.root / 'control.json', {'batch': 'alpha', 'runtime': {'beta': 'active'},
+                    'tasks': [{'id': 'beta-work', 'agent_id': 'beta', 'status': 'running'}]})
+
+        with mock.patch.object(op, 'worker_alone', return_value=True), mock.patch.object(op, 'stop_worker', pause):
+            receipt = op.execute()
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertIn('safe drain blocked', receipt['error'])
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertEqual(receipt['stopped_agents'], [])
+        self.assertEqual(self.fixture.actions(), [{'action': m, 'unit': 'openagentx-worker@alpha.service'}
+                                                 for m in ('stop', 'start')])
+        self.assertEqual(unit_state(self.root, 'openagentx-worker@beta.service')['pid'], before_pid)
+
     def test_residual_process_blocks_install(self):
         argv = ['--from', str(self.root / 'candidate'), '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'),
                 '--state-dir', str(self.root / 'receipts'), '--systemctl', str(self.fixture.adapter),
@@ -987,7 +1058,8 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(code, 1, receipt)
         self.assertTrue(receipt['rollback']['succeeded'], receipt)
         self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), old)
-        self.assertEqual([x['action'] for x in self.fixture.actions()], ['stop'] * 3 + ['start'] * 2 + ['stop'] * 2 + ['start'] * 3)
+        self.assertEqual(set(receipt['checks']['worker_failures']), {'alpha', 'beta'})
+        self.assertEqual([x['action'] for x in self.fixture.actions()], (['stop'] * 3 + ['start'] * 3) * 2)
 
     def test_compact_failure_restores_final_database(self):
         write(self.root / 'control.json', {'compact_fail': True})
@@ -1068,9 +1140,13 @@ class DeploymentTests(unittest.TestCase):
         operation.install = raced_install
         receipt = operation.execute()
         self.assertEqual(receipt['status'], 'failed')
-        self.assertTrue(receipt['rollback']['attempted'])
+        self.assertFalse(receipt['rollback']['attempted'])
         self.assertFalse(receipt['rollback']['succeeded'])
-        self.assertEqual([x['action'] for x in self.fixture.actions()], ['stop'] * 3 + ['start'])
+        self.assertEqual(receipt['stopped_agents'], ['alpha'])
+        self.assertEqual(receipt['checks']['worker_handoffs'][0]['blockers'][0]['id'], 'new-work')
+        self.assertEqual([x['action'] for x in self.fixture.actions()], ['stop'] * 3 + ['start'] * 2)
+        self.assertEqual(self.fixture.actions()[-1], {'action': 'start', 'unit': 'openagentx-worker@beta.service'})
+        self.assertEqual(receipt['checks']['worker_handoffs'][1]['status'], 'ready')
 
     def test_background_receipt_and_no_credential_values_in_argv(self):
         args = deploy.arguments(['--from', str(self.root / 'candidate'), '--state-dir', str(self.root / 'background')])
@@ -1231,8 +1307,9 @@ while True: time.sleep(0.05)
                         self.assertTrue(all(c['path'].endswith('/tests') for c in commands), commands)
                         self.assertFalse(receipt['rollback']['succeeded'])
                         if flag == 'network_uncertain':
-                            self.assertEqual(len(commands), 1)
-                            self.assertEqual(receipt['checks']['network_revalidations'][0]['status'], 'tests_uncertain')
+                            self.assertEqual([c['body']['worker_instance_id'] for c in commands], ['alpha-2', 'beta-2'])
+                            self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']],
+                                             ['tests_uncertain', 'tests_uncertain'])
                     finally:
                         fixture.close()
 
@@ -1244,13 +1321,36 @@ while True: time.sleep(0.05)
         code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('named network', receipt['error'])
-        self.assertFalse((self.root / 'network-commands.jsonl').exists())
+        commands = (self.root / 'network-commands.jsonl').read_text().splitlines()
+        self.assertEqual([(json.loads(c)['body']['worker_instance_id'], json.loads(c)['path'].split('/')[-1])
+                          for c in commands], [('beta-2', 'tests'), ('beta-2', 'publish')])
+        self.assertFalse(receipt['rollback']['attempted'])
         values['bindings'] = []
         write(self.root / 'network.json', values)
         code, receipt = self.run_mode()
         self.assertEqual(code, 1, receipt)
         self.assertIn('published network binding required', receipt['error'])
-        self.assertFalse((self.root / 'network-commands.jsonl').exists())
+        self.assertEqual((self.root / 'network-commands.jsonl').read_text().splitlines(), commands)
+
+    def test_local_network_failure_preserves_other_recovered_workers(self):
+        for fault, alpha_commands in (({'busy_on_restart': 'alpha'}, []),
+                                      ({'lost_response_for': 'alpha-2'}, [('alpha-2', 'tests')])):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory(prefix='oax-peer-') as directory:
+                fixture = ProcessFixture(directory)
+                try:
+                    write(fixture.root / 'control.json', dict(network_recheck=True, **fault))
+                    code, receipt = fixture.run('--from', str(fixture.root / 'candidate'))
+                    self.assertEqual(code, 1, receipt)
+                    commands = [json.loads(c) for c in (fixture.root / 'network-commands.jsonl').read_text().splitlines()]
+                    self.assertEqual([(c['body']['worker_instance_id'], c['path'].split('/')[-1]) for c in commands],
+                                     alpha_commands + [('beta-2', 'tests'), ('beta-2', 'publish')])
+                    self.assertEqual(set(receipt['checks']['worker_failures']), {'alpha'})
+                    self.assertEqual(receipt['checks']['worker_handoffs'][1]['status'], 'ready')
+                    self.assertFalse(receipt['rollback']['attempted'])
+                    self.assertEqual([x['action'] for x in fixture.actions()], ['stop'] * 3 + ['start'] * 3)
+                    self.assertEqual(unit_state(fixture.root, 'openagentx-worker@beta.service')['generation'], 2)
+                finally:
+                    fixture.close()
 
     def test_default_test_commands_cannot_reach_systemd(self):
         for name in ('systemctl', 'systemd-run'):

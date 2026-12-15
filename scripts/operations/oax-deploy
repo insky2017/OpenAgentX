@@ -200,6 +200,10 @@ class NetworkUncertain(DeployError):
     pass
 
 
+class WorkerRecoveryIncomplete(DeployError):
+    """A local handoff failed. Do not stop healthy peers to undo it."""
+
+
 class API:
     def __init__(self, path):
         self.path = str(path)
@@ -671,7 +675,7 @@ class Deployment:
         self.runtime_map = {}
         self.expected_web = {}
         self.network_baseline = {}
-        self.network_uncertain = False
+        self.network_uncertain = set()
         self.receipt = {'format_version': 1, 'id': args.operation_id or dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ-') + uuid.uuid4().hex[:12],
                         'mode': args.mode, 'status': 'checking', 'started_at': now(), 'updated_at': now(),
                         'source_commit': None, 'original_online_agents': [], 'backup_dir': None, 'steps': [],
@@ -826,10 +830,30 @@ class Deployment:
                 and isinstance(tid, str) and (tid or version == 0), 'unverified batch Worker session')
         identity = (backend, tid, version)
         require(self.batch_sessions.setdefault(agent, identity) == identity, 'batch Worker session changed')
-        idle = not view.get('active_run') and self.worker_alone(self.current[agent]['service'])
-        self.receipt['checks'].setdefault('batch_workers', {})[agent] = {
-            'adapter': 'agy-batch', 'generation': view['generation'], 'idle': idle}
-        return 'idle' if idle else 'active'
+        unit = self.current[agent]['service']
+        running = bool(view.get('active_run'))
+        idle = not running and self.worker_alone(unit)
+        # Both the CLI health probe and the Worker window probe briefly start
+        # children. Never trust an argv/name whitelist. Wait for *all* children
+        # to exit, then corroborate the same process and lease before proceeding.
+        if not idle and not running:
+            probes = self.receipt['checks'].setdefault('batch_resamples', {})
+            probes[agent] = probes.get(agent, 0) + 1
+            for _ in range(10):
+                time.sleep(0.1)
+                if self.worker_alone(unit):
+                    current = self.api.attach(agent)
+                    require(self.unit_info(agent) == unit and
+                            all(current.get(k) == view.get(k) for k in ('worker_status', 'worker_instance_id', 'generation')),
+                            'batch Worker changed during process check')
+                    running = bool(current.get('active_run'))
+                    idle = not running and self.worker_alone(unit)
+                    break
+        result = {'adapter': 'agy-batch', 'generation': view['generation'], 'idle': idle}
+        if not idle:
+            result['reason'] = 'active_run' if running else 'cgroup_not_empty'
+        self.receipt['checks'].setdefault('batch_workers', {})[agent] = result
+        return 'idle' if idle else ('active' if running else 'unverified')
 
     def runtime(self, agent, info):
         spec = self.runtime_map.get(agent, {})
@@ -856,18 +880,22 @@ class Deployment:
         self.runtime_identities[agent] = identity
         return status
 
+    def agent_tasks(self, agent):
+        for task in self.api.pages('/api/console/v1/agents/' + agent + '/tasks', 'tasks'):
+            require(isinstance(task, dict) and isinstance(task.get('task_id'), str) and task['task_id'],
+                    'invalid/duplicate task page item')
+            require(isinstance(task.get('status'), str) and task['status'] in INFLIGHT | TERMINAL, 'unknown task state')
+            yield {'id': task['task_id'], 'agent_id': agent, 'status': task['status']}
+
     def all_tasks(self):
         current = self.api.agents()
         require({item.get('agent_id') for item in current} == set(self.original), 'Agent inventory changed during drain')
         tasks, seen = [], set()
         for agent in sorted(self.original):
-            page = self.api.pages('/api/console/v1/agents/' + agent + '/tasks', 'tasks')
-            for task in page:
-                require(isinstance(task, dict) and isinstance(task.get('task_id'), str) and task['task_id']
-                        and task['task_id'] not in seen, 'invalid/duplicate task page item')
-                require(isinstance(task.get('status'), str) and task['status'] in INFLIGHT | TERMINAL, 'unknown task state')
-                seen.add(task['task_id'])
-                tasks.append({'id': task['task_id'], 'agent_id': agent, 'status': task['status']})
+            for task in self.agent_tasks(agent):
+                require(task['id'] not in seen, 'invalid/duplicate task page item')
+                seen.add(task['id'])
+                tasks.append(task)
         return tasks
 
     def probe_http(self, phase):
@@ -881,6 +909,54 @@ class Deployment:
             result[asset] = {'expected_sha256': expected, 'actual_sha256': actual, 'matched': actual == expected}
             require(actual == expected, 'static HTTP asset SHA256 mismatch')
 
+    def worker_blockers(self, agent):
+        info = self.original[agent]
+        blocked = []
+        view = self.api.attach(agent)
+        if view.get('active_run'):
+            blocked.append({'kind': 'run', 'agent_id': agent})
+        if not info['online'] or agent in self.temporarily_stopped:
+            require(view.get('worker_status') == 'offline', 'unexpected Worker lease')
+            if view.get('worker_instance_id'):
+                require(all(view.get(k) == self.current[agent][k] for k in ('worker_instance_id', 'generation')),
+                        'offline Worker identity changed')
+            self.check_stopped(agent, self.current[agent]['service'])
+            if agent in self.shared_pids:
+                known = self.runtime_identities[agent]
+                self.observed_threads.add(known[1])
+                if thread_status(*known, shared_pid=self.shared_pids[agent], stopped=True) == 'active':
+                    blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
+            elif agent in self.temporarily_stopped and agent not in self.batch_sessions:
+                self.observed_threads.add(self.runtime_identities[agent][1])
+            return blocked
+        current = self.current[agent]
+        require(self.unit_info(agent) == current['service'] and
+                all(view.get(k) == current[k] for k in ('worker_instance_id', 'generation')),
+                'Worker changed during deployment')
+        health = view.get('backend_health')
+        require(isinstance(health, dict) and len(health) == 1, 'ambiguous Worker runtime')
+        backend = next(iter(health))
+        if agent not in self.runtime_map and backend != 'codex':
+            status = self.batch_runtime(agent, view, backend)
+        else:
+            require(agent not in self.batch_sessions and
+                    self.runtime_map.get(agent, {}).get('backend_id', 'codex') == backend,
+                    'Worker backend changed')
+            status = self.runtime(agent, info)
+        if status != 'idle':
+            blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': status})
+        return blocked
+
+    def require_target_idle(self, agent):
+        # After publication the daemon already accepts work. Only this Worker
+        # may be started or have its network revalidated by the next action.
+        require(self.unit_info() == self.daemon, 'daemon changed during Worker recovery')
+        blocked = [dict(kind='task', **task) for task in self.agent_tasks(agent) if task['status'] in INFLIGHT]
+        blocked.extend(self.worker_blockers(agent))
+        if blocked:
+            self.handoffs[agent]['blockers'] = blocked
+            raise DeployError('target Worker has pending work or an active runtime')
+
     def observe_drain(self):
         self.observed_threads.clear()
         blocked = []
@@ -893,37 +969,8 @@ class Deployment:
             if task['status'] in INFLIGHT:
                 blocked.append({'kind': 'task', 'id': task['id'], 'status': task['status']})
         require(self.unit_info() == self.daemon, 'daemon changed during deployment')
-        for agent, info in self.original.items():
-            view = self.api.attach(agent)
-            if view.get('active_run'):
-                blocked.append({'kind': 'run', 'agent_id': agent})
-            if not info['online'] or agent in self.temporarily_stopped:
-                require(view.get('worker_status') == 'offline', 'unexpected Worker lease')
-                self.check_stopped(agent, self.current[agent]['service'])
-                if agent in self.shared_pids:
-                    known = self.runtime_identities[agent]
-                    self.observed_threads.add(known[1])
-                    if thread_status(*known, shared_pid=self.shared_pids[agent], stopped=True) == 'active':
-                        blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
-                elif agent in self.temporarily_stopped and agent not in self.batch_sessions:
-                    self.observed_threads.add(self.runtime_identities[agent][1])
-                continue
-            current = self.current[agent]
-            require(self.unit_info(agent) == current['service'] and
-                    all(view.get(k) == current[k] for k in ('worker_instance_id', 'generation')),
-                    'Worker changed during deployment')
-            health = view.get('backend_health')
-            require(isinstance(health, dict) and len(health) == 1, 'ambiguous Worker runtime')
-            backend = next(iter(health))
-            if agent not in self.runtime_map and backend != 'codex':
-                status = self.batch_runtime(agent, view, backend)
-            else:
-                require(agent not in self.batch_sessions and
-                        self.runtime_map.get(agent, {}).get('backend_id', 'codex') == backend,
-                        'Worker backend changed')
-                status = self.runtime(agent, info)
-            if status != 'idle':
-                blocked.append({'kind': 'runtime', 'agent_id': agent, 'status': 'active'})
+        for agent in self.original:
+            blocked.extend(self.worker_blockers(agent))
         if self.args.operator_thread and self.args.operator_thread not in self.observed_threads:
             # An unrelated client of the verified shared daemon survives this
             # operation. Never exempt an operator bound to a managed Worker.
@@ -1099,37 +1146,54 @@ class Deployment:
         require(validate_package(self.args.source) == self.manifest, 'candidate changed during deployment')
         self.replace_files(Path(self.args.source), self.manifest['files'])
 
+    @staticmethod
+    def available(readiness):
+        return readiness.get('ready') is True and (
+            readiness.get('can_start_now') is True or
+            (readiness.get('can_start_now') is False and readiness.get('reason_code') == 'READY_BUSY'))
+
     def wait_ready(self, expected):
         deadline = time.monotonic() + self.args.readiness_timeout
         while True:
             try:
-                for agent, info in self.original.items():
+                busy = []
+                for agent in expected:
                     view = self.api.attach(agent)
-                    if agent not in expected:
-                        if not info['online']:
-                            require(view['worker_status'] == 'offline' and self.unit_info(agent)['ActiveState'] != 'active', 'originally offline Worker was started')
-                        continue
                     ready = view.get('readiness') or {}
-                    require(view['worker_status'] == 'online' and view.get('worker_instance_id') and view.get('generation', 0) > 0 and ready.get('ready') is True and ready.get('can_start_now') is True and 'healthy' in (view.get('backend_health') or {}).values(), 'Worker not ready')
+                    require(view['worker_status'] == 'online' and view.get('worker_instance_id') and view.get('generation', 0) > 0 and self.available(ready) and 'healthy' in (view.get('backend_health') or {}).values(), 'Worker not ready')
                     require(all(view.get(k) == self.current[agent][k] for k in ('worker_instance_id', 'generation')),
                             'Worker changed before readiness')
-                require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active')
-                return
+                    if not ready['can_start_now']:
+                        busy.append(agent)
+                require(self.unit_info() == self.daemon, 'daemon changed before readiness')
+                return busy
             except (DeployError, OSError, http.client.HTTPException):
                 require(time.monotonic() < deadline, 'readiness verification timed out')
                 time.sleep(min(2, max(0, deadline - time.monotonic())))
 
     def verify(self):
         online = self.receipt['original_online_agents']
-        self.wait_ready(online)
+        busy = self.wait_ready(online)
+        self.receipt['checks']['ready_busy'] = busy
         self.verify_files()
         if online:
-            if 'verify_agent_readiness.py' in self.expected:
-                run([sys.executable, self.args.verifier, '--binary', str(Path(self.args.bin_dir) / 'openagentx'),
-                     '--socket', self.args.socket, *online], timeout=self.args.readiness_timeout,
-                    env=dict(os.environ, OPENAGENTX_HOME=self.args.home, OPENAGENTX_SOCKET_PATH=self.args.socket))
-            else:
+            if 'verify_agent_readiness.py' in self.expected and not busy:
+                try:
+                    run([sys.executable, self.args.verifier, '--binary', str(Path(self.args.bin_dir) / 'openagentx'),
+                         '--socket', self.args.socket, *online], timeout=self.args.readiness_timeout,
+                        env=dict(os.environ, OPENAGENTX_HOME=self.args.home, OPENAGENTX_SOCKET_PATH=self.args.socket))
+                    self.receipt['checks']['readiness_gate'] = 'all_idle'
+                except DeployError:
+                    # Work may be admitted between attach and the all-idle gate.
+                    # Require fresh evidence of READY_BUSY before using the
+                    # availability check, and still validate both interfaces.
+                    busy = self.wait_ready(online)
+                    if not busy:
+                        raise
+                    self.receipt['checks']['ready_busy'] = busy
+            if busy or 'verify_agent_readiness.py' not in self.expected:
                 self.verify_cli(online)
+                self.receipt['checks']['readiness_gate'] = 'cli_and_attach'
         bindings, _ = self.network_overview()
         for key, choice in self.network_baseline.items():
             binding = bindings.get(key)
@@ -1139,7 +1203,12 @@ class Deployment:
         self.receipt['checks']['after_workers'] = {a: self.current[a] for a in online}
         self.receipt['checks']['shared_daemons'] = self.shared_pids
         self.probe_http('http_after')
-        self.drain(wait=False)
+        # The installation is finished. Recheck identity, sessions and offline
+        # peers, but work admitted on recovered Workers is no longer a veto.
+        activity = self.observe_drain()
+        self.receipt['checks']['post_start_activity'] = activity
+        if any(item.get('status') == 'unverified' for item in activity):
+            raise WorkerRecoveryIncomplete('batch process activity is unverified; inspect post_start_activity')
         self.check_units()
         self.receipt['checks']['verified_at'] = now()
         self.receipt['checks']['after_services'] = {a: self.unit_info(a) for a in self.original}
@@ -1164,7 +1233,8 @@ class Deployment:
             require(item.get('agent_id') not in values, 'duplicate CLI status')
             values[item['agent_id']] = item.get('readiness', {})
             raw = raw.lstrip()[end:]
-        require(all(values.get(a, {}).get('ready') is True and values[a].get('can_start_now') is True for a in online), 'restored CLI readiness failed')
+        require(set(values) == set(self.original) and all(self.available(values[a]) if a in online
+                else values[a].get('ready') is False for a in values), 'restored CLI readiness failed')
 
     @staticmethod
     def network_choice(binding):
@@ -1254,15 +1324,11 @@ class Deployment:
         self.check_clear()
 
     def start_worker(self, agent):
-        self.drain(wait=False)
-        previous = self.current[agent]
+        self.require_target_idle(agent)
         item = self.handoffs[agent]
+        item.update(status='start_requested', start_requested_at=now())
         self.service('start', agent)
         item.update(status='started_once', started_once_at=now())
-        self.save()
-        self.revalidate_network(agent, previous)
-        self.wait_ready([agent])
-        item.update(status='ready', ready_at=now())
         self.save()
 
     def startup(self):
@@ -1279,11 +1345,39 @@ class Deployment:
                 require(digest(Path('/proc') / unit['MainPID'] / 'exe') == self.expected['openagentx'],
                         'running daemon artifact mismatch')
             self.wait_daemon_ready()
+        # Issue each start at most once. Do not make an unrelated service wait
+        # for the preceding Worker's lease, health or network test.
+        started, failures = [], {}
         for agent in sorted(self.temporarily_stopped):
-            self.start_worker(agent)
+            try:
+                self.start_worker(agent)
+                started.append(agent)
+            except (DeployError, OSError, http.client.HTTPException, ValueError) as exc:
+                failures[agent] = diagnostic(exc)
+                self.handoffs[agent].update(status='start_failed', diagnostic=failures[agent])
+                self.save()
+        for agent in started:
+            item = self.handoffs[agent]
+            try:
+                require(self.unit_info() == self.daemon, 'daemon changed during Worker recovery')
+                self.revalidate_network(agent, self.current[agent])
+                busy = self.wait_ready([agent])
+                item.update(status='ready_busy' if busy else 'ready', ready_at=now())
+            except (DeployError, OSError, http.client.HTTPException, ValueError) as exc:
+                failures[agent] = diagnostic(exc)
+                item.update(status='verification_failed', diagnostic=failures[agent])
+            self.save()
+        if failures:
+            self.receipt['checks']['worker_failures'] = failures
+            message = ', '.join(a + ': ' + error for a, error in failures.items())
+            if set(failures) == set(self.receipt['original_online_agents']):
+                # A wholly unusable candidate is still eligible for the
+                # existing guarded rollback. It must pass a fresh global drain.
+                raise DeployError(message)
+            raise WorkerRecoveryIncomplete(message)
 
     def revalidate_network(self, agent, previous=None):
-        require(not self.network_uncertain, 'network outcome uncertain; further network commands blocked')
+        require(agent not in self.network_uncertain, 'network outcome uncertain; further network commands blocked')
         require(agent in self.receipt['original_online_agents'], 'network recovery requires originally online Worker')
         previous = previous or self.original[agent]
         deadline = time.monotonic() + self.args.readiness_timeout
@@ -1300,27 +1394,33 @@ class Deployment:
         self.current[agent] = dict(previous, service=unit, worker_instance_id=view['worker_instance_id'], generation=view['generation'])
         self.temporarily_stopped.remove(agent)
         self.handoffs[agent].update(new_instance=view['worker_instance_id'], new_generation=view['generation'])
-        # Console health is filtered by network application, so it cannot be
-        # the prerequisite for testing that same binding. Verify the actual
-        # official Runtime is idle; the formal test checks raw backend health.
-        self.drain(wait=False)
+        # Verify the process and session without requiring filtered health
+        # before network application. Known work can continue on an already
+        # bound Worker. Every actual network write requires an idle target.
+        activity = self.worker_blockers(agent)
+        if any(item.get('status') == 'unverified' for item in activity):
+            self.handoffs[agent]['blockers'] = activity
+            raise DeployError('batch process activity is unverified')
         identity = {key: view[key] for key in ('worker_instance_id', 'generation')}
         for backend in sorted(health):
             key = (agent, backend)
             baseline = self.network_baseline.get(key)
-            bindings, _ = self.network_overview()
+            bindings, current_tests = self.network_overview()
             binding = bindings.get(key)
             require(baseline and binding, 'existing published network binding required; no policy selected')
             require(self.network_choice(binding) == baseline, 'network binding changed concurrently')
             if self.network_applied(binding, view):
                 continue
+            require(not any(t.get('agent_id') == agent and t.get('backend_id') == backend
+                            and t.get('generation') == identity['generation'] and t.get('state') in ('pending', 'claimed')
+                            for t in current_tests), 'network test already pending for this Worker')
             require(baseline['mode'] in ('inherit', 'direct') and not baseline['profile_id'] and not baseline['profile_version'], 'named network profile requires explicit workbench recovery')
             item = dict(agent_id=agent, backend_id=backend, **identity, mode=baseline['mode'], original_revision=baseline['version'], status='testing')
             self.receipt['checks'].setdefault('network_revalidations', []).append(item)
             self.save()
             token = 'deploy-' + hashlib.sha256((self.receipt['id'] + ':' + agent + ':' + backend + ':' + str(identity['generation'])).encode()).hexdigest()
             def command(phase, payload):
-                self.drain(wait=False)
+                self.require_target_idle(agent)
                 current = self.api.attach(agent)
                 require(all(current.get(k) == v for k, v in identity.items()), 'Worker changed during network recovery')
                 current_bindings, _ = self.network_overview()
@@ -1331,14 +1431,14 @@ class Deployment:
                 try:
                     return self.api.post_network('/api/control/v1/network-bindings/mode/' + phase, payload)
                 except NetworkUncertain:
-                    self.network_uncertain = True
+                    self.network_uncertain.add(agent)
                     item['status'] = phase + '_uncertain'
                     self.save()
                     raise
             test = command('tests', {'agent_id': agent, 'backend_id': backend, 'mode': baseline['mode']})
             test_id = test.get('test_id')
             if not isinstance(test_id, str) or not test_id:
-                self.network_uncertain = True
+                self.network_uncertain.add(agent)
                 item['status'] = 'tests_uncertain'
                 self.save()
                 raise NetworkUncertain('network test receipt lacks identity; outcome uncertain')
@@ -1359,7 +1459,7 @@ class Deployment:
             published = command('publish', {'test_id': test_id})
             revision, policy = published.get('binding_revision'), published.get('policy_version')
             if revision != baseline['version'] + 1 or type(policy) is not int or policy <= 0:
-                self.network_uncertain = True
+                self.network_uncertain.add(agent)
                 item['status'] = 'publish_uncertain'
                 self.save()
                 raise NetworkUncertain('network publish receipt malformed; outcome uncertain')
@@ -1542,12 +1642,25 @@ class Deployment:
                 self.receipt['status'] = 'succeeded'
             except Exception as exc:
                 self.receipt['error'] = diagnostic(exc)
-                if self.changed and self.snapshot:
+                if isinstance(exc, WorkerRecoveryIncomplete):
+                    self.receipt['rollback']['skipped'] = 'preserving unaffected Workers after local recovery failure'
+                elif self.changed and self.snapshot:
                     try:
                         self.step('recovering', lambda: self.recover(Path(self.receipt['backup_dir'])))
                     except Exception as recovery:
                         self.receipt['rollback']['error'] = diagnostic(recovery)
-                self.receipt['stopped_agents'] = sorted(self.temporarily_stopped)
+                # A failed systemctl acknowledgement does not prove that a
+                # process stayed stopped. Never invite a blind second start.
+                stopped, unverified = [], []
+                for agent in sorted(self.temporarily_stopped):
+                    try:
+                        self.check_stopped(agent, self.current[agent]['service'])
+                        stopped.append(agent)
+                    except (DeployError, OSError, ValueError):
+                        unverified.append(agent)
+                self.receipt['stopped_agents'] = stopped
+                if unverified:
+                    self.receipt['unverified_agents'] = unverified
                 self.receipt['status'] = 'failed'
             finally:
                 self.save()
@@ -1719,6 +1832,10 @@ def main():
             print(result['status'], result.get('error') or '', Path(args.state_dir) / result['id'] / 'receipt.json')
             if result['rollback']['attempted']:
                 print('自动恢复完成' if result['rollback']['succeeded'] else '自动恢复受阻', result['rollback'].get('error', ''))
+            if result['rollback'].get('skipped'):
+                print('部分恢复受阻，其他域保持运行。请核对收据中的 worker_handoffs。')
+            if result['checks'].get('ready_busy'):
+                print('已在线，正在工作：' + '、'.join(result['checks']['ready_busy']))
         return 0 if result['status'] in ('accepted', 'succeeded') else 1
     except Exception as exc:
         print(json.dumps({'format_version': 1, 'status': 'failed', 'error': diagnostic(exc)}, ensure_ascii=False))
