@@ -23,11 +23,12 @@ import (
 type PasswordReader func(prompt string) (string, error)
 
 type Dependencies struct {
-	Out          io.Writer
-	Err          io.Writer
-	ReadPassword PasswordReader
-	Now          func() time.Time
-	NewID        func(prefix string) string
+	PreparedHandoff *openagentsqlite.PreparedHandoff
+	Out             io.Writer
+	Err             io.Writer
+	ReadPassword    PasswordReader
+	Now             func() time.Time
+	NewID           func(prefix string) string
 }
 
 func DefaultDependencies() Dependencies {
@@ -220,7 +221,12 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "principal", principal.ID, "principal.created", map[string]any{"kind": domain.PrincipalAgent}),
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "agent", agent.ID, "agent.created", map[string]any{"display_name": agent.DisplayName, "profile_version": profile.Version}),
 	}
-	created, err := repository.ApplyAgent(ctx, principal, agent, profile, events)
+	var created bool
+	if deps.PreparedHandoff != nil {
+		created, err = repository.ApplyPreparedHandoff(ctx, *deps.PreparedHandoff, principal, agent, profile, events)
+	} else {
+		created, err = repository.ApplyAgent(ctx, principal, agent, profile, events)
+	}
 	if err != nil {
 		fmt.Fprintf(deps.Err, "apply Agent identity: %v\n", err)
 		return 1

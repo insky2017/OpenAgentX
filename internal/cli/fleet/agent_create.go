@@ -40,19 +40,16 @@ func executeAgentList(args []string, deps Dependencies) int {
 		fmt.Fprintln(deps.Err, sessionError(err, o.paths.socket, o.paths.credentials))
 		return 1
 	}
+	if o.includePending && (!o.paths.localPeer || session.AuthKind != openapi.AuthKindLocalPeer || !roleAllowed(session.Principal.Roles, domain.WebRoleOwner)) {
+		fmt.Fprintln(deps.Err, "待接入项仅限本机 owner 查阅")
+		return 1
+	}
 	api, err := newAgentAPI(o.paths, session, deps)
 	if err != nil {
 		fmt.Fprintln(deps.Err, err)
 		return 1
 	}
 	defer api.http.CloseIdleConnections()
-	type directoryEntry struct {
-		domain.AgentIdentity
-		Summary       string                 `json:"summary"`
-		WorkspaceRoot string                 `json:"workspace_root"`
-		Capabilities  []string               `json:"capabilities"`
-		Readiness     openapi.AgentReadiness `json:"readiness"`
-	}
 	result := struct {
 		Agents []directoryEntry `json:"agents"`
 	}{Agents: []directoryEntry{}}
@@ -97,6 +94,13 @@ func executeAgentList(args []string, deps Dependencies) int {
 			return 1
 		}
 	}
+	if o.includePending {
+		result.Agents, err = withPending(ctx, o, session, result.Agents, deps)
+		if err != nil {
+			fmt.Fprintln(deps.Err, err)
+			return 1
+		}
+	}
 	if o.jsonOutput {
 		if json.NewEncoder(deps.Out).Encode(result) != nil {
 			return 1
@@ -104,6 +108,10 @@ func executeAgentList(args []string, deps Dependencies) int {
 		return 0
 	}
 	for _, a := range result.Agents {
+		if o.includePending {
+			fmt.Fprintf(deps.Out, "%s\t%s\t%s\t%s\t%s\n", a.ID, a.DisplayName, a.State, a.BlockingReason, a.NextAction)
+			continue
+		}
 		fmt.Fprintf(deps.Out, "%s\t%s\t%s\t%s\n", a.ID, a.DisplayName, a.Readiness.Reason, a.Summary)
 	}
 	return 0

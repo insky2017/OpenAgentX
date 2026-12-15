@@ -271,7 +271,7 @@ func TestAgentStatusIncludesReadinessLatestResultAndOpenAction(t *testing.T) {
 	api := fixtureAgentAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == openapi.ObserveOverviewPath:
-			fmt.Fprint(w, `{"agents":[{"agent_id":"quote","readiness":{"ready":true,"reason":"可开始工作"}}]}`)
+			fmt.Fprint(w, `{"agents":[{"agent_id":"quote","readiness":{"ready":true,"can_start_now":true,"reason":"可开始工作"}}]}`)
 		case strings.HasSuffix(r.URL.Path, "/tasks"):
 			fmt.Fprint(w, `{"tasks":[{"task_id":"task-done","status":"completed"}]}`)
 		default:
@@ -280,6 +280,7 @@ func TestAgentStatusIncludesReadinessLatestResultAndOpenAction(t *testing.T) {
 	})
 	f := newFleetFixture(t)
 	client := ownerConsole(time.Now())
+	client.attached["quote"] = consoleapi.AttachResponse{AgentID: "quote", WorkerInstanceID: "worker-q", Generation: 1, WorkerStatus: domain.WorkerStatusOnline, LeaseUntil: time.Now().Add(time.Hour)}
 	deps, _, out, _ := fixtureDeps(f, time.Now(), client)
 	if err := printAgentStatus(context.Background(), api, client, agentOptions{id: "quote"}, deps); err != nil {
 		t.Fatal(err)
@@ -288,6 +289,17 @@ func TestAgentStatusIncludesReadinessLatestResultAndOpenAction(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("status missing %s", want)
 		}
+	}
+
+	// A newer attach can contradict the overview. Never claim readiness then.
+	client.attached["quote"] = consoleapi.AttachResponse{AgentID: "quote", WorkerStatus: domain.WorkerStatusOffline}
+	out.Reset()
+	if err := printAgentStatus(context.Background(), api, client, agentOptions{id: "quote", jsonOutput: true}, deps); err != nil {
+		t.Fatal(err)
+	}
+	var stage agentStage
+	if json.Unmarshal(out.Bytes(), &stage) != nil || stage.Ready || stage.CanStartNow || !stage.Registered || stage.BlockingReason == "" {
+		t.Fatal("stale overview reported ready")
 	}
 }
 
