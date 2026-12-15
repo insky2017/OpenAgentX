@@ -1,50 +1,41 @@
-# AGY 日常工作：从添加 Agent 到继续结果
+# AGY 领域负责人的日常使用
 
-本页对应已安装的 `codex/agy-workflow` 版本 `9434479`，核心日用已验收；各子项与未测边界以[执行记录](../reports/validation/2026-10-02-agy-workflow/EXECUTION-LOG.md)为准。
+## 选择调用方式
 
-## 第一次：添加一个领域 Agent
+| 创建参数 | Worker 适配器 | 会话和控制 |
+| --- | --- | --- |
+| `--runtime agy-acp` | `agy-acp` | 经官方 ACP 恢复已绑定的会话，接收进度，支持单次工具审批和原生取消 |
+| `--runtime agy` | `agy-batch` | 逐轮启动命令行，使用进程信号取消，无原生审批 |
 
-```sh
-openagentx agent add
-```
+两种方式都由 Worker 守候任务。运行中补充的内容在下一轮处理。使用 Web 指挥台或 Console 查看进度，`--native` 与创建时的 `--open` 仅适用于 Codex。
 
-依次填写名称、已存在的工作目录和职责文档路径（也可直接输入职责描述）。按提示使用现有 owner 密码。程序生成或复用身份、Worker 与 Fleet 配置，启动该 Agent 的后台服务并准备网络；完成后给出工作台链接。日常使用不用打开 tmux、编辑 YAML 或手动发布网络。AGY 自身须已登录。
+## 新增负责人
 
-已有定义可直接纳管：
-
-```sh
-openagentx agent add --identity /absolute/path/to/identity.yaml
-```
-
-明确模型时使用 `--model`；每次执行默认最多 30 分钟，新建时可通过 `--timeout 1h` 调整。已有配置复用，参数不会静默覆盖现有服务。当前默认 AGY 任务没有可发起的 preflight／原生审批入口；运行中补充在下一轮处理。角色文件修改从下一次运行生效，每次运行保存当时的内容摘要和工作目录。
-
-## 平时：打开、交付、继续
+先在 Worker 所用的本机账号和桌面登录环境中执行 `agy-graft login --status`。确认未登录时由本人执行 `agy-graft login --no-browser`，按终端提示完成认证。若终端已登录而 Worker 报未登录，核对运行用户和 `XDG_RUNTIME_DIR`，不要复制登录凭据。
 
 ```sh
-openagentx agent open <agent-id>
-openagentx agent status
+openagentx agent create --id research --workspace /absolute/project \
+  --role "核对项目资料，标明依据" --runtime agy-acp \
+  --model gemini-4-hydrogen-low --start
+openagentx agent status research --json
+openagentx agent open research --console
 ```
 
-工作台选“问答”可得到完整回复；选默认的“执行任务”可读写该工作目录内的材料。执行结束后看结果，并到该Agent的工作目录检查实际文件（当前Web没有统一文件预览/下载入口），点击“接受结果”或“结果有问题”，需要时填写验收备注。人工接受会独立留痕，原始运行记录保留。
+ACP 未指定模型时选用 `gemini-4-hydrogen-low`。恢复会话时 AGY 可能重置模型，Worker 每轮在提交问题前核对实际模型和推理档位，无法确认就停止。健康检查只验证登录和协议能力，不创建模型对话。
 
-继续修改时点“继续此工作”：新任务会引用上次目标和结果，并显示来源 Task。运行中可以补充，标记为“下轮处理”；不会声称即时中断模型。角色和目标应写清产物路径，便于后续任务找到文件。若执行停止情况未确认，先处理该事实，勿把重发旧指令当作恢复。
+已有定义可用 `openagentx agent add --identity /absolute/path/to/identity.yaml`。交互式 `agent add` 默认使用批处理，可指定 `--runtime agy-acp`。新增时可用 `--timeout 1h` 调整默认的 30 分钟执行时限。已有服务配置不会因再次添加而自动覆盖。
 
-关闭浏览器或退出 Console 后，后台继续工作；重新打开即可回到结果。终端用户可用 `agent open <agent-id> --console`；Console 支持 `/continue <内容>`、`/accept [备注]`、`/result-reject [备注]`，用 `/help` 查看现有指令。
+## 已有负责人从批处理切到 ACP
 
-## 停止与恢复
+1. 先按[发布指南](deploy.md)部署支持 ACP 的版本，发布过程中保持原适配器不变。核对负责人、工作区、当前会话和待处理任务。AGY 历史中的会话 ID 和 OpenAgentX 的 Task ID 分属两套记录。如果预期会话与控制中枢绑定不同，先确认归属和交接范围，切换适配器不会导入其他对话。
+2. 确认空闲后，执行 `openagentx agent pause <agent-id>`，等该 Worker 停止。私下备份 `~/.openagentx/workers/<agent-id>.yaml`，原件和备份都用 `0600`。仅将对应后端的 `adapter_id` 改成 `agy-acp`，在已有 `options` 内设置 `models: [gemini-4-hydrogen-low]`。保留 `backend_id`、启动程序、工作目录、职责、网络和会话绑定。
+3. 执行 `openagentx agent resume <agent-id> --no-open`，再用 `openagentx agent status <agent-id> --json` 核对新代次网络就绪和可接单状态。用一次低风险追问核对上下文。失败时先查原任务与会话回执，必要时按相同步骤暂停该 Worker、还原备份并恢复。不要重发结果不明的任务。
 
-```sh
-openagentx agent pause <agent-id>
-openagentx agent resume <agent-id>
-```
+## 派单、继续与停止
 
-“暂停”停止接新任务，当前任务结束后后台退出；“恢复”重新启动并等待当前服务代次的网络就绪。取消当前任务使用工作台的“取消任务”，与暂停分开。页面保留已产生的效果，不把取消解释为撤销文件修改。
+- 在指挥台选“问答”或“执行”，完成后核实实际产物再验收。继续已有工作用“继续追问”或 Console 的 `/continue <内容>`。角色文件的修改从下一次运行生效。
+- ACP 仅在 AGY 请求权限时转交审批。可在指挥台或 Console 用 `/approve`、`/reject` 决定当次请求，不授予永久权限。结果验收用 `/accept [备注]` 或 `/result-reject [备注]`。
+- 取消当前任务和暂停接单相互独立。取消不会撤销已经发生的文件修改。连接中断、缺少终态或结果不明时先核对原任务，不自动重试。
+- 关闭浏览器或退出 Console 后，Worker 继续运行。每轮结束关闭本轮 ACP 会话句柄，短时复用协议进程，空闲 15 秒后开始回收。排查时用 `openagentx agent logs <agent-id> -n 100`。
 
-若没有就绪，先看 `agent status` 给出的原因和下一步。需要日志时：
-
-```sh
-journalctl --user -u openagentx.service -n 60 --no-pager
-journalctl --user -u openagentx-worker@<agent-id>.service -n 100 --no-pager
-```
-
-测试证据、失败记录及版本来源见[实施与证据记录](../reports/validation/2026-10-02-agy-workflow/EXECUTION-LOG.md)。本轮仅验 AGY；保留的 CodeBuddy 不代表已经完成真实验收。
+[2026 年 10 月批处理验收记录](../reports/validation/2026-10-02-agy-workflow/EXECUTION-LOG.md)

@@ -64,11 +64,16 @@ func (a *Adapter) VerifyRuntimeIdentity(ctx context.Context, expected domain.Run
 }
 
 type Adapter struct {
+	id        string
 	config    Config
 	networkMu sync.RWMutex
 }
 
 func NewAdapter(config Config) (*Adapter, error) {
+	return newAdapter(config, openruntime.AGYBatch)
+}
+
+func newAdapter(config Config, id string) (*Adapter, error) {
 	if config.Timeout < 0 {
 		return nil, domain.ErrInvalidInput("AGY timeout must be positive")
 	}
@@ -96,7 +101,7 @@ func NewAdapter(config Config) (*Adapter, error) {
 	if _, err := exec.LookPath(config.Binary); err != nil {
 		return nil, fmt.Errorf("AGY binary is unavailable: %w", err)
 	}
-	return &Adapter{config: config}, nil
+	return &Adapter{id: id, config: config}, nil
 }
 
 func NewAdapterForTest(config Config) *Adapter {
@@ -115,14 +120,14 @@ func NewAdapterForTest(config Config) *Adapter {
 	if config.CancelGrace <= 0 {
 		config.CancelGrace = defaultCancelGrace
 	}
-	return &Adapter{config: config}
+	return &Adapter{id: openruntime.AGYBatch, config: config}
 }
 
 func (a *Adapter) ApplyNetworkPolicy(policy domain.NetworkPolicy) error {
 	if err := policy.Validate(); err != nil {
 		return err
 	}
-	if _, err := runtimenetwork.Environment(nil, policy, "agy-batch", a.config.Binary); err != nil {
+	if _, err := runtimenetwork.Environment(nil, policy, a.id, a.config.Binary); err != nil {
 		return err
 	}
 	a.networkMu.Lock()
@@ -140,7 +145,7 @@ func (a *Adapter) configuredNetwork() domain.NetworkPolicy {
 func (a *Adapter) Descriptor(context.Context) (openruntime.AdapterDescriptor, error) {
 	return openruntime.AdapterDescriptor{
 		DefaultTimeout: a.config.Timeout,
-		AdapterID:      "agy-batch", BackendType: "agy", Version: "1", LaunchProtocol: "argv",
+		AdapterID:      a.id, BackendType: "agy", Version: "1", LaunchProtocol: "argv",
 		Models: append([]string(nil), a.config.Models...), ReasoningModes: []domain.ReasoningMode{
 			domain.ReasoningBackendDefault, domain.ReasoningEffort,
 		}, SessionModes: []domain.SessionMode{domain.SessionModeNew, domain.SessionModeResume},
@@ -164,7 +169,7 @@ func (a *Adapter) Validate(_ context.Context, spec domain.ExecutionSpec) error {
 	if err := spec.ValidateShape(); err != nil {
 		return err
 	}
-	if spec.AdapterID != "agy-batch" {
+	if spec.AdapterID != a.id {
 		return domain.ErrUnsupportedCapability
 	}
 	modelSupported := false
@@ -239,13 +244,9 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		}
 	}
 	spec := request.Execution.Spec
-	workingDir := a.config.WorkingDir
-	if input := request.Execution.AgentInput; input != nil {
-		digest := sha256.Sum256([]byte(input.InstructionsContent))
-		if input.ProfileVersion <= 0 || !filepath.IsAbs(input.WorkspaceRoot) || !filepath.IsAbs(input.InstructionsPath) || strings.TrimSpace(input.InstructionsContent) == "" || hex.EncodeToString(digest[:]) != input.InstructionsSHA256 {
-			return nil, domain.ErrInvalidInput("invalid frozen AGY Agent input")
-		}
-		workingDir = input.WorkspaceRoot
+	workingDir, deadline, err := a.turnContext(request)
+	if err != nil {
+		return nil, err
 	}
 	args := []string{
 		"--input-format", "stream-json",
@@ -265,13 +266,6 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	// --print requires a value. An explicit empty prompt selects print mode while
 	// stream-json stdin remains the sole source of turn messages.
 	args = append(args, "--print", "")
-	deadline := time.Now().Add(spec.Timeout)
-	if !request.Execution.DeadlineAt.IsZero() && request.Execution.DeadlineAt.Before(deadline) {
-		deadline = request.Execution.DeadlineAt
-	}
-	if !deadline.After(time.Now()) {
-		return nil, domain.ErrInvalidInput("AGY execution deadline has expired")
-	}
 	turnContext, cancel := context.WithDeadline(ctx, deadline)
 	command := exec.CommandContext(turnContext, a.config.Binary, args...)
 	command.Dir = workingDir
@@ -320,13 +314,32 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 	return handle, nil
 }
 
+func (a *Adapter) turnContext(request openruntime.TurnRequest) (string, time.Time, error) {
+	dir := a.config.WorkingDir
+	if input := request.Execution.AgentInput; input != nil {
+		digest := sha256.Sum256([]byte(input.InstructionsContent))
+		if input.ProfileVersion <= 0 || !filepath.IsAbs(input.WorkspaceRoot) || !filepath.IsAbs(input.InstructionsPath) || strings.TrimSpace(input.InstructionsContent) == "" || hex.EncodeToString(digest[:]) != input.InstructionsSHA256 {
+			return "", time.Time{}, domain.ErrInvalidInput("invalid frozen AGY Agent input")
+		}
+		dir = input.WorkspaceRoot
+	}
+	deadline := time.Now().Add(request.Execution.Spec.Timeout)
+	if d := request.Execution.DeadlineAt; !d.IsZero() && d.Before(deadline) {
+		deadline = d
+	}
+	if !deadline.After(time.Now()) {
+		return "", time.Time{}, domain.ErrInvalidInput("AGY execution deadline has expired")
+	}
+	return dir, deadline, nil
+}
+
 func (a *Adapter) environment(policy domain.NetworkPolicy) ([]string, error) {
 	if policy.IsZero() {
 		policy = a.configuredNetwork()
 	}
 	base := append([]string{}, os.Environ()...)
 	base = append(base, a.config.Environment...)
-	return runtimenetwork.Environment(base, policy, "agy-batch", a.config.Binary)
+	return runtimenetwork.Environment(base, policy, a.id, a.config.Binary)
 }
 
 func encodeStreamInput(prompt string) ([]byte, error) {

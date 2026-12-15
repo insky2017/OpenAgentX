@@ -12,6 +12,7 @@ const (
 	ExecutionStartedEvent = "execution.started"
 	CodexQueuedInput      = "codex_queued_input"
 	AGYStepUpdate         = "agy_step_update"
+	AGYACPUpdate          = "agy_acp_update"
 )
 
 // ExecutionStarted is internal to the adapter/Worker write path. The provider
@@ -37,7 +38,7 @@ func DecodeExecutionStarted(raw json.RawMessage) (ExecutionStarted, error) {
 		return ExecutionStarted{}, domain.ErrInvalidInput("invalid execution.started payload")
 	}
 	switch proof.Evidence {
-	case CodexQueuedInput:
+	case CodexQueuedInput, AGYACPUpdate:
 		if err := domain.ValidateOpaqueID("provider_session_id", proof.ProviderSessionID); err != nil {
 			return ExecutionStarted{}, err
 		}

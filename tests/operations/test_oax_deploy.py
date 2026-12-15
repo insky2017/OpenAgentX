@@ -6,6 +6,7 @@ real OpenAgentX scheduling. The release gate separately uses real daemon,
 Workers and the production-copy database.
 """
 import base64
+from contextlib import closing
 import fcntl
 import hashlib
 import http.server
@@ -680,8 +681,28 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(result['checks']['batch_workers']['alpha'],
                          {'adapter': 'agy-batch', 'generation': 2, 'idle': True})
         self.assertEqual(op.observed_threads, {'beta-thread'})
-        self.assertEqual(op.batch_sessions['alpha'], ('agy', 'alpha-thread', 0))
+        self.assertEqual(op.batch_sessions['alpha'], ('agy', 'alpha-thread', 0, 'agy-batch'))
         self.assertNotEqual(alone.call_args_list[0].args[0]['MainPID'], alone.call_args.args[0]['MainPID'])
+
+    def test_acp_requires_matching_protocol_and_empty_worker_cgroup(self):
+        op = self.batch_fixture()
+        with closing(sqlite3.connect(op.args.database)) as db, mock.patch.object(
+                op, 'worker_alone', return_value=False) as alone:
+            db.execute("UPDATE runtime_backend_registrations SET adapter_id='agy-acp'")
+            db.commit()
+            with self.assertRaisesRegex(deploy.DeployError, 'unverified batch Worker adapter'):
+                op.preflight()
+            db.execute("""UPDATE runtime_backend_registrations
+                SET descriptor_json='{"backend_type":"agy","launch_protocol":"acp-stdio"}'""")
+            db.commit()
+            op.preflight()
+            self.assertEqual(op.receipt['checks']['batch_workers']['alpha'],
+                             {'adapter': 'agy-acp', 'generation': 1, 'idle': False,
+                              'reason': 'cgroup_not_empty'})
+            self.assertEqual(self.fixture.actions(), [])
+            alone.return_value = True
+            self.assertEqual(op.execute()['status'], 'succeeded')
+            self.assertEqual(op.batch_sessions['alpha'], ('agy', 'alpha-thread', 0, 'agy-acp'))
 
     def test_batch_unverified_cgroup_session_or_registration_refuses_switch(self):
         op = self.batch_fixture()

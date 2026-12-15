@@ -27,7 +27,7 @@
 | 指挥台 | Command Center | [web/](../web/)（Web PWA） | 手机与桌面浏览器图形入口，用于随时找总指挥派单、查看全局进度、插话、审批与验收；操作受账号权限约束。 |
 | 指挥台 CLI | Control CLI | [clients/oaxctl](../clients/oaxctl) | 与 Web 指挥台共用同一套 HTTPS API 与 RBAC 的命令行客户端（零依赖 Python 单文件），用于远端机器、Termux、脚本或外部 AI 查状态、派单与追问。 |
 
-当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。ACP 是接入协议。仓库中还有 Claude Code 的描述符与 ACP 适配代码，当前 Worker 尚未接通。原生窗口目前适用于 Codex，审批、取消和沙箱能力以各底座的实际支持情况为准。详见[消息如何交给执行底座](ARCHITECTURE.md#执行与显示)。
+当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。ACP 是接入协议，AGY 可通过 `agy-acp` 使用它。通用 ACP 适配器与 Claude Code 描述符尚未接通当前 Worker。原生窗口目前适用于 Codex，审批、取消和沙箱能力以各底座的实际支持情况为准。详见[消息如何交给执行底座](ARCHITECTURE.md#执行与显示)。
 
 ## 人类与外部调用角色（RBAC）
 

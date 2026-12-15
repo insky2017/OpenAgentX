@@ -822,19 +822,21 @@ class Deployment:
                 FROM runtime_backend_registrations r JOIN worker_instances w USING (worker_instance_id)
                 WHERE w.worker_instance_id=? AND w.agent_id=? AND w.generation=?
                 """, (view['worker_instance_id'], agent, view['generation'])).fetchall()
-        require(rows == [(backend, 'agy-batch', 'agy', 'argv')], 'unverified batch Worker adapter')
+        require(rows in ([(backend, 'agy-batch', 'agy', 'argv')],
+                         [(backend, 'agy-acp', 'agy', 'acp-stdio')]), 'unverified batch Worker adapter')
+        adapter = rows[0][1]
         session = self.api.get('/api/console/v1/agents/' + agent + '/session?' + urlencode({'backend_id': backend}))
         tid, version = session.get('thread_id', ''), session.get('version')
         require(session.get('agent_id') == agent and session.get('backend_id') == backend
                 and not session.get('pending_task_id') and type(version) is int and version >= 0
                 and isinstance(tid, str) and (tid or version == 0), 'unverified batch Worker session')
-        identity = (backend, tid, version)
+        identity = (backend, tid, version, adapter)
         require(self.batch_sessions.setdefault(agent, identity) == identity, 'batch Worker session changed')
         unit = self.current[agent]['service']
         running = bool(view.get('active_run'))
         idle = not running and self.worker_alone(unit)
-        # Both the CLI health probe and the Worker window probe briefly start
-        # children. Never trust an argv/name whitelist. Wait for *all* children
+        # Health probes start short-lived children. An idle ACP transport also
+        # expires by itself. Never whitelist names. Wait for *all* children
         # to exit, then corroborate the same process and lease before proceeding.
         if not idle and not running:
             probes = self.receipt['checks'].setdefault('batch_resamples', {})
@@ -849,7 +851,7 @@ class Deployment:
                     running = bool(current.get('active_run'))
                     idle = not running and self.worker_alone(unit)
                     break
-        result = {'adapter': 'agy-batch', 'generation': view['generation'], 'idle': idle}
+        result = {'adapter': adapter, 'generation': view['generation'], 'idle': idle}
         if not idle:
             result['reason'] = 'active_run' if running else 'cgroup_not_empty'
         self.receipt['checks'].setdefault('batch_workers', {})[agent] = result

@@ -530,7 +530,7 @@ func (s *WorkerService) BeginAttempt(ctx context.Context, principalID string, to
 			return nil, domain.ErrUnsupportedCapability
 		}
 	}
-	if plan.Execution.Spec.AdapterID == "agy-batch" || plan.Execution.Spec.AdapterID == "codex-app-server" {
+	if openruntime.IsAGY(plan.Execution.Spec.AdapterID) || plan.Execution.Spec.AdapterID == "codex-app-server" {
 		reader, ok := s.state.(interface {
 			GetAgent(context.Context, string) (*domain.AgentIdentity, *domain.AgentProfileRecord, error)
 		})
@@ -801,14 +801,17 @@ func (s *WorkerService) Finish(ctx context.Context, principalID string, token st
 		switch {
 		case lookupErr == nil:
 			binding = existing
-			if run.AdapterID == "codex-app-server" && existing.ProviderSessionID != request.Result.ProviderSessionID {
-				return domain.ErrConflict("Codex SessionBinding cannot change provider session")
+			if (run.AdapterID == "codex-app-server" || run.AdapterID == openruntime.AGYACP) && existing.ProviderSessionID != request.Result.ProviderSessionID {
+				return domain.ErrConflict("SessionBinding cannot change provider session")
 			}
 			expectedBindingVersion = existing.Version
 			binding.ProviderSessionID = request.Result.ProviderSessionID
 			binding.State = domain.SessionBindingActive
 			binding.Version = existing.Version + 1
 		case errors.Is(lookupErr, domain.ErrNotFound):
+			if run.AdapterID == openruntime.AGYACP {
+				return domain.ErrConflict("AGY ACP requires session.bound before completion")
+			}
 			binding = &domain.SessionBinding{
 				ID: s.newID("binding"), ContextID: contextID, AgentID: run.AgentID,
 				BackendID: run.BackendID, ProviderSessionID: request.Result.ProviderSessionID,
@@ -1096,7 +1099,7 @@ func m1PlanForBackend(task domain.Task, backend openruntime.BackendRegistration,
 	}
 	timeout := 30 * time.Minute
 	timeoutSource := "m1_default"
-	if backend.Descriptor.AdapterID == "codex-app-server" || (backend.Descriptor.AdapterID == "agy-batch" && backend.Descriptor.DefaultTimeout > 0) {
+	if backend.Descriptor.AdapterID == "codex-app-server" || (openruntime.IsAGY(backend.Descriptor.AdapterID) && backend.Descriptor.DefaultTimeout > 0) {
 		timeout = backend.Descriptor.DefaultTimeout
 		timeoutSource = "worker_descriptor"
 	}

@@ -160,7 +160,9 @@ runtime_backends:
 
 Worker 完成一个 Task 后释放当前 RunAttempt，继续等待 Mailbox 中的下一项工作。取消、审批和补充消息通过控制面持久化，不依赖 Worker 所在主机的终端布局。
 
-当前 AGY 默认任务支持排队补充和进程信号取消，不提供可发起的 preflight 审批或原生交互审批入口。Console `/approve`、`/reject` 仅兼容已有审批记录；结果验收使用 `/accept`、`/result-reject`。未接通的单次 Task execution override 和 `approval_policy` 会被明确拒绝。
+AGY 有两种调用方式。`--runtime agy` 保留逐轮批处理和进程信号取消。`--runtime agy-acp` 使用官方 ACP，可恢复已绑定的会话、响应单次工具审批和发送原生取消。两者的运行中补充都排在下一轮。配置和切换步骤见 [AGY 使用指南](docs/operations/agy-daily-workflow.md)。
+
+Console 用 `/approve`、`/reject` 处理待审批事项，用 `/accept`、`/result-reject` 验收结果。单次 Task 的 `execution` 覆盖和 `approval_policy` 仍不支持。
 
 ## Fleet 与 Agent 终端
 

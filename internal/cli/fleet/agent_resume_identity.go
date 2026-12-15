@@ -12,6 +12,7 @@ import (
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
 	"openagentx/internal/persistence/sqlite"
+	openruntime "openagentx/internal/runtime"
 	workerconfig "openagentx/internal/worker"
 )
 
@@ -120,7 +121,7 @@ func verifyRegisteredResume(ctx context.Context, o agentOptions, deps Dependenci
 		return false, err
 	}
 	for _, backend := range config.RuntimeBackendConfig {
-		if backend.AdapterID != "codex-app-server" && backend.AdapterID != "agy-batch" {
+		if backend.AdapterID != "codex-app-server" && !openruntime.IsAGY(backend.AdapterID) {
 			continue
 		}
 		workingDir, _ := backend.Options["working_dir"].(string)

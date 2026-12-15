@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"openagentx/internal/domain"
+	openruntime "openagentx/internal/runtime"
 )
 
 var proxyKeys = map[string]struct{}{
@@ -53,10 +54,11 @@ func Environment(base []string, policy domain.NetworkPolicy, adapterID, binary s
 	if mode == "" {
 		mode = domain.NetworkInherit
 	}
-	if mode == domain.NetworkNamedProfile && adapterID != "agy-batch" {
+	isAGY := openruntime.IsAGY(adapterID)
+	if mode == domain.NetworkNamedProfile && !isAGY {
 		return nil, domain.ErrUnsupportedCapability
 	}
-	if mode == domain.NetworkDirect && adapterID == "agy-batch" && filepath.Base(binary) == "agy-graft" {
+	if mode == domain.NetworkDirect && isAGY && filepath.Base(binary) == "agy-graft" {
 		// agy-graft deliberately selects a local proxy when no endpoint is
 		// configured; claiming direct mode through that wrapper is unsafe.
 		return nil, domain.ErrUnsupportedCapability
@@ -89,7 +91,7 @@ func Environment(base []string, policy domain.NetworkPolicy, adapterID, binary s
 		if !common && !proxy && !agy && !codex && !strings.HasPrefix(name, "LC_") {
 			continue
 		}
-		if agy && adapterID != "agy-batch" {
+		if agy && !isAGY {
 			continue
 		}
 		if codex && adapterID != "codex-app-server" {
@@ -100,7 +102,7 @@ func Environment(base []string, policy domain.NetworkPolicy, adapterID, binary s
 		if name == "AGY_GRAFT_NATIVE_PROXY" && mode != domain.NetworkInherit {
 			continue
 		}
-		if mode == domain.NetworkInherit && adapterID == "agy-batch" && proxy {
+		if mode == domain.NetworkInherit && isAGY && proxy {
 			value := ""
 			if separator := strings.IndexByte(entry, '='); separator >= 0 {
 				value = entry[separator+1:]

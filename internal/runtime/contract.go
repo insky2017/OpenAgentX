@@ -20,6 +20,13 @@ var (
 
 const MaxPublicOutputEvents = 256
 
+const (
+	AGYBatch = "agy-batch"
+	AGYACP   = "agy-acp"
+)
+
+func IsAGY(id string) bool { return id == AGYBatch || id == AGYACP }
+
 type SteerMode string
 
 const (

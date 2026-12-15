@@ -333,6 +333,53 @@ echo '{"event":"result","result":{"conversation_id":"fixture","status":"SUCCESS"
 	}
 }
 
+func TestPhaseAGYACPRequiresMatchingSessionAndLiveUpdate(t *testing.T) {
+	x := startPhaseRun(t, func(e *workerTestEnvironment) {
+		d := &e.backend.Descriptor
+		d.AdapterID, d.RuntimeIdentity.AdapterID = openruntime.AGYACP, openruntime.AGYACP
+		d.BackendType, d.LaunchProtocol = "agy", "acp-stdio"
+		d.Approval, d.Cancel = openruntime.ApprovalNative, openruntime.CancelNative
+	})
+	proof := openruntime.ExecutionStarted{RunID: x.turn.RunAttempt.ID, TaskID: x.turn.Task.ID,
+		Evidence: openruntime.AGYACPUpdate, ProviderSessionID: "private-thread"}
+	result := openruntime.TurnResult{Status: openruntime.TurnResultSucceeded, FinalReply: true,
+		ProviderSessionID: proof.ProviderSessionID, Result: "done", SideEffectsKnown: true}
+	bind := func(source string) openruntime.RuntimeEvent {
+		payload, _ := json.Marshal(runtimeSessionPayload{ProviderSessionID: proof.ProviderSessionID, Source: source})
+		return openruntime.RuntimeEvent{Type: "session.bound", Payload: payload, OccurredAt: x.clock.Now()}
+	}
+	if x.emit(proof.Event()) == nil || x.finish(result) == nil || x.emit(bind("resume")) == nil {
+		t.Fatal("unbound start, finish, or mismatched session mode accepted")
+	}
+	wrong := proof
+	wrong.ProviderSessionID = "unrelated"
+	if x.emit(bind("new"), wrong.Event()) == nil || x.emit(proof.Event()) == nil {
+		t.Fatal("session/proof mismatch did not roll back atomically")
+	}
+	if err := x.emit(bind("new")); err != nil {
+		t.Fatal(err)
+	}
+	wrong = proof
+	wrong.Evidence = openruntime.CodexQueuedInput
+	if x.emit(wrong.Event()) == nil || x.finish(result) == nil {
+		t.Fatal("wrong evidence or premature finish accepted")
+	}
+	x.check(t, domain.RunAttemptStarting, 1, false)
+	if err := x.emit(proof.Event(), proof.Event()); err != nil {
+		t.Fatal(err)
+	}
+	x.check(t, domain.RunAttemptRunning, 1, true)
+	other := result
+	other.ProviderSessionID = "unrelated"
+	if x.finish(other) == nil {
+		t.Fatal("finish changed session")
+	}
+	if err := x.finish(result); err != nil {
+		t.Fatal(err)
+	}
+	x.check(t, domain.RunAttemptSucceeded, 2, true)
+}
+
 func TestPhaseLeaseExpiry(t *testing.T) {
 	ctx := context.Background()
 	x := startPhaseRun(t, codexPhase)

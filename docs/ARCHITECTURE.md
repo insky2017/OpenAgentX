@@ -51,7 +51,9 @@ flowchart TB
   G -. 授权维护 .-> W
 ```
 
-**哪些职责可以随底座变化？** Worker 统一处理消息归属和结果回报，调用方式留给[适配器](../internal/runtime/contract.go)。AGY 按轮启动 CLI。Codex 默认由适配器启动专属 app-server，通过固定的私有 Unix socket 跨轮复用。Worker 的职责不要求独占后端进程。若多个 Worker 共用一个 app-server，仍需验证身份隔离、会话归属和断线恢复。
+**哪些职责可以随底座变化？** Worker 统一处理消息归属和结果回报，调用方式留给[适配器](../internal/runtime/contract.go)。Codex 默认由适配器启动专属 app-server，通过固定的私有 Unix socket 跨轮复用。若多个 Worker 共用一个 app-server，仍需验证身份隔离、会话归属和断线恢复。
+
+[AGY](operations/agy-daily-workflow.md) 可用逐轮启动的 `agy-batch`，也可用 `agy-acp` 经 stdio JSON-RPC 交互。ACP 按控制中枢指定的会话新建或恢复，核对模型和推理档位，确认会话绑定后才提交问题。历史回放不计入本轮，首个有效执行事件推动 Run 进入 `running`。最终答复须来自本轮匹配的请求和会话，且收到 `end_turn` 并完成会话关闭。连接中断时不重复提交。保持会话历史依靠持久绑定，空闲子进程可以退出。
 
 OpenAgentX 用 Task 标识一项工作，用 RunAttempt 标识一次执行尝试。Codex 用 thread 保存会话历史，用 turn 标识一轮执行。Worker 要把每次答复对应到原任务，不能把同一会话中另一轮的答复算作自己的结果。
 
@@ -98,7 +100,7 @@ Worker 的纯常规续租在同一事务更新心跳和租约时间，不追加�
 
 ## Harness 与 Guardian 边界
 
-当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。Claude Code 描述符、ACP 适配代码不等于已接通当前 Worker，也不能推定都支持 Codex 原生窗口。Backend、模型、网络及权限按登记配置和实际能力执行；[任务 API](../internal/api/control.go)拒绝尚不支持的单 Task `execution` 覆盖。
+当前 [Worker 装配入口](../internal/cli/worker/command.go)接通 Codex、AGY 与 CodeBuddy，fake 仅用于测试。AGY 的 ACP 支持限于已验证的 AGY 协议，通用 ACP 适配器与 Claude Code 描述符尚未接通。Backend、模型、网络及权限按登记配置和实际能力执行。[任务 API](../internal/api/control.go)拒绝尚不支持的单 Task `execution` 覆盖。
 
 日常运维由 [oax-deploy](operations/deploy.md) 执行。默认从工作树构建，排空并备份后先暂停全部原在线 Worker，再停止中枢，清场后全量安装。先恢复中枢，再按原名单恢复 Worker。它核对候选 manifest 与实际工件，记录每阶段收据；检查仍有活跃任务时等待或拒绝。当前没有全组织的原子维护冻结，破坏动作前复查与新任务之间的并发边界需按收据说明，不把预检成功当作可立即停服。受服务 cgroup 托管的维护由独立 systemd-run 单元完成，不能让前台任务等待自身排空。
 

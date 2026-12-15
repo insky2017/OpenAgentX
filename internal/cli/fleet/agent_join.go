@@ -16,6 +16,8 @@ import (
 	admincli "openagentx/internal/cli/admin"
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
+	openruntime "openagentx/internal/runtime"
+	"openagentx/internal/runtime/agy"
 	workerconfig "openagentx/internal/worker"
 )
 
@@ -39,7 +41,15 @@ func agentRuntimeConfig(o agentOptions) ([]byte, error) {
 	if o.model != "" {
 		options["models"] = []string{o.model}
 	}
-	backend, adapter := "agy", "agy-batch"
+	backend, adapter := "agy", openruntime.AGYBatch
+	if o.runtime == openruntime.AGYACP {
+		adapter = openruntime.AGYACP
+		if o.model == "" {
+			options["models"] = []string{agy.DefaultACPModel}
+		} else if o.model == "default" || strings.TrimSpace(o.model) != o.model || domain.ValidateIdentifier("model", o.model) != nil {
+			return nil, errors.New("AGY ACP 需要明确的模型 ID")
+		}
+	}
 	if o.runtime == "codex" {
 		backend, adapter = "codex", "codex-app-server"
 		options["state_dir"] = filepath.Join(o.paths.workerDir, "codex", o.id)

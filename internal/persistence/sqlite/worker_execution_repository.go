@@ -639,8 +639,12 @@ func appendExecutionStarted(ctx context.Context, tx *sql.Tx, guard domain.Worker
 		return domain.ErrInvalidTransition
 	}
 	switch run.AdapterID {
-	case "codex-app-server":
-		if proof.Evidence != openruntime.CodexQueuedInput {
+	case "codex-app-server", openruntime.AGYACP:
+		expected := openruntime.CodexQueuedInput
+		if run.AdapterID == openruntime.AGYACP {
+			expected = openruntime.AGYACPUpdate
+		}
+		if proof.Evidence != expected {
 			return domain.ErrUnsupportedCapability
 		}
 		var bound bool
@@ -650,9 +654,9 @@ func appendExecutionStarted(ctx context.Context, tx *sql.Tx, guard domain.Worker
 			return err
 		}
 		if !bound {
-			return domain.ErrConflict("execution.started requires the bound Codex session")
+			return domain.ErrConflict("execution.started requires the bound Runtime session")
 		}
-	case "agy-batch":
+	case openruntime.AGYBatch:
 		if proof.Evidence != openruntime.AGYStepUpdate {
 			return domain.ErrUnsupportedCapability
 		}
@@ -687,7 +691,7 @@ func appendExecutionStarted(ctx context.Context, tx *sql.Tx, guard domain.Worker
 // appendRuntimeSessionBinding runs after the Worker/run guard and before the
 // Journal commit. Provider identity is private state, never a public payload.
 func appendRuntimeSessionBinding(ctx context.Context, tx *sql.Tx, guard domain.WorkerWriteGuard, run *domain.RunAttempt, task *domain.Task, event *domain.JournalEvent, raw json.RawMessage) error {
-	if run.AdapterID != "codex-app-server" {
+	if run.AdapterID != "codex-app-server" && run.AdapterID != openruntime.AGYACP {
 		return domain.ErrUnsupportedCapability
 	}
 	var payload struct {
@@ -716,6 +720,10 @@ func appendRuntimeSessionBinding(ctx context.Context, tx *sql.Tx, guard domain.W
 	if err := json.Unmarshal([]byte(run.ResolvedExecutionJSON), &resolved); err != nil || resolved.Spec.Session.ContextID != run.TaskID {
 		return domain.ErrConflict("session.bound requires the RunAttempt Task context")
 	}
+	if run.AdapterID == openruntime.AGYACP && (payload.Source != string(resolved.Spec.Session.Mode) ||
+		(payload.Source != "new" && payload.Source != "resume")) {
+		return domain.ErrConflict("AGY ACP binding does not match the planned session mode")
+	}
 	if task.IsTerminal() {
 		return domain.ErrInvalidTransition
 	}
@@ -731,12 +739,15 @@ func appendRuntimeSessionBinding(ctx context.Context, tx *sql.Tx, guard domain.W
 	err := tx.QueryRowContext(ctx, `SELECT provider_session_id, state FROM session_bindings WHERE context_id=? AND agent_id=? AND backend_id=?`, run.TaskID, run.AgentID, run.BackendID).Scan(&provider, &state)
 	if err == nil {
 		if provider != payload.ProviderSessionID || state != string(domain.SessionBindingActive) {
-			return domain.ErrConflict("Codex SessionBinding conflicts with the active provider session")
+			return domain.ErrConflict("SessionBinding conflicts with the active provider session")
 		}
 		return nil // A repeated acknowledgement must not duplicate the Journal.
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if run.AdapterID == openruntime.AGYACP && payload.Source == "resume" {
+		return domain.ErrConflict("AGY ACP cannot resume without an active SessionBinding")
 	}
 	bindingID := "binding-" + uuid.NewString()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO session_bindings (session_binding_id, context_id, agent_id, backend_id, provider_session_id, state, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`, bindingID, run.TaskID, run.AgentID, run.BackendID, payload.ProviderSessionID, domain.SessionBindingActive, formatTime(guard.CheckedAt), formatTime(guard.CheckedAt)); err != nil {
@@ -838,6 +849,10 @@ func (r *Repository) FinishRun(
 	}
 	hasPendingMessage := false
 	hasPendingQueuedMessage := false
+	if run.AdapterID == openruntime.AGYACP && turnResult.Status == openruntime.TurnResultSucceeded &&
+		(run.Status != domain.RunAttemptRunning || binding == nil || binding.ProviderSessionID != turnResult.ProviderSessionID) {
+		return domain.ErrConflict("AGY ACP completion requires a bound, running session")
+	}
 	if messageVersionDelta {
 		var pending, queued int
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
@@ -927,11 +942,14 @@ func (r *Repository) FinishRun(
 		if binding.ContextID != resolved.Spec.Session.ContextID || binding.AgentID != run.AgentID || binding.BackendID != run.BackendID {
 			return domain.ErrConflict("SessionBinding does not match RunAttempt")
 		}
-		if run.AdapterID == "codex-app-server" {
-			var provider string
-			err := tx.QueryRowContext(ctx, `SELECT provider_session_id FROM session_bindings WHERE context_id=? AND agent_id=? AND backend_id=?`, binding.ContextID, binding.AgentID, binding.BackendID).Scan(&provider)
+		if run.AdapterID == "codex-app-server" || run.AdapterID == openruntime.AGYACP {
+			var provider, state string
+			err := tx.QueryRowContext(ctx, `SELECT provider_session_id, state FROM session_bindings WHERE context_id=? AND agent_id=? AND backend_id=?`, binding.ContextID, binding.AgentID, binding.BackendID).Scan(&provider, &state)
+			if run.AdapterID == openruntime.AGYACP && (errors.Is(err, sql.ErrNoRows) || err == nil && state != string(domain.SessionBindingActive)) {
+				return domain.ErrConflict("AGY ACP requires an active binding before completion")
+			}
 			if err == nil && provider != binding.ProviderSessionID {
-				return domain.ErrConflict("Codex SessionBinding cannot change provider session")
+				return domain.ErrConflict("SessionBinding cannot change provider session")
 			}
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err

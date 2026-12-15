@@ -40,7 +40,7 @@ func InspectRuntimeIdentity(ctx context.Context, adapterID, adapterVersion, bina
 		return domain.RuntimeIdentity{}, err
 	}
 	identity := domain.RuntimeIdentity{AdapterID: adapterID, AdapterVersion: adapterVersion, ExecutableSHA256: sum}
-	if adapterID == "agy-batch" {
+	if openruntime.IsAGY(adapterID) {
 		identity.WrapperSHA256 = sum
 		realBinary := "/home/sky/.local/bin/agy"
 		if len(native) > 0 && strings.TrimSpace(native[0]) != "" {

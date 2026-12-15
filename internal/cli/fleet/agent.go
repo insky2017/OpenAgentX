@@ -33,6 +33,7 @@ import (
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
 	"openagentx/internal/localprofile"
+	openruntime "openagentx/internal/runtime"
 	codexruntime "openagentx/internal/runtime/codex"
 	workerconfig "openagentx/internal/worker"
 )
@@ -331,10 +332,10 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 func agentUsage(w io.Writer) {
 	fmt.Fprintln(w, "       openagentx agent list [--json] [--include-pending]  实时领域负责人目录，本机 owner 可另查待接入项")
 	fmt.Fprintln(w, "       openagentx agent handoff AGENT --check [--json]  只读核对原线程、宿主和写锁")
-	fmt.Fprintln(w, "       openagentx agent create --id ID [--name NAME] --workspace DIR (--role TEXT|--role-file FILE) [--summary TEXT] [--runtime codex|agy] [--model MODEL] [--capabilities a,b] [--mkdir] [--start] [--open] [--json]")
+	fmt.Fprintln(w, "       openagentx agent create --id ID [--name NAME] --workspace DIR (--role TEXT|--role-file FILE) [--summary TEXT] [--runtime codex|agy|agy-acp] [--model MODEL] [--capabilities a,b] [--mkdir] [--start] [--open] [--json]")
 	fmt.Fprintln(w, "Usage: openagentx agent <open|status|pause|resume> [AGENT] [--web|--console|--native] [--no-open] [--watch] [--json] [--web-url URL]")
 	fmt.Fprintln(w, "       openagentx agent logs AGENT [-f] [-n 100]  查看本机 Worker 日志，加 -f 持续跟踪")
-	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
+	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|agy-acp|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
 	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
 	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
 	fmt.Fprintln(w, "       openagentx agent recover AGENT [--confirm] [--json] (默认只读预览上次不确定执行与当前宿主)")
@@ -373,7 +374,7 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 	if command == "handoff" {
 		f.BoolVar(&o.check, "check", false, "Inspect handoff without resuming or writing")
 	}
-	f.StringVar(&o.runtime, "runtime", defaultRuntime, "Runtime: agy or codex")
+	f.StringVar(&o.runtime, "runtime", defaultRuntime, "Runtime: agy, agy-acp or codex")
 	f.StringVar(&o.threadID, "thread-id", "", "Explicit existing Codex thread ID; never inferred")
 	f.StringVar(&o.endpoint, "endpoint", "", "Managed Codex app-server endpoint")
 	f.StringVar(&o.handoffFile, "handoff-file", "", "Existing Markdown handoff to snapshot privately")
@@ -428,8 +429,8 @@ func parseAgentOptions(command string, args []string, deps Dependencies) (agentO
 	if o.wait <= 0 || o.timeout < 0 || (o.runtime != "codex" && o.timeout == 0) {
 		return o, fmt.Errorf("wait must be positive; timeout must be positive except Codex permits 0 (no execution deadline)")
 	}
-	if o.runtime != "agy" && o.runtime != "codex" {
-		return o, fmt.Errorf("runtime must be agy or codex")
+	if o.runtime != "agy" && o.runtime != openruntime.AGYACP && o.runtime != "codex" {
+		return o, fmt.Errorf("runtime must be agy, agy-acp or codex")
 	}
 	if o.binary == "" {
 		o.binary = "agy-graft"
@@ -849,7 +850,7 @@ func startAgent(ctx context.Context, client consoleClient, api *agentAPI, o agen
 	}
 	backendCount := 0
 	for _, backend := range config.RuntimeBackendConfig {
-		if backend.AdapterID != "agy-batch" && backend.AdapterID != "codex-app-server" {
+		if !openruntime.IsAGY(backend.AdapterID) && backend.AdapterID != "codex-app-server" {
 			continue
 		}
 		backendCount++

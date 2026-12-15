@@ -11,25 +11,27 @@ import (
 )
 
 func TestInspectAgyRuntimeIdentitySeparatesWrapperNativeAndHelper(t *testing.T) {
-	dir := t.TempDir()
-	wrapper := writeIdentityFixture(t, dir, "wrapper", "#!/bin/sh\nexit 0\n")
-	native := writeIdentityFixture(t, dir, "agy", "#!/bin/sh\nexit 0\n# native\n")
-	helper := writeIdentityFixture(t, dir, "mgraftcp", "#!/bin/sh\nprintf 'v0.7.4-fixture\\n'\n")
-	identity, err := InspectRuntimeIdentity(context.Background(), "agy-batch", "1", wrapper, helper, native)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if identity.WrapperSHA256 == "" || identity.ExecutableSHA256 == "" || identity.HelperSHA256 == "" || identity.HelperVersion != "v0.7.4-fixture" {
-		t.Fatalf("incomplete AGY identity: %+v", identity)
-	}
-	if identity.WrapperSHA256 == identity.ExecutableSHA256 {
-		t.Fatalf("wrapper and native executable were not independently identified: %+v", identity)
-	}
-	if err := os.WriteFile(native, []byte("#!/bin/sh\nexit 0\n# replaced\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if changed, err := VerifyRuntimeIdentity(context.Background(), identity, wrapper, helper, native); err != nil || !changed {
-		t.Fatalf("native executable replacement should warn: changed=%t err=%v", changed, err)
+	for _, adapterID := range []string{"agy-batch", "agy-acp"} {
+		dir := t.TempDir()
+		wrapper := writeIdentityFixture(t, dir, "wrapper", "#!/bin/sh\nexit 0\n")
+		native := writeIdentityFixture(t, dir, "agy", "#!/bin/sh\nexit 0\n# native\n")
+		helper := writeIdentityFixture(t, dir, "mgraftcp", "#!/bin/sh\nprintf 'v0.7.4-fixture\\n'\n")
+		identity, err := InspectRuntimeIdentity(context.Background(), adapterID, "1", wrapper, helper, native)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if identity.AdapterID != adapterID || identity.WrapperSHA256 == "" || identity.ExecutableSHA256 == "" || identity.HelperSHA256 == "" || identity.HelperVersion != "v0.7.4-fixture" {
+			t.Fatalf("incomplete AGY identity: %+v", identity)
+		}
+		if identity.WrapperSHA256 == identity.ExecutableSHA256 {
+			t.Fatalf("wrapper and native executable were not independently identified: %+v", identity)
+		}
+		if err := os.WriteFile(native, []byte("#!/bin/sh\nexit 0\n# replaced\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if changed, err := VerifyRuntimeIdentity(context.Background(), identity, wrapper, helper, native); err != nil || !changed {
+			t.Fatalf("native executable replacement should warn: changed=%t err=%v", changed, err)
+		}
 	}
 }
 

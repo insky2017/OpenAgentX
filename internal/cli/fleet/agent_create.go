@@ -15,6 +15,7 @@ import (
 	"openagentx/internal/domain"
 	fleetmodel "openagentx/internal/fleet"
 	"openagentx/internal/localprofile"
+	openruntime "openagentx/internal/runtime"
 	"openagentx/internal/worker"
 	"os"
 	"path/filepath"
@@ -135,7 +136,7 @@ func executeAgentCreate(args []string, deps Dependencies) int {
 	f.StringVar(&o.roleText, "role", "", "Role text")
 	f.StringVar(&roleFile, "role-file", "", "Role Markdown to snapshot privately")
 	f.StringVar(&summary, "summary", "", "Public single-line summary (240 characters maximum)")
-	f.StringVar(&o.runtime, "runtime", "codex", "codex or agy")
+	f.StringVar(&o.runtime, "runtime", "codex", "codex, agy or agy-acp")
 	f.StringVar(&o.model, "model", "", "Runtime model")
 	f.StringVar(&o.binary, "runtime-binary", "", "Runtime executable")
 	f.StringVar(&caps, "capabilities", "", "Comma-separated capabilities")
@@ -164,8 +165,8 @@ func executeAgentCreate(args []string, deps Dependencies) int {
 	if err := domain.ValidateIdentifier("agent_id", o.id); err != nil {
 		return fail(err)
 	}
-	if o.runtime != "codex" && o.runtime != "agy" {
-		return fail(errors.New("runtime must be codex or agy"))
+	if o.runtime != "codex" && o.runtime != "agy" && o.runtime != openruntime.AGYACP {
+		return fail(errors.New("runtime must be codex, agy or agy-acp"))
 	}
 	if o.wait <= 0 {
 		return fail(errors.New("wait must be positive"))
@@ -239,11 +240,11 @@ func executeAgentCreate(args []string, deps Dependencies) int {
 	defer api.http.CloseIdleConnections()
 	if o.binary == "" {
 		o.binary = "codex"
-		if o.runtime == "agy" {
+		if o.runtime == "agy" || o.runtime == openruntime.AGYACP {
 			o.binary = "agy-graft"
 		}
 	}
-	if o.runtime == "agy" {
+	if o.runtime == "agy" || o.runtime == openruntime.AGYACP {
 		o.timeout = 30 * time.Minute
 	}
 	config, err := agentRuntimeConfig(o)

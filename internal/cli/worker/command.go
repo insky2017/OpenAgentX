@@ -112,7 +112,7 @@ func RunWorkerProcess(ctx context.Context, configPath string) error {
 		if err != nil {
 			return err
 		}
-		if c, ok := adapter.(*codex.Adapter); ok {
+		if c, ok := adapter.(interface{ ConfigureInquiryContext(string, string) error }); ok {
 			if err = c.ConfigureInquiryContext(processConfig.AgentID, processConfig.UnixSocket); err != nil {
 				return err
 			}
@@ -167,7 +167,7 @@ func assembleM1Adapter(config residentworker.RuntimeBackendConfig, configDir str
 		cfg.RuntimeIdentity = identity
 		return codex.NewAdapter(cfg)
 	}
-	if config.AdapterID == "agy-batch" {
+	if openruntime.IsAGY(config.AdapterID) {
 		agyConfig, err := agyConfigFromOptions(config.Options, configDir)
 		if err != nil {
 			return nil, err
@@ -179,13 +179,16 @@ func assembleM1Adapter(config residentworker.RuntimeBackendConfig, configDir str
 		}
 		helper := os.Getenv("AGY_GRAFT_MGRAFTCP_BIN")
 		realBinary := os.Getenv("AGY_GRAFT_REAL_BIN")
-		identity, identityErr := runtimenetwork.InspectRuntimeIdentity(context.Background(), "agy-batch", "1", binary, helper, realBinary)
+		identity, identityErr := runtimenetwork.InspectRuntimeIdentity(context.Background(), config.AdapterID, "1", binary, helper, realBinary)
 		if identityErr != nil {
 			return nil, identityErr
 		}
 		agyConfig.RuntimeIdentity = identity
 		agyConfig.HelperBinary = helper
 		agyConfig.RealBinary = realBinary
+		if config.AdapterID == openruntime.AGYACP {
+			return agy.NewACPAdapter(agyConfig)
+		}
 		adapter, err := agy.NewAdapter(agyConfig)
 		if err != nil {
 			return nil, err
