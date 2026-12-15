@@ -91,6 +91,11 @@ func (c *UnixHTTPWorkerClient) do(ctx context.Context, method, path string, quer
 	if resolveErr != nil {
 		// A dial failure *during resolution* says nothing about the first
 		// request. Only return CanReconnect after a proven negative.
+		if result.Receipt.State == domain.OpNotCommitted && CanReconnect(resolveErr) {
+			// Do not wrap the original EOF as well. Its pre-resolution
+			// uncertain classification would hide the authoritative seal.
+			return fmt.Errorf("Worker %s #%d (%v): %w", kind, lane.ordinal, err, resolveErr)
+		}
 		return fmt.Errorf("Worker %s #%d (%w): %w", kind, lane.ordinal, err, resolveErr)
 	}
 	return nil

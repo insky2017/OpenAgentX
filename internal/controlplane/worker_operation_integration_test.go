@@ -19,6 +19,54 @@ import (
 	openruntime "openagentx/internal/runtime"
 )
 
+// The peer accepted a complete POST but disconnected before executing it.
+// Only a matching negative seal can authorize a fresh heartbeat after an EOF.
+func TestWorkerSealedHeartbeatAllowsReconnection(t *testing.T) {
+	e := newWorkerTestEnvironment(t, nil)
+	h, err := workerapi.NewHandler(e.service, workerapi.StaticPrincipal(e.workerID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var requests, lookups atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/operations/resolve") {
+			lookups.Add(1)
+		}
+		if strings.HasSuffix(r.URL.Path, "/heartbeat") && requests.Add(1) == 1 {
+			if _, err := io.Copy(io.Discard, r.Body); err != nil {
+				t.Error(err)
+			}
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			conn.Close()
+			return
+		}
+		h.ServeHTTP(w, r)
+	}))
+	defer server.Close()
+	c, err := workerclient.NewHTTPWorkerClient(server.URL, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	s, err := c.RegisterWorker(ctx, api.RegisterRequest{ContractVersion: api.ContractVersion, AgentID: e.agentID, WorkerInstanceID: "heartbeat-worker", Transport: domain.WorkerTransportUnix, Capabilities: []string{"coding"}, Backends: []openruntime.BackendRegistration{e.backend}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := s.Worker
+	req := api.HeartbeatRequest{WorkerInstanceID: w.ID, Generation: w.Generation, FencingToken: w.FencingToken, Status: domain.WorkerStatusOnline, BackendHealth: map[string]openruntime.BackendHealth{"local": openruntime.BackendHealthy}}
+	if err := c.Heartbeat(ctx, req); !workerclient.CanReconnect(err) || requests.Load() != 1 || lookups.Load() != 1 {
+		t.Fatalf("expected an authoritative negative receipt without replay: %v", err)
+	}
+	if err := c.Heartbeat(ctx, req); err != nil || requests.Load() != 2 || lookups.Load() != 1 {
+		t.Fatalf("new heartbeat ordinal failed: %v", err)
+	}
+}
+
 // A real HTTP write reaches SQLite and commits, then loses its entire reply.
 // Receipt lookups (and registration) still use the real handler.
 func TestWorkerLostWriteResponsesAcrossAllLanes(t *testing.T) {
