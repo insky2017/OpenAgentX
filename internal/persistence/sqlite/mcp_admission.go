@@ -13,7 +13,7 @@ import (
 // MCPAgentReadiness projects the same eligibility checks used at admission.
 // Reads never start a Worker, request a new session, or publish to a mailbox.
 func (r *Repository) MCPAgentReadiness(ctx context.Context, org, target string) (api.AgentReadiness, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return api.AgentReadiness{}, err
 	}

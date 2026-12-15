@@ -41,7 +41,7 @@ func (r *Repository) GetProxyProfile(ctx context.Context, id string, version int
 	}
 	var p domain.ProxyProfile
 	var configFile, secretRef, createdAt, updatedAt sql.NullString
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&p.ID, &p.Version, &p.Status, &p.Mode, &p.Host, &p.Port, &configFile, &secretRef, &p.CreatedBy, &createdAt, &updatedAt)
+	err := r.readDB().QueryRowContext(ctx, query, args...).Scan(&p.ID, &p.Version, &p.Status, &p.Mode, &p.Host, &p.Port, &configFile, &secretRef, &p.CreatedBy, &createdAt, &updatedAt)
 	if err == sql.ErrNoRows {
 		return nil, domain.ErrNotFound
 	}
@@ -67,7 +67,7 @@ func (r *Repository) ListProxyProfiles(ctx context.Context, limit int) ([]domain
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT p.profile_id, p.version, p.status, p.mode, p.host, p.port, p.config_file, p.secret_ref, p.created_by, p.created_at, p.updated_at FROM network_profiles p JOIN (SELECT profile_id, MAX(version) version FROM network_profiles GROUP BY profile_id) latest ON latest.profile_id=p.profile_id AND latest.version=p.version ORDER BY p.profile_id LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT p.profile_id, p.version, p.status, p.mode, p.host, p.port, p.config_file, p.secret_ref, p.created_by, p.created_at, p.updated_at FROM network_profiles p JOIN (SELECT profile_id, MAX(version) version FROM network_profiles GROUP BY profile_id) latest ON latest.profile_id=p.profile_id AND latest.version=p.version ORDER BY p.profile_id LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func (r *Repository) BindNetworkProfile(ctx context.Context, binding *domain.Net
 }
 
 func (r *Repository) ListNetworkBindings(ctx context.Context, agentID string) ([]domain.NetworkBinding, error) {
-	return listNetworkBindings(ctx, r.db, agentID)
+	return listNetworkBindings(ctx, r.readDB(), agentID)
 }
 
 func getNetworkBindingWithQueryer(ctx context.Context, queryer networkBindingQueryer, agentID, backendID string) (*domain.NetworkBinding, error) {
@@ -217,12 +217,12 @@ func getNetworkBindingWithQueryer(ctx context.Context, queryer networkBindingQue
 }
 
 func (r *Repository) ListWorkerNetworkBindings(ctx context.Context, guard domain.WorkerWriteGuard) ([]domain.NetworkBinding, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, err
 	}

@@ -15,7 +15,7 @@ import (
 // result review do not occupy a routing slot.
 func (r *Repository) NextMCPRoute(ctx context.Context) (*domain.MCPRoute, error) {
 	var org, id string
-	err := r.db.QueryRowContext(ctx, `SELECT organization_id,route_id FROM mcp_routes
+	err := r.readDB().QueryRowContext(ctx, `SELECT organization_id,route_id FROM mcp_routes
  WHERE state IN ('routing','delivering') ORDER BY created_at, rowid LIMIT 1`).Scan(&org, &id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -31,7 +31,7 @@ func (r *Repository) MCPRoute(ctx context.Context, org, id string) (*domain.MCPR
 	g := &p.Grant
 	// Read plan and receipts at one snapshot, without holding a transaction
 	// across any call to the model or Task service.
-	rows, err := r.db.QueryContext(ctx, `SELECT r.grant_id,r.client_id,r.principal_id,r.organization_id,r.content,r.intent,r.state,r.explanation,
+	rows, err := r.readDB().QueryContext(ctx, `SELECT r.grant_id,r.client_id,r.principal_id,r.organization_id,r.content,r.intent,r.state,r.explanation,
  COALESCE(i.agent_version,0), COALESCE(i.profile_version,0), COALESCE(i.target,''),COALESCE(i.reason,''),COALESCE(i.assignment,''),COALESCE(i.item_key,''),COALESCE(i.failure,''),COALESCE(c.task_id,'')
  FROM mcp_routes r LEFT JOIN mcp_route_items i USING(route_id)
  LEFT JOIN mcp_commands c ON c.grant_id=r.grant_id AND c.operation='oax_dispatch' AND c.route_id=r.route_id AND c.idempotency_key=i.item_key

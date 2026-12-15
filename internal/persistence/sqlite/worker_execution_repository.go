@@ -17,7 +17,7 @@ import (
 )
 
 func (r *Repository) ListWorkerBackends(ctx context.Context, workerID string) ([]openruntime.BackendRegistration, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -194,11 +194,7 @@ func (r *Repository) BeginClaimedRunAttempt(
 		return nil, nil, err
 	}
 	defer tx.Rollback()
-	// The write lock can wait past a previously valid credential or lease.
-	if checked := r.now().UTC(); checked.After(guard.CheckedAt) {
-		guard.CheckedAt = checked
-	}
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -460,7 +456,7 @@ func (r *Repository) AppendRunEvents(
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return err
 	}
 	run, err := scanRunAttempt(tx.QueryRowContext(ctx, `SELECT run_id, task_id, agent_id, version,
@@ -678,7 +674,7 @@ func (r *Repository) FinishRun(
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return err
 	}
 	run, err := scanRunAttempt(tx.QueryRowContext(ctx, `SELECT run_id, task_id, agent_id, version,

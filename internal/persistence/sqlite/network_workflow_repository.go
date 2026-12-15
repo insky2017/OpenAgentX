@@ -15,7 +15,7 @@ func (r *Repository) ListActiveNetworkRuns(ctx context.Context, agentID string, 
 	if limit <= 0 || limit > 1000 {
 		return nil, domain.ErrInvalidInput("active network run limit must be between 1 and 1000")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT r.run_id,r.task_id,r.agent_id,r.status,r.backend_id,r.worker_instance_id,w.generation,r.resolved_execution_json
+	rows, err := r.readDB().QueryContext(ctx, `SELECT r.run_id,r.task_id,r.agent_id,r.status,r.backend_id,r.worker_instance_id,w.generation,r.resolved_execution_json
 		FROM run_attempts r JOIN worker_instances w ON w.worker_instance_id=r.worker_instance_id
 		WHERE r.status IN ('starting','running','waiting_approval','finishing') AND (?='' OR r.agent_id=?)
 		ORDER BY r.started_at DESC,r.run_id DESC LIMIT ?`, agentID, agentID, limit)
@@ -53,7 +53,7 @@ func (r *Repository) NetworkSecretReferenced(ctx context.Context, version string
 		return false, err
 	}
 	var referenced int
-	err := r.db.QueryRowContext(ctx, `SELECT CASE WHEN EXISTS (
+	err := r.readDB().QueryRowContext(ctx, `SELECT CASE WHEN EXISTS (
 		SELECT 1 FROM network_profiles WHERE secret_ref=?
 		UNION ALL SELECT 1 FROM network_tests WHERE secret_version=?
 		UNION ALL SELECT 1 FROM network_work_items WHERE secret_version=?
@@ -73,7 +73,7 @@ func (r *Repository) GetNetworkCommandReceipt(ctx context.Context, actor, operat
 		return nil, domain.ErrInvalidInput("complete network command receipt lookup is required")
 	}
 	var storedDigest, result, created string
-	err := r.db.QueryRowContext(ctx, `SELECT request_digest,result_json,created_at FROM network_workflow_commands
+	err := r.readDB().QueryRowContext(ctx, `SELECT request_digest,result_json,created_at FROM network_workflow_commands
 		WHERE actor_principal_id=? AND operation=? AND idempotency_key=?`, actor, operation, key).
 		Scan(&storedDigest, &result, &created)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -269,18 +269,18 @@ func nullableInt64(value int64) any {
 }
 
 func (r *Repository) GetNetworkProfileHead(ctx context.Context, profileID string) (*domain.NetworkProfileHead, error) {
-	return scanNetworkProfileHead(r.db.QueryRowContext(ctx, networkHeadQuery+` WHERE h.profile_id=?`, profileID))
+	return scanNetworkProfileHead(r.readDB().QueryRowContext(ctx, networkHeadQuery+` WHERE h.profile_id=?`, profileID))
 }
 
 func (r *Repository) GetNetworkProfileContent(ctx context.Context, profileID string, version int64) (*domain.NetworkProfileContent, error) {
-	return scanNetworkContent(r.db.QueryRowContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE profile_id=? AND version=?`, profileID, version))
+	return scanNetworkContent(r.readDB().QueryRowContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE profile_id=? AND version=?`, profileID, version))
 }
 
 func (r *Repository) ListNetworkProfileContents(ctx context.Context, limit int) ([]domain.NetworkProfileContent, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 1000
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE manifest_digest IS NOT NULL AND manifest_digest<>'' ORDER BY profile_id,version DESC LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT profile_id,version,mode,host,port,COALESCE(direct_ips_json,'[]'),COALESCE(secret_ref,''),COALESCE(manifest_digest,''),created_by,created_at FROM network_profiles WHERE manifest_digest IS NOT NULL AND manifest_digest<>'' ORDER BY profile_id,version DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +299,7 @@ func (r *Repository) ListNetworkProfileContents(ctx context.Context, limit int) 
 func (r *Repository) GetNetworkPublication(ctx context.Context, profileID string, version int64) (*domain.NetworkPublication, error) {
 	var publication domain.NetworkPublication
 	var identityJSON, publishedAt string
-	err := r.db.QueryRowContext(ctx, `SELECT profile_id,content_version,test_id,runtime_identity_json,published_by,published_at FROM network_profile_publications WHERE profile_id=? AND content_version=?`, profileID, version).Scan(&publication.ProfileID, &publication.ContentVersion, &publication.TestID, &identityJSON, &publication.PublishedBy, &publishedAt)
+	err := r.readDB().QueryRowContext(ctx, `SELECT profile_id,content_version,test_id,runtime_identity_json,published_by,published_at FROM network_profile_publications WHERE profile_id=? AND content_version=?`, profileID, version).Scan(&publication.ProfileID, &publication.ContentVersion, &publication.TestID, &identityJSON, &publication.PublishedBy, &publishedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -320,7 +320,7 @@ func (r *Repository) ListNetworkPublications(ctx context.Context, limit int) ([]
 	if limit <= 0 || limit > 1000 {
 		limit = 1000
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT profile_id,content_version,test_id,runtime_identity_json,published_by,published_at FROM network_profile_publications ORDER BY published_at DESC LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT profile_id,content_version,test_id,runtime_identity_json,published_by,published_at FROM network_profile_publications ORDER BY published_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +359,7 @@ func (r *Repository) GetNetworkTest(ctx context.Context, testID string) (*domain
 
 func (r *Repository) NextNetworkModePolicyVersion(ctx context.Context, agentID, backendID string) (int64, error) {
 	var version int64
-	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(policy_version),0)+1 FROM network_mode_policies WHERE agent_id=? AND backend_id=?`, agentID, backendID).Scan(&version); err != nil {
+	if err := r.readDB().QueryRowContext(ctx, `SELECT COALESCE(MAX(policy_version),0)+1 FROM network_mode_policies WHERE agent_id=? AND backend_id=?`, agentID, backendID).Scan(&version); err != nil {
 		return 0, err
 	}
 	return version, nil
@@ -368,7 +368,7 @@ func (r *Repository) NextNetworkModePolicyVersion(ctx context.Context, agentID, 
 func (r *Repository) GetNetworkModePolicy(ctx context.Context, agentID, backendID string, version int64) (*domain.NetworkModePolicy, error) {
 	var p domain.NetworkModePolicy
 	var created string
-	err := r.db.QueryRowContext(ctx, `SELECT agent_id,backend_id,policy_version,mode,manifest_digest,created_by,created_at FROM network_mode_policies WHERE agent_id=? AND backend_id=? AND policy_version=?`, agentID, backendID, version).
+	err := r.readDB().QueryRowContext(ctx, `SELECT agent_id,backend_id,policy_version,mode,manifest_digest,created_by,created_at FROM network_mode_policies WHERE agent_id=? AND backend_id=? AND policy_version=?`, agentID, backendID, version).
 		Scan(&p.AgentID, &p.BackendID, &p.PolicyVersion, &p.Mode, &p.ManifestDigest, &p.CreatedBy, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
@@ -391,7 +391,7 @@ func (r *Repository) GetNetworkModeTest(ctx context.Context, testID string) (*do
 	var identity, created string
 	var finished sql.NullString
 	var probes string
-	err := r.db.QueryRowContext(ctx, `SELECT test_id,agent_id,backend_id,policy_version,mode,manifest_digest,worker_instance_id,generation,runtime_identity_json,binding_revision,state,COALESCE(diagnostic_code,''),COALESCE(duration_ms,0),probe_results_json,created_by,created_at,finished_at FROM network_mode_tests WHERE test_id=?`, testID).
+	err := r.readDB().QueryRowContext(ctx, `SELECT test_id,agent_id,backend_id,policy_version,mode,manifest_digest,worker_instance_id,generation,runtime_identity_json,binding_revision,state,COALESCE(diagnostic_code,''),COALESCE(duration_ms,0),probe_results_json,created_by,created_at,finished_at FROM network_mode_tests WHERE test_id=?`, testID).
 		Scan(&t.ID, &t.AgentID, &t.BackendID, &t.PolicyVersion, &t.Mode, &t.ManifestDigest, &t.WorkerInstanceID, &t.Generation, &identity, &t.BindingRevision, &t.State, &t.DiagnosticCode, &t.DurationMS, &probes, &t.CreatedBy, &created, &finished)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
@@ -423,7 +423,7 @@ func (r *Repository) ListNetworkModeTests(ctx context.Context, limit int) ([]dom
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT test_id FROM network_mode_tests ORDER BY created_at DESC LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT test_id FROM network_mode_tests ORDER BY created_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func (r *Repository) ListNetworkProfileHeads(ctx context.Context, limit int) ([]
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
-	rows, err := r.db.QueryContext(ctx, networkHeadQuery+` ORDER BY h.profile_id LIMIT ?`, limit)
+	rows, err := r.readDB().QueryContext(ctx, networkHeadQuery+` ORDER BY h.profile_id LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -500,7 +500,7 @@ func (r *Repository) ListNetworkTests(ctx context.Context, profileID string, lim
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT test_id,profile_id,content_version,COALESCE(secret_version,''),worker_instance_id,generation,backend_id,runtime_identity_json,state,COALESCE(diagnostic_code,''),COALESCE(duration_ms,0),probe_results_json,created_by,created_at,finished_at FROM network_tests WHERE (?='' OR profile_id=?) ORDER BY created_at DESC LIMIT ?`, profileID, profileID, limit)
+	rows, err := r.readDB().QueryContext(ctx, `SELECT test_id,profile_id,content_version,COALESCE(secret_version,''),worker_instance_id,generation,backend_id,runtime_identity_json,state,COALESCE(diagnostic_code,''),COALESCE(duration_ms,0),probe_results_json,created_by,created_at,finished_at FROM network_tests WHERE (?='' OR profile_id=?) ORDER BY created_at DESC LIMIT ?`, profileID, profileID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -527,13 +527,21 @@ func (r *Repository) ListNetworkTests(ctx context.Context, profileID string, lim
 	return out, rows.Err()
 }
 
+const availableNetworkWork = `worker_instance_id=? AND generation=? AND state='pending'`
+
 func (r *Repository) ClaimNetworkWork(ctx context.Context, guard domain.WorkerWriteGuard) (*domain.NetworkWork, error) {
+	if candidate, err := r.hasWorkerCandidate(ctx, guard, "network", 0); err != nil || !candidate {
+		if err == nil {
+			err = domain.ErrNotFound
+		}
+		return nil, err
+	}
 	tx, err := r.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return nil, err
 	}
 	var w domain.NetworkWork
@@ -541,7 +549,7 @@ func (r *Repository) ClaimNetworkWork(ctx context.Context, guard domain.WorkerWr
 	var profile, secret sql.NullString
 	var mode, manifest sql.NullString
 	var contentVersion, binding, policyVersion sql.NullInt64
-	err = tx.QueryRowContext(ctx, `SELECT work_id,kind,profile_id,content_version,secret_version,agent_id,backend_id,worker_instance_id,generation,binding_revision,network_mode,policy_version,manifest_digest,runtime_identity_json,state,created_at FROM network_work_items WHERE worker_instance_id=? AND generation=? AND state='pending' ORDER BY created_at LIMIT 1`, guard.WorkerInstanceID, guard.Generation).Scan(&w.ID, &kind, &profile, &contentVersion, &secret, &w.AgentID, &w.BackendID, &w.WorkerInstanceID, &w.Generation, &binding, &mode, &policyVersion, &manifest, &identity, &w.State, &created)
+	err = tx.QueryRowContext(ctx, `SELECT work_id,kind,profile_id,content_version,secret_version,agent_id,backend_id,worker_instance_id,generation,binding_revision,network_mode,policy_version,manifest_digest,runtime_identity_json,state,created_at FROM network_work_items WHERE `+availableNetworkWork+` ORDER BY created_at LIMIT 1`, guard.WorkerInstanceID, guard.Generation).Scan(&w.ID, &kind, &profile, &contentVersion, &secret, &w.AgentID, &w.BackendID, &w.WorkerInstanceID, &w.Generation, &binding, &mode, &policyVersion, &manifest, &identity, &w.State, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -583,12 +591,12 @@ func (r *Repository) ClaimNetworkWork(ctx context.Context, guard domain.WorkerWr
 }
 
 func (r *Repository) GetNetworkWorkForAck(ctx context.Context, guard domain.WorkerWriteGuard, workID string) (*domain.NetworkWork, error) {
-	tx, err := r.begin(ctx)
+	tx, err := r.beginRead(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return nil, err
 	}
 	var w domain.NetworkWork
@@ -654,7 +662,7 @@ func (r *Repository) AcknowledgeNetworkWork(ctx context.Context, guard domain.Wo
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return err
 	}
 	var kind, profileID, backendID, currentState, mode, workManifest string
@@ -807,7 +815,7 @@ func (r *Repository) GetWorkerRuntimeTarget(ctx context.Context, workerID, backe
 		return domain.WorkerInstance{}, domain.RuntimeIdentity{}, err
 	}
 	var descriptor string
-	err = r.db.QueryRowContext(ctx, `SELECT descriptor_json FROM runtime_backend_registrations WHERE worker_instance_id=? AND backend_id=?`, workerID, backendID).Scan(&descriptor)
+	err = r.readDB().QueryRowContext(ctx, `SELECT descriptor_json FROM runtime_backend_registrations WHERE worker_instance_id=? AND backend_id=?`, workerID, backendID).Scan(&descriptor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WorkerInstance{}, domain.RuntimeIdentity{}, domain.ErrNotFound
 	}
@@ -835,7 +843,7 @@ func (r *Repository) GetWorkerRuntimeTarget(ctx context.Context, workerID, backe
 }
 
 func (r *Repository) GetNetworkBinding(ctx context.Context, agentID, backendID string) (*domain.NetworkBinding, error) {
-	return getNetworkBindingWithQueryer(ctx, r.db, agentID, backendID)
+	return getNetworkBindingWithQueryer(ctx, r.readDB(), agentID, backendID)
 }
 
 var _ = time.Time{}

@@ -97,7 +97,7 @@ type MCPAuthorization struct {
 }
 
 func (r *Repository) MCPAuthorizations(ctx context.Context, userID, resource string) ([]MCPAuthorization, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT g.grant_id,g.client_id,c.name,g.redirect_uri,g.created_at
+	rows, err := r.readDB().QueryContext(ctx, `SELECT g.grant_id,g.client_id,c.name,g.redirect_uri,g.created_at
 		FROM mcp_oauth_grants g JOIN mcp_oauth_clients c ON c.client_id=g.client_id
 		WHERE g.web_user_id=? AND g.resource=? AND g.revoked_at IS NULL AND
 		(g.access_digest IS NOT NULL OR g.code_expires>?) ORDER BY g.created_at DESC,g.rowid DESC`, userID, resource, r.now().Unix())

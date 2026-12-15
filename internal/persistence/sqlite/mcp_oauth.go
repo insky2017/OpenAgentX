@@ -110,7 +110,7 @@ func (r *Repository) RegisterMCPOAuthClient(ctx context.Context, c MCPOAuthClien
 func (r *Repository) MCPOAuthClient(ctx context.Context, id string) (MCPOAuthClient, error) {
 	var c MCPOAuthClient
 	var redirects string
-	err := r.db.QueryRowContext(ctx, `SELECT client_id,name,method,secret_digest,registered,allow_refresh,redirects
+	err := r.readDB().QueryRowContext(ctx, `SELECT client_id,name,method,secret_digest,registered,allow_refresh,redirects
 		FROM mcp_oauth_clients WHERE client_id=?`, id).Scan(&c.ID, &c.Name, &c.Method, &c.SecretDigest, &c.Registered, &c.AllowRefresh, &redirects)
 	if err != nil {
 		return c, err
@@ -147,7 +147,7 @@ func (r *Repository) AuthenticateMCP(ctx context.Context, resource, accessDigest
 	if accessDigest == "" {
 		return domain.MCPGrant{}, domain.ErrUnauthorized
 	}
-	g, err := readMCPGrant(ctx, r.db, ` AND g.resource=? AND g.access_digest=? AND g.access_expires>?`, resource, accessDigest, r.now().Unix())
+	g, err := readMCPGrant(ctx, r.readDB(), ` AND g.resource=? AND g.access_digest=? AND g.access_expires>?`, resource, accessDigest, r.now().Unix())
 	if err == nil {
 		g.AccessID = accessDigest
 	}
@@ -169,7 +169,7 @@ func checkMCPGrant(ctx context.Context, q webSessionQuerier, g domain.MCPGrant, 
 }
 
 func (r *Repository) ValidateMCPGrant(ctx context.Context, g domain.MCPGrant) error {
-	return checkMCPGrant(ctx, r.db, g, true, r.now())
+	return checkMCPGrant(ctx, r.readDB(), g, true, r.now())
 }
 
 func validateMCPGrantTx(ctx context.Context, tx *sql.Tx, g domain.MCPGrant) error {
@@ -179,7 +179,7 @@ func validateMCPGrantTx(ctx context.Context, tx *sql.Tx, g domain.MCPGrant) erro
 // Only for persisted routing accepted while the bearer was valid. A caller
 // cannot obtain this path simply by omitting AccessID.
 func (r *Repository) ValidateMCPAuthorization(ctx context.Context, g domain.MCPGrant) error {
-	return checkMCPGrant(ctx, r.db, g, false, time.Time{})
+	return checkMCPGrant(ctx, r.readDB(), g, false, time.Time{})
 }
 
 func validateMCPAuthorizationTx(ctx context.Context, tx *sql.Tx, g domain.MCPGrant) error {

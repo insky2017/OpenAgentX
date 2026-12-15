@@ -100,21 +100,26 @@ func (r *Repository) CreateWorkerCommand(ctx context.Context, command *domain.Wo
 	return command, nil
 }
 
+const availableCommand = `worker_instance_id=? AND generation=? AND (state='pending' OR (state='claimed' AND lease_until<=?))`
+
 func (r *Repository) ClaimWorkerCommand(ctx context.Context, guard domain.WorkerWriteGuard, leaseUntil time.Time, event *domain.JournalEvent) (*domain.WorkerCommand, error) {
-	now := r.now().UTC()
+	if candidate, err := r.hasWorkerCandidate(ctx, guard, "control", 0); err != nil || !candidate {
+		return nil, err
+	}
 	tx, err := r.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, err
 	}
+	now := guard.CheckedAt
 	if leaseUntil.After(credential.Worker.LeaseUntil) {
 		leaseUntil = credential.Worker.LeaseUntil
 	}
-	c, err := scanWorkerCommand(tx.QueryRowContext(ctx, `SELECT `+workerCommandColumns+` FROM worker_commands WHERE worker_instance_id=? AND generation=? AND (state='pending' OR (state='claimed' AND lease_until<=?)) ORDER BY created_at ASC LIMIT 1`, guard.WorkerInstanceID, guard.Generation, formatTime(now)))
+	c, err := scanWorkerCommand(tx.QueryRowContext(ctx, `SELECT `+workerCommandColumns+` FROM worker_commands WHERE `+availableCommand+` ORDER BY created_at ASC LIMIT 1`, guard.WorkerInstanceID, guard.Generation, formatTime(now)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -161,7 +166,7 @@ func (r *Repository) AcknowledgeWorkerCommand(ctx context.Context, guard domain.
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return err
 	}
 	// ACK delivery is at-least-once. A retry after a committed terminal ACK is
@@ -256,7 +261,7 @@ func (r *Repository) ReleaseWorkerLease(ctx context.Context, guard domain.Worker
 		return nil, err
 	}
 	defer tx.Rollback()
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, err
 	}

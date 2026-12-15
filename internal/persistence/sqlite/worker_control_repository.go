@@ -189,7 +189,7 @@ func (r *Repository) RegisterWorker(
 }
 
 func (r *Repository) GetWorkerCredential(ctx context.Context, workerID string) (*domain.WorkerCredential, error) {
-	credential, err := scanWorkerCredential(r.db.QueryRowContext(ctx, `SELECT
+	credential, err := scanWorkerCredential(r.readDB().QueryRowContext(ctx, `SELECT
 		worker_instance_id, agent_id, generation, transport, authenticated_principal,
 		capabilities_json, status, last_heartbeat_at, lease_until, fencing_token,
 		started_at, updated_at, session_token_digest, session_token_expires_at
@@ -236,7 +236,9 @@ func scanWorkerCredential(scanner rowScanner) (*domain.WorkerCredential, error) 
 	return &credential, nil
 }
 
-func loadGuardedWorker(ctx context.Context, tx *sql.Tx, guard domain.WorkerWriteGuard) (*domain.WorkerCredential, error) {
+// Re-check authority against the clock after acquiring the transaction.
+// A lease may have expired while waiting in the pool or for BEGIN IMMEDIATE.
+func (r *Repository) loadGuardedWorker(ctx context.Context, tx *sql.Tx, guard *domain.WorkerWriteGuard) (*domain.WorkerCredential, error) {
 	credential, err := scanWorkerCredential(tx.QueryRowContext(ctx, `SELECT
 		worker_instance_id, agent_id, generation, transport, authenticated_principal,
 		capabilities_json, status, last_heartbeat_at, lease_until, fencing_token,
@@ -248,7 +250,10 @@ func loadGuardedWorker(ctx context.Context, tx *sql.Tx, guard domain.WorkerWrite
 	if err != nil {
 		return nil, fmt.Errorf("load guarded Worker: %w", err)
 	}
-	if err := credential.Authorize(guard); err != nil {
+	if now := r.now().UTC(); !guard.CheckedAt.IsZero() && now.After(guard.CheckedAt) {
+		guard.CheckedAt = now
+	}
+	if err := credential.Authorize(*guard); err != nil {
 		return nil, err
 	}
 	return credential, nil
@@ -286,7 +291,7 @@ func (r *Repository) HeartbeatWorker(
 			applications[i].Event.Sequence = 0
 		}
 	}
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, err
 	}
@@ -328,10 +333,10 @@ func (r *Repository) HeartbeatWorker(
 		return nil, domain.ErrFencingRejected
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE run_attempts
-		SET lease_until=CASE WHEN lease_until < ? THEN ? ELSE lease_until END, updated_at=?
+		SET lease_until=CASE WHEN lease_until < ? THEN ? ELSE lease_until END
 		WHERE worker_instance_id=? AND fencing_token=?
 		AND status IN ('starting','running','waiting_approval','finishing')`,
-		formatTime(leaseUntil), formatTime(leaseUntil), formatTime(guard.CheckedAt),
+		formatTime(leaseUntil), formatTime(leaseUntil),
 		guard.WorkerInstanceID, guard.FencingToken); err != nil {
 		return nil, fmt.Errorf("renew Active RunAttempt lease: %w", err)
 	}
@@ -458,6 +463,15 @@ func (r *Repository) HeartbeatWorker(
 	return &credential.Worker, nil
 }
 
+const availableMailbox = `target_agent_id=?
+		AND (state='pending' OR (state='claimed' AND lease_until<=?))
+		AND (lane='control' OR (
+			lane='work' AND ?>0 AND NOT EXISTS (
+				SELECT 1 FROM run_attempts WHERE agent_id=?
+				AND status IN ('starting','running','waiting_approval','finishing')
+			)
+		))`
+
 func (r *Repository) TryClaimMailbox(
 	ctx context.Context,
 	guard domain.WorkerWriteGuard,
@@ -468,12 +482,15 @@ func (r *Repository) TryClaimMailbox(
 	if workCapacity < 0 || !claimUntil.After(guard.CheckedAt) {
 		return nil, domain.ErrInvalidInput("invalid work capacity or claim lease")
 	}
+	if candidate, err := r.hasWorkerCandidate(ctx, guard, "mailbox", workCapacity); err != nil || !candidate {
+		return nil, err
+	}
 	tx, err := r.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	credential, err := loadGuardedWorker(ctx, tx, guard)
+	credential, err := r.loadGuardedWorker(ctx, tx, &guard)
 	if err != nil {
 		return nil, err
 	}
@@ -482,6 +499,9 @@ func (r *Repository) TryClaimMailbox(
 	}
 	if credential.Worker.Status == domain.WorkerStatusDraining {
 		workCapacity = 0
+	}
+	if !claimUntil.After(guard.CheckedAt) {
+		return nil, domain.ErrLeaseExpired
 	}
 	if claimUntil.After(credential.Worker.LeaseUntil) {
 		claimUntil = credential.Worker.LeaseUntil
@@ -500,14 +520,7 @@ func (r *Repository) TryClaimMailbox(
 	}
 
 	item, err = scanMailbox(tx.QueryRowContext(ctx, `SELECT `+mailboxColumns+`
-		FROM mailbox_items WHERE target_agent_id=?
-		AND (state='pending' OR (state='claimed' AND lease_until<=?))
-		AND (lane='control' OR (
-			lane='work' AND ?>0 AND NOT EXISTS (
-				SELECT 1 FROM run_attempts WHERE agent_id=?
-				AND status IN ('starting','running','waiting_approval','finishing')
-			)
-		))
+		FROM mailbox_items WHERE `+availableMailbox+`
 		ORDER BY CASE lane WHEN 'control' THEN 0 ELSE 1 END ASC, sequence ASC LIMIT 1`,
 		guard.AgentID, formatTime(guard.CheckedAt), workCapacity, guard.AgentID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -566,7 +579,7 @@ func (r *Repository) AcceptMailboxItem(
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return err
 	}
 	item, err := scanMailbox(tx.QueryRowContext(ctx, `SELECT `+mailboxColumns+`

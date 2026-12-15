@@ -37,12 +37,14 @@ func TestInquiryAdmissionUsesClockAfterWriterLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lock.Rollback()
+	r.readers = x.r.readers
+	beforeWait := r.db.Stats().WaitCount
 	done := make(chan error, 1)
 	go func() {
 		_, err := service.CreateTask(ctx, x.f.ownerPrincipal, inquiryRequest(x, "locked-inquiry"))
 		done <- err
 	}()
-	for r.db.Stats().InUse < 2 {
+	for r.db.Stats().WaitCount == beforeWait {
 		select {
 		case <-ctx.Done():
 			t.Fatal("no blocked admission")

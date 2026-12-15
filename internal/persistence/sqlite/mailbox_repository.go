@@ -127,7 +127,7 @@ func (r *Repository) ResolveMailboxPayload(ctx context.Context, guard domain.Wor
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := loadGuardedWorker(ctx, tx, guard); err != nil {
+	if _, err := r.loadGuardedWorker(ctx, tx, &guard); err != nil {
 		return nil, err
 	}
 	item, err := scanMailbox(tx.QueryRowContext(ctx, `SELECT `+mailboxColumns+`
