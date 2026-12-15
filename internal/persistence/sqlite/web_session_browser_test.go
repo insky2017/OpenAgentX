@@ -19,6 +19,7 @@ import (
 	webauth "openagentx/internal/auth/web"
 	"openagentx/internal/controlplane"
 	"openagentx/internal/domain"
+	"openagentx/internal/persistence/sqlite/migrations"
 )
 
 func TestWebSessionBrowserHarness(t *testing.T) {
@@ -58,7 +59,7 @@ func TestWebSessionBrowserHarness(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, "ca.pem"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0600); err != nil {
 		t.Fatal(err)
 	}
-	meta, _ := json.Marshal(map[string]any{"url": server.URL, "pid": os.Getpid(), "database_schema": 7, "initial_lifetime_hours": 264, "renewed_lifetime_hours": 336})
+	meta, _ := json.Marshal(map[string]any{"url": server.URL, "pid": os.Getpid(), "database_schema": migrations.CurrentVersion, "initial_lifetime_hours": 264, "renewed_lifetime_hours": 336})
 	if err = os.WriteFile(filepath.Join(dir, "server.json"), meta, 0600); err != nil {
 		t.Fatal(err)
 	}

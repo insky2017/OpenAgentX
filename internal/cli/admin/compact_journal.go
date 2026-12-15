@@ -23,7 +23,7 @@ func ExecuteAdmin(args []string, dependencies Dependencies) int {
 	flags := flag.NewFlagSet("admin compact-journal", flag.ContinueOnError)
 	flags.SetOutput(deps.Err)
 	var databaseFlag localprofile.PathFlag
-	flags.Var(&databaseFlag, "db", localprofile.PathUsage(localprofile.DatabasePath, "Existing offline schema v7 SQLite database"))
+	flags.Var(&databaseFlag, "db", localprofile.PathUsage(localprofile.DatabasePath, "Existing offline SQLite database with the current schema"))
 	confirm := flags.Bool("confirm", false, "Delete proven redundant legacy heartbeats (default: preview only)")
 	vacuum := flags.Bool("vacuum", false, "Reclaim disk space after deletion; requires --confirm")
 	jsonOutput := flags.Bool("json", false, "Print structured summary")

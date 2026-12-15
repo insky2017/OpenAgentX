@@ -12,6 +12,7 @@ import (
 
 	webauth "openagentx/internal/auth/web"
 	"openagentx/internal/domain"
+	"openagentx/internal/persistence/sqlite/migrations"
 )
 
 func userAdministrationFixture(t *testing.T) (*Repository, *domain.WebUserRecord) {
@@ -373,12 +374,12 @@ func TestOpenUserAdministrationDoesNotCreateOrMigrate(t *testing.T) {
 		t.Fatal("missing database was created")
 	}
 	r, path := openTestRepository(t, nil)
-	for _, version := range []int{6, 7} {
+	for _, version := range []int{6, 7, migrations.CurrentVersion} {
 		if _, err := r.db.Exec(`UPDATE schema_meta SET version=?`, version); err != nil {
 			t.Fatal(err)
 		}
 		opened, err := OpenUserAdministration(ctx, path, Options{})
-		if version == 7 {
+		if version == migrations.CurrentVersion {
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -16,9 +16,11 @@ func applyAgentSessions(ctx context.Context, tx *sql.Tx, options migrationOption
 		return fmt.Errorf("agent session schema: %w", err)
 	}
 	if options.beforeV7Commit != nil {
-		return options.beforeV7Commit()
+		if err := options.beforeV7Commit(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return applyWorkerReceipts(ctx, tx, options)
 }
 func migrateV6ToV7(ctx context.Context, db *sql.DB, options migrationOptions) error {
 	tx, err := db.BeginTx(ctx, nil)

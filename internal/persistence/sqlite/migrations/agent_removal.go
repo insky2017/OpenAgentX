@@ -67,7 +67,13 @@ func ValidateAgentRemovalCompatible(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	if v != 5 && v != 6 && v != 7 {
+	switch v {
+	case CurrentVersion:
+		return validateObjects(ctx, db)
+	case 7:
+		return validateV7Objects(ctx, db)
+	case 5, 6:
+	default:
 		return ErrUnsupportedSchemaVersion
 	}
 	if err = validateBaseObjects(ctx, db); err != nil {
