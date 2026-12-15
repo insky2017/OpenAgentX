@@ -56,11 +56,20 @@ for line in sys.stdin:
         if scenario not in ("load", "replay-empty"):
             caps["resume"] = {}
         write(id=rid, result=dict(protocolVersion=1, agentCapabilities=dict(loadSession=True, sessionCapabilities=caps)))
+    elif method == "session/list":
+        if not args:
+            write(id=rid, result=dict(sessions=[dict(sessionId=other, cwd="/elsewhere")], nextCursor="next"))
+        else:
+            assert args == {"cursor": "next"}
+            directory = "/previous/%E7%AE%80%E5%8E%86" if scenario == "escaped" else "/previous"
+            write(id=rid, result=dict(sessions=[dict(sessionId=sid, cwd=directory)]))
     elif method in ("session/new", "session/resume", "session/load"):
         assert args["cwd"] == os.getcwd() and args["mcpServers"] == []
         if method != "session/new":
             assert args["sessionId"] == sid
         if method == "session/load":
+            if scenario != "no-user":
+                update("user_message_chunk", content=dict(type="text", text="PRIVATE_OLD_QUESTION"))
             chunk("HISTORICAL_CONTENT")
         if scenario == "auth":
             write(id=rid, error=dict(code=-32000, message="PRIVATE_DIAGNOSTIC"))

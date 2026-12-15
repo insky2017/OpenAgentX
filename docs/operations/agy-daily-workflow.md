@@ -31,6 +31,21 @@ ACP 未指定模型时选用 `gemini-4-hydrogen-low`。恢复会话时 AGY 可�
 2. 确认空闲后，执行 `openagentx agent pause <agent-id>`，等该 Worker 停止。私下备份 `~/.openagentx/workers/<agent-id>.yaml`，原件和备份都用 `0600`。仅将对应后端的 `adapter_id` 改成 `agy-acp`，在已有 `options` 内设置 `models: [gemini-4-hydrogen-low]`。保留 `backend_id`、启动程序、工作目录、职责、网络和会话绑定。
 3. 执行 `openagentx agent resume <agent-id> --no-open`，再用 `openagentx agent status <agent-id> --json` 核对新代次网络就绪和可接单状态。用一次低风险追问核对上下文。失败时先查原任务与会话回执，必要时按相同步骤暂停该 Worker、还原备份并恢复。不要重发结果不明的任务。
 
+### 接续另一段已有的 AGY 对话
+
+仅在确需更换会话时，由本机同用户的管理员操作。先退出原会话并确认无人写入。AGY 的会话 UUID 可从原会话获取。先预览，核对当前会话、版本、原目录和登记工作区。
+
+```sh
+openagentx agent adopt-session "$agent" --conversation "$uuid" --json
+openagentx agent adopt-session "$agent" --conversation "$uuid" --apply \
+  --expected-thread "$current" --expected-version "$version" \
+  --source-workspace "$source" --workspace "$workspace" --json
+```
+
+首次接管若没有当前会话，传 `--expected-thread '' --expected-version 0`。确认时 Worker 通过 ACP 加载历史，核对原对话和模型可用性后关闭句柄，不发起新提问。控制中枢再次核对归属、代次、空闲状态和版本。后续任务沿用登记工作区，旧任务和两段对话各自保留，历史不会自动合并。原目录仍可能出现在历史中，工作目录约定不提供文件系统隔离。
+
+超时或失联时先重新预览核对实际绑定。若需恢复，空闲时用上次记录的原会话 UUID 重新预览和确认。不要重投旧任务。
+
 ## 派单、继续与停止
 
 - 在指挥台选“问答”或“执行”，完成后核实实际产物再验收。继续已有工作用“继续追问”或 Console 的 `/continue <内容>`。角色文件的修改从下一次运行生效。

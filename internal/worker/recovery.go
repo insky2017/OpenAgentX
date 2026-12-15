@@ -19,6 +19,7 @@ import (
 	"openagentx/internal/auth/localpeer"
 	console "openagentx/internal/client/console"
 	"openagentx/internal/domain"
+	"openagentx/internal/runtime/agy"
 	"openagentx/internal/runtime/codex"
 	"openagentx/internal/transport/unixhttp"
 )
@@ -29,14 +30,16 @@ type RecoveryIdentity struct {
 	Generation int64  `json:"generation"`
 }
 type RecoveryReport struct {
-	InitializedSession *domain.AgentSession `json:"initialized_session,omitempty"`
+	AGY                *domain.AGYSessionProof `json:"agy_proof,omitempty"`
+	InitializedSession *domain.AgentSession    `json:"initialized_session,omitempty"`
 	RecoveryIdentity
 	codex.RecoveryObservation
 	BackendID       string `json:"backend_id"`
 	UncertainReason string `json:"uncertain_reason,omitempty"`
 }
 type recoveryRequest struct {
-	Initialize bool `json:"initialize,omitempty"`
+	AGY        *domain.AGYSessionAdoption `json:"agy,omitempty"`
+	Initialize bool                       `json:"initialize,omitempty"`
 	RecoveryIdentity
 	Expected *codex.RecoveryTarget `json:"expected,omitempty"`
 }
@@ -49,14 +52,27 @@ func recoverySocket(socket string, id RecoveryIdentity) string {
 }
 
 func RequestRecovery(ctx context.Context, socket string, id RecoveryIdentity, expected *codex.RecoveryTarget) (RecoveryReport, error) {
-	return requestRecovery(ctx, socket, id, expected, false)
+	return requestRecovery(ctx, socket, recoveryRequest{RecoveryIdentity: id, Expected: expected})
 }
 
 func RequestInitialSession(ctx context.Context, socket string, id RecoveryIdentity) (RecoveryReport, error) {
-	return requestRecovery(ctx, socket, id, nil, true)
+	return requestRecovery(ctx, socket, recoveryRequest{RecoveryIdentity: id, Initialize: true})
 }
 
-func requestRecovery(ctx context.Context, socket string, id RecoveryIdentity, expected *codex.RecoveryTarget, initialize bool) (RecoveryReport, error) {
+func InspectAGYSession(ctx context.Context, socket, agent string, input domain.AGYSessionAdoption) (*domain.AGYSessionProof, error) {
+	id := RecoveryIdentity{agent, input.WorkerID, input.Generation}
+	result, err := requestRecovery(ctx, socket, recoveryRequest{RecoveryIdentity: id, AGY: &input})
+	if err != nil {
+		return nil, err
+	}
+	if result.AGY == nil || result.BackendID != input.BackendID {
+		return nil, errors.New("AGY Worker 回执身份不符")
+	}
+	return result.AGY, nil
+}
+
+func requestRecovery(ctx context.Context, socket string, input recoveryRequest) (RecoveryReport, error) {
+	id := input.RecoveryIdentity
 	var out RecoveryReport
 	path := recoverySocket(socket, id)
 	info, err := os.Lstat(path)
@@ -75,7 +91,7 @@ func requestRecovery(ctx context.Context, socket string, id RecoveryIdentity, ex
 		return c, nil
 	}}
 	defer tr.CloseIdleConnections()
-	body, _ := json.Marshal(recoveryRequest{RecoveryIdentity: id, Expected: expected, Initialize: initialize})
+	body, _ := json.Marshal(input)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://unix/recovery", bytes.NewReader(body))
 	if err != nil {
 		return out, err
@@ -101,8 +117,12 @@ func (r *Runner) recoveryServer(session *api.WorkerSession, manager *ActiveRunMa
 		return nil
 	}
 	var adapter *codex.Adapter
+	var acp *agy.ACPAdapter
 	var backendID string
 	for _, b := range r.backends.backends {
+		if a, ok := b.Adapter.(*agy.ACPAdapter); ok && len(r.backends.backends) == 1 {
+			acp, backendID = a, b.ID
+		}
 		if a, ok := b.Adapter.(*codex.Adapter); ok {
 			if adapter != nil {
 				return nil
@@ -110,7 +130,7 @@ func (r *Runner) recoveryServer(session *api.WorkerSession, manager *ActiveRunMa
 			adapter, backendID = a, b.ID
 		}
 	}
-	if adapter == nil {
+	if adapter == nil && acp == nil {
 		return nil
 	}
 	id := RecoveryIdentity{r.config.AgentID, session.Worker.ID, session.Worker.Generation}
@@ -157,6 +177,22 @@ func (r *Runner) recoveryServer(session *api.WorkerSession, manager *ActiveRunMa
 		}
 		ctx, end := context.WithDeadline(ctx, attached.LeaseUntil)
 		defer end()
+		if acp != nil || input.AGY != nil {
+			a := input.AGY
+			if acp == nil || a == nil || input.Expected != nil || input.Initialize || a.WorkerID != id.WorkerID || a.Generation != id.Generation || a.BackendID != backendID ||
+				attached.WorkerStatus != domain.WorkerStatusOnline || attached.ActiveRun != nil || !manager.IsIdle() || r.draining.Load() || !slices.Contains(owner.Principal.Scopes, string(domain.CLIScopeConsoleControl)) {
+				http.Error(w, "需要空闲且身份匹配的 AGY ACP Worker", http.StatusConflict)
+				return
+			}
+			proof, err := acp.InspectConversation(ctx, *a)
+			if err != nil {
+				http.Error(w, "AGY 会话、工作区或历史问答未核实", http.StatusConflict)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(RecoveryReport{RecoveryIdentity: id, BackendID: backendID, AGY: &proof})
+			return
+		}
 		if input.Initialize {
 			if input.Expected != nil || attached.ActiveRun != nil || !manager.IsIdle() || r.draining.Load() || !slices.Contains(owner.Principal.Scopes, string(domain.CLIScopeConsoleControl)) {
 				http.Error(w, "initial session requires idle owner-controlled Worker", 409)

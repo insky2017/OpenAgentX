@@ -238,3 +238,35 @@ func TestACPNativeDecisionAndCancel(t *testing.T) {
 		})
 	}
 }
+
+func TestInspectAGYConversationNeverPrompts(t *testing.T) {
+	for _, scenario := range []string{"escaped", "wrong-id", "no-user"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, turn, ctx := acpFixture(t, scenario)
+			req := domain.AGYSessionAdoption{BackendID: "agy", WorkerID: "worker-agy", Generation: 1, ConversationID: fixtureID}
+			preview, err := a.InspectConversation(ctx, req)
+			if err != nil || preview.HistoryVerified || preview.WorkspaceRoot != turn.Execution.AgentInput.WorkspaceRoot {
+				t.Fatalf("preview %v: %v", preview, err)
+			}
+			if scenario == "escaped" && preview.SourceWorkspace != "/previous/简历" {
+				t.Fatalf("unexpected directory %s", preview.SourceWorkspace)
+			}
+			if strings.Contains(calls(t, turn), "session/load") {
+				t.Fatal("preview loaded history")
+			}
+			req.Apply, req.SourceWorkspace, req.WorkspaceRoot = true, preview.SourceWorkspace, preview.WorkspaceRoot
+			verified, err := a.InspectConversation(ctx, req)
+			if scenario == "escaped" {
+				if err != nil || !verified.HistoryVerified {
+					t.Fatalf("missing proof %v: %v", verified, err)
+				}
+			} else if err == nil || verified.HistoryVerified {
+				t.Fatal("unexpected verification")
+			}
+			trace := calls(t, turn)
+			if strings.Contains(trace, "session/new") || strings.Contains(trace, "session/prompt") || strings.Contains(trace, "set_config") || strings.Count(trace, "session/load") != 1 {
+				t.Fatal(trace)
+			}
+		})
+	}
+}

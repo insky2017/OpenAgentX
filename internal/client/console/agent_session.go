@@ -19,3 +19,9 @@ func (c *Client) InitializeAgentSession(ctx context.Context, agentID string, req
 	_, err := c.do(ctx, http.MethodPost, "/api/control/v1/agents/"+url.PathEscape(agentID)+"/initialize-session", nil, req, &result, true, "", false)
 	return &result, err
 }
+
+func (c *Client) AdoptAGYSession(ctx context.Context, agentID string, req domain.AGYSessionAdoption) (*domain.AGYSessionResult, error) {
+	var result domain.AGYSessionResult
+	_, err := c.do(ctx, http.MethodPost, "/api/control/v1/agents/"+url.PathEscape(agentID)+"/adopt-agy-session", nil, req, &result, true, "", false)
+	return &result, err
+}

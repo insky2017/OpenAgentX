@@ -141,18 +141,25 @@ func prepareSessionHandoffTx(ctx context.Context, tx *sql.Tx, task *domain.Task,
 	if active.Version != request.ExpectedVersion || active.ThreadID != request.ExpectedThreadID {
 		return nil, domain.ErrStaleVersion
 	}
+	if err := requireSessionIdle(ctx, tx, task.TargetAgentID); err != nil {
+		return nil, err
+	}
+	return active, nil
+}
+
+func requireSessionIdle(ctx context.Context, tx *sql.Tx, agent string) error {
 	var busy int
-	if err = tx.QueryRowContext(ctx, `SELECT
+	if err := tx.QueryRowContext(ctx, `SELECT
  (SELECT COUNT(*) FROM tasks WHERE target_agent_id=? AND status NOT IN ('succeeded','failed','canceled','uncertain'))+
  (SELECT COUNT(*) FROM run_attempts WHERE agent_id=? AND status IN ('starting','running','waiting_approval','finishing'))+
  (SELECT COUNT(*) FROM mailbox_items WHERE target_agent_id=? AND state IN ('pending','claimed'))+
- (SELECT COUNT(*) FROM external_messages WHERE (kind<>'result' AND (sender_agent_id=? OR target_agent_id=?) AND processing_state NOT IN ('completed','out_of_scope')) OR (kind='result' AND target_agent_id=? AND delivery_state<>'acknowledged'))`, task.TargetAgentID, task.TargetAgentID, task.TargetAgentID, task.TargetAgentID, task.TargetAgentID, task.TargetAgentID).Scan(&busy); err != nil {
-		return nil, err
+ (SELECT COUNT(*) FROM external_messages WHERE (kind<>'result' AND (sender_agent_id=? OR target_agent_id=?) AND processing_state NOT IN ('completed','out_of_scope')) OR (kind='result' AND target_agent_id=? AND delivery_state<>'acknowledged'))`, agent, agent, agent, agent, agent, agent).Scan(&busy); err != nil {
+		return err
 	}
 	if busy != 0 {
-		return nil, domain.ErrConflict("finish current Tasks, queued input and pending consultations before starting a new session")
+		return domain.ErrConflict("finish current Tasks, queued input and pending consultations before starting a new session")
 	}
-	return active, nil
+	return nil
 }
 func persistSessionHandoffTx(ctx context.Context, tx *sql.Tx, active *domain.AgentSession, task *domain.Task, now time.Time) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO agent_sessions(agent_id,backend_id,provider_session_id,context_task_id,version,pending_task_id,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(agent_id,backend_id) DO UPDATE SET pending_task_id=excluded.pending_task_id,updated_at=excluded.updated_at`, active.AgentID, active.BackendID, active.ThreadID, externalString(active.ContextTaskID), active.Version, task.ID, formatTime(now))

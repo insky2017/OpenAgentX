@@ -65,6 +65,9 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 	if command == "list" {
 		return executeAgentList(args[1:], deps)
 	}
+	if command == "adopt-session" {
+		return executeAgentAdoptSession(args[1:], deps)
+	}
 	if command == "recover" {
 		return executeAgentRecover(args[1:], deps)
 	}
@@ -338,6 +341,7 @@ func agentUsage(w io.Writer) {
 	fmt.Fprintln(w, "       openagentx agent add [--runtime agy|agy-acp|codex] [--name NAME --workspace DIR --role FILE | --identity FILE] [--id ID] [--worker-config FILE] [--environment-file FILE] [--password-file FILE] [--configure-only]")
 	fmt.Fprintln(w, "       openagentx agent join --id ID --name NAME --workspace DIR --role FILE [--thread-id ID --endpoint URL] [--handoff-file FILE] [--prepare]")
 	fmt.Fprintln(w, "       openagentx agent new-session AGENT [--handoff-file FILE] [--apply --expected-thread ID --expected-version N] (默认只读预览；保留身份和旧历史)")
+	fmt.Fprintln(w, "       openagentx agent adopt-session AGENT --conversation UUID [--apply ...] (本机 owner 接管已有 AGY 会话，默认预览)")
 	fmt.Fprintln(w, "       openagentx agent recover AGENT [--confirm] [--json] (默认只读预览上次不确定执行与当前宿主)")
 	fmt.Fprintln(w, "       openagentx agent remove AGENT [AGENT...] --purge-history [--dry-run | --yes] [--wait 3m] (默认仅预览，工作目录保留)")
 	fmt.Fprintln(w, "       Path overrides: --db --socket --file (Fleet manifest) --worker-dir --credentials")

@@ -116,6 +116,7 @@ func newHandler(state State, commands *controlplane.CommandService, authorizer r
 	h.mux.HandleFunc("GET /api/observe/v1/events/stream", h.events)
 	h.mux.HandleFunc("POST "+openapi.ControlRegisterAgentPath, h.registerAgent)
 	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/initialize-session", h.initializeAgentSession)
+	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/adopt-agy-session", h.adoptAGYSession)
 	h.mux.HandleFunc("POST /api/control/v1/tasks", h.createTask)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/messages", h.createMessage)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/cancel", h.cancelTask)
@@ -156,7 +157,7 @@ func panelRequirement(r *http.Request, write bool) requestauth.Requirement {
 	requirement := requestauth.Requirement{Role: domain.WebRoleViewer, Write: write}
 	if write {
 		switch {
-		case r.URL.Path == openapi.ControlRegisterAgentPath, strings.HasSuffix(r.URL.Path, "/initialize-session"):
+		case r.URL.Path == openapi.ControlRegisterAgentPath, strings.HasSuffix(r.URL.Path, "/initialize-session"), strings.HasSuffix(r.URL.Path, "/adopt-agy-session"):
 			requirement.Role = domain.WebRoleOwner
 			requirement.Scope = domain.CLIScopeConsoleControl
 		case r.URL.Path == openapi.ControlNetworkModeTestPath, r.URL.Path == openapi.ControlNetworkModePublishPath:
