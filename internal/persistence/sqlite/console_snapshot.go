@@ -66,11 +66,7 @@ func (r *Repository) consoleSnapshot(ctx context.Context, agentID string, afterS
 		}
 	}
 
-	snapshot.ActiveRun, err = scanRunAttempt(tx.QueryRowContext(ctx, `SELECT run_id, task_id,
-		agent_id, version, status, worker_instance_id, fencing_token, lease_until,
-		execution_spec_version, requested_execution_json, resolved_execution_json, adapter_id,
-		backend_id, model, reasoning_mode, reasoning_value, started_at, finished_at, result_json,
-		created_at, updated_at FROM run_attempts WHERE agent_id=?
+	snapshot.ActiveRun, err = scanProjectedRunAttempt(tx.QueryRowContext(ctx, `SELECT `+projectedRunColumns+` FROM run_attempts WHERE agent_id=?
 		AND status IN ('starting','running','waiting_approval','finishing')
 		ORDER BY started_at DESC, run_id DESC LIMIT 1`, agentID))
 	if errors.Is(err, domain.ErrNotFound) {

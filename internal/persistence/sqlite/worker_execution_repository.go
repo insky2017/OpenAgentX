@@ -497,6 +497,18 @@ func (r *Repository) AppendRunEvents(
 			Payload          json.RawMessage `json:"payload"`
 		}
 		decodeErr := json.Unmarshal(event.Payload, &envelope)
+		if event.EventType == "runtime.execution.started" || envelope.RuntimeEventType == openruntime.ExecutionStartedEvent {
+			if decodeErr != nil || event.EventType != "runtime.execution.started" || envelope.RuntimeEventType != openruntime.ExecutionStartedEvent {
+				return domain.ErrInvalidInput("invalid execution.started envelope")
+			}
+			if err := appendExecutionStarted(ctx, tx, guard, run, task, event, envelope.Payload); err != nil {
+				return err
+			}
+			continue
+		}
+		if event.EventType == "run_attempt.running" {
+			return domain.ErrInvalidInput("running requires execution.started")
+		}
 		if event.EventType == "runtime.session.bound" || envelope.RuntimeEventType == "session.bound" {
 			if decodeErr != nil || event.EventType != "runtime.session.bound" || envelope.RuntimeEventType != "session.bound" {
 				return domain.ErrInvalidInput("invalid session.bound envelope")
@@ -585,6 +597,67 @@ func (r *Repository) AppendRunEvents(
 		return err
 	}
 	return commit(tx)
+}
+
+// A phase advance is a guarded, one-way change. It does not invalidate
+// pending controls, approval decisions or Finish carrying this Run version.
+func appendExecutionStarted(ctx context.Context, tx *sql.Tx, guard domain.WorkerWriteGuard, run *domain.RunAttempt, task *domain.Task, event *domain.JournalEvent, raw json.RawMessage) error {
+	proof, err := openruntime.DecodeExecutionStarted(raw)
+	if err != nil {
+		return err
+	}
+	if proof.RunID != run.ID || proof.TaskID != task.ID || task.TargetAgentID != run.AgentID {
+		return domain.ErrFencingRejected
+	}
+	switch task.Status {
+	case domain.TaskStatusRunning, domain.TaskStatusWaitingApproval, domain.TaskStatusCancelRequested:
+	default:
+		return domain.ErrInvalidTransition
+	}
+	switch run.AdapterID {
+	case "codex-app-server":
+		if proof.Evidence != openruntime.CodexQueuedInput {
+			return domain.ErrUnsupportedCapability
+		}
+		var bound bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_bindings
+			WHERE context_id=? AND agent_id=? AND backend_id=? AND state='active' AND provider_session_id=?)`,
+			task.ID, run.AgentID, run.BackendID, proof.ProviderSessionID).Scan(&bound); err != nil {
+			return err
+		}
+		if !bound {
+			return domain.ErrConflict("execution.started requires the bound Codex session")
+		}
+	case "agy-batch":
+		if proof.Evidence != openruntime.AGYStepUpdate {
+			return domain.ErrUnsupportedCapability
+		}
+	default:
+		return domain.ErrUnsupportedCapability
+	}
+	if run.Status == domain.RunAttemptRunning {
+		return nil
+	}
+	if run.Status != domain.RunAttemptStarting {
+		return domain.ErrInvalidTransition
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE run_attempts SET status='running', updated_at=?
+		WHERE run_id=? AND version=? AND status='starting' AND worker_instance_id=? AND fencing_token=? AND lease_until>?`,
+		formatTime(guard.CheckedAt), run.ID, run.Version, guard.WorkerInstanceID, guard.FencingToken, formatTime(guard.CheckedAt))
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return domain.ErrStaleVersion
+	}
+	safe := *event
+	safe.OrganizationID, safe.EventType, safe.CreatedAt = task.OrganizationID, "run_attempt.running", guard.CheckedAt
+	safe.Payload, _ = json.Marshal(map[string]any{"task_id": task.ID, "version": run.Version, "evidence": proof.Evidence})
+	if err := insertJournal(ctx, tx, &safe); err != nil {
+		return err
+	}
+	run.Status, event.Sequence = domain.RunAttemptRunning, safe.Sequence
+	return nil
 }
 
 // appendRuntimeSessionBinding runs after the Worker/run guard and before the
@@ -711,6 +784,24 @@ func (r *Repository) FinishRun(
 	task, err := scanTask(tx.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE task_id=?`, run.TaskID))
 	if err != nil {
 		return err
+	}
+	if turnResult.Termination != nil {
+		switch turnResult.Termination.Kind {
+		case openruntime.TerminationLeaseExpired:
+			// Only the recovery transaction can attest to an expired lease.
+			return domain.ErrInvalidTransition
+		case openruntime.TerminationControlCancel:
+			var accepted bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM mailbox_items WHERE
+				task_id=? AND kind='cancel' AND lane='control' AND state='accepted' AND target_run_id=?
+				AND expected_run_version=? AND worker_instance_id=? AND fencing_token=?)`,
+				task.ID, run.ID, run.Version, guard.WorkerInstanceID, guard.FencingToken).Scan(&accepted); err != nil {
+				return err
+			}
+			if !accepted || task.Status != domain.TaskStatusCancelRequested || task.CancelRequestedBy == nil || *task.CancelRequestedBy == "" {
+				return domain.ErrInvalidTransition
+			}
+		}
 	}
 	// Control-plane inputs may advance the Task version while the physical turn
 	// is still running. Message/finish races are safe to reconcile against the

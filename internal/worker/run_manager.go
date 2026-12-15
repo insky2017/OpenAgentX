@@ -32,10 +32,12 @@ type mailboxSubmission struct {
 }
 
 type activeTurn struct {
-	request    openruntime.TurnRequest
-	handle     openruntime.TurnHandle
-	descriptor openruntime.AdapterDescriptor
-	activity   *workActivity
+	controlCancelAt time.Time
+	shutdownAt      time.Time
+	request         openruntime.TurnRequest
+	handle          openruntime.TurnHandle
+	descriptor      openruntime.AdapterDescriptor
+	activity        *workActivity
 }
 
 type ActiveRunManager struct {
@@ -140,6 +142,16 @@ func (m *ActiveRunManager) Run(ctx context.Context) error {
 			if active == nil || completion.runID != active.request.RunAttempt.ID {
 				continue
 			}
+			if ctx.Err() != nil {
+				// Wait and Worker shutdown can become ready together.
+				active.shutdownAt = time.Now()
+				finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.shutdown)
+				defer cancel()
+				if completion.err != nil {
+					_ = active.handle.RequestCancel(finishCtx)
+				}
+				return m.finish(finishCtx, active, completion)
+			}
 			if err := m.finish(ctx, active, completion); err != nil {
 				return err
 			}
@@ -226,8 +238,18 @@ func (m *ActiveRunManager) startWork(ctx context.Context, active *activeTurn, it
 }
 
 func (m *ActiveRunManager) failStartedRun(ctx context.Context, request openruntime.TurnRequest, cause error) (*activeTurn, error) {
+	kind := openruntime.TerminationRuntimeFailure
+	if ctx.Err() != nil {
+		kind = openruntime.TerminationWorkerShutdown
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), m.shutdown)
+		defer cancel()
+	} else if deadline := request.Execution.DeadlineAt; !deadline.IsZero() && !time.Now().Before(deadline) {
+		kind = openruntime.TerminationExecutionDeadline
+	}
 	result := openruntime.TurnResult{
-		Status: openruntime.TurnResultUncertain, Error: "Runtime Backend could not establish a controlled turn",
+		Termination: openruntime.NewTermination(kind, time.Now()),
+		Status:      openruntime.TurnResultUncertain, Error: "Runtime Backend could not establish a controlled turn",
 		SideEffectsKnown: false,
 	}
 	ctx, cancel := m.lease.request(ctx)
@@ -327,7 +349,11 @@ func (m *ActiveRunManager) applyControl(ctx context.Context, active *activeTurn,
 			if active.descriptor.Cancel == openruntime.CancelUnsupported {
 				err = openruntime.ErrCancelUnsupported
 			} else {
+				requestedAt := time.Now()
 				err = active.handle.RequestCancel(ctx)
+				if err == nil && active.controlCancelAt.IsZero() {
+					active.controlCancelAt = requestedAt
+				}
 			}
 		default:
 			err = fmt.Errorf("unsupported control Mailbox kind")
@@ -349,14 +375,40 @@ func (m *ActiveRunManager) finish(ctx context.Context, active *activeTurn, compl
 	result := completion.result
 	if completion.err != nil {
 		result.Status = openruntime.TurnResultUncertain
+		result.FinalReply = false
 		result.SideEffectsKnown = false
 		if result.Error == "" {
 			result.Error = "Runtime Backend ended without a verifiable result"
 		}
 	}
+	// A queued intent or a late no-op cancellation is not evidence that
+	// control stopped this turn. Preserve deadline, disconnect and failure.
+	if result.Status == openruntime.TurnResultCanceled && result.Termination != nil &&
+		(result.Termination.Kind == openruntime.TerminationNativeInterrupt || result.Termination.Kind == openruntime.TerminationUnknown) {
+		at := result.Termination.ObservedAt
+		switch {
+		case !active.controlCancelAt.IsZero() && !at.Before(active.controlCancelAt):
+			result.Termination = openruntime.NewTermination(openruntime.TerminationControlCancel, at)
+		case !active.shutdownAt.IsZero() && !at.Before(active.shutdownAt):
+			result.Termination = openruntime.NewTermination(openruntime.TerminationWorkerShutdown, at)
+		}
+	}
+	if result.Termination == nil {
+		switch result.Status {
+		case openruntime.TurnResultCanceled, openruntime.TurnResultFailed, openruntime.TurnResultUncertain:
+			kind := openruntime.TerminationUnknown
+			if !active.shutdownAt.IsZero() && completion.err != nil {
+				kind = openruntime.TerminationWorkerShutdown
+			} else if completion.err != nil || result.Status == openruntime.TurnResultFailed {
+				kind = openruntime.TerminationRuntimeFailure
+			}
+			result.Termination = openruntime.NewTermination(kind, time.Now())
+		}
+	}
 	if err := result.Validate(); err != nil {
 		result = openruntime.TurnResult{
-			Status: openruntime.TurnResultUncertain, Error: "Runtime Backend returned an invalid result",
+			Termination: openruntime.NewTermination(openruntime.TerminationRuntimeFailure, time.Now()),
+			Status:      openruntime.TurnResultUncertain, Error: "Runtime Backend returned an invalid result",
 			SideEffectsKnown: false,
 		}
 	}
@@ -389,6 +441,7 @@ func (m *ActiveRunManager) shutdownActive(active *activeTurn) error {
 	}
 	shutdownContext, cancel := context.WithTimeout(context.Background(), m.shutdown)
 	defer cancel()
+	active.shutdownAt = time.Now()
 	_ = active.handle.RequestCancel(shutdownContext)
 	select {
 	case completion := <-m.completions:

@@ -24,6 +24,7 @@ type pendingApproval struct {
 type turnHandle struct {
 	frozen                  frozenSettings
 	clientMessageID, prompt string
+	taskID                  string
 	adapter                 *Adapter
 	client                  *RPCClient
 	ctx                     context.Context
@@ -54,6 +55,7 @@ func (h *turnHandle) collect() {
 	finalByID := map[string]string{}
 	toolSeen := false
 	verifiedInput := false
+	inputID := ""
 	started := false
 	var dispatchSettingsErr error
 	pendingOtherTools := map[string]string{}
@@ -77,6 +79,16 @@ func (h *turnHandle) collect() {
 				result.Error = deadlineReason + "; " + result.Error
 			} else {
 				result.Error = deadlineReason
+			}
+		}
+		switch result.Status {
+		case openruntime.TurnResultSucceeded:
+			result.Termination = nil
+		case openruntime.TurnResultFailed:
+			result.Termination = openruntime.NewTermination(openruntime.TerminationRuntimeFailure, time.Now())
+		case openruntime.TurnResultUncertain:
+			if result.Termination == nil {
+				result.Termination = openruntime.NewTermination(openruntime.TerminationRuntimeFailure, time.Now())
 			}
 		}
 		result = safeoutput.SanitizeTurnResult(result)
@@ -103,7 +115,9 @@ func (h *turnHandle) collect() {
 		select {
 		case <-ctxDone:
 			ctxDone = nil
+			result.Termination = openruntime.NewTermination(openruntime.TerminationWorkerShutdown, time.Now())
 			if errors.Is(h.ctx.Err(), context.DeadlineExceeded) {
+				result.Termination = openruntime.NewTermination(openruntime.TerminationExecutionDeadline, time.Now())
 				deadline, _ := h.ctx.Deadline()
 				deadlineReason = "OAX 执行时限已到，已请求停止本轮（deadline_exceeded；截止 " + deadline.UTC().Format(time.RFC3339) + "）；已完成的操作可能仍有效，任务未自动重试"
 			}
@@ -125,6 +139,9 @@ func (h *turnHandle) collect() {
 			return
 		case message, ok := <-h.events:
 			if !ok {
+				if result.Termination == nil {
+					result.Termination = openruntime.NewTermination(openruntime.TerminationRuntimeDisconnected, time.Now())
+				}
 				streamErr = errors.Join(streamErr, h.client.Err())
 				return
 			}
@@ -173,6 +190,32 @@ func (h *turnHandle) collect() {
 				}
 				continue
 			}
+			// Only queuedTurnEvents.match can admit this first userMessage,
+			// after a fresh turn/started with matching client ID and frozen
+			// content. The collector starts only after queue/add and dispatch
+			// arbitration have both succeeded (including auto-consumption).
+			if started && inputID == "" && p.TurnID == h.turnID && p.Item.Type == "userMessage" &&
+				(message.Method == "item/started" || message.Method == "item/completed") &&
+				p.Item.ID != "" && p.Item.ClientID == h.clientMessageID && len(p.Item.Content) == 1 &&
+				p.Item.Content[0] == (providerInput{Type: "text", Text: h.prompt}) {
+				inputID = p.Item.ID
+				proof := openruntime.ExecutionStarted{RunID: h.clientMessageID, TaskID: h.taskID,
+					Evidence: openruntime.CodexQueuedInput, ProviderSessionID: h.threadID}
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				err := h.sink.Emit(ctx, proof.Event())
+				cancel()
+				if err == nil {
+					h.adapter.mu.Lock()
+					if h.adapter.active == h && !h.adapter.closed {
+						h.adapter.state.State = "running"
+						err = h.adapter.writeStateLocked()
+					}
+					h.adapter.mu.Unlock()
+				}
+				if err != nil {
+					streamErr = errors.Join(streamErr, err)
+				}
+			}
 			switch message.Method {
 			case "turn/started":
 				if p.Turn.ID == h.turnID {
@@ -202,7 +245,7 @@ func (h *turnHandle) collect() {
 					continue
 				}
 				if p.Item.Type == "userMessage" && p.Item.ClientID == h.clientMessageID {
-					if len(p.Item.Content) == 1 && p.Item.Content[0].Type == "text" && p.Item.Content[0].Text == h.prompt {
+					if inputID == p.Item.ID && len(p.Item.Content) == 1 && p.Item.Content[0].Type == "text" && p.Item.Content[0].Text == h.prompt {
 						verifiedInput = true
 					} else {
 						streamErr = errors.Join(streamErr, errors.New("Codex executed input differs from the accepted queue submission"))
@@ -261,6 +304,9 @@ func (h *turnHandle) collect() {
 						streamErr = errors.Join(streamErr, errors.New("Codex completed without an authoritative final reply"))
 					}
 				case "interrupted":
+					if result.Termination == nil {
+						result.Termination = openruntime.NewTermination(openruntime.TerminationNativeInterrupt, time.Now())
+					}
 					if len(pendingOtherTools) > 0 {
 						streamErr = errors.Join(streamErr, errors.New("interrupted non-command tool completion is unverified"))
 					}

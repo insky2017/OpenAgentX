@@ -218,11 +218,7 @@ func nullableJSON(value string) any {
 }
 
 func (r *Repository) GetRunAttempt(ctx context.Context, runID string) (*domain.RunAttempt, error) {
-	return scanRunAttempt(r.db.QueryRowContext(ctx, `SELECT run_id, task_id, agent_id, version,
-		status, worker_instance_id, fencing_token, lease_until, execution_spec_version,
-		requested_execution_json, resolved_execution_json, adapter_id, backend_id, model,
-		reasoning_mode, reasoning_value, started_at, finished_at, result_json, created_at, updated_at
-		FROM run_attempts WHERE run_id = ?`, runID))
+	return scanProjectedRunAttempt(r.db.QueryRowContext(ctx, `SELECT `+projectedRunColumns+` FROM run_attempts WHERE run_id = ?`, runID))
 }
 
 func (r *Repository) ListRunAttemptsForTask(ctx context.Context, taskID string, limit int) ([]domain.RunAttempt, error) {
@@ -232,18 +228,14 @@ func (r *Repository) ListRunAttemptsForTask(ctx context.Context, taskID string, 
 	if limit <= 0 || limit > 100 {
 		return nil, domain.ErrInvalidInput("run attempt limit must be between 1 and 100")
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT run_id, task_id, agent_id, version,
-		status, worker_instance_id, fencing_token, lease_until, execution_spec_version,
-		requested_execution_json, resolved_execution_json, adapter_id, backend_id, model,
-		reasoning_mode, reasoning_value, started_at, finished_at, result_json, created_at, updated_at
-		FROM run_attempts WHERE task_id = ? ORDER BY started_at DESC, run_id DESC LIMIT ?`, taskID, limit)
+	rows, err := r.db.QueryContext(ctx, `SELECT `+projectedRunColumns+` FROM run_attempts WHERE task_id = ? ORDER BY started_at DESC, run_id DESC LIMIT ?`, taskID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list RunAttempts for task: %w", err)
 	}
 	defer rows.Close()
 	result := make([]domain.RunAttempt, 0)
 	for rows.Next() {
-		run, err := scanRunAttempt(rows)
+		run, err := scanProjectedRunAttempt(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -255,15 +247,36 @@ func (r *Repository) ListRunAttemptsForTask(ctx context.Context, taskID string, 
 	return result, nil
 }
 
+// Read the phase and its durable sequence in the same SQLite snapshot.
+// No history is synthesized for Runs that lack a running event.
+const projectedRunColumns = `run_id, task_id, agent_id, version, status, worker_instance_id, fencing_token,
+	lease_until, execution_spec_version, requested_execution_json, resolved_execution_json,
+	adapter_id, backend_id, model, reasoning_mode, reasoning_value, started_at, finished_at,
+	result_json, created_at, updated_at, COALESCE((SELECT sequence FROM event_journal
+	WHERE aggregate_type='run_attempt' AND aggregate_id=run_attempts.run_id
+	AND event_type='run_attempt.running' ORDER BY sequence LIMIT 1),0)`
+
+func scanProjectedRunAttempt(scanner rowScanner) (*domain.RunAttempt, error) {
+	return scanRunColumns(scanner, true)
+}
+
 func scanRunAttempt(scanner rowScanner) (*domain.RunAttempt, error) {
+	return scanRunColumns(scanner, false)
+}
+
+func scanRunColumns(scanner rowScanner, withPhase bool) (*domain.RunAttempt, error) {
 	var run domain.RunAttempt
 	var leaseUntil, startedAt, createdAt, updatedAt string
 	var finishedAt, resultJSON sql.NullString
-	err := scanner.Scan(&run.ID, &run.TaskID, &run.AgentID, &run.Version, &run.Status,
+	dest := []any{&run.ID, &run.TaskID, &run.AgentID, &run.Version, &run.Status,
 		&run.WorkerInstanceID, &run.FencingToken, &leaseUntil, &run.ExecutionSpecVersion,
 		&run.RequestedExecutionJSON, &run.ResolvedExecutionJSON, &run.AdapterID, &run.BackendID,
 		&run.Model, &run.ReasoningMode, &run.ReasoningValue, &startedAt, &finishedAt,
-		&resultJSON, &createdAt, &updatedAt)
+		&resultJSON, &createdAt, &updatedAt}
+	if withPhase {
+		dest = append(dest, &run.PhaseSequence)
+	}
+	err := scanner.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}

@@ -214,6 +214,18 @@ func (r *Reducer) applyWorkerEvent(event openapi.JournalEventReadModel) (bool, e
 	return event.EventType != "worker.heartbeat" || replaced || statusChanged || leaseAnomaly || backendHealthChanged, nil
 }
 
+// PhaseSequence is the durable evidence of a same-version advance. Every
+// other field except the transition timestamp remains frozen within an epoch.
+func validPhaseAdvance(previous, next *openapi.RunAttemptReadModel) bool {
+	if previous.Status != domain.RunAttemptStarting || next.Status != domain.RunAttemptRunning ||
+		previous.PhaseSequence != 0 || next.PhaseSequence <= 0 || next.UpdatedAt.Before(previous.UpdatedAt) {
+		return false
+	}
+	expected := *previous
+	expected.Status, expected.PhaseSequence, expected.UpdatedAt = next.Status, next.PhaseSequence, next.UpdatedAt
+	return sameRun(&expected, next)
+}
+
 func (r *Reducer) applyRunEvent(event openapi.JournalEventReadModel) (bool, error) {
 	run := event.Run
 	currentWorker := run.AgentID == r.state.AgentID && r.state.WorkerInstanceID != "" &&
@@ -222,8 +234,31 @@ func (r *Reducer) applyRunEvent(event openapi.JournalEventReadModel) (bool, erro
 	if !currentWorker {
 		return true, nil
 	}
-	if active := r.state.ActiveRun; active != nil && active.RunID != run.ID && !runAfterSnapshot(*run, *active) {
-		return true, nil
+	// SSE can project the latest Run for an older Journal row. Let the
+	// phase row itself advance the cursor before applying that phase.
+	if run.Status == domain.RunAttemptRunning && run.PhaseSequence > event.Sequence {
+		return false, nil
+	}
+	if active := r.state.ActiveRun; active != nil {
+		if active.RunID != run.ID && !runAfterSnapshot(*run, *active) {
+			return true, nil
+		}
+		if active.RunID == run.ID && active.Version > 0 {
+			if run.Version < active.Version {
+				return false, nil
+			}
+			if active.TaskID != run.TaskID || !active.StartedAt.Equal(run.StartedAt) {
+				return false, fmt.Errorf("Console Run identity changed")
+			}
+			if run.Version == active.Version {
+				same := active.Status == run.Status && active.PhaseSequence == run.PhaseSequence && active.UpdatedAt.Equal(run.UpdatedAt)
+				advance := active.Status == domain.RunAttemptStarting && run.Status == domain.RunAttemptRunning &&
+					active.PhaseSequence == 0 && run.PhaseSequence > 0 && !run.UpdatedAt.Before(active.UpdatedAt)
+				if !same && !advance {
+					return false, fmt.Errorf("invalid Console Run phase change")
+				}
+			}
+		}
 	}
 	changed := false
 	if record := r.tasks[run.TaskID]; record != nil {
@@ -233,36 +268,36 @@ func (r *Reducer) applyRunEvent(event openapi.JournalEventReadModel) (bool, erro
 		if record.LatestRun != nil && record.LatestRun.ID != run.ID && !runAfter(*run, *record.LatestRun) {
 			return true, nil
 		}
-		if record.LatestRun == nil || runAfter(*run, *record.LatestRun) {
-			record.LatestRun = cloneRun(run)
-			record.encodedSize = 0
-			record.order = r.nextTaskOrder()
-			changed = true
-		} else if record.LatestRun.ID == run.ID {
-			if run.Version < record.LatestRun.Version {
+		current := record.LatestRun
+		if current != nil && current.ID == run.ID {
+			if run.Version < current.Version {
 				return false, nil
 			}
-			if run.Version == record.LatestRun.Version {
-				if !sameRun(record.LatestRun, run) {
-					return false, fmt.Errorf("Console Run projection changed within version %d", run.Version)
-				}
-				return false, nil
+			if run.Version == current.Version && !sameRun(current, run) && !validPhaseAdvance(current, run) {
+				return false, fmt.Errorf("Console Run projection changed within version %d", run.Version)
 			}
-			if !record.LatestRun.Status.Active() {
+			if run.Version > current.Version && !current.Status.Active() {
 				return false, fmt.Errorf("terminal Console Run cannot be overwritten")
 			}
+		}
+		if !sameRun(current, run) {
 			record.LatestRun = cloneRun(run)
 			record.encodedSize = 0
 			record.order = r.nextTaskOrder()
 			changed = true
 		}
 	}
+	// A Task snapshot can already contain a phase whose SSE event has not
+	// reached the attached Worker's projection yet. Update both independently.
 	if run.Status.Active() {
 		generation := *run.WorkerGeneration
-		r.state.ActiveRun = &consoleapi.RunSnapshot{RunID: run.ID, TaskID: run.TaskID, Status: run.Status,
-			WorkerInstanceID: run.WorkerInstanceID, WorkerGeneration: &generation,
-			StartedAt: run.StartedAt, UpdatedAt: run.UpdatedAt}
-		changed = true
+		next := &consoleapi.RunSnapshot{RunID: run.ID, TaskID: run.TaskID, Status: run.Status,
+			Version: run.Version, PhaseSequence: run.PhaseSequence, WorkerInstanceID: run.WorkerInstanceID,
+			WorkerGeneration: &generation, StartedAt: run.StartedAt, UpdatedAt: run.UpdatedAt}
+		if !reflect.DeepEqual(r.state.ActiveRun, next) {
+			r.state.ActiveRun = next
+			changed = true
+		}
 	} else if r.state.ActiveRun != nil {
 		r.state.ActiveRun = nil
 		changed = true
@@ -431,6 +466,9 @@ func validateSnapshot(snapshot consoleapi.AttachResponse) error {
 		if err := domain.ValidateOpaqueID("worker_instance_id", run.WorkerInstanceID); err != nil {
 			return err
 		}
+		if run.PhaseSequence < 0 || run.PhaseSequence > snapshot.SnapshotSequence || run.Status == domain.RunAttemptStarting && run.PhaseSequence != 0 {
+			return fmt.Errorf("invalid Console active Run phase")
+		}
 		if !run.Status.Active() || run.WorkerGeneration == nil || *run.WorkerGeneration <= 0 ||
 			run.WorkerInstanceID != snapshot.WorkerInstanceID || *run.WorkerGeneration != snapshot.Generation {
 			return fmt.Errorf("active RunAttempt is not fenced to the Console Worker")
@@ -588,6 +626,9 @@ func validateRunProjection(event openapi.JournalEventReadModel, agentID string) 
 	run := event.Run
 	if event.AggregateType != "run_attempt" || event.AggregateID != run.ID {
 		return fmt.Errorf("Run projection does not match its event aggregate")
+	}
+	if event.EventType == "run_attempt.running" && run.PhaseSequence != 0 && run.PhaseSequence != event.Sequence {
+		return fmt.Errorf("Console running event disagrees with phase sequence")
 	}
 	return validateRun(*run, agentID)
 }

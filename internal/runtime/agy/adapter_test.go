@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,13 +21,17 @@ import (
 	"openagentx/internal/safeoutput"
 )
 
+func parseTestStream(reader io.Reader, sink openruntime.EventSink) (openruntime.TurnResult, error) {
+	return parseStreamJSON(reader, sink, openruntime.ExecutionStarted{RunID: "run-1", TaskID: "task-1", Evidence: openruntime.AGYStepUpdate})
+}
+
 func TestParseStreamJSONNormalizesEventsAndResult(t *testing.T) {
 	var events []openruntime.RuntimeEvent
 	sink := openruntime.EventSinkFunc(func(_ context.Context, event openruntime.RuntimeEvent) error {
 		events = append(events, event)
 		return nil
 	})
-	result, err := parseStreamJSON(strings.NewReader(`{"event":"init","init":{"conversation_id":"conv-1"}}
+	result, err := parseTestStream(strings.NewReader(`{"event":"init","init":{"conversation_id":"conv-1"}}
 {"event":"step_update","step_update":{"text":"hello"}}
 {"event":"result","result":{"conversation_id":"conv-1","status":"SUCCESS","response":"done","usage":{"input":2}}}`), sink)
 	if err != nil {
@@ -35,7 +40,7 @@ func TestParseStreamJSONNormalizesEventsAndResult(t *testing.T) {
 	if result.Status != openruntime.TurnResultSucceeded || result.ProviderSessionID != "conv-1" || result.Result != "done" || !result.FinalReply || result.SideEffectsKnown || result.RuntimeSideEffectsKnown != nil {
 		t.Fatalf("unexpected result: %+v", result)
 	}
-	if len(events) != 3 || events[0].Type != "agy.init" || events[1].Type != "agy.step_update" || events[2].Type != "agy.result" {
+	if len(events) != 4 || events[0].Type != "agy.init" || events[1].Type != openruntime.ExecutionStartedEvent || events[2].Type != "agy.step_update" || events[3].Type != "agy.result" {
 		t.Fatalf("unexpected events: %+v", events)
 	}
 	if !json.Valid(events[0].Payload) {
@@ -46,28 +51,28 @@ func TestParseStreamJSONNormalizesEventsAndResult(t *testing.T) {
 			t.Fatalf("public Runtime Event leaked raw AGY fields: %s", event.Payload)
 		}
 	}
-	if !strings.Contains(string(events[1].Payload), `"text":"hello"`) || !strings.Contains(string(events[2].Payload), `"text":"done"`) {
+	if !strings.Contains(string(events[2].Payload), `"text":"hello"`) || !strings.Contains(string(events[3].Payload), `"text":"done"`) {
 		t.Fatalf("safe structured output was not projected: %+v", events)
 	}
 }
 
 func TestParseStreamJSONRejectsMalformedAndEmptyInput(t *testing.T) {
 	for _, input := range []string{"", "not-json", `{"event":"init","init":{"conversation_id":"session-1"}}`, `{"event":"step_update","step_update":{"status":"completed","text":"partial"}}`} {
-		if _, err := parseStreamJSON(strings.NewReader(input), nil); err == nil {
+		if _, err := parseTestStream(strings.NewReader(input), nil); err == nil {
 			t.Fatalf("input %q unexpectedly parsed", input)
 		}
 	}
 }
 
 func TestParseStreamJSONCapturesNestedAgyError(t *testing.T) {
-	result, err := parseStreamJSON(strings.NewReader(`{"event":"result","result":{"status":"ERROR","error":"invalid stream message"}}`), nil)
+	result, err := parseTestStream(strings.NewReader(`{"event":"result","result":{"status":"ERROR","error":"invalid stream message"}}`), nil)
 	if err != nil || result.Status != openruntime.TurnResultFailed || result.Error != "invalid stream message" {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
 
 func TestParseStreamJSONPreservesExplicitUnknownSideEffects(t *testing.T) {
-	result, err := parseStreamJSON(strings.NewReader(`{"event":"result","result":{"status":"SUCCESS","response":"done","side_effects_known":false}}`), nil)
+	result, err := parseTestStream(strings.NewReader(`{"event":"result","result":{"status":"SUCCESS","response":"done","side_effects_known":false}}`), nil)
 	if err != nil || result.Status != openruntime.TurnResultSucceeded || result.SideEffectsKnown || result.RuntimeSideEffectsKnown == nil || *result.RuntimeSideEffectsKnown {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
@@ -81,7 +86,7 @@ func TestParseStreamJSONDegradesUnknownEventType(t *testing.T) {
 	})
 	input := `{"event":"secret_session_dump","secret_session_dump":{"status":"running-token","text":"secret-value"}}
 {"event":"result","result":{"status":"SUCCESS","response":"done"}}`
-	result, err := parseStreamJSON(strings.NewReader(input), sink)
+	result, err := parseTestStream(strings.NewReader(input), sink)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,16 +105,16 @@ func TestParseStreamJSONBoundsEventsAndFailsClosedOnSinkOrOutputLimit(t *testing
 	}
 	input.WriteString(`{"event":"result","result":{"status":"SUCCESS","response":"done"}}` + "\n")
 	emitted := 0
-	result, err := parseStreamJSON(strings.NewReader(input.String()), openruntime.EventSinkFunc(func(context.Context, openruntime.RuntimeEvent) error {
+	result, err := parseTestStream(strings.NewReader(input.String()), openruntime.EventSinkFunc(func(context.Context, openruntime.RuntimeEvent) error {
 		emitted++
 		return nil
 	}))
-	if err != nil || result.Status != openruntime.TurnResultSucceeded || emitted != openruntime.MaxPublicOutputEvents {
+	if err != nil || result.Status != openruntime.TurnResultSucceeded || emitted != openruntime.MaxPublicOutputEvents+1 {
 		t.Fatalf("result status=%s err=%v emitted=%d", result.Status, err, emitted)
 	}
 
 	sinkFailure := errors.New("persist output")
-	result, err = parseStreamJSON(strings.NewReader(`{"event":"step_update","step_update":{"status":"running","text":"safe"}}
+	result, err = parseTestStream(strings.NewReader(`{"event":"step_update","step_update":{"status":"running","text":"safe"}}
 {"event":"result","result":{"status":"SUCCESS","response":"done"}}`), openruntime.EventSinkFunc(func(context.Context, openruntime.RuntimeEvent) error {
 		return sinkFailure
 	}))
@@ -118,7 +123,7 @@ func TestParseStreamJSONBoundsEventsAndFailsClosedOnSinkOrOutputLimit(t *testing
 	}
 
 	oversized := `{"event":"result","result":{"status":"SUCCESS","response":"` + strings.Repeat("x", maxCapturedOutput+1) + `"}}`
-	result, err = parseStreamJSON(strings.NewReader(oversized), nil)
+	result, err = parseTestStream(strings.NewReader(oversized), nil)
 	if err == nil || !strings.Contains(err.Error(), "exceeded the configured limit") || !result.ResultTruncated ||
 		len(result.Result) > safeoutput.MaxResultBytes+len(safeoutput.TruncatedMarker) {
 		t.Fatalf("oversized result len=%d truncated=%t err=%v", len(result.Result), result.ResultTruncated, err)
@@ -126,7 +131,7 @@ func TestParseStreamJSONBoundsEventsAndFailsClosedOnSinkOrOutputLimit(t *testing
 }
 
 func TestParseStreamJSONRejectsContradictoryTerminal(t *testing.T) {
-	result, err := parseStreamJSON(strings.NewReader(`{"event":"result","result":{"status":"SUCCESS","response":"misleading","error":"failed"}}`), nil)
+	result, err := parseTestStream(strings.NewReader(`{"event":"result","result":{"status":"SUCCESS","response":"misleading","error":"failed"}}`), nil)
 	if err == nil || !strings.Contains(err.Error(), "contradicted") || result.Status != openruntime.TurnResultSucceeded {
 		t.Fatalf("result status=%s err=%v", result.Status, err)
 	}
@@ -264,7 +269,7 @@ func TestAgyBatchAdapterEnforcesExecutionTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, waitErr := handle.Wait(context.Background())
-	if waitErr == nil || result.Status != openruntime.TurnResultUncertain || result.FinalReply || time.Since(started) > time.Second {
+	if waitErr == nil || result.Status != openruntime.TurnResultUncertain || result.FinalReply || time.Since(started) > time.Second || result.Termination == nil || result.Termination.Kind != openruntime.TerminationExecutionDeadline {
 		t.Fatalf("result=%+v err=%v elapsed=%s", result, waitErr, time.Since(started))
 	}
 }
@@ -590,4 +595,30 @@ func processRunning(pid int) bool {
 	}
 	fields := strings.Fields(string(stat))
 	return len(fields) > 0 && fields[0] != "Z"
+}
+
+func TestAGYStartRequiresLiveExecutionStep(t *testing.T) {
+	for _, line := range []string{
+		`{"event":"init","init":{"status":"running"}}`,
+		`{"event":"step_update","step_update":{}}`,
+		`{"event":"step_update","step_update":{"status":"pending","text":"queued"}}`,
+		`{"event":"step_update","step_update":{"conversation_id":"a","state":"DONE","step_type":"system_message","step_index":1}}`,
+		`{"event":"step_update","step_update":{"conversation_id":"a","state":"DONE","step_type":"user_input","step_index":-1}}`,
+		`{"event":"step_update","step_update":{"state":"DONE","step_type":"user_input","step_index":0}}`,
+		`{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"tool","text":"incomplete"}}`,
+		`{"event":"step_update","step_update":{"status":"error","text":"failed"}}`,
+		`{"event":"step_update","step_update":{"status":42,"text":"bad"}}`,
+		`{"event":"step_update","step_update":[],"text":"bad"}`,
+		`{"event":"step_update","step_update":{"status":"running","error":"bad"}}`,
+		`{"event":"step_update","step_update":{"status":"completed","text":"final"}}`,
+		`{"event":"heartbeat","text":"activity"}`,
+		`{"event":"result","result":{"status":"SUCCESS","response":"done"}}` + "\n" + `{"event":"step_update","text":"late"}`,
+	} {
+		_, _ = parseTestStream(strings.NewReader(line), openruntime.EventSinkFunc(func(_ context.Context, e openruntime.RuntimeEvent) error {
+			if e.Type == openruntime.ExecutionStartedEvent {
+				t.Errorf("non-execution record produced start: %s", line)
+			}
+			return nil
+		}))
+	}
 }

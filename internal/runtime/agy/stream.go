@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 
+	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
 	"openagentx/internal/safeoutput"
 )
@@ -32,7 +34,7 @@ type streamRecord struct {
 	SideEffectsKnown *bool
 }
 
-func parseStreamJSON(reader io.Reader, sink openruntime.EventSink) (openruntime.TurnResult, error) {
+func parseStreamJSON(reader io.Reader, sink openruntime.EventSink, proof openruntime.ExecutionStarted) (openruntime.TurnResult, error) {
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 64<<10), maxStreamLine)
 	var result openruntime.TurnResult
@@ -42,6 +44,10 @@ func parseStreamJSON(reader io.Reader, sink openruntime.EventSink) (openruntime.
 	var parseErr error
 	var sinkErr error
 	emitted := 0
+	started := false
+	// A resumed AGY process may issue a fresh conversation ID. Bind the
+	// execution stream to its first observed ID, not the previous Run.
+	conversation := ""
 	for scanner.Scan() {
 		line := bytes.TrimSpace(scanner.Bytes())
 		if len(line) == 0 {
@@ -57,6 +63,13 @@ func parseStreamJSON(reader io.Reader, sink openruntime.EventSink) (openruntime.
 		seen = true
 		record := decodeRecord(raw)
 		if record.ConversationID != "" {
+			if conversation != "" && conversation != record.ConversationID {
+				if parseErr == nil {
+					parseErr = errors.New("AGY changed conversation identity within the turn")
+				}
+				continue
+			}
+			conversation = record.ConversationID
 			result.ProviderSessionID = record.ConversationID
 		} else if record.SessionID != "" && result.ProviderSessionID == "" {
 			result.ProviderSessionID = record.SessionID
@@ -123,8 +136,17 @@ func parseStreamJSON(reader io.Reader, sink openruntime.EventSink) (openruntime.
 			result.Status = openruntime.TurnResultFailed
 			terminal = true
 		}
+		// A fresh per-Run process owns this pipe. Initialization, generic
+		// output and terminal messages alone never prove a step was running.
+		liveStep := !terminal && parseErr == nil && recordType == "step_update" && validExecutionStep(raw, record)
+		if sink != nil && !started && sinkErr == nil && liveStep {
+			started = true
+			if err := sink.Emit(nilContext(), proof.Event()); err != nil {
+				sinkErr = fmt.Errorf("emit AGY execution start: %w", err)
+			}
+		}
 		if sink != nil && sinkErr == nil && emitted < openruntime.MaxPublicOutputEvents {
-			eventType, payload := publicStreamEvent(record)
+			eventType, payload := publicStreamEvent(record, liveStep)
 			if err := sink.Emit(nilContext(), openruntime.RuntimeEvent{
 				Type: eventType, Payload: payload, OccurredAt: time.Now().UTC(),
 			}); err != nil {
@@ -155,6 +177,49 @@ func parseStreamJSON(reader io.Reader, sink openruntime.EventSink) (openruntime.
 		result.Status == openruntime.TurnResultSucceeded && result.Result != "" &&
 		!result.ResultTruncated && result.Error == ""
 	return result, errors.Join(parseErr, sinkErr)
+}
+
+func validExecutionStep(raw map[string]any, record streamRecord) bool {
+	step := raw
+	if nested, exists := raw[record.Type]; exists {
+		var ok bool
+		step, ok = nested.(map[string]any)
+		if !ok {
+			return false
+		}
+	}
+	if value, present := step["status"]; present && value != record.Status {
+		return false
+	}
+	if value, present := step["error"]; present && value != "" && value != nil {
+		return false
+	}
+	status := strings.ToLower(strings.TrimSpace(record.Status))
+	if status != "" && status != "running" && status != "processing" {
+		return false
+	}
+	// Native stream-json acknowledges the submitted input as DONE/user_input.
+	// Later agent and tool steps carry the same conversation and step index
+	// shape. Neither private text_delta nor tool_info is needed for evidence.
+	_, hasState := step["state"]
+	_, hasType := step["step_type"]
+	_, hasIndex := step["step_index"]
+	if hasState || hasType || hasIndex {
+		index, ok := step["step_index"].(float64)
+		if !ok || index < 0 || index >= 1<<53 || index != math.Trunc(index) ||
+			domain.ValidateOpaqueID("conversation_id", record.ConversationID) != nil {
+			return false
+		}
+		switch step["step_type"] {
+		case "user_input":
+			return step["state"] == "DONE"
+		case "agent_response", "tool":
+			return step["state"] == "ACTIVE" || step["state"] == "DONE"
+		default:
+			return false
+		}
+	}
+	return status != "" || strings.TrimSpace(record.Text) != "" || strings.TrimSpace(record.Result) != ""
 }
 
 func decodeRecord(raw map[string]any) streamRecord {
@@ -209,15 +274,15 @@ func firstString(values map[string]any, keys ...string) string {
 }
 
 type publicEventPayload struct {
-	Stage      string                       `json:"stage"`
-	Status     openruntime.TurnResultStatus `json:"status,omitempty"`
-	Text       string                       `json:"text,omitempty"`
-	Diagnostic string                       `json:"diagnostic,omitempty"`
-	HasOutput  bool                         `json:"has_output,omitempty"`
-	HasError   bool                         `json:"has_error,omitempty"`
+	Stage      string `json:"stage"`
+	Status     string `json:"status,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Diagnostic string `json:"diagnostic,omitempty"`
+	HasOutput  bool   `json:"has_output,omitempty"`
+	HasError   bool   `json:"has_error,omitempty"`
 }
 
-func publicStreamEvent(record streamRecord) (string, json.RawMessage) {
+func publicStreamEvent(record streamRecord, liveStep bool) (string, json.RawMessage) {
 	stage := "event"
 	publishContent := false
 	switch strings.ToLower(strings.TrimSpace(record.Type)) {
@@ -244,8 +309,12 @@ func publicStreamEvent(record streamRecord) (string, json.RawMessage) {
 		text = ""
 		diagnostic = ""
 	}
+	status := string(publicStatus(record.Status))
+	if liveStep {
+		status = "running"
+	}
 	payload, _ := json.Marshal(publicEventPayload{
-		Stage: stage, Status: publicStatus(record.Status),
+		Stage: stage, Status: status,
 		Text: safeoutput.RedactText(text), Diagnostic: safeoutput.RedactText(diagnostic),
 		HasOutput: record.Result != "" || record.Text != "", HasError: record.Error != "",
 	})

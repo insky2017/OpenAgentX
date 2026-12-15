@@ -597,3 +597,62 @@ func FuzzTaskReducerMalformedProjectionDoesNotAdvanceCursor(f *testing.F) {
 		}
 	})
 }
+
+func TestRunPhaseReducerPreservesControlEpoch(t *testing.T) {
+	r, err := New(consoleapi.AttachResponse{AgentID: "quote", WorkerInstanceID: "worker-48", Generation: 48, WorkerStatus: domain.WorkerStatusOnline, SnapshotSequence: 40})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := taskModel("task-phase", 2, domain.TaskStatusRunning)
+	if _, err := r.Apply(taskEventModel(41, task)); err != nil {
+		t.Fatal(err)
+	}
+	run := runModel("run-phase", task.TaskID, "worker-48", 48, 1, domain.RunAttemptStarting)
+	event := func(seq int64, kind string, next openapi.RunAttemptReadModel) openapi.JournalEventReadModel {
+		return openapi.JournalEventReadModel{Sequence: seq, ID: fmt.Sprintf("run-event-%d", seq), AggregateType: "run_attempt", AggregateID: run.ID, EventType: kind, Run: &next}
+	}
+	if _, err := r.Apply(event(42, "run_attempt.started", run)); err != nil {
+		t.Fatal(err)
+	}
+	next := run
+	next.Status, next.PhaseSequence, next.UpdatedAt = domain.RunAttemptRunning, 44, next.UpdatedAt.Add(time.Second)
+	if _, err := r.Apply(event(43, "runtime.session.bound", next)); err != nil || r.Snapshot().ActiveRun.Status != domain.RunAttemptStarting {
+		t.Fatal("future projection advanced early")
+	}
+	for _, mutate := range []func(*openapi.RunAttemptReadModel){
+		func(v *openapi.RunAttemptReadModel) { v.Model = "wrong" },
+		func(v *openapi.RunAttemptReadModel) { v.StartedAt = v.StartedAt.Add(time.Second) },
+		func(v *openapi.RunAttemptReadModel) { v.PhaseSequence = 0 },
+		func(v *openapi.RunAttemptReadModel) { v.PhaseSequence = 43 },
+		func(v *openapi.RunAttemptReadModel) { v.Status = domain.RunAttemptFailed },
+	} {
+		bad := next
+		mutate(&bad)
+		if _, err := r.Apply(event(44, "run_attempt.running", bad)); err == nil || r.Cursor() != 43 {
+			t.Fatal("conflicting same-epoch update accepted")
+		}
+	}
+	if _, err := r.Apply(event(44, "run_attempt.running", next)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Apply(event(45, "runtime.turn.output", next)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Apply(event(46, "run_attempt.started", run)); err == nil || r.Cursor() != 45 {
+		t.Fatal("regressive phase accepted")
+	}
+	if err := r.ApplyTaskSnapshot(openapi.ConsoleTaskSnapshot{Task: task, LatestRun: &run, SnapshotSequence: 42}, FocusManual); err != nil {
+		t.Fatal(err)
+	}
+	state := r.State()
+	if state.Console.ActiveRun.PhaseSequence != 44 || state.ActiveTasks[0].LatestRun.PhaseSequence != 44 || state.ActiveTasks[0].LatestRun.Version != 1 {
+		t.Fatal("stale snapshot rolled back phase")
+	}
+	next.Version, next.Status = 2, domain.RunAttemptUncertain
+	if _, err := r.Apply(event(46, "run_attempt.finished", next)); err != nil || r.Snapshot().ActiveRun != nil {
+		t.Fatalf("terminal update: %v", err)
+	}
+	if _, err := r.Apply(event(47, "runtime.turn.output", run)); err != nil || r.Snapshot().ActiveRun != nil {
+		t.Fatalf("late update: %v", err)
+	}
+}

@@ -28,7 +28,7 @@ func TestFinalReplyRequiresTerminalBodyAndConsistentStream(t *testing.T) {
 		{"public truncation", `{"event":"result","result":{"status":"SUCCESS","response":"` + strings.Repeat("x", safeoutput.MaxResultBytes+1) + `"}}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			result, _ := parseStreamJSON(strings.NewReader(tc.input), nil)
+			result, _ := parseTestStream(strings.NewReader(tc.input), nil)
 			if result.FinalReply != tc.want {
 				t.Fatalf("final reply=%t want=%t", result.FinalReply, tc.want)
 			}
