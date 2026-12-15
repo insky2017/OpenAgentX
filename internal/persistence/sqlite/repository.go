@@ -68,7 +68,7 @@ func Open(ctx context.Context, databasePath string, options Options) (*Repositor
 	if err != nil {
 		return nil, err
 	}
-	if err := migrations.Apply(ctx, db); err != nil {
+	if err := migrations.InitializeOrValidate(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, err
 	}

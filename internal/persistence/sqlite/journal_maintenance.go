@@ -18,6 +18,20 @@ import (
 // Unlike BEGIN IMMEDIATE in WAL, this acquires SQLite's database exclusive lock:
 // old daemons that know nothing about lifecycle locks also block maintenance.
 func OpenJournalMaintenance(ctx context.Context, path string, options Options) (*Repository, error) {
+	return openExclusive(ctx, path, options, false)
+}
+
+// MigrateOffline is used on a verified private copy by the deployment tool.
+// Both SQLite and the lifecycle lock must demonstrate exclusive access.
+func MigrateOffline(ctx context.Context, path string) error {
+	r, err := openExclusive(ctx, path, Options{}, true)
+	if err != nil {
+		return err
+	}
+	return r.Close()
+}
+
+func openExclusive(ctx context.Context, path string, options Options, migrate bool) (*Repository, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
@@ -78,14 +92,28 @@ func OpenJournalMaintenance(ctx context.Context, path string, options Options) (
 	if err != nil || !os.SameFile(info, current) {
 		return nil, fmt.Errorf("database identity changed while acquiring maintenance lock")
 	}
+	if migrate {
+		version, checkErr := migrations.Version(ctx, db)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		if version != 7 && version != migrations.CurrentVersion {
+			return nil, migrations.ErrUnsupportedSchemaVersion
+		}
+		if err = migrations.Apply(ctx, db); err != nil {
+			return nil, err
+		}
+	}
 	if err = migrations.ValidateCurrent(ctx, db); err != nil {
 		return nil, err
 	}
 	repo := newRepository(db, options)
-	if _, err = repo.InitialLocalOwner(ctx); err != nil {
-		return nil, fmt.Errorf("journal maintenance requires the active initial local owner: %w", err)
+	if !migrate {
+		if _, err = repo.InitialLocalOwner(ctx); err != nil {
+			return nil, fmt.Errorf("journal maintenance requires the active initial local owner: %w", err)
+		}
+		repo.journalMaintenance = true
 	}
-	repo.journalMaintenance = true
 	repo.lifecycleLock = lock
 	lock = nil
 	good = true

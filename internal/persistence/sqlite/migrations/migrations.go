@@ -64,6 +64,23 @@ var externalRolesSchema string
 //go:embed 005_managed_collaboration.sql
 var managedCollaborationSchema string
 
+// InitializeOrValidate is the ordinary daemon/CLI entry. Only an empty
+// installation may be initialized here. Schema changes need the explicit,
+// exclusive offline command.
+func InitializeOrValidate(ctx context.Context, db *sql.DB) error {
+	has, err := tableExists(ctx, db, "schema_meta")
+	if err != nil {
+		return err
+	}
+	if !has {
+		return Apply(ctx, db)
+	}
+	if err = ValidateCurrent(ctx, db); errors.Is(err, ErrUnsupportedSchemaVersion) {
+		return fmt.Errorf("%w: 请先备份并使用离线 schema migrate 升级", err)
+	}
+	return err
+}
+
 func Apply(ctx context.Context, db *sql.DB) error {
 	return apply(ctx, db, migrationOptions{})
 }

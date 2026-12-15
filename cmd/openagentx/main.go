@@ -135,7 +135,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx agent apply --file IDENTITY.yaml
   openagentx serve [--db PATH] [--socket PATH] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers] [--mcp-issuer HTTPS_ORIGIN]
   openagentx worker run --config AGENT.yaml
-  openagentx schema verify [--db PATH]
+  openagentx schema verify [--db PATH] | schema migrate --db PATH  (仅离线备份副本)
   openagentx admin compact-journal [--db PATH] [--confirm] [--vacuum] [--json]  离线预览或压缩心跳日志
 
 本机路径优先级为显式参数、对应环境变量、OPENAGENTX_HOME、~/.openagentx。`)
@@ -644,6 +644,14 @@ func runSchema(args []string) int {
 		schemaUsage(os.Stderr)
 		return 2
 	}
+	if args[0] == "migrate" {
+		if err = openagentsqlite.MigrateOffline(context.Background(), dbPath); err != nil {
+			fmt.Fprintf(os.Stderr, "offline schema migration failed: %v\n", err)
+			return 1
+		}
+		fmt.Printf("OpenAgentX schema v%d verified\n", migrations.CurrentVersion)
+		return 0
+	}
 	db, err := openagentsqlite.Open(context.Background(), dbPath, openagentsqlite.Options{})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "schema verification failed: %v\n", err)
@@ -659,14 +667,17 @@ func parseSchemaDatabase(args []string, output io.Writer) (string, error) {
 	flags.SetOutput(output)
 	var databaseFlag localprofile.PathFlag
 	flags.Var(&databaseFlag, "db", localprofile.PathUsage(localprofile.DatabasePath, "Target SQLite database path"))
-	if len(args) == 0 || args[0] != "verify" {
-		return "", fmt.Errorf("schema subcommand must be verify")
+	if len(args) == 0 || (args[0] != "verify" && args[0] != "migrate") {
+		return "", fmt.Errorf("schema subcommand must be verify or migrate")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return "", err
 	}
 	if flags.NArg() != 0 {
-		return "", fmt.Errorf("schema verify does not accept positional arguments")
+		return "", fmt.Errorf("schema does not accept positional arguments")
+	}
+	if args[0] == "migrate" && !databaseFlag.Override().Set {
+		return "", fmt.Errorf("schema migrate requires --db pointing to an offline copy")
 	}
 	resolved, err := localprofile.DefaultResolver().Resolve(localprofile.DatabasePath, databaseFlag.Override())
 	if err != nil {
@@ -676,6 +687,6 @@ func parseSchemaDatabase(args []string, output io.Writer) (string, error) {
 }
 
 func schemaUsage(writer io.Writer) {
-	fmt.Fprintln(writer, "Usage: openagentx schema verify [--db <path>]")
+	fmt.Fprintln(writer, "Usage: openagentx schema verify [--db <path>]\n       openagentx schema migrate --db <offline-copy>")
 	fmt.Fprintf(writer, "Default database source: $%s > $%s > ~/.openagentx/data/openagentx.db\n", localprofile.EnvDatabasePath, localprofile.EnvHome)
 }
