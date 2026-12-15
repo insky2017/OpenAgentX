@@ -10,6 +10,14 @@ import (
 	"openagentx/internal/domain"
 )
 
+// AgentProgressTopic carries no data. Consumers must reread durable state and
+// revalidate authorization even after a wakeup.
+func AgentProgressTopic(agentID string) string { return "agent-progress:" + agentID }
+
+func (s *CommandService) SubscribeAgentProgress(agentID string) (<-chan struct{}, func()) {
+	return s.broker.Subscribe(AgentProgressTopic(agentID))
+}
+
 type mcpCommandStore interface {
 	ExecuteMCPCommand(context.Context, domain.MCPGrant, domain.MCPWrite, func(commandtx.MCPState) (*commandtx.Receipt, error)) (*commandtx.Receipt, bool, error)
 }
@@ -34,6 +42,7 @@ func (s *CommandService) MCPWrite(ctx context.Context, g domain.MCPGrant, w doma
 	}
 	if !replay && w.Operation != "oax_review_task" {
 		s.broker.Publish(AgentMailboxTopic(receipt.Target))
+		s.broker.Publish(AgentProgressTopic(receipt.Target))
 	}
 	out := map[string]any{"task_id": receipt.TaskID, "target": receipt.Target, "version": receipt.Version, "status": string(receipt.Status)}
 	switch w.Operation {
@@ -41,6 +50,7 @@ func (s *CommandService) MCPWrite(ctx context.Context, g domain.MCPGrant, w doma
 		out["new_task"] = receipt.ParentTaskID != ""
 		if receipt.ParentTaskID != "" {
 			out["parent_task_id"] = receipt.ParentTaskID
+			out["continue_context"] = true
 		} else {
 			out["message_id"] = receipt.MessageID
 		}

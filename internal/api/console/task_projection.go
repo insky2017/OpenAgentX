@@ -108,7 +108,7 @@ func ProjectConsoleRun(run domain.RunAttempt, workerGeneration int64) (openapi.R
 	policy := resolvedConsoleNetwork(run)
 	model := openapi.RunAttemptReadModel{
 		ID: run.ID, TaskID: run.TaskID, AgentID: run.AgentID, Version: run.Version,
-		Status: run.Status, WorkerInstanceID: run.WorkerInstanceID,
+		Status: run.Status, WorkerInstanceID: run.WorkerInstanceID, PhaseSequence: run.PhaseSequence,
 		ExecutionSpecVersion: run.ExecutionSpecVersion, AdapterID: run.AdapterID,
 		BackendID: run.BackendID, Model: run.Model, ReasoningMode: run.ReasoningMode,
 		ReasoningValue: run.ReasoningValue, NetworkMode: policy.Mode, NetworkProfileID: policy.ProfileID,
@@ -200,7 +200,7 @@ func consoleTurnResult(raw string) (*openapi.TurnResultReadModel, string) {
 		source = "runtime_reported"
 	}
 	return &openapi.TurnResultReadModel{
-		FinalReply:    result.FinalReply,
+		FinalReply: result.FinalReply, Termination: result.Termination,
 		RuntimeStatus: result.Status, Body: result.Result, BodyTruncated: result.ResultTruncated,
 		Error: result.Error, ErrorTruncated: result.ErrorTruncated, RuntimeSideEffectsKnown: result.RuntimeSideEffectsKnown,
 		SideEffectsSource: source, BusinessVerificationSource: "not_recorded",

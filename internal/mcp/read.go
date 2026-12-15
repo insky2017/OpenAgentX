@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"openagentx/internal/api/console"
 	"openagentx/internal/api/panel"
 	"openagentx/internal/domain"
+	"openagentx/internal/persistence/sqlite"
 	"openagentx/internal/safeoutput"
 )
 
@@ -110,7 +110,10 @@ func (s *Server) read(ctx context.Context, g domain.MCPGrant, name string, a obj
 		if status := str(a, "status"); status != "" && !domain.TaskStatus(status).Valid() {
 			return nil, domain.ErrInvalidInput("status")
 		}
-		tasks, err := s.repo.MCPTaskPage(ctx, org, str(a, "target"), str(a, "source"), str(a, "status"), cursor[0], cursor[1], limit+1)
+		tasks, err := s.repo.MCPTaskPage(ctx, g, sqlite.MCPTaskQuery{
+			Target: str(a, "target"), Source: str(a, "source"), Status: str(a, "status"),
+			Before: cursor[0], BeforeID: cursor[1], Limit: limit + 1,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -123,7 +126,7 @@ func (s *Server) read(ctx context.Context, g domain.MCPGrant, name string, a obj
 		}
 		list := make([]object, 0, len(tasks))
 		for _, t := range tasks {
-			o, err := s.summary(ctx, t)
+			o, err := taskProjection(t, false)
 			if err != nil {
 				return nil, err
 			}
@@ -135,106 +138,64 @@ func (s *Server) read(ctx context.Context, g domain.MCPGrant, name string, a obj
 		if name == "oax_wait_task" {
 			seconds = number(a, "timeout_seconds", 10)
 		}
-		return s.observe(ctx, g, str(a, "task_id"), time.Duration(seconds)*time.Second)
+		progress, explicit := a["return_on_progress"].(bool)
+		after := number(a, "after_activity_sequence", -1)
+		if !explicit {
+			progress = after >= 0
+		}
+		w := taskWait{deadline: time.Now().Add(time.Duration(seconds) * time.Second), enabled: seconds > 0,
+			progress: progress, after: max(0, after)}
+		defer w.close()
+		return s.observe(ctx, g, str(a, "task_id"), &w)
 	default:
 		return nil, domain.ErrUnsupportedCapability
 	}
 }
 
-func (s *Server) summary(ctx context.Context, t domain.Task) (object, error) {
-	source, route, err := s.repo.MCPTaskOrigin(ctx, t.OrganizationID, t.ID)
-	if err != nil {
-		return nil, err
-	}
-	title := []rune(safeoutput.RedactText(strings.TrimPrefix(t.Content, domain.InquiryInstructions)))
-	if len(title) > 200 {
-		title = append(title[:200], '…')
-	}
-	out := object{"task_id": t.ID, "target": t.TargetAgentID, "version": t.Version, "intent": t.Intent, "status": t.Status, "summary": string(title), "source": source, "created_at": t.CreatedAt, "updated_at": t.UpdatedAt}
-	if route != "" {
-		out["route_id"] = route
-	}
-	if t.ParentTaskID != nil {
-		out["parent_task_id"] = *t.ParentTaskID
-	}
-	return out, nil
-}
-func (s *Server) observe(ctx context.Context, g domain.MCPGrant, id string, wait time.Duration) (object, error) {
-	deadline := time.Now().Add(wait)
+func (s *Server) observe(ctx context.Context, g domain.MCPGrant, id string, w *taskWait) (object, error) {
 	if strings.HasPrefix(id, "route-") {
-		return s.observeRoute(ctx, g, id, deadline, wait > 0)
+		return s.observeRoute(ctx, g, id, w)
 	}
 	for {
-		if err := s.repo.ValidateMCPGrant(ctx, g); err != nil {
-			return nil, err
-		}
-		t, err := s.repo.GetTask(ctx, id)
+		tasks, err := s.repo.MCPTaskPage(ctx, g, sqlite.MCPTaskQuery{IDs: []string{id}, Limit: 1})
 		if err != nil {
 			return nil, err
 		}
-		if t.OrganizationID != g.OrganizationID {
+		if len(tasks) != 1 {
 			return nil, domain.ErrTaskNotFound
 		}
-		stop := t.IsTerminal() || t.Status == domain.TaskStatusWaitingInput || t.Status == domain.TaskStatusWaitingApproval
-		left := time.Until(deadline)
-		if stop || left <= 0 {
-			out, err := s.detail(ctx, *t)
+		t := tasks[0]
+		reason := w.reason(t.IsTerminal(), t.Status == domain.TaskStatusWaitingInput || t.Status == domain.TaskStatusWaitingApproval, t.ActivitySequence)
+		if reason != "" {
+			out, err := s.detail(ctx, g, t)
 			if err != nil {
 				return nil, err
 			}
-			if wait > 0 {
-				last := domain.Task{Status: out["status"].(domain.TaskStatus)}
-				out["timed_out"] = !last.IsTerminal() && last.Status != domain.TaskStatusWaitingInput && last.Status != domain.TaskStatusWaitingApproval
-			}
+			w.annotate(out, reason)
 			return out, nil
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(min(left, 400*time.Millisecond)):
+		if err := w.await(ctx, s, []string{t.TargetAgentID}); err != nil {
+			return nil, err
 		}
 	}
 }
-func (s *Server) detail(ctx context.Context, t domain.Task) (object, error) {
-	snap, err := s.repo.ConsoleTaskSnapshot(ctx, t.TargetAgentID, t.ID)
+
+func (s *Server) detail(ctx context.Context, g domain.MCPGrant, t sqlite.MCPTaskSnapshot) (object, error) {
+	out, err := taskProjection(t, true)
 	if err != nil {
 		return nil, err
 	}
-	if snap.Task.OrganizationID != t.OrganizationID {
-		return nil, domain.ErrTaskNotFound
-	}
-	out, err := s.summary(ctx, snap.Task)
-	if err != nil {
-		return nil, err
-	}
-	p, err := console.ProjectConsoleTask(snap.Task)
-	if err != nil {
-		return nil, err
-	}
-	out["content"] = p.Content
-	out["completion_basis"] = p.CompletionBasis
-	out["outcome_state"] = p.OutcomeState
-	out["result"] = p.Result
-	out["result_truncated"] = p.ResultTruncated
-	if p.Error != nil {
-		out["error"] = p.Error
-	}
-	if run := snap.LatestRun; run != nil {
-		out["run_id"] = run.ID
-		out["run_version"] = run.Version
-		out["run_status"] = run.Status
-	}
-	if m := snap.LatestMessage; m != nil && m.Kind == domain.MessageKindSupplement {
-		out["latest_supplement"] = safeoutput.RedactText(m.Content)
+	if t.LatestSupplement != "" {
+		out["latest_supplement"] = safeoutput.RedactText(t.LatestSupplement)
 	}
 	review, err := s.repo.GetTaskReview(ctx, t.ID)
 	if err != nil {
 		return nil, err
 	}
-	if review != nil && review.TaskVersion <= snap.Task.Version {
+	if review != nil && review.TaskVersion <= t.Version && review.TaskID == t.ID && review.RunID == t.RunID {
 		out["review"] = object{"decision": review.Decision, "note": safeoutput.RedactText(review.Note), "run_id": review.RunID, "created_at": review.CreatedAt}
 	}
-	children, err := s.repo.MCPChildTasks(ctx, t.OrganizationID, t.ID)
+	children, links, err := s.repo.MCPTaskLinks(ctx, g, t)
 	if err != nil {
 		return nil, err
 	}
@@ -242,5 +203,7 @@ func (s *Server) detail(ctx context.Context, t domain.Task) (object, error) {
 		out["child_task_ids"] = children[:min(len(children), 100)]
 		out["more_children"] = len(children) > 100
 	}
+	out["continuations"] = links[:min(len(links), 100)]
+	out["more_continuations"] = len(links) > 100
 	return out, nil
 }

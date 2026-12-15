@@ -36,7 +36,7 @@
 | `oax_list_maintainers`、`oax_get_maintainer` | 查看职责和就绪状态。详情传 `agent_id`。忙碌可排队，离线或暂停不能接单。 |
 | `oax_dispatch` | 明确传 `target`、`content`、`intent`（`query` 或 `mutation`）和 `idempotency_key`。指定负责人直接派单。两种意图都会创建真实任务，查询意图不提供系统级只读隔离。 |
 | `oax_list_tasks` | 可按 `target`、`status` 和 `source`（`local` 非 MCP、`mcp` 全部 MCP、或应用 ID）过滤。两个列表均用 `limit` 和 `cursor` 翻页，下一页取 `next_cursor`。 |
-| `oax_get_task`、`oax_wait_task` | 传 `task_id`，返回版本、进度、关联项、结果和完成依据。等待默认 10 秒，`timeout_seconds` 上限 30。需补充、需审批、终态或到期即返回。断开等待不取消工作。 |
+| `oax_get_task`、`oax_wait_task` | 传 `task_id`，返回版本、进度、关联项、结果和完成依据。等待默认 10 秒，`timeout_seconds` 上限 30。需补充、需审批、终态或到期即返回，也可按进度游标提前返回。断开等待不取消工作。 |
 | `oax_reply` | 传 `content` 向原目标补充。若原任务已结束，创建关联任务，查看 `new_task` 和新 ID。 |
 | `oax_cancel_task` | 请求取消。以实际状态为准，运行中可能先返回 `cancel_requested`，不会撤销既有副作用。 |
 | `oax_review_task` | 另传 `run_id`、`run_version` 和 `decision`（`accepted` 或 `rejected`），可加 `note`。仅验收结果。 |
@@ -44,6 +44,36 @@
 后面三项均须传 `task_id`、最新 `expected_version` 和独立的 `idempotency_key`。写入回执按授权记录与操作隔离。响应丢失时在原授权下原样重发，同键改内容报冲突。换应用请按任务编号或来源找回原任务，重新读取版本后再决定下一步。不要在另一授权下重发原派单。
 
 受理回执仅表示已入账。结合任务 `status`、`completion_basis`、`outcome_state` 与 `review` 核实执行及验收。即使 Run 正常结束，业务效果缺少独立证据时仍可能是 `uncertain`。先核对实际结果，避免自动重做。
+
+### 判断是否已开始、是否交付
+
+`oax_list_tasks`、`oax_get_task` 和 `oax_wait_task` 都返回同一套进度和交付信息。列表省略结果正文。请按以下顺序判断。
+
+1. 看 `status` 和 `run_status`。前者是整个任务的状态，后者是最近一次执行的状态，尚未创建执行记录时为 `null`。例如任务已经 `running`、执行仍为 `starting` 时，后台已接单，尚无执行确认。
+2. 看 `execution`。任务执行中，`phase` 取最近一次执行阶段。排队、等待输入或审批、请求取消和终态均显示任务状态。`execution_confirmed` 只依据本次执行的 `run_attempt.running` 事件。未记录该事件的历史任务仍保留原状态、结果和完成依据。`activity_count` 包含一次执行确认及其后有效的 `runtime.turn.output` 或 `runtime.agy.step_update`。AGY 明确报告执行中的步骤时，即使没有公开正文也计入。心跳、续租和空更新不计。`last_activity_at` 和 `activity_sequence` 是最后一条有效事件的入账时间和序号，没有时为 `null` 和 `0`。`summary` 仅概括活动类别。已确认运行且连续 120 秒没有新活动时，`stale=true` 提示检查，无法据此判定卡死或失败。
+3. 看 `delivery`。`has_result` 和 `has_error` 分别表示有结果正文和有错误记录，可能同时为真。`final_reply_received` 需要本次执行有完整的最终回复证据。`result_truncated` 同时检查截断标志及正文末尾的 `[TRUNCATED]`，截断时不确认完整回复。新一轮执行不会把上一轮留存的正文算成本轮交付。变更任务即使收到完整回复，业务效果仍可能为 `uncertain`。
+4. 遇到异常，查看 `error_detail.code` 和 `error_detail.message`。如 `QUERY_RESULT_UNVERIFIED` 表示查询回复未获完整确认，`BUSINESS_EFFECT_UNVERIFIED` 表示业务效果待核实。仅返回固定原因和说明，不回传原始执行诊断。
+5. 有结构化终止证据时，`termination` 提供 `kind`、`origin`、`actor_known`、`observed_at` 和 `evidence`。`native_interrupt` 仅确认原生执行中断，无法识别操作者。`control_cancel` 表示控制中枢的取消已经生效。`cancel_requested` 只表示收到请求。其他原因有执行超时、后台退出、租约过期、执行连接断开、运行错误及 `unknown`。没有记录时省略此字段，不能从错误文本推断是谁终止了工作。
+
+**已截断的回复怎么查？** 控制中枢接收的最终回复正文上限为 32 KiB，事件文本和诊断摘要上限为 4 KiB。写入前被截去的部分无法通过 MCP、指挥台或事件记录拼回。若原生 Codex 会话还保留对应轮次，本机管理员可通过[原生窗口](codex-agent-entry.md)核对该轮的原文。也可查验已交付的文件。确需分段补述时，经授权另行追问，明确要求只补述缺失内容，不重复原操作。新回复独立记录。
+
+### 等待下一条活动
+
+先用 `oax_get_task` 取出 `execution.activity_sequence`，再将该值作为 `after_activity_sequence` 传给 `oax_wait_task`。例如上次读到序号 87，可以传入以下参数。
+
+```json
+{"task_id":"task-example","timeout_seconds":20,"after_activity_sequence":87,"return_on_progress":true}
+```
+
+- 仅传游标也会启用进度等待。显式设为 `false` 可关闭。开启但不传游标时从 0 起算。序号大于游标才会提前返回。再次等待时使用新返回的游标。
+- `wait_reason` 按优先级为 `terminal`、`action_required`、`progress` 或 `timeout`。仅最后一种返回 `timed_out=true`。超时或断开都不会取消工作。等待期间撤销授权会停止返回任务数据。
+- 自动分发的路由编号使用顶层 `activity_sequence`，取各已派发子任务的最新活动序号最大值。具体执行和交付信息分列于 `children`。
+
+### 追问与续办
+
+运行中追问返回 `new_task=false` 和 `message_id`。对终态任务追问会沿用原负责人和意图，返回 `new_task=true`、`continue_context=true`、`parent_task_id` 和新 `task_id`。请跟踪新编号，旧任务、验收与终止记录保持原样。重复提交同一请求时复用原幂等键。
+
+任务详情的 `child_task_ids` 保留全部直接关联类型。`continuations` 单独列出同组织、同一负责人、明确使用 `continue_context` 的直接续办任务及其来源、版本和状态。两组各最多 100 条，分别由 `more_children`、`more_continuations` 提示是否还有记录。其他入口的明确续办同样可见。历史 MCP 终态追问可由原创建回执核实。仅有父子关系、共用原生会话、原生窗口另开的对话或正文相似，都不足以认定续办。
 
 ## 咨询和自动分发
 

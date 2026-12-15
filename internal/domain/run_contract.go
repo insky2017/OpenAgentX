@@ -33,6 +33,9 @@ func (s RunAttemptStatus) Active() bool {
 }
 
 type RunAttempt struct {
+	// PhaseSequence is the Journal sequence of run_attempt.running. Version
+	// remains the CAS epoch for all controls throughout this active Run.
+	PhaseSequence          int64            `json:"phase_sequence"`
 	ID                     string           `json:"run_id"`
 	TaskID                 string           `json:"task_id"`
 	AgentID                string           `json:"agent_id"`
