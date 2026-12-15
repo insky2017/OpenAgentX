@@ -287,7 +287,16 @@ func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal
 	}
 
 	if handoff != nil {
-		if err := checkPreparedHandoff(ctx, tx, *handoff, false); err != nil {
+		if !handoff.OwnerPasswordSetAt.IsZero() && !owner.PasswordSetAt.Equal(handoff.OwnerPasswordSetAt) {
+			return false, domain.ErrUnauthorized
+		}
+		if handoff.WebSessionDigest != "" {
+			initial, err := initialLocalOwner(ctx, tx)
+			if err != nil || initial.ID != owner.ID || initial.PrincipalID != actorID {
+				return false, domain.ErrUnauthorized
+			}
+		}
+		if err := checkPreparedHandoff(ctx, tx, *handoff, false, r.now()); err != nil {
 			return false, err
 		}
 	}
@@ -348,6 +357,9 @@ func (r *Repository) applyAgent(ctx context.Context, principal *domain.Principal
 			if handoff != nil {
 				payload["handoff_digest"] = handoff.InputDigest
 				payload["handoff_thread_digest"] = handoff.threadDigest()
+				if handoff.WebSessionDigest != "" {
+					payload["handoff_via"] = "command_center"
+				}
 			}
 			event.Payload, _ = json.Marshal(payload)
 		}

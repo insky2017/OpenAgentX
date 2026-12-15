@@ -14,7 +14,8 @@ import (
 )
 
 // Pending entries never enter the authenticated public Agent directory, routing,
-// or MCP. The private CLI merges them by ID only after local owner validation.
+// or MCP. Only the local owner directory and the dedicated initial-owner
+// handoff view may inspect private preparations.
 func pendingIndex(paths fleetPaths) (map[string][]string, error) {
 	ids := map[string][]string{}
 	for _, subdir := range []string{"joins", "onboarding"} {
@@ -75,6 +76,9 @@ func pendingStage(ctx context.Context, o agentOptions, session openapi.CLISessio
 			s.NextAction = check
 		} else {
 			s.BlockingReason = "等待本机 owner 在独立终端确认原会话交接"
+			if _, err := webPreparation(o, *r); err == nil {
+				s.BlockingReason = "等待初始管理员在指挥台「待办 → 负责人接入」或本机独立终端确认交接"
+			}
 			s.NextAction = resume
 		}
 	}

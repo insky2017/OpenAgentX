@@ -38,6 +38,10 @@ if args[1]=='show':
     if prop not in properties:raise SystemExit('unsupported service property')
     print(properties[prop]);raise SystemExit(0)
 if args[1]=='start' and len(args)==3:
+    once = root / (agent + '.fail-start-once')
+    if once.is_file():
+        once.unlink()
+        raise SystemExit('isolated first start failure')
     if os.getenv('OAX_DYNAMIC_FAIL_START') == agent:raise SystemExit('isolated start failure')
     if (root/(agent+'.pid')).exists():raise SystemExit('duplicate private worker start denied')
     env=dict(os.environ)

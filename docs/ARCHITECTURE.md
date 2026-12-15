@@ -20,7 +20,9 @@
 
 ## 动态目录与登记
 
-本机 human owner 经 UDS 的正式 `agents/register` 接口热注册，CLI `openagentx agent create` 准备私有配置后调用该入口。Web/TCP、Agent Principal 和非 owner 角色不能注册，错误显式凭据不降级为本机免登。相同定义幂等返回，冲突不覆盖既有身份；文件准备与后台事务是两项可恢复步骤，不能宣称跨介质原子提交。新增负责人先由总指挥拟草案、用户审定，再由 owner 执行；总指挥不自行创建身份或服务。
+本机 human owner 经 UDS 的正式 `agents/register` 接口热注册，CLI `openagentx agent create` 准备私有配置后调用该入口。Web/TCP、Agent Principal 和非 owner 角色不能调用这个入口，错误显式凭据不降级为本机免登。相同定义幂等返回，冲突不覆盖既有身份。新增负责人由用户审定后交本机 owner 执行，总指挥不自行创建身份或服务。
+
+保留 Codex 原会话时，本机确认草案仅生成准备回执。初始管理员可在[指挥台](operations/codex-agent-entry.md#在指挥台确认)核对并交接这一份回执。控制中枢从本机读取定义，校验登录会话、本机身份、原写者和会话归属，登记事务内复核权限与唯一归属。登记和后台启动分步进行，启动失败后可沿用同一登记继续。密码恢复只允许[本机独立终端](../README.md#忘记初始管理员密码)执行。
 
 `overview.agents`、Observe agents 和 `agent list --json` 在既有身份与 readiness 上附加安全目录信息：`summary`、`workspace_root`、`capabilities`。已提交的 `agent.created` / `agent.updated` 经 normal SSE 发布安全 agent 对象，指挥台即时合并并按 version 防止旧总览覆盖新目录。新频道的权限、排序、所选 URL 与草稿行为沿用现有契约；空态显示职责摘要。元数据事件不推定后台就绪，readiness 继续来自正式总览投影，断线通过总览和事件游标恢复。
 

@@ -16,6 +16,18 @@
 Cookie 用于认证，CSRF 令牌用于防跨站请求伪造；它们不是双因子认证。客户端不得将 Cookie、CSRF、密码写入日志、任务内容或 Git。`oaxctl` 使用私有 XDG 状态目录和 0600 文件保存 Cookie 与 CSRF。
 客户端查询会话时会保存轮换后的 CSRF；终端输出只包含主体及到期时间。HTTP 重定向会被拒绝，避免认证或写入头随请求跳转。
 
+## 指挥台原会话交接
+
+仅限初始管理员的有效 Web 会话。独立于通用注册接口、MCP 和 CLI 令牌。响应均禁止缓存。
+
+| 请求 | 用途 |
+| --- | --- |
+| `GET /api/control/v1/handoffs` | 列出本机已确认、尚待交接的 Codex 回执，含草案编号、工作区末级目录、原会话尾号与登记状态 |
+| `GET /api/control/v1/handoffs/{agentID}` | 带 `X-CSRF-Token` 预检。查看 `can_handoff` 和 `reason`。通过后获得仅限本次登录与该负责人的一次性 `revision`，有效期 5 分钟 |
+| `POST /api/control/v1/handoffs/{agentID}/confirm` | 带 `X-CSRF-Token` 和 JSON `revision`。登录已满 5 分钟须同时发送 `password`，以 `requires_password` 提示。禁止提交配置、命令或路径 |
+
+以 `registered`、`ready`、`can_start_now` 分别判断已登记、已就绪、可立即工作。HTTP 200 也可能只完成登记。预检过期、现场改变或重复提交时返回 409，凭据不足时返回 401 或 403，限流返回 429。断线或失败后先核对现状，禁止自动重放。[操作说明](../operations/codex-agent-entry.md#在指挥台确认)
+
 ## 观察接口
 
 这些接口需要有效 Cookie，不需要 CSRF。

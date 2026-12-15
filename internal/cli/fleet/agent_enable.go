@@ -38,7 +38,11 @@ func enablePreparedAgent(o agentOptions, deps Dependencies) error {
 		return err
 	}
 	defer unix.Close(fd)
-	if err = unix.Flock(fd, unix.LOCK_EX); err != nil {
+	mode := unix.LOCK_EX
+	if o.webApproval != nil {
+		mode |= unix.LOCK_NB
+	}
+	if err = unix.Flock(fd, mode); err != nil {
 		return err
 	}
 	defer unix.Flock(fd, unix.LOCK_UN)
@@ -54,6 +58,11 @@ func enablePreparedAgent(o agentOptions, deps Dependencies) error {
 	for i := range manifest.Agents {
 		if manifest.Agents[i].AgentID == o.id {
 			found = true
+			if o.handoff != nil {
+				if digest, err := handoffInputs(o, o.handoff.Receipt); err != nil || digest != o.handoff.Guard.InputDigest {
+					return errHandoffInputs
+				}
+			}
 			if manifest.Agents[i].Enabled {
 				return nil
 			}

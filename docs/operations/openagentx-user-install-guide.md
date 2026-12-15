@@ -270,6 +270,8 @@ daemon 启动前创建首个 owner。命令使用默认数据库路径，密码�
 openagentx init
 ```
 
+遗忘初始管理员密码时，请在安装账号的独立终端用 [`openagentx user reset-password`](../../README.md#忘记初始管理员密码) 恢复。不要重新初始化。重置将撤销该账号的 Web 会话、CLI 令牌和 MCP 应用授权。
+
 然后准备 Agent identity。`instructions_path` 必须指向非空普通文件，`workspace_root` 必须是已存在目录；
 相对路径按 identity 文件所在目录解析。最小示例：
 

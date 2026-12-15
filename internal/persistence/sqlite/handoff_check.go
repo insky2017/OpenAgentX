@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"time"
 
 	"openagentx/internal/domain"
 )
@@ -13,6 +14,9 @@ import (
 // only fingerprints. Session publication continues to use the Worker protocol.
 type PreparedHandoff struct {
 	InstallationID, OwnerID, AgentID, ThreadID, InputDigest string
+	// Never persisted in an event or returned by the preview.
+	WebSessionDigest, WebCSRFDigest string    `json:"-"`
+	OwnerPasswordSetAt              time.Time `json:"-"`
 }
 
 func (h PreparedHandoff) threadDigest() string {
@@ -20,12 +24,22 @@ func (h PreparedHandoff) threadDigest() string {
 }
 
 func (r *Repository) CheckPreparedHandoff(ctx context.Context, h PreparedHandoff, registered bool) error {
-	return checkPreparedHandoff(ctx, r.db, h, registered)
+	return checkPreparedHandoff(ctx, r.db, h, registered, r.now())
 }
 
-func checkPreparedHandoff(ctx context.Context, q sessionQuery, h PreparedHandoff, registered bool) error {
+func checkPreparedHandoff(ctx context.Context, q sessionQuery, h PreparedHandoff, registered bool, now time.Time) error {
 	if h.InstallationID == "" || h.OwnerID == "" || h.AgentID == "" || h.ThreadID == "" || len(h.InputDigest) != 64 {
 		return domain.ErrInvalidInput("incomplete handoff identity")
+	}
+	if h.WebSessionDigest != "" || h.WebCSRFDigest != "" {
+		// Repeat this check under the registration write lock. An intervening
+		// logout, password reset or CSRF rotation invalidates the preview.
+		session, err := getWebSession(ctx, q, h.WebSessionDigest)
+		if err != nil || session.RevokedAt != nil || session.WebUserID != h.OwnerID ||
+			h.WebCSRFDigest == "" || session.CSRFDigest != h.WebCSRFDigest ||
+			!now.Before(session.IdleExpiresAt) || !now.Before(session.AbsoluteExpiresAt) {
+			return domain.ErrUnauthorized
+		}
 	}
 	var installation string
 	var exists, same, conflict bool

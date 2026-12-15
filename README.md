@@ -94,8 +94,6 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 ./bin/openagentx init --db data/openagentx.db
 ```
 
-**忘记初始管理员密码**时，用安装 OpenAgentX 的系统账号在主机独立前台终端执行 `openagentx user reset-password`。自定义数据库加 `--db PATH`。核对路径和账号，按提示输入 `reset <用户名>`，再隐藏输入两次至少 12 个字符的新密码。只处理当前版本已有库，不迁移、不重启。该账号的 Web 会话、CLI 令牌和 MCP 应用授权同时失效，其他账号不变。新密码请保存在自己的密码管理器中。
-
 随后由 owner 应用逻辑 Agent 身份。`identity.yaml` 只描述稳定的 Agent Principal、AgentIdentity 和 AgentProfile；Worker 进程配置仍单独保存在 `agent.yaml`：
 
 ```bash
@@ -106,9 +104,17 @@ daemon 启动前，必须通过本机交互式 CLI 创建首个 owner 和默认 
 
 相同定义重复 apply 是无事件的幂等操作；定义与现有身份不一致时明确失败。
 
+## 忘记初始管理员密码
+
+用安装 OpenAgentX 的系统账号在主机独立前台终端执行 `openagentx user reset-password`。自定义数据库加 `--db PATH`。核对路径和账号，按提示输入 `reset <用户名>`，再隐藏输入两次至少 12 个字符的新密码。只处理当前版本已有库，不迁移、不重启。
+
+该账号的 Web 会话、CLI 令牌和 MCP 应用授权同时失效，其他账号不变。请保存新密码，重新登录指挥台，并按需重新授权 MCP 应用。
+
 ## 动态领域负责人
 
-首次执行 `python3 scripts/oax-skill.py install --scope user --all-hosts`，安装本机技能与 `oax-join` 命令。用 Codex 的 `$oax-join` 或 AGY、Claude Code 的 `/oax-join` 让当前会话拟定职责。也可以从 Gemini 向总指挥提出接入请求。新会话经本机 owner 确认后自动注册、启动并核对目录。要保留已有 Codex 会话，先用 `openagentx agent handoff <id> --check --json` 检查。共享后台可在核实同一写者且空闲后由本人确认交接，独立后台需先释放原写者。[完整流程](docs/operations/codex-agent-entry.md)
+首次执行 `python3 scripts/oax-skill.py install --scope user --all-hosts`，安装本机技能与 `oax-join` 命令。用 Codex 的 `$oax-join` 或 AGY、Claude Code 的 `/oax-join` 让当前会话拟定职责。也可以从 Gemini 向总指挥提出接入请求。新会话经本机 owner 确认后自动注册、启动并核对目录。
+
+**保留已有 Codex 会话**时，本机确认草案后会得到 `local_prepared`。等原会话空闲，用初始管理员登录指挥台，在 **待办 → 负责人接入 → 检查交接条件** 核对原会话，点击 **确认交接并启动**。也可在独立终端用 `openagentx agent handoff <id> --check --json` 预检。[交接步骤和失败恢复](docs/operations/codex-agent-entry.md#保留原会话并启用后台)
 
 `openagentx agent list --json` 是当前负责人目录，返回 `{ "agents": [...] }`；每项包含身份、readiness、职责摘要 `summary`、登记工作区 `workspace_root` 和能力 `capabilities`。总指挥按实时目录选负责人，常见六域表只是参考；查事实用 `ask`，已授权行动用 `dispatch`。
 
@@ -124,7 +130,7 @@ openagentx agent list --json
 
 `--name` 可省略，默认使用 ID；`--role-file` 可替代 `--role`。配置与身份文件写入 OpenAgentX 私有目录，`--mkdir` 只在需要时建立指定工作区；`--start` 仅启动目标后台。交互终端下传 `--open` 会启动后台并打开原生窗口；尚无主 thread 时，经正式权限、代际及会话发布校验初始化空 thread，不启动模型轮次或业务任务。相同定义可幂等重放，冲突不能覆盖既有身份。注册成功、后台就绪与前台打开分别核验。
 
-新负责人经 SSE 出现在已经打开的手机和桌面指挥台，空频道展示职责摘要，保留原排序规则、所选频道、URL 和草稿。owner / operator 按原权限向已就绪新频道派单；caller 仍仅可向总指挥派单和追问，viewer 只读。Web 不能注册负责人；总指挥提出新增草案，用户审定后由本机 owner 执行。动态注册及发布工具属于本批源码能力，实际安装状态仍以发布流水为准。
+新负责人经 SSE 出现在已经打开的手机和桌面指挥台，空频道展示职责摘要，保留原排序规则、所选频道、URL 和草稿。owner / operator 按原权限向已就绪新频道派单，caller 仅可向总指挥派单和追问，viewer 只读。Web 只允许初始管理员交接本机已确认的原会话，不能提交新定义或代替本机确认草案。实际安装状态以发布流水为准。
 
 ## Worker
 

@@ -38,6 +38,7 @@ import (
 )
 
 type agentOptions struct {
+	webApproval                                                                                                                                 *webHandoffApproval
 	includePending, check                                                                                                                       bool
 	handoff                                                                                                                                     *handoffProof
 	beforeHandoffStart                                                                                                                          func() error
@@ -810,8 +811,12 @@ func startAgent(ctx context.Context, client consoleClient, api *agentAPI, o agen
 		return fmt.Errorf("当前代正在结束工作；请待暂停完成后恢复")
 	}
 	if effectivelyOffline(before, deps.Now()) {
-		if err = ensureAgentUnit(ctx, *selected, deps); err != nil {
-			return err
+		// Browser confirmation may start the verified template but must
+		// never write, replace or reload user service definitions.
+		if o.webApproval == nil {
+			if err = ensureAgentUnit(ctx, *selected, deps); err != nil {
+				return err
+			}
 		}
 		if err = verifyUserUnits(ctx, []preparedAgent{*selected}, deps); err != nil {
 			return err
@@ -894,6 +899,11 @@ func startAgent(ctx context.Context, client consoleClient, api *agentAPI, o agen
 		final, e := client.Attach(ctx, o.id, consoleapi.ModeNormal)
 		if e != nil || final.WorkerInstanceID != attached.WorkerInstanceID || final.Generation != attached.Generation || effectivelyOffline(final, deps.Now()) || !workerOwnsThread(ctx, o, *o.handoff) {
 			return errors.New("尚未核实当前代后台与原线程、宿主匹配，保留禁用状态，请检查 agent status")
+		}
+		if o.webApproval != nil {
+			if err := o.webApproval.recheckActivation(ctx, o); err != nil {
+				return err
+			}
 		}
 	}
 	if err = enablePreparedAgent(o, deps); err != nil {

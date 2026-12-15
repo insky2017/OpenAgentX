@@ -93,6 +93,9 @@ func (c *Client) Login(context.Context, string, string) error {
 	return fmt.Errorf("direct password login is disabled; run openagentx console login")
 }
 
+// Short-lived in-process callers must release their private UDS transport.
+func (c *Client) CloseIdleConnections() { c.httpClient.CloseIdleConnections() }
+
 func (c *Client) ProbeInstallation(ctx context.Context) (openapi.CLIInstallationResponse, error) {
 	var result openapi.CLIInstallationResponse
 	_, err := c.do(ctx, http.MethodGet, openapi.CLIInstallationProbePath, nil, nil, &result, false, "", false)

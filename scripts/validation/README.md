@@ -19,6 +19,7 @@ go build -o bin/openagentx ./cmd/openagentx
 | --- | --- |
 | [mcp_e2e.py](mcp_e2e.py) 加 `--measure-progress` | 测量隔离 HTTPS 下真实 Codex 运行至两个 MCP 客户端可见的时延。使用本地确定性模型响应。 |
 | [join_handoff_e2e.py](join_handoff_e2e.py) | 独立 Codex 写者与 `--shared` 共享写者分别验收。验证待交接可见性、本人确认、原线程与正式目录。 |
+| [owner_handoff_e2e.py](owner_handoff_e2e.py) | 用独立 PTY、HTTPS、Chromium 和两个 Codex 线程验证管理员恢复与指挥台交接。传 `--binary --web --codex --node --evidence` 各自的绝对路径，设置 `PLAYWRIGHT_MODULE_ROOT` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`。加 `--age` 实等 5 分钟验证复核密码。临时主机适配器启动真实 Worker，不连接正式服务。 |
 | [inherit_network_restart_e2e.py](inherit_network_restart_e2e.py) | 私有 UDS 下验证正常释放、失租、同机继承重核与环境改变拒绝。 |
 | `OAX_LEASE_SOAK=30m go test -timeout 35m -count=1 -v -run '^TestIsolatedWorkerLeaseSoak$' ./internal/worker` | 八个隔离 Worker 同时续租，区分长轮询等待和请求延迟。 |
 | [mcp_e2e.py](mcp_e2e.py) 加 `--router` | 新建私有 HOME、隔离库与回环 HTTPS。官方 Python MCP 客户端、Chromium、真实 daemon 与 Codex Worker 核验授权、跨入口接力、投递恢复、撤权、咨询及自动路由。两个模型上游均为本机确定性夹具。依赖与参数见脚本开头，`--evidence` 必须指向新目录。 |

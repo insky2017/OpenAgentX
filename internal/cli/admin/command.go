@@ -214,6 +214,36 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		fmt.Fprintln(deps.Err, "owner authentication failed")
 		return 1
 	}
+	created, err := applyDefinition(ctx, repository, owner, definition, deps)
+	if err != nil {
+		fmt.Fprintf(deps.Err, "apply Agent identity: %v\n", err)
+		return 1
+	}
+	if created {
+		fmt.Fprintf(deps.Out, "Created Agent %q in Organization %q\n", definition.AgentID, definition.OrganizationID)
+	} else {
+		fmt.Fprintf(deps.Out, "Agent %q is unchanged; no events were appended\n", definition.AgentID)
+	}
+	return 0
+}
+
+// ApplyWebHandoff accepts only a locally prepared identity. The repository
+// checks both the initial owner and the live Web session in the transaction.
+func ApplyWebHandoff(ctx context.Context, repository *openagentsqlite.Repository, h openagentsqlite.PreparedHandoff, definition *AgentDefinition) error {
+	if h.WebSessionDigest == "" || h.WebCSRFDigest == "" || definition == nil {
+		return domain.ErrUnauthorized
+	}
+	owner, err := repository.InitialLocalOwner(ctx)
+	if err != nil || owner.ID != h.OwnerID {
+		return domain.ErrUnauthorized
+	}
+	deps := DefaultDependencies()
+	deps.PreparedHandoff = &h
+	_, err = applyDefinition(ctx, repository, owner, definition, deps)
+	return err
+}
+
+func applyDefinition(ctx context.Context, repository *openagentsqlite.Repository, owner *domain.WebUserRecord, definition *AgentDefinition, deps Dependencies) (bool, error) {
 	principal := &domain.Principal{ID: definition.PrincipalID, Kind: domain.PrincipalAgent, DisplayName: definition.DisplayName, Status: domain.IdentityActive}
 	agent := &domain.AgentIdentity{ID: definition.AgentID, PrincipalID: definition.PrincipalID, OrganizationID: definition.OrganizationID, DisplayName: definition.DisplayName, Status: domain.AgentIdentityActive, Version: 1}
 	profile := &domain.AgentProfileRecord{AgentID: definition.AgentID, Version: 1, InstructionsPath: definition.Profile.InstructionsPath, WorkspaceRoot: definition.Profile.WorkspaceRoot, DefaultExecutionProfileID: definition.Profile.DefaultExecutionProfileID, Capabilities: definition.Profile.Capabilities, Summary: definition.Profile.Summary}
@@ -221,22 +251,12 @@ func ExecuteAgent(args []string, dependencies Dependencies) int {
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "principal", principal.ID, "principal.created", map[string]any{"kind": domain.PrincipalAgent}),
 		newEvent(deps, owner.PrincipalID, definition.OrganizationID, "agent", agent.ID, "agent.created", map[string]any{"display_name": agent.DisplayName, "profile_version": profile.Version}),
 	}
-	var created bool
 	if deps.PreparedHandoff != nil {
-		created, err = repository.ApplyPreparedHandoff(ctx, *deps.PreparedHandoff, principal, agent, profile, events)
-	} else {
-		created, err = repository.ApplyAgent(ctx, principal, agent, profile, events)
+		h := *deps.PreparedHandoff
+		h.OwnerPasswordSetAt = owner.PasswordSetAt
+		return repository.ApplyPreparedHandoff(ctx, h, principal, agent, profile, events)
 	}
-	if err != nil {
-		fmt.Fprintf(deps.Err, "apply Agent identity: %v\n", err)
-		return 1
-	}
-	if created {
-		fmt.Fprintf(deps.Out, "Created Agent %q in Organization %q\n", agent.ID, agent.OrganizationID)
-	} else {
-		fmt.Fprintf(deps.Out, "Agent %q is unchanged; no events were appended\n", agent.ID)
-	}
-	return 0
+	return repository.ApplyAgent(ctx, principal, agent, profile, events)
 }
 
 func newEvent(deps Dependencies, actorID, organizationID, aggregateType, aggregateID, eventType string, payload any) *domain.JournalEvent {

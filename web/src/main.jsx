@@ -8,6 +8,7 @@ import { useChannelFeed } from './use-channel-feed.js'
 import { ChannelFeedStore } from './channel-feed-store.js'
 import { createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
+import OwnerHandoffs from './OwnerHandoffs.jsx'
 import './styles.css'
 import { useSessionActivity } from './session-activity.js'
 
@@ -1755,8 +1756,12 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
           {drawer === 'history' && <History agents={agents} api={api} online={online} open={openTask} statusName={statusName} />}
           {drawer === 'todo' && (
             <div className="todo-list">
+              {roles.includes('owner') && (
+                <OwnerHandoffs key={session.principal.user_id} api={api} csrf={session.csrf_token}
+                  connected={connected} refresh={refresh} openChannel={id => { selectChannel(id); setDrawer('') }} />
+              )}
               <ApprovalFeedback feedback={approvalFeedback} clear={() => setApprovalFeedback(null)} />
-              {!todoCount && <p>暂时没有需要处理的任务。</p>}
+              {!todoCount && <p>暂无待审批或待补充的任务。</p>}
               {approvals.map((a) => (
                 <div key={a.approval_request_id}>
                   <button

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"openagentx/internal/domain"
 )
@@ -33,6 +34,40 @@ func TestPreparedHandoffRechecksThreadOwnershipAndRollsBack(t *testing.T) {
 		if err := r.CheckPreparedHandoff(ctx, h, false); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Lose authorization between the read-only preview and the write transaction.
+	initial, err := r.InitialLocalOwner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := r.now()
+	session := &domain.WebSessionRecord{
+		ID: "handoff", WebUserID: initial.ID, SessionDigest: "fixture-session", CSRFDigest: "before",
+		CreatedAt: now, LastActivityAt: now, IdleExpiresAt: now.Add(time.Hour), AbsoluteExpiresAt: now.Add(time.Hour),
+	}
+	if err := r.CreateWebSession(ctx, session, initial.PasswordSetAt); err != nil {
+		t.Fatal(err)
+	}
+	web := first
+	web.WebSessionDigest, web.WebCSRFDigest = session.SessionDigest, session.CSRFDigest
+	if err := r.CheckPreparedHandoff(ctx, web, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RotateWebSessionCSRF(ctx, session.SessionDigest, "after", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(r, web); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("confirmation after CSRF rotation: %v", err)
+	}
+	web.WebCSRFDigest = "after"
+	if err := r.CheckPreparedHandoff(ctx, web, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RevokeWebSession(ctx, session.SessionDigest, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(r, web); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("confirmation after logout: %v", err)
 	}
 	fault := errors.New("fixture rollback")
 	failing := newRepository(r.db, Options{Now: r.now, FaultInjector: func(at FaultPoint) error {

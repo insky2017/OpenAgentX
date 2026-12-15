@@ -168,6 +168,21 @@ func (m *Manager) Login(username, password string) (*Session, error) {
 	}
 	return s, nil
 }
+
+// Reauthenticate checks a sensitive action against the same account and
+// concurrency budget as login. It never issues or extends a session.
+func (m *Manager) Reauthenticate(s *Session, password string) error {
+	select {
+	case m.loginSlots <- struct{}{}:
+		defer func() { <-m.loginSlots }()
+	default:
+		return ErrLoginBusy
+	}
+	if s == nil || password == "" || !m.verifyPassword(s.User.PasswordDigest, password) {
+		return errors.New("invalid credentials")
+	}
+	return nil
+}
 func (m *Manager) Authenticate(r *http.Request) (*Session, error) {
 	cookie, err := r.Cookie("openagentx_session")
 	if err != nil {

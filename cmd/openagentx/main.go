@@ -375,6 +375,7 @@ func runDaemon(args []string) int {
 		return 1
 	}
 	webMux := newWebMux(webAuthHandler, webAdminHandler, webConsoleHandler, webPanelHandler, staticHandler(cleanWebDir))
+	webAuthHandler.MountOwnerHandoffs(webMux, fleetcli.NewWebHandoffs(repository, absoluteDBPath, *socketPath))
 	stopMCP, err := mountMCP(ctx, webMux, options, repository, authManager, commands)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "configure MCP: %v\n", err)

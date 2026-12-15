@@ -38,9 +38,10 @@ type handoffReport struct {
 }
 
 type handoffProof struct {
-	Guard   sqlite.PreparedHandoff
-	Receipt joinReceipt
-	Report  handoffReport
+	Guard     sqlite.PreparedHandoff
+	Receipt   joinReceipt
+	Report    handoffReport
+	WebInputs [32]byte
 }
 
 func liveStage(r openapi.AgentReadiness) agentStage {
@@ -99,6 +100,15 @@ func handoffCheck(ctx context.Context, o agentOptions, r joinReceipt, session op
 		return proof, err
 	}
 	proof.Guard = sqlite.PreparedHandoff{InstallationID: session.InstallationID, OwnerID: session.Principal.UserID, AgentID: o.id, ThreadID: r.ThreadID, InputDigest: digest}
+	if a := o.webApproval; a != nil {
+		if !a.matches(session) {
+			return proof, domain.ErrUnauthorized
+		}
+		proof.Guard.WebSessionDigest, proof.Guard.WebCSRFDigest = a.owner.SessionDigest, a.owner.CSRFDigest
+		if proof.WebInputs, err = webInputDigest(o, r); err != nil {
+			return proof, errHandoffInputs
+		}
+	}
 	repo, err := sqlite.OpenMaintenance(ctx, o.paths.database, true, sqlite.Options{Now: deps.Now})
 	if err != nil {
 		return proof, errors.New("无法核验本机安装和会话归属，请检查当前 profile")
@@ -218,7 +228,11 @@ func authorizeHandoff(ctx context.Context, o *agentOptions, r joinReceipt, deps 
 			return nil, errHandoffInputs
 		}
 	}
-	if err = confirmHandoff(*o, proof, deps); err != nil {
+	if a := o.webApproval; a != nil {
+		if a.preview.proof != proof || a.preview.registered != registered || !deps.Now().Before(a.preview.expires) {
+			return nil, errHandoffInputs
+		}
+	} else if err = confirmHandoff(*o, proof, deps); err != nil {
 		return nil, err
 	}
 	recheck := func(registered bool) error {
@@ -231,7 +245,15 @@ func authorizeHandoff(ctx context.Context, o *agentOptions, r joinReceipt, deps 
 		}
 		return nil
 	}
-	if !registered {
+	if !registered && o.webApproval != nil {
+		definition, e := admincli.LoadAgentDefinition(r.IdentityFile)
+		if e != nil || recheck(false) != nil || !deps.Now().Before(o.webApproval.preview.expires) {
+			return nil, errHandoffInputs
+		}
+		if err = admincli.ApplyWebHandoff(ctx, o.webApproval.repo, proof.Guard, definition); err != nil {
+			return nil, err
+		}
+	} else if !registered {
 		// Keep the existing owner password gate. A password file never stands
 		// in for the independent foreground terminal confirmation above.
 		admin := admincli.DefaultDependencies()

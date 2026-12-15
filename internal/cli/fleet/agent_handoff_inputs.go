@@ -281,6 +281,9 @@ func handoffTarget(ctx context.Context, o agentOptions, r joinReceipt, deps Depe
 			}
 		}
 	case "not-found": // ensureAgentUnit creates a dedicated, non-shared unit.
+		if o.webApproval != nil {
+			return "", false, errors.New("主机尚未安装后台服务模板，请先在本机检查用户服务")
+		}
 	default:
 		return "", false, invalid
 	}

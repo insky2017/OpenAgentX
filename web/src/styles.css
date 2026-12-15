@@ -683,6 +683,76 @@ svg {
 .todo-list strong {
   font-size: 14px;
 }
+.handoffs {
+  min-width: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.handoffs header,
+.handoff-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.handoffs h3 { margin: 0; font-size: 16px; }
+.handoffs p {
+  margin: 4px 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.handoffs > p:not(.error),
+.handoff-item > p,
+.handoff-item dt { color: var(--muted); }
+.handoffs button {
+  color: var(--teal);
+  padding: 0 4px;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.handoff-item {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 16px 4px;
+}
+.handoff-item strong { font-size: 16px; }
+.handoff-item dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 14px;
+  margin: 12px 0;
+  gap: 6px 16px;
+}
+.handoff-item dd { margin: 0; }
+.handoff-item input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.handoff-item label { display: block; margin-top: 12px; }
+.handoffs .handoff-confirm {
+  width: 100%;
+  background: var(--teal);
+  color: white;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+.handoff-done,
+.handoff-notice {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #e6f4ef;
+  color: var(--teal);
+  border-radius: 8px;
+}
+.handoff-notice { background: #fff5e1; color: #7b4c0b; }
 .channel-approvals {
   width: min(100%, var(--width));
   max-height: 32dvh;
