@@ -1,6 +1,6 @@
 # 离线事件账本维护
 
-`openagentx admin compact-journal` 只回收可证明重复的旧式 `worker.heartbeat`，不清理任务历史。新版本的纯续租心跳只更新状态表；状态、健康或网络变化继续记账。数据库仍为 schema v7，无迁移。
+`openagentx admin compact-journal` 只回收可证明重复的旧式 `worker.heartbeat`，不清理任务历史。新版本的纯续租心跳只更新状态表；状态、健康或网络变化继续记账。当前命令要求 schema v8。旧库请先按[部署说明](deploy.md)单独升级。
 
 ## 使用
 
@@ -13,7 +13,7 @@ openagentx admin compact-journal --db /absolute/private-copy/openagentx.db --jso
 openagentx admin compact-journal --db /absolute/private-copy/openagentx.db --confirm --vacuum --json
 ```
 
-命令要求现存 schema v7、数据库及目录由当前有效 UID 控制、存在有效本机 owner；不创建库、不迁移、不停止服务、不删锁。生命周期锁与 SQLite 原生持续独占锁共同排除新旧控制中枢或并发维护；无法取得锁即拒绝。`--vacuum` 必须同时指定 `--confirm`。若删除已提交而磁盘回收失败，退出非零并明确标注已提交阶段，不能当作完全回滚。
+命令要求现存 schema v8、数据库及目录由当前有效 UID 控制、存在有效本机 owner；不创建库、不迁移、不停止服务、不删锁。生命周期锁与 SQLite 原生持续独占锁共同排除新旧控制中枢或并发维护；无法取得锁即拒绝。`--vacuum` 必须同时指定 `--confirm`。若删除已提交而磁盘回收失败，退出非零并明确标注已提交阶段，不能当作完全回滚。
 
 预览不改变持久业务行或日志行，但可能建立私有 `.lifecycle.lock` 及 SQLite WAL/SHM 旁文件；不是文件系统零写入检查。数据库须为单硬链接普通文件，拒绝符号链接。锁文件会保留，不能通过删除它来绕过维护门禁。
 

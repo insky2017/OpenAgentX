@@ -6,6 +6,7 @@ real OpenAgentX scheduling. The release gate separately uses real daemon,
 Workers and the production-copy database.
 """
 import base64
+import fcntl
 import hashlib
 import http.server
 import importlib.machinery
@@ -81,6 +82,14 @@ def control(root):
 
 
 def cli_fixture(root, version, args):
+    if args[:2] == ['schema', 'migrate']:
+        staged = Path(args[args.index('--db') + 1])
+        if staged.name != 'upgrade.db' or staged.resolve() == (root / 'home/data/openagentx.db').resolve():
+            return 4
+        if control(root).get('false_schema_ack'):
+            print('OpenAgentX schema v8 verified')
+            return 0
+        return subprocess.call([root / 'schema-cli', *args])
     if args[:2] == ['agent', 'pause']:
         if control(root).get('refuse_pause') == args[2]:
             return 1
@@ -425,7 +434,7 @@ class ProcessFixture:
         (self.root / 'candidate/verify_agent_readiness.py').write_bytes(self.verifier.read_bytes())
         self.package()
         con = sqlite3.connect(self.root / 'home/data/openagentx.db')
-        con.executescript('CREATE TABLE schema_meta(singleton INTEGER,version INTEGER); INSERT INTO schema_meta VALUES(1,7); CREATE TABLE events(kind TEXT); CREATE TABLE business(result TEXT); INSERT INTO business VALUES("keep");')
+        con.executescript('CREATE TABLE schema_meta(singleton INTEGER,version INTEGER); INSERT INTO schema_meta VALUES(1,8); CREATE TABLE events(kind TEXT); CREATE TABLE business(result TEXT); INSERT INTO business VALUES("keep");')
         con.executemany('INSERT INTO events VALUES(?)', [('heartbeat',)] * 120 + [('task',)])
         con.commit()
         con.close()
@@ -455,7 +464,7 @@ class ProcessFixture:
 
     def package(self):
         root = self.root / 'candidate'
-        write(root / 'manifest.json', {'format_version': 1, 'schema_version': 7, 'source_commit': '4' * 40, 'files': {p.relative_to(root).as_posix(): deploy.digest(p) for p in root.rglob('*') if p.is_file() and p.name != 'manifest.json'}})
+        write(root / 'manifest.json', {'format_version': 1, 'schema_version': 8, 'source_commit': '4' * 40, 'files': {p.relative_to(root).as_posix(): deploy.digest(p) for p in root.rglob('*') if p.is_file() and p.name != 'manifest.json'}})
 
     def ctl(self, action, unit):
         subprocess.run([str(self.adapter), '--user', action, unit], check=True, stdout=subprocess.DEVNULL, env=self.env, timeout=15)
@@ -618,6 +627,127 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse(receipt['checks']['safe_to_apply'])
         self.assertEqual(len(receipt['checks']['blockers']), 2)
         self.assertEqual(self.fixture.actions(), [])
+
+    def prepare_v7(self, build=True):
+        db = self.root / 'home/data/openagentx.db'
+        with sqlite3.connect(db) as con:
+            con.execute('PRAGMA journal_mode=WAL')
+            con.execute('DROP TABLE schema_meta')
+            sql = ROOT / 'internal/persistence/sqlite/migrations'
+            for migration in sorted(sql.glob('00[1-7]_*.sql')):
+                con.executescript(migration.read_text())
+            con.executescript("""
+                INSERT INTO installation_metadata VALUES(1,'installation','2026-01-01T00:00:00Z');
+                INSERT INTO principals VALUES('p','agent','Agent','active','t','t');
+                INSERT INTO event_journal VALUES(42,'old',NULL,'worker_instance','w','worker.registered','p','{}','t');
+            """)
+        con.close()
+        if build:
+            subprocess.run(['go', 'build', '-mod=readonly', '-o', self.root / 'schema-cli', './cmd/openagentx'],
+                           cwd=ROOT, check=True, timeout=120)
+        return db
+
+    def test_schema_upgrade_requires_explicit_offline_deployment(self):
+        db = self.prepare_v7()
+        before = deploy.digest(db)
+        receipt = self.assert_success(self.run_mode('--check'))
+        self.assertFalse(receipt['checks']['safe_to_apply'])
+        self.assertTrue(receipt['checks']['schema_migration_required'])
+        self.assertTrue(self.assert_success(self.run_mode('--check', '--migrate-v7-to-v8'))['checks']['safe_to_apply'])
+        self.assertEqual(self.run_mode()[0], 1)
+        self.assertEqual(self.run_mode('--compact-journal', '--migrate-v7-to-v8')[0], 1)
+        self.assertEqual(self.fixture.actions(), [])
+        self.assertEqual(deploy.digest(db), before)
+        receipt = self.assert_success(self.run_mode('--migrate-v7-to-v8'))
+        checks = receipt['checks']
+        self.assertEqual((checks['schema_version_before'], checks['schema_version']), (7, 8))
+        self.assertTrue(checks['schema_migrated_offline'])
+        backup = Path(receipt['backup_dir']) / 'database-final.db'
+        self.assertEqual(deploy.digest(backup), checks['offline_backup_sha256'])
+        self.assertEqual(deploy.checkpoint_schema(backup), 7)
+        self.assertEqual(deploy.checkpoint_schema(db), 8)
+        with sqlite3.connect(db) as con:
+            self.assertEqual(con.execute('SELECT sequence,event_id FROM event_journal').fetchall(), [(42, 'old')])
+            self.assertEqual(con.execute('SELECT count(*) FROM worker_operation_receipts').fetchone(), (0,))
+        con.close()
+        actions = self.fixture.actions()
+        code, refused = self.fixture.run('--rollback', receipt['id'])
+        self.assertEqual(code, 1, refused)
+        self.assertIn('cross-schema', refused['error'])
+        self.assertEqual(self.fixture.actions(), actions)
+
+    def test_false_schema_ack_restores_artifacts_without_publishing(self):
+        db = self.prepare_v7(build=False)
+        old = deploy.digest(self.root / 'bin/openagentx')
+        write(self.root / 'control.json', {'false_schema_ack': True})
+        code, receipt = self.run_mode('--migrate-v7-to-v8')
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('migrated copy failed', receipt['error'])
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), old)
+        self.assertEqual(deploy.checkpoint_schema(db), 7)
+
+    def test_schema_publication_fault_recovers_locked_offline_snapshot(self):
+        db = self.prepare_v7()
+        argv = ['--from', str(self.root / 'candidate'), '--migrate-v7-to-v8',
+                '--home', str(self.root / 'home'), '--bin-dir', str(self.root / 'bin'),
+                '--state-dir', str(self.root / 'receipts'), '--systemctl', str(self.fixture.adapter),
+                '--http-url', self.fixture.http_url, '--operator-thread', '']
+        operation = deploy.Deployment(deploy.arguments(argv))
+        original_backup = operation.backup
+        original_copy = deploy.copy_database
+
+        def write_after_online_backup():
+            folder = original_backup()
+            with sqlite3.connect(db) as con:
+                con.execute("INSERT INTO business VALUES('last-write')")
+            con.close()
+            return folder
+
+        def fail_after_publish(src, dst, expected):
+            original_copy(src, dst, expected)
+            if expected == 8:
+                raise deploy.DeployError('injected post-copy failure')
+
+        operation.backup = write_after_online_backup
+        with mock.patch.object(deploy, 'copy_database', side_effect=fail_after_publish):
+            receipt = operation.execute()
+        self.assertEqual(receipt['error'], 'injected post-copy failure', receipt)
+        self.assertTrue(receipt['rollback']['succeeded'], receipt)
+        self.assertTrue(receipt['checks']['schema_publication_reverted'])
+        self.assertEqual(deploy.checkpoint_schema(db), 7)
+        with sqlite3.connect(db) as con:
+            self.assertEqual(con.execute('SELECT result FROM business ORDER BY rowid').fetchall(),
+                             [('keep',), ('last-write',)])
+        con.close()
+
+    def test_schema_publication_blocks_automatic_downgrade(self):
+        db = self.prepare_v7()
+        self.fixture.binary(self.root / 'candidate/openagentx', 'BAD_CANDIDATE')
+        self.fixture.package()
+        write(self.root / 'control.json', {'fail_bad_daemon': True})
+        code, receipt = self.run_mode('--migrate-v7-to-v8')
+        self.assertEqual(code, 1, receipt)
+        self.assertTrue(receipt['checks']['schema_migrated_offline'], receipt)
+        self.assertFalse(receipt['rollback']['succeeded'])
+        self.assertIn('v7 artifact rollback', receipt['rollback']['error'])
+        self.assertEqual(deploy.checkpoint_schema(db), 8)
+        self.assertEqual(deploy.digest(self.root / 'bin/openagentx'), deploy.digest(self.root / 'candidate/openagentx'))
+
+    def test_schema_upgrade_requires_lifecycle_and_sqlite_exclusion(self):
+        db = self.prepare_v7(build=False)
+        lock_file = Path(str(db) + '.lifecycle.lock')
+        with lock_file.open('a') as lock:
+            os.fchmod(lock.fileno(), 0o600)
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            with self.assertRaises(BlockingIOError), deploy.exclusive_database(db):
+                self.fail('active lifecycle lock bypassed')
+        with sqlite3.connect(db) as other:
+            other.execute('SELECT * FROM schema_meta').fetchall()
+            with self.assertRaises(sqlite3.OperationalError), deploy.exclusive_database(db):
+                self.fail('idle WAL connection bypassed')
+        other.close()
+        self.assertEqual(deploy.checkpoint_schema(db), 7)
 
     def test_failed_daemon_start_restores_full_original_set(self):
         write(self.root / 'control.json', {'fail_bad_daemon': True})
