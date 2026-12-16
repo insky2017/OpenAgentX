@@ -55,17 +55,29 @@ func (p *BackendPool) ProcessNetworkWork(ctx context.Context, envelope *openapi.
 	if !exists {
 		return failNetworkProbe(ack, domain.NetworkProbeConfiguration, domain.NetworkDiagnosticUnsupported, started)
 	}
-	if verifier, ok := backend.Adapter.(openruntime.RuntimeIdentityVerifier); ok {
-		if _, err := verifier.VerifyRuntimeIdentity(ctx, work.RuntimeIdentity); err != nil {
-			return failNetworkProbe(ack, domain.NetworkProbeConfiguration, domain.NetworkDiagnosticIdentity, started)
+	// An inherit proof is bound to the exact registered executable. A probe
+	// must not approve a version which verifyInherit will reject after publish.
+	_, provesInherit := backend.Adapter.(openruntime.InheritNetworkEnvironment)
+	strictIdentity := provesInherit && work.Mode == domain.NetworkInherit && work.Kind != domain.NetworkWorkImport
+	rejectIdentity := func() openapi.NetworkWorkAckRequest {
+		if strictIdentity && work.Kind == domain.NetworkWorkApply {
+			p.blockNetwork(work.BackendID)
 		}
+		return failNetworkProbe(ack, domain.NetworkProbeConfiguration, domain.NetworkDiagnosticIdentity, started)
+	}
+	if verifier, ok := backend.Adapter.(openruntime.RuntimeIdentityVerifier); ok {
+		if changed, err := verifier.VerifyRuntimeIdentity(ctx, work.RuntimeIdentity); err != nil || (strictIdentity && changed) {
+			return rejectIdentity()
+		}
+	} else if strictIdentity {
+		return rejectIdentity()
 	}
 	descriptor, err := backend.Adapter.Descriptor(ctx)
 	if err != nil {
-		return failNetworkProbe(ack, domain.NetworkProbeConfiguration, domain.NetworkDiagnosticIdentity, started)
+		return rejectIdentity()
 	}
-	if _, err := runtimenetwork.CompareRuntimeIdentity(work.RuntimeIdentity, descriptor.RuntimeIdentity); err != nil {
-		return failNetworkProbe(ack, domain.NetworkProbeConfiguration, domain.NetworkDiagnosticIdentity, started)
+	if changed, err := runtimenetwork.CompareRuntimeIdentity(work.RuntimeIdentity, descriptor.RuntimeIdentity); err != nil || (strictIdentity && changed) {
+		return rejectIdentity()
 	}
 	wantedMode := work.Mode
 	if work.Kind == domain.NetworkWorkImport {
@@ -200,6 +212,9 @@ func (p *BackendPool) ProcessNetworkWork(ctx context.Context, envelope *openapi.
 		if _, supports := backend.Adapter.(openruntime.InheritNetworkEnvironment); supports {
 			evidence, err := p.verifyInherit(ctx, backend, policy)
 			if err != nil {
+				if errors.Is(err, domain.ErrStaleVersion) {
+					return rejectIdentity()
+				}
 				p.blockNetwork(work.BackendID)
 				ack.DiagnosticCode = domain.NetworkDiagnosticRuntime
 				return ack

@@ -1028,6 +1028,9 @@ func prepareNetwork(ctx context.Context, api *agentAPI, attached consoleapi.Atta
 			for _, t := range current.ModeTests {
 				if t.ID == test.TestID {
 					state = t.State
+					if state == "failed" && t.DiagnosticCode == domain.NetworkDiagnosticIdentity {
+						return fmt.Errorf("执行程序与该 Worker 登记的版本不符或无法核验。请核对程序路径和版本，确认该负责人空闲后单独暂停并恢复")
+					}
 				}
 			}
 			if state == "succeeded" {
@@ -1052,6 +1055,12 @@ func prepareNetwork(ctx context.Context, api *agentAPI, attached consoleapi.Atta
 		}
 		for _, b := range current.Bindings {
 			if b.AgentID == attached.AgentID && b.BackendID == backend.BackendID {
+				if b.Version > expectedVersion+1 || b.Version == expectedVersion+1 && b.Mode != mode {
+					return fmt.Errorf("网络配置已被其他操作更新，请核对最新绑定")
+				}
+				if b.Version == expectedVersion+1 && b.DesiredStatus == "failed" {
+					return fmt.Errorf("网络配置已发布，但当前 Worker 应用失败，请核对该负责人的执行环境和网络日志")
+				}
 				if networkApplied(b, attached) {
 					return nil
 				}

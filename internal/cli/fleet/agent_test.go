@@ -109,7 +109,7 @@ func TestAgentNetworkOnlyPublishesSucceededAndWaitsForCurrentGeneration(t *testi
 					if reads >= 4 {
 						generation = 3
 					}
-					result.Bindings = []domain.NetworkBinding{{AgentID: "quote", BackendID: "agy", DesiredStatus: "applied", Version: 1, AppliedBindingRevision: 1, AppliedWorkerID: "worker-new", AppliedGeneration: generation}}
+					result.Bindings = []domain.NetworkBinding{{AgentID: "quote", BackendID: "agy", Mode: domain.NetworkInherit, AppliedMode: domain.NetworkInherit, DesiredStatus: "applied", Version: 1, AppliedBindingRevision: 1, AppliedWorkerID: "worker-new", AppliedGeneration: generation}}
 				}
 				_ = json.NewEncoder(w).Encode(result)
 			})
@@ -153,7 +153,7 @@ func TestAgentExistingNamedNetworkRequiresExplicitRecovery(t *testing.T) {
 
 func TestAgentExistingModeRecoveryUsesCurrentGenerationAndBindingCASHTTP(t *testing.T) {
 	for _, mode := range []domain.NetworkMode{domain.NetworkInherit, domain.NetworkDirect} {
-		for _, conflict := range []string{"", "test", "publish"} {
+		for _, conflict := range []string{"", "test", "publish", "identity", "apply"} {
 			t.Run(string(mode)+"/"+conflict, func(t *testing.T) {
 				a := consoleapi.AttachResponse{AgentID: "quote", WorkerInstanceID: "worker-new", Generation: 3}
 				posts := []string{}
@@ -170,7 +170,14 @@ func TestAgentExistingModeRecoveryUsesCurrentGenerationAndBindingCASHTTP(t *test
 							binding.AppliedWorkerID = a.WorkerInstanceID
 							binding.AppliedGeneration = a.Generation
 						}
-						_ = json.NewEncoder(w).Encode(openapi.NetworkOverviewResponse{Bindings: []domain.NetworkBinding{binding}, ModeTests: []domain.NetworkModeTest{{ID: "test-current", State: "succeeded"}}})
+						test := domain.NetworkModeTest{ID: "test-current", State: "succeeded"}
+						if conflict == "identity" {
+							test.State, test.DiagnosticCode = "failed", domain.NetworkDiagnosticIdentity
+						}
+						if published && conflict == "apply" {
+							binding.DesiredStatus = "failed"
+						}
+						_ = json.NewEncoder(w).Encode(openapi.NetworkOverviewResponse{Bindings: []domain.NetworkBinding{binding}, ModeTests: []domain.NetworkModeTest{test}})
 						return
 					}
 					posts = append(posts, r.URL.Path)
@@ -219,6 +226,15 @@ func TestAgentExistingModeRecoveryUsesCurrentGenerationAndBindingCASHTTP(t *test
 				err := prepareNetwork(context.Background(), api, a, workerconfig.RuntimeBackendConfig{BackendID: "agy"}, deps)
 				if conflict == "" && (err != nil || !published || len(posts) != 2) {
 					t.Fatalf("err=%v posts=%v", err, posts)
+				}
+				if conflict == "apply" {
+					if err == nil || !strings.Contains(err.Error(), "应用失败") || !published || len(posts) != 2 {
+						t.Fatalf("apply failure masked by polling: %v posts=%v", err, posts)
+					}
+					return
+				}
+				if conflict == "identity" && (err == nil || !strings.Contains(err.Error(), "登记的版本") || len(posts) != 1) {
+					t.Fatalf("identity failure missing or published: %v posts=%v", err, posts)
 				}
 				if conflict != "" && (err == nil || published) {
 					t.Fatalf("conflict accepted: err=%v published=%v", err, published)

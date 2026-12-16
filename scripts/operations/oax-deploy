@@ -48,6 +48,21 @@ def now():
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
+def require_recovery_lease(view):
+    # A failed inherit check may itself keep a live Worker degraded. This
+    # admits a network check only, never a task or a successful handoff.
+    require(view.get('worker_status') in ('online', 'degraded'), 'Worker unavailable for network recovery')
+    raw = view.get('lease_until')
+    require(isinstance(raw, str) and raw, 'missing Worker lease for network recovery')
+    try:
+        expiry = dt.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except ValueError:
+        raise DeployError('invalid Worker lease for network recovery') from None
+    require(expiry.tzinfo and expiry > dt.datetime.now(dt.timezone.utc), 'expired Worker lease for network recovery')
+    require((view.get('readiness') or {}).get('reason_code') != 'RUNTIME_UNRESOLVED',
+            'unresolved runtime blocks network recovery')
+
+
 def digest(path):
     h = hashlib.sha256()
     with Path(path).open('rb') as stream:
@@ -813,8 +828,9 @@ class Deployment:
     def batch_runtime(self, agent, view, backend):
         # Attach supplies live lease/health but not the adapter descriptor.
         # Corroborate that exact instance against its read-only registration.
-        require(agent not in self.runtime_identities and (agent, backend) in self.network_baseline
-                and view['worker_status'] == 'online', 'unexpected batch Worker binding')
+        require(agent not in self.runtime_identities and (agent, backend) in self.network_baseline,
+                'unexpected batch Worker binding')
+        require_recovery_lease(view)
         with closing(sqlite3.connect(Path(self.args.database).as_uri() + '?mode=ro', uri=True, timeout=5)) as db:
             rows = db.execute("""
                 SELECT r.backend_id, r.adapter_id, json_extract(r.descriptor_json, '$.backend_type'),
@@ -1388,7 +1404,11 @@ class Deployment:
             require(unit['ActiveState'] == 'active', 'started Worker exited before network recovery')
             view = self.api.attach(agent)
             health = view.get('backend_health') or {}
-            if view.get('worker_status') == 'online' and view.get('worker_instance_id') and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0) and view['worker_instance_id'] != previous.get('worker_instance_id') and isinstance(health, dict) and health:
+            if (view.get('worker_status') in ('online', 'degraded') and view.get('worker_instance_id')
+                    and type(view.get('generation')) is int and view['generation'] > (previous.get('generation') or 0)
+                    and view['worker_instance_id'] != previous.get('worker_instance_id')
+                    and isinstance(health, dict) and health):
+                require_recovery_lease(view)
                 break
             require(time.monotonic() < deadline, 'new Worker identity timed out before network recovery')
             time.sleep(min(1, max(0, deadline - time.monotonic())))
@@ -1423,10 +1443,14 @@ class Deployment:
             token = 'deploy-' + hashlib.sha256((self.receipt['id'] + ':' + agent + ':' + backend + ':' + str(identity['generation'])).encode()).hexdigest()
             def command(phase, payload):
                 self.require_target_idle(agent)
-                current = self.api.attach(agent)
-                require(all(current.get(k) == v for k, v in identity.items()), 'Worker changed during network recovery')
                 current_bindings, _ = self.network_overview()
                 require(key in current_bindings and self.network_choice(current_bindings[key]) == baseline, 'network binding changed before command')
+                current = self.api.attach(agent)
+                require_recovery_lease(current)
+                require(all(current.get(k) == v for k, v in identity.items()) and self.unit_info(agent) == unit,
+                        'Worker changed during network recovery')
+                require(not current.get('active_run'), 'target Worker started a run during network recovery')
+                require(not self.network_applied(current_bindings[key], current), 'network already applied concurrently')
                 payload.update(meta={'idempotency_key': token + '-' + phase, 'expected_version': baseline['version']}, **identity)
                 item['status'] = phase + '_requested'
                 self.save()
@@ -1451,6 +1475,8 @@ class Deployment:
                 matches = [t for t in tests if isinstance(t, dict) and t.get('test_id') == test_id]
                 require(len(matches) <= 1, 'duplicate network test identity')
                 state = matches[0].get('state') if matches else 'pending'
+                if state == 'failed' and matches[0].get('diagnostic_code') == 'RUNTIME_IDENTITY_CHANGED':
+                    raise DeployError('runtime identity changed; re-register the idle Worker before network recovery')
                 require(state in ('pending', 'claimed', 'succeeded'), 'network test failed/stale/unknown')
                 if state == 'succeeded':
                     test_view = matches[0]
@@ -1472,6 +1498,10 @@ class Deployment:
                 require(key in bindings and self.network_choice(bindings[key]) == baseline, 'network binding changed after publish')
                 current = self.api.attach(agent)
                 require(all(current.get(k) == v for k, v in identity.items()), 'Worker changed after publish')
+                require_recovery_lease(current)
+                if bindings[key].get('desired_status') == 'failed':
+                    item['status'] = 'application_failed'
+                    raise DeployError('network application failed for the published revision')
                 if self.network_applied(bindings[key], current):
                     break
                 require(time.monotonic() < deadline, 'network application timed out')

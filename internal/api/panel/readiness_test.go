@@ -58,7 +58,13 @@ func TestPanelReadinessLeaseGenerationRecoveryAndBusyQueue(t *testing.T) {
 	// even when the old row appears later in the list and still looks healthy.
 	state.workers = []domain.WorkerInstance{latest, old}
 	check(false, false, "尚未就绪")
+	state.workers[0].Status = domain.WorkerStatusDegraded
+	state.backends[latest.ID][0].ReadinessCode = openruntime.NetworkOwnerRequired
+	check(false, false, "管理员确认网络配置")
+	state.backends[latest.ID][0].ReadinessCode = ""
 	state.backends[latest.ID][0].Health = openruntime.BackendHealthy
+	check(false, false, "运行环境不可用")
+	state.workers[0].Status = domain.WorkerStatusOnline
 	check(true, true, "可开始")
 	for _, status := range []domain.TaskStatus{domain.TaskStatusRunning, domain.TaskStatusWaitingApproval, domain.TaskStatusCancelRequested} {
 		state.tasks = []domain.Task{{ID: "busy-task", TargetAgentID: "quote", Status: status}}

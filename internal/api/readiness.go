@@ -46,14 +46,15 @@ func ProjectAgentReadiness(agentID string, worker *domain.WorkerInstance, tasks 
 		}
 		busy = busy || backend.RuntimeAdmission == domain.RuntimeBusy
 	}
-	if worker.Status == domain.WorkerStatusDegraded {
-		state.ReasonCode, state.Reason = "RUNTIME_UNAVAILABLE", "运行环境不可用"
-		return state
-	}
 	state.ReasonCode = "RUNTIME_UNAVAILABLE"
 	state.Reason = "运行环境或网络尚未就绪"
+	// A rejected network binding may itself cause a degraded heartbeat.
+	// Keep the authoritative backend diagnosis without reopening admission.
+	if worker.Status == domain.WorkerStatusDegraded {
+		state.Reason = "运行环境不可用"
+	}
 	for _, backend := range backends {
-		if backend.Health == openruntime.BackendHealthy {
+		if worker.Status == domain.WorkerStatusOnline && backend.Health == openruntime.BackendHealthy {
 			state = AgentReadiness{Ready: true, CanStartNow: true, ReasonCode: "READY", Reason: "可开始工作"}
 			break
 		}

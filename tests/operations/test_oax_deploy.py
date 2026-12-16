@@ -249,6 +249,14 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             network_ready = not state.get('network_recheck') or any(b['agent_id'] == a and b.get('applied_generation') == unit['generation'] and b.get('desired_status') == 'applied' for b in network_fixture(root)['bindings'])
             lease_active = unit.get('lease_pending_until', 0) > time.monotonic()
             obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] or lease_active else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['generation'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad and network_ready else 'unavailable'}}
+            if unit['active']:
+                obj['lease_until'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 30))
+                if not network_ready and state.get('degraded'):
+                    obj['worker_status'] = 'degraded'
+                    obj['readiness'].update(reason_code='NETWORK_OWNER_CONFIRMATION_REQUIRED')
+                    tested = any(t['agent_id'] == a for t in network_fixture(root)['mode_tests'])
+                    if state.get('expire_before') == a or (state.get('expire_after_test') == a and tested):
+                        obj['lease_until'] = '2001-01-01T00:00:00Z'
             if state.get('batch') == a:
                 obj['backend_health'] = {'agy': obj['backend_health']['codex']}
             if busy_fixture(root, a, unit):
@@ -316,6 +324,8 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             binding.update(version=binding['version'] + 1, policy_version=binding['policy_version'] + 1,
                            applied_worker_id=obj['worker_instance_id'], applied_generation=obj['generation'])
             binding.update(applied_binding_revision=binding['version'], applied_policy_version=binding['policy_version'])
+            if state.get('fail_apply') == test['agent_id']:
+                binding['desired_status'] = 'failed'
             result = {'binding_revision': binding['version'], 'policy_version': binding['policy_version']}
         else:
             self.send_error(404)
@@ -1289,6 +1299,15 @@ while True: time.sleep(0.05)
         self.assertEqual(starts, ['openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service'])
         self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
 
+    def test_degraded_network_recovery_precedes_readiness(self):
+        write(self.root / 'control.json', {'network_recheck': True, 'degraded': True})
+        receipt = self.assert_success(self.run_mode())
+        self.assertEqual([x['status'] for x in receipt['checks']['worker_handoffs']], ['ready', 'ready'])
+        self.assertEqual([(x['agent_id'], x['generation'], x['status'])
+                          for x in receipt['checks']['network_revalidations']],
+                         [('alpha', 2, 'applied'), ('beta', 2, 'applied')])
+        self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
+
     def test_active_lease_timeout_never_attempts_registration(self):
         write(self.root / 'control.json', {'lease_delay': 20})
         code, receipt = self.run_mode()
@@ -1355,17 +1374,24 @@ while True: time.sleep(0.05)
 
     def test_local_network_failure_preserves_other_recovered_workers(self):
         for fault, alpha_commands in (({'busy_on_restart': 'alpha'}, []),
+                                      ({'expire_before': 'alpha'}, []),
+                                      ({'expire_after_test': 'alpha'}, [('alpha-2', 'tests')]),
+                                      ({'fail_apply': 'alpha'}, [('alpha-2', 'tests'), ('alpha-2', 'publish')]),
                                       ({'lost_response_for': 'alpha-2'}, [('alpha-2', 'tests')])):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory(prefix='oax-peer-') as directory:
                 fixture = ProcessFixture(directory)
                 try:
-                    write(fixture.root / 'control.json', dict(network_recheck=True, **fault))
+                    write(fixture.root / 'control.json', dict(network_recheck=True, degraded=True, **fault))
                     code, receipt = fixture.run('--from', str(fixture.root / 'candidate'))
                     self.assertEqual(code, 1, receipt)
                     commands = [json.loads(c) for c in (fixture.root / 'network-commands.jsonl').read_text().splitlines()]
                     self.assertEqual([(c['body']['worker_instance_id'], c['path'].split('/')[-1]) for c in commands],
                                      alpha_commands + [('beta-2', 'tests'), ('beta-2', 'publish')])
                     self.assertEqual(set(receipt['checks']['worker_failures']), {'alpha'})
+                    if 'fail_apply' in fault:
+                        self.assertIn('network application failed', receipt['checks']['worker_failures']['alpha'])
+                    if 'expire_before' in fault or 'expire_after_test' in fault:
+                        self.assertIn('expired Worker lease', receipt['checks']['worker_failures']['alpha'])
                     self.assertEqual(receipt['checks']['worker_handoffs'][1]['status'], 'ready')
                     self.assertFalse(receipt['rollback']['attempted'])
                     self.assertEqual([x['action'] for x in fixture.actions()], ['stop'] * 3 + ['start'] * 3)
