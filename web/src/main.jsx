@@ -6,7 +6,7 @@ import { sseResumeAfter } from './task-observation-state.js'
 import { useTaskIndex } from './use-task-index.js'
 import { useChannelFeed } from './use-channel-feed.js'
 import { ChannelFeedStore } from './channel-feed-store.js'
-import { createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
+import { agyInitializationFailure, channelStatus, createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
 import OwnerHandoffs from './OwnerHandoffs.jsx'
 import './styles.css'
@@ -249,14 +249,6 @@ const statuses = {
   uncertain: '结果待核对',
 }
 const callerStatuses = { ...statuses, waiting_approval: '等待审批' }
-const channelStatus = (target) =>
-  target.ready
-    ? target.canStartNow
-      ? '就绪'
-      : '忙碌'
-    : target.worker?.status === 'online' && Date.parse(target.worker.lease_until) > Date.now()
-      ? '准备中'
-      : '离线'
 const stamp = (date) =>
   date
     ? new Date(date).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -1117,7 +1109,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
       if (id === 'orchestrator') return 0
       if (counts.has(id)) return 1
       const target = dispatchTarget(agents, workers, id, now)
-      return target.ready ? 2 : 3
+      return target.ready ? 2 : target.liveLease ? 3 : 4
     }
     return rank(a) - rank(b) || agentID(a).localeCompare(agentID(b), 'en')
   })
@@ -1429,7 +1421,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                 disabled={writing}
                 onClick={() => selectChannel(id)}
               >
-                <i className={'dot ' + (state === '就绪' ? 'ready' : state === '忙碌' ? 'busy' : '')} />
+                <i className={'dot ' + (state === '就绪' ? 'ready' : state === '忙碌' ? 'busy' : state === '离线' ? '' : 'restricted')} />
                 {agentName(a)}
                 <small>{state}</small>
                 {Object.values(unread).includes(id) && <i className="completion-unread" role="img" aria-label="有完工未读" title="有完工未读" />}
@@ -1470,7 +1462,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
               ? target.canStartNow
                 ? '可开始工作'
                 : '新指令将排队'
-              : target.agent?.readiness?.reason || '专家暂不可用'
+              : target.reason
             : '暂无可用频道'}
         </span>
       </section>
@@ -1539,10 +1531,12 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
             const d = row.detail,
               t = d.task,
               r = latestTaskRun(d.run_attempts)
-            const reviewing = row.last && terminalTask(t.status) && t.status !== 'canceled' && r?.status === 'succeeded'
+            const initFailed = row.last && agyInitializationFailure(t, r)
+            const reviewing = row.last && !initFailed && terminalTask(t.status) && t.status !== 'canceled' && r?.status === 'succeeded'
             const stage = row.last && taskStage(d, r)
             const state =
-              t.status === 'uncertain' && r?.status === 'succeeded'
+              initFailed ? 'AGY 初始化失败'
+              : t.status === 'uncertain' && r?.status === 'succeeded'
                 ? '执行已返回，效果待核对'
                 : statusName(t.status)
             return (
@@ -1562,16 +1556,21 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                   </div>
                   <div className="bubble">
                     {row.last && (
-                      <div className={'task-state ' + t.status}>
+                      <div className={'task-state ' + (initFailed ? 'failed' : t.status)}>
                         <i />
                         {state}
                       </div>
                     )}
-                    {row.text && <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined} />}
+                    {initFailed ? (
+                      <>
+                        <p className="outcome-note">当前会话的提示组件不兼容，未收到有效答复。请先核对 AGY 会话。</p>
+                        {row.text && <details className="diagnostics"><summary>原始错误</summary><pre>{row.text}</pre></details>}
+                      </>
+                    ) : row.text && <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined} />}
                     {row.last && (
                       <>
                         {d.summaryOnly && <p className="outcome-note">正在读取完整对话…</p>}
-                        {!row.text && !d.summaryOnly && t.status === 'uncertain' && (
+                        {!initFailed && !row.text && !d.summaryOnly && t.status === 'uncertain' && (
                           <p className="outcome-note">尚未收到已确认的结果，可展开步骤查看执行记录。</p>
                         )}
                         {d.review && (
@@ -1622,7 +1621,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                   </div>
                   {row.last && (
                     <div className="actions">
-                      {!d.summaryOnly && canCompose && terminalTask(t.status) && (
+                      {!initFailed && !d.summaryOnly && canCompose && terminalTask(t.status) && (
                         <button disabled={!canSend} onClick={() => begin(t, 'continue')}>
                           继续追问
                         </button>

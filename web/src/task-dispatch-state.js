@@ -7,7 +7,8 @@ export const dispatchTarget = (agents, workers, selectedID, now) => {
     const current = latest.get(worker.agent_id)
     if (!current || worker.generation > current.generation) latest.set(worker.agent_id, worker)
   }
-  const ready = (worker) => worker?.status === 'online' && Date.parse(worker.lease_until) > now
+  const leased = (worker) => Date.parse(worker?.lease_until) > now
+  const ready = (worker) => worker?.status === 'online' && leased(worker)
   const available = agents.filter((agent) => ready(latest.get(agentID(agent))) && (agent.readiness ? agent.readiness.ready : true))
   const agent = selectedID
     ? agents.find((item) => agentID(item) === selectedID)
@@ -21,16 +22,42 @@ export const dispatchTarget = (agents, workers, selectedID, now) => {
   const id = agentID(agent)
   const worker = latest.get(id)
   const canStart = ready(worker) && (agent.readiness ? agent.readiness.ready : true)
+  const liveLease = leased(worker) && ['online', 'degraded', 'bootstrapping', 'draining'].includes(worker.status)
   return {
-    id, agent, worker, ready: canStart,
+    id, agent, worker, liveLease, ready: canStart,
     canStartNow: canStart && agent.readiness?.can_start_now !== false,
     nextAction: agent.readiness?.next_action || '',
-    reason: agent.readiness?.reason || (canStart ? `Worker 在线 · generation ${worker.generation}`
+    reason: !liveLease && worker && worker.status !== 'offline' ? '后台连接已过期，请等待恢复'
+      : !liveLease ? '后台未运行'
+      : agent.readiness?.reason || (canStart ? `Worker 在线 · generation ${worker.generation}`
       : worker?.status === 'draining' ? 'Worker 正在退出，不接受新任务'
         : worker?.status === 'bootstrapping' ? 'Worker 正在启动，请等待就绪'
-          : worker?.status === 'online' ? 'Worker 心跳已过期，请等待恢复'
-            : 'Worker 离线或未就绪，暂不能发送'),
+          : '后台运行受限，暂不能发送'),
   }
+}
+
+// Use the same lease snapshot as dispatchTarget, including on a stale tab.
+export const channelStatus = (target) => {
+  if (target.ready) return target.canStartNow ? '就绪' : '忙碌'
+  if (!target.liveLease) return '离线'
+  if (target.worker.status === 'draining') return '暂停中'
+  if (target.worker.status === 'bootstrapping') return '启动中'
+  const code = target.agent.readiness?.reason_code
+  if (code === 'RUNTIME_UNRESOLVED') return '待核对'
+  if (code === 'NETWORK_REVALIDATING') return '网络核验中'
+  if (['NETWORK_GENERATION_MISMATCH', 'NETWORK_BINDING_MISSING', 'NETWORK_OWNER_CONFIRMATION_REQUIRED'].includes(code)) return '网络待核验'
+  return target.worker.status === 'degraded' || code === 'RUNTIME_UNAVAILABLE' ? '运行受限' : '准备中'
+}
+
+// Older AGY receipts stored this exact initialization diagnostic as an answer.
+// Interpret the displayed row only. Never change recorded Task / Run status.
+const oldExecutorWarning = /^⚠️? failed to construct executor: failed to resolve components: unknown component: prompt section "[A-Za-z0-9_.-]+"(\r?\nunknown component: prompt section "[A-Za-z0-9_.-]+")*$/
+export const agyInitializationFailure = (task, run) => {
+  if (run?.adapter_id !== 'agy-acp' || !['succeeded', 'uncertain', 'failed'].includes(task.status)) return false
+  const result = run.turn_result
+  if (run.status === 'succeeded') return oldExecutorWarning.test((result?.body || task.result || '').trim())
+  return ['failed', 'uncertain'].includes(run.status) &&
+    (result?.error || task.error || '').startsWith('AGY 无法初始化执行器，')
 }
 
 // The official create response is a receipt, not a Task snapshot.

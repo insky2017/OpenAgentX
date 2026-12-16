@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createdTaskID, dispatchTarget, taskProgress, latestTaskRun } from './task-dispatch-state.js'
+import { agyInitializationFailure, channelStatus, createdTaskID, dispatchTarget, taskProgress, latestTaskRun } from './task-dispatch-state.js'
 
 const now = Date.parse('2026-09-22T12:00:00Z')
 const agents = [
@@ -9,6 +9,38 @@ const agents = [
 ]
 const quote = { agent_id: 'quote-service', generation: 52, status: 'online', lease_until: '2026-09-22T12:00:30Z' }
 const offline = { agent_id: 'orchestrator', generation: 34, status: 'offline' }
+
+test('leased degraded Workers show their cause without allowing dispatch or hiding lease loss', () => {
+  for (const [code, text] of [
+    ['NETWORK_OWNER_CONFIRMATION_REQUIRED', '网络待核验'], ['NETWORK_GENERATION_MISMATCH', '网络待核验'],
+    ['NETWORK_BINDING_MISSING', '网络待核验'], ['NETWORK_REVALIDATING', '网络核验中'],
+    ['RUNTIME_UNRESOLVED', '待核对'], ['RUNTIME_UNAVAILABLE', '运行受限'],
+  ]) {
+    const list = [{ ...agents[1], readiness: { reason_code: code, ready: false, reason: '需检查' } }]
+    const worker = { ...quote, status: 'degraded' }
+    const target = dispatchTarget(list, [worker], worker.agent_id, now)
+    assert.equal(channelStatus(target), text)
+    assert.equal(target.ready, false)
+    assert.equal(target.canStartNow, false)
+    const stale = dispatchTarget(list, [worker], worker.agent_id, Date.parse(worker.lease_until))
+    assert.equal(channelStatus(stale), '离线')
+    assert.match(stale.reason, /过期/)
+  }
+  const busy = { ...agents[1], readiness: { ready: true, can_start_now: false, reason: '排队' } }
+  assert.equal(channelStatus(dispatchTarget([busy], [quote], quote.agent_id, now)), '忙碌')
+  assert.equal(channelStatus(dispatchTarget(agents, [quote], quote.agent_id, now)), '就绪')
+})
+
+test('AGY executor failure is distinct from a reply containing a quoted error', () => {
+  const body = '⚠ failed to construct executor: failed to resolve components: unknown component: prompt section "IdentitySection"\nunknown component: prompt section "UserInformationSection"\nunknown component: prompt section "UserRulesSection"'
+  const historic = { status: 'uncertain', result: body }
+  const run = { adapter_id: 'agy-acp', status: 'succeeded' }
+  assert.ok(agyInitializationFailure(historic, run))
+  assert.ok(agyInitializationFailure({ status: 'failed', error: 'AGY 无法初始化执行器，当前会话的提示组件不兼容，未自动重试' }, { ...run, status: 'failed' }))
+  assert.equal(agyInitializationFailure(historic, { ...run, adapter_id: 'codex-app-server' }), false)
+  assert.equal(agyInitializationFailure(historic, { ...run, turn_result: {body: body + '\n这是报错示例。'} }), false)
+  assert.equal(agyInitializationFailure({ status: 'uncertain', error: 'AGY 执行器报错，已调用工具，执行效果待核对，未自动重试' }, { ...run, status: 'uncertain' }), false)
+})
 
 test('direct entry chooses the sole online Worker, never the offline first Agent', () => {
   const target = dispatchTarget(agents, [offline, quote], '', now)

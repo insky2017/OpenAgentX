@@ -261,6 +261,13 @@ svg {
 .dot.busy {
   background: #b77916;
 }
+.dot.restricted,
+.task-state.failed i {
+  background: #c55336;
+}
+.task-state.failed {
+  color: #a63b22;
+}
 .notice {
   flex: none;
   padding: 7px 20px;
