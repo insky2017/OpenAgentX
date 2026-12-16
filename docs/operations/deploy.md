@@ -22,6 +22,8 @@
 
 ### 网络核验与恢复
 
+发布前按在线 Worker 当前登记的唯一后端核对网络绑定。缺少当前绑定时，工具会在停服前中止。切换执行底座后保留的历史绑定列在收据的 `checks.inactive_network_bindings`，不参与本次网络发布或新代次验收。
+
 新 Worker 可能因原网络配置未在本代生效而降级。只要新进程、实例、代次、租约和原会话均通过核对，部署工具可为该空闲 Worker 重新测试并发布原网络选择。降级不算就绪。发布后仍须核对本代绑定、健康度和接单状态。某个域忙碌或核验失败时保留该域的收据，继续恢复其他域。
 
 出现 `RUNTIME_IDENTITY_CHANGED` 时先核对执行程序版本。确认升级可信、该域没有在途任务或活跃前台操作后，只对该负责人执行 `openagentx agent pause <id>`，再用 `openagentx agent resume <id> --no-open` 重新登记。用 `openagentx agent status <id> --json` 核对新代次、原会话及就绪状态。不要反复发布旧代次的网络配置。

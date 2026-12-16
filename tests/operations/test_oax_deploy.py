@@ -1308,6 +1308,33 @@ while True: time.sleep(0.05)
                          [('alpha', 2, 'applied'), ('beta', 2, 'applied')])
         self.assertFalse(unit_state(self.root, 'openagentx-worker@gamma.service')['active'])
 
+    def test_retired_backend_does_not_block_or_receive_current_generation(self):
+        write(self.root / 'control.json', {'network_recheck': True, 'degraded': True})
+        values = network_fixture(self.root)
+        retired = dict(values['bindings'][0], backend_id='primary', applied_worker_id='retired', version=7,
+                       applied_binding_revision=7)
+        values['bindings'].append(retired)
+        write(self.root / 'network.json', values)
+        receipt = self.assert_success(self.run_mode())
+        checks = receipt['checks']
+        self.assertEqual([(b['agent_id'], b['backend_id']) for b in checks['original_network_bindings']],
+                         [('alpha', 'codex'), ('beta', 'codex')])
+        self.assertEqual(checks['inactive_network_bindings'], [{'agent_id': 'alpha', 'backend_id': 'primary', 'version': 7}])
+        self.assertEqual(network_fixture(self.root)['bindings'][-1], retired)
+        self.assertEqual([(b['backend_id'], b['generation'], b['status']) for b in checks['network_revalidations']],
+                         [('codex', 2, 'applied'), ('codex', 2, 'applied')])
+
+    def test_retired_binding_cannot_replace_missing_active_backend_before_shutdown(self):
+        write(self.root / 'control.json', {'network_recheck': True})
+        values = network_fixture(self.root)
+        values['bindings'][0].update(backend_id='primary')
+        write(self.root / 'network.json', values)
+        code, receipt = self.run_mode()
+        self.assertEqual(code, 1, receipt)
+        self.assertIn('published network binding required', receipt['error'])
+        self.assertEqual(self.fixture.actions(), [])
+        self.assertFalse((self.root / 'network-commands.jsonl').exists())
+
     def test_active_lease_timeout_never_attempts_registration(self):
         write(self.root / 'control.json', {'lease_delay': 20})
         code, receipt = self.run_mode()

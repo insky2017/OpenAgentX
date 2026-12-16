@@ -792,6 +792,14 @@ class Deployment:
                 require(argv.count(flag) == 1 and argv.index(flag) + 1 < len(argv) and argv[argv.index(flag) + 1] == expected, 'service paths differ from selected installation')
         self.receipt['checks']['service_bindings_verified'] = True
 
+    @staticmethod
+    def current_backend(view):
+        health = view.get('backend_health')
+        require(isinstance(health, dict) and len(health) == 1, 'ambiguous Worker runtime')
+        backend = next(iter(health))
+        require(isinstance(backend, str) and IDENTIFIER.fullmatch(backend), 'invalid Worker backend')
+        return backend
+
     def inventory(self):
         result = {}
         for item in self.api.agents():
@@ -805,6 +813,7 @@ class Deployment:
             if state == 'online':
                 require(view.get('worker_instance_id') and isinstance(view.get('generation'), int) and view['generation'] > 0, 'Worker identity missing')
             result[agent] = {'online': state == 'online', 'worker_instance_id': view.get('worker_instance_id'),
+                             'backend_id': self.current_backend(view) if state == 'online' else None,
                              'generation': view.get('generation'), 'service': unit, 'workspace_root': item.get('workspace_root')}
         require(self.unit_info()['ActiveState'] == 'active', 'daemon is not active')
         return result
@@ -951,9 +960,8 @@ class Deployment:
         require(self.unit_info(agent) == current['service'] and
                 all(view.get(k) == current[k] for k in ('worker_instance_id', 'generation')),
                 'Worker changed during deployment')
-        health = view.get('backend_health')
-        require(isinstance(health, dict) and len(health) == 1, 'ambiguous Worker runtime')
-        backend = next(iter(health))
+        backend = self.current_backend(view)
+        require(backend == info['backend_id'], 'Worker backend changed')
         if agent not in self.runtime_map and backend != 'codex':
             status = self.batch_runtime(agent, view, backend)
         else:
@@ -1275,8 +1283,14 @@ class Deployment:
 
     def capture_network(self):
         bindings, _ = self.network_overview()
-        self.network_baseline = {key: self.network_choice(value) for key, value in bindings.items()
-                                 if key[0] in self.original and self.original[key[0]]['online']}
+        # The registry retains old backends after an Agent switches runtime.
+        # Only the backend registered by the live instance can apply its generation.
+        active = {(a, info['backend_id']) for a, info in self.original.items() if info['online']}
+        require(active <= bindings.keys(), 'existing published network binding required; no policy selected')
+        self.network_baseline = {key: self.network_choice(bindings[key]) for key in sorted(active)}
+        self.receipt['checks']['inactive_network_bindings'] = [
+            dict(agent_id=a, backend_id=b, version=bindings[a, b]['version'])
+            for a, b in sorted(bindings.keys() - active) if self.original.get(a, {}).get('online')]
         self.receipt['checks']['original_network_bindings'] = [dict(agent_id=a, backend_id=b, **choice)
                                                                for (a, b), choice in sorted(self.network_baseline.items())]
 
