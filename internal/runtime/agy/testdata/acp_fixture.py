@@ -101,6 +101,27 @@ for line in sys.stdin:
         if scenario == "drop":
             chunk("partial")
             sys.exit()
+        # A resident ACP process serves several prompts. Read the per-turn
+        # fixture here too so the next prompt can succeed on the same session.
+        turn_scenario = Path("scenario").read_text().strip() if Path("scenario").exists() else scenario
+        if turn_scenario.startswith("executor-"):
+            # Sanitized AGY 1.5.31 ACP receipt. The RPC itself succeeds.
+            diagnostic = ('⚠ failed to construct executor: failed to resolve components: '
+                          'unknown component: prompt section "IdentitySection"\n'
+                          'unknown component: prompt section "UserInformationSection"\n'
+                          'unknown component: prompt section "UserRulesSection"')
+            if turn_scenario == "executor-tool":
+                update("tool_call", toolCallId="t1", status="completed")
+            if turn_scenario == "executor-split":
+                chunk(" ")
+                chunk("⚠")
+                chunk(diagnostic[1:])
+            else:
+                chunk(diagnostic)
+            if turn_scenario == "executor-explanation":
+                chunk("\n\n这是日志里的警告。")
+            write(id=rid, result=dict(stopReason="end_turn"))
+            continue
         if scenario in ("hold", "drop-cancel"):
             turn = rid
             update("agent_thought_chunk", content=dict(type="text", text="PRIVATE_THOUGHT"))

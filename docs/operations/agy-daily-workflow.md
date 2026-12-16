@@ -23,6 +23,8 @@ openagentx agent open research --console
 
 ACP 未指定模型时选用 `gemini-4-hydrogen-low`。恢复会话时 AGY 可能重置模型，Worker 每轮在提交问题前核对实际模型和推理档位，无法确认就停止。健康检查只验证登录和协议能力，不创建模型对话。
 
+如果 AGY 返回 `failed to construct executor` 并列出缺失的提示组件，即使协议返回 `end_turn`，也没有收到有效答案。没有调用工具时本轮失败，已调用过工具时保留“效果待核对”。先保留原会话，用隔离副本与新会话对照，勿自动重发或直接更换绑定。旧账本里的这类警告不能当作执行完成的凭据。
+
 已有定义可用 `openagentx agent add --identity /absolute/path/to/identity.yaml`。交互式 `agent add` 默认使用批处理，可指定 `--runtime agy-acp`。新增时可用 `--timeout 1h` 调整默认的 30 分钟执行时限。已有服务配置不会因再次添加而自动覆盖。
 
 ## 已有负责人从批处理切到 ACP

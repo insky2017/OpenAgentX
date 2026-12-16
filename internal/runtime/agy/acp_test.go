@@ -115,6 +115,50 @@ func TestACPBoundResumeAndReplayIsolation(t *testing.T) {
 	}
 }
 
+func TestACPExecutorWarningIsNotAnAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		scenario string
+		want     openruntime.TurnResultStatus
+	}{
+		{"executor-error", openruntime.TurnResultFailed},
+		{"executor-split", openruntime.TurnResultFailed},
+		{"executor-tool", openruntime.TurnResultUncertain},
+		{"executor-explanation", openruntime.TurnResultSucceeded},
+	} {
+		t.Run(tc.scenario, func(t *testing.T) {
+			a, r, ctx := acpFixture(t, tc.scenario)
+			resumeFixture(&r)
+			var events []string
+			h, err := a.StartTurn(ctx, r, openruntime.EventSinkFunc(func(_ context.Context, e openruntime.RuntimeEvent) error {
+				events = append(events, e.Type)
+				return nil
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := h.Wait(ctx)
+			trace := calls(t, r)
+			if err != nil || got.Status != tc.want || got.ProviderSessionID != fixtureID ||
+				strings.Count(trace, "session/prompt") != 1 || strings.Count(trace, "session/close") != 1 {
+				t.Fatalf("status=%s err=%v events=%v trace=%s", got.Status, err, events, trace)
+			}
+			if tc.want == openruntime.TurnResultSucceeded {
+				if !got.FinalReply || !strings.HasSuffix(got.Result, "这是日志里的警告。") || len(events) != 3 {
+					t.Fatal("genuine explanation was lost")
+				}
+				return
+			}
+			if got.FinalReply || got.Result != "" || !strings.Contains(got.Error, "执行器") ||
+				strings.Contains(got.Error, "IdentitySection") || got.Termination.Kind != openruntime.TerminationRuntimeFailure {
+				t.Fatal("executor warning escaped as a reply or failed to identify the runtime error")
+			}
+			if tc.want == openruntime.TurnResultFailed && strings.Join(events, ",") != "session.bound" {
+				t.Fatalf("warning caused false progress events: %v", events)
+			}
+		})
+	}
+}
+
 func TestACPFailClosedWithoutPromptReplay(t *testing.T) {
 	for _, scenario := range []string{"auth", "bad-model", "wrong-id", "bind-denied", "replay-empty", "empty", "wrong-session", "bad-frame", "wrong-rpc", "drop", "late", "truncated"} {
 		t.Run(scenario, func(t *testing.T) {

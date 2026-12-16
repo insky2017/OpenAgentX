@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,7 @@ type acpTurn struct {
 	emitted              int
 	messageID            string
 	answer               strings.Builder
+	answerStarted        bool
 	tools                map[string]bool
 	result               openruntime.TurnResult
 	err                  error
@@ -155,6 +157,11 @@ type acpCompletion struct {
 	} `json:"usage"`
 }
 
+// AGY 1.5.31 can return an executor initialization failure as a single
+// assistant warning followed by end_turn, with no JSON-RPC error. Match
+// the entire diagnostic, not a quoted error in a normal explanation.
+var acpExecutorWarning = regexp.MustCompile(`^⚠️? failed to construct executor: failed to resolve components: unknown component: prompt section "[A-Za-z0-9_.-]+"(\r?\nunknown component: prompt section "[A-Za-z0-9_.-]+")*$`)
+
 func (h *acpTurn) prompt(dir string) error {
 	p := h.process
 	if err := h.ctx.Err(); err != nil {
@@ -192,10 +199,26 @@ func (h *acpTurn) prompt(dir string) error {
 	}
 	switch end.Stop {
 	case "end_turn":
-		r.Result = strings.TrimSpace(h.answer.String())
-		if !h.started || r.Result == "" {
+		answer := strings.TrimSpace(h.answer.String())
+		if acpExecutorWarning.MatchString(answer) {
+			r.Status = openruntime.TurnResultFailed
+			r.Error = "AGY 无法初始化执行器，当前会话的提示组件不兼容，未自动重试"
+			if h.tools != nil {
+				r.Status = openruntime.TurnResultUncertain
+				r.Error = "AGY 执行器报错，已调用工具，执行效果待核对，未自动重试"
+			}
+			r.Termination = openruntime.NewTermination(openruntime.TerminationRuntimeFailure, time.Now())
+			break
+		}
+		if answer == "" {
 			return errors.New("AGY ACP missing final reply")
 		}
+		if !h.answerStarted {
+			if err := h.step(h.ctx, "正在作答"); err != nil {
+				return err
+			}
+		}
+		r.Result = answer
 		r.Status = openruntime.TurnResultSucceeded
 		r.FinalReply = true
 	case "cancelled":
@@ -295,15 +318,21 @@ func (h *acpTurn) live(ctx context.Context, m acpFrame) error {
 			h.messageID = u.MessageID
 			h.answer.Reset()
 		}
-		if h.answer.Len() == 0 {
-			if err := h.step(ctx, "正在作答"); err != nil {
-				return err
-			}
-		}
 		if len(content.Text) > maxCapturedOutput-h.answer.Len() {
 			return errors.New("AGY ACP reply too large")
 		}
+		if h.answer.Len() == 0 {
+			h.answerStarted = false
+		}
 		h.answer.WriteString(content.Text)
+		// A warning can span chunks. Do not attest to model execution until
+		// we know it is an answer, even if the first chunk is only whitespace.
+		if !h.answerStarted {
+			if s := strings.TrimSpace(content.Text); s != "" && !strings.HasPrefix(strings.TrimSpace(h.answer.String()), "⚠") {
+				h.answerStarted = true
+				return h.step(ctx, "正在作答")
+			}
+		}
 	case "tool_call", "tool_call_update":
 		if u.ToolID == "" {
 			return errACPProtocol
