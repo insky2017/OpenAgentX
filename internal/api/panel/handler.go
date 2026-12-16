@@ -117,6 +117,7 @@ func newHandler(state State, commands *controlplane.CommandService, authorizer r
 	h.mux.HandleFunc("POST "+openapi.ControlRegisterAgentPath, h.registerAgent)
 	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/initialize-session", h.initializeAgentSession)
 	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/adopt-agy-session", h.adoptAGYSession)
+	h.mux.HandleFunc("POST /api/control/v1/agents/{agentID}/reconcile-codex-reply", h.reconcileCodexReply)
 	h.mux.HandleFunc("POST /api/control/v1/tasks", h.createTask)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/messages", h.createMessage)
 	h.mux.HandleFunc("POST /api/control/v1/tasks/{taskID}/cancel", h.cancelTask)
@@ -157,7 +158,7 @@ func panelRequirement(r *http.Request, write bool) requestauth.Requirement {
 	requirement := requestauth.Requirement{Role: domain.WebRoleViewer, Write: write}
 	if write {
 		switch {
-		case r.URL.Path == openapi.ControlRegisterAgentPath, strings.HasSuffix(r.URL.Path, "/initialize-session"), strings.HasSuffix(r.URL.Path, "/adopt-agy-session"):
+		case r.URL.Path == openapi.ControlRegisterAgentPath, strings.HasSuffix(r.URL.Path, "/initialize-session"), strings.HasSuffix(r.URL.Path, "/adopt-agy-session"), strings.HasSuffix(r.URL.Path, "/reconcile-codex-reply"):
 			requirement.Role = domain.WebRoleOwner
 			requirement.Scope = domain.CLIScopeConsoleControl
 		case r.URL.Path == openapi.ControlNetworkModeTestPath, r.URL.Path == openapi.ControlNetworkModePublishPath:
@@ -402,6 +403,15 @@ func (h *Handler) task(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	readModel := openapi.TaskReadModel{Task: taskReadModel(*t), Messages: m, Events: projected, SnapshotSequence: snapshotSequence}
+	if receipts, ok := h.state.(interface {
+		HasRecoveredReply(context.Context, domain.Task, string) (bool, error)
+	}); ok && len(runs) > 0 && t.Status == domain.TaskStatusUncertain && t.Result != nil {
+		readModel.Task.ReplyRecovered, err = receipts.HasRecoveredReply(r.Context(), *t, runs[0].ID)
+		if err != nil {
+			http.Error(w, "failed to verify reply receipt", http.StatusInternalServerError)
+			return
+		}
+	}
 	if reviews, ok := h.state.(taskReviewReader); ok {
 		readModel.Review, err = reviews.GetTaskReview(r.Context(), taskID)
 		if err != nil {

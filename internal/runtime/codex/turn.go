@@ -40,6 +40,7 @@ type turnHandle struct {
 	result                  openruntime.TurnResult
 	err                     error
 	initialError            error
+	admissionReported       bool
 	cancelSignal            chan struct{}
 	cancelOnce              sync.Once
 	processes               *processTracker
@@ -187,6 +188,12 @@ func (h *turnHandle) collect() {
 				}
 				if err := h.serverRequest(message); err != nil {
 					streamErr = errors.Join(streamErr, err)
+				}
+				continue
+			}
+			if p.Item.Type == "contextCompaction" && (message.Method == "item/started" || message.Method == "item/completed") && inputID == "" {
+				if !h.admissionReported {
+					h.reportAdmission(compactionStage(message.Method))
 				}
 				continue
 			}

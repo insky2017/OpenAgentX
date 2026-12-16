@@ -68,8 +68,11 @@ func (a *Adapter) startQueuedLocked(ctx context.Context, stream *queuedTurnEvent
 	}
 	input := []providerInput{{Type: "text", Text: prompt}}
 	addCtx, cancelAdd := context.WithTimeout(ctx, 10*time.Second)
-	err := client.Call(addCtx, "thread/queue/add", map[string]any{"threadId": tid, "input": input, "clientUserMessageId": runID}, &add)
+	err := a.callUnlocked(addCtx, "thread/queue/add", map[string]any{"threadId": tid, "input": input, "clientUserMessageId": runID}, &add)
 	cancelAdd()
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return a.confirmConsumedLocked(ctx, client, stream)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -89,10 +92,9 @@ func (a *Adapter) startQueuedLocked(ctx context.Context, stream *queuedTurnEvent
 		var start struct {
 			Turn providerTurn `json:"turn"`
 		}
-		// Hold the observer lock only through this short atomic start response,
-		// so an early turn/started cannot classify our new turn as foreground.
+		// An RPC deadline only limits the call, not execution on the host.
 		rpcCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		err := client.Call(rpcCtx, "thread/queue/start", params, &start)
+		err := a.callUnlocked(rpcCtx, "thread/queue/start", params, &start)
 		cancel()
 		if err == nil {
 			if start.Turn.ID == "" {
@@ -100,6 +102,9 @@ func (a *Adapter) startQueuedLocked(ctx context.Context, stream *queuedTurnEvent
 			}
 			a.rememberOwnedLocked(client, tid, start.Turn.ID)
 			return start.Turn.ID, nil
+		}
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return a.confirmConsumedLocked(ctx, client, stream)
 		}
 		var rpcErr *RPCError
 		if !errors.As(err, &rpcErr) || rpcErr.Code != -32600 {
@@ -109,19 +114,7 @@ func (a *Adapter) startQueuedLocked(ctx context.Context, stream *queuedTurnEvent
 			// An empty idle queue commonly auto-starts on add. A missing item
 			// alone also means deletion. Require the first user message of a
 			// distinct observed new turn, with this Run's exact ID and content.
-			timer := time.NewTimer(10 * time.Second)
-			defer timer.Stop()
-			select {
-			case id := <-stream.identified:
-				a.rememberOwnedLocked(client, tid, id)
-				return id, nil
-			case <-ctx.Done():
-				return "", ctx.Err()
-			case <-client.Done():
-				return "", client.Err()
-			case <-timer.C:
-				return "", errors.New("Codex removed the queued submission without proving a separate turn")
-			}
+			return a.confirmConsumedLocked(ctx, client, stream)
 		}
 		if rpcErr.Message != "thread already has an active or pending turn" {
 			return "", err
@@ -143,6 +136,75 @@ func (a *Adapter) startQueuedLocked(ctx context.Context, stream *queuedTurnEvent
 				err = errors.New("Codex host changed before queued dispatch")
 			}
 			return "", err
+		}
+	}
+}
+
+// Keep admission reserved but never hold the adapter lock while waiting for
+// Codex to acknowledge the input. A live, pre-input turn (notably autoCompact)
+// can legitimately outlast an RPC. Only the exact first input is proof. No
+// queue mutation, interrupt or retry is safe while ownership is unknown.
+func (a *Adapter) confirmConsumedLocked(ctx context.Context, client *RPCClient, stream *queuedTurnEvents) (string, error) {
+	h := a.active
+	a.mu.Unlock()
+	id, err := h.waitForInput(ctx, stream)
+	a.mu.Lock()
+	if err != nil {
+		return "", err
+	}
+	if a.closed || a.client != client || a.active != h {
+		return "", errors.New("Codex host changed during input confirmation")
+	}
+	a.rememberOwnedLocked(client, stream.threadID, id)
+	return id, nil
+}
+
+func (h *turnHandle) waitForInput(ctx context.Context, stream *queuedTurnEvents) (string, error) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	var misses int
+	var last string
+	report := func(stage string) {
+		if last != stage {
+			last = stage
+			h.admissionReported = true
+			h.reportAdmission(stage)
+		}
+	}
+	for {
+		select {
+		case id := <-stream.identified:
+			return id, nil
+		case stage := <-stream.progress:
+			report(stage)
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-h.client.Done():
+			return "", h.client.Err()
+		case <-tick.C:
+			probe, cancel := context.WithTimeout(ctx, 3*time.Second)
+			status, err := joinedStatus(probe, h.client, stream.threadID)
+			cancel()
+			// match runs under the RPC reader mutex. An acknowledgement may
+			// have arrived during the probe, including on a now idle thread.
+			h.client.mu.Lock()
+			pending, confirmed := stream.candidate != "", stream.proven
+			h.client.mu.Unlock()
+			if confirmed != "" {
+				return confirmed, nil
+			}
+			if err == nil && status == "active" && pending {
+				misses = 0
+				if last == "" {
+					report("confirming_input")
+				}
+				continue
+			}
+			misses++
+			if misses >= 3 {
+				return "", errors.New("Codex did not confirm the initial input and no active candidate could be verified")
+			}
+			report("checking_result")
 		}
 	}
 }

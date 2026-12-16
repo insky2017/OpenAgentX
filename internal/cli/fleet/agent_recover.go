@@ -101,11 +101,17 @@ func agentRecover(args []string, deps Dependencies) error {
 	if report.Unresolved {
 		fmt.Fprintf(deps.Out, "旧 Task %s  Run %s\nThread %s  Turn %s\n上次原因：%s\n进程 %d %s；thread %s\n", report.TaskID, report.RunID, report.ThreadID, report.TurnID, report.UncertainReason, report.PID, report.Process, report.Thread)
 		if report.Eligible {
+			if report.ReplySHA256 != "" {
+				fmt.Fprintln(deps.Out, "已核实原轮次的最终答复。确认后补回原任务，保留原异常与执行状态，不会重新派单。")
+			}
 			fmt.Fprintf(deps.Out, "旧执行已停止，可运行 openagentx agent recover %s --confirm 恢复后续接单。\n", agent)
 		} else {
 			fmt.Fprintln(deps.Out, report.Reason)
 		}
 	} else if last := report.LastRecovery; last != nil {
+		if last.ReplySHA256 != "" {
+			fmt.Fprintf(deps.Out, "已找回任务 %s 的答复，未重放任务，原执行状态与异常记录保留。\n", last.TaskID)
+		}
 		fmt.Fprintf(deps.Out, "已解除接单限制，上次恢复 Run %s，确认人 %s，时间 %s。\n", last.RunID, last.PrincipalID, last.ConfirmedAt.Format(time.RFC3339))
 	} else {
 		fmt.Fprintln(deps.Out, report.Reason)

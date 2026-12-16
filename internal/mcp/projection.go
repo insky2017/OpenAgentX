@@ -16,6 +16,7 @@ func taskProjection(t sqlite.MCPTaskSnapshot, detail bool) (object, error) {
 	// prior reply while the latest attempt runs, fails or returns no body.
 	// Only project delivery evidenced by this attempt.
 	task := t.Task
+	recovered := false
 	turn, state := safeoutput.DecodeTurnResult(t.ResultJSON)
 	if t.RunID != "" {
 		task.Result = nil
@@ -33,6 +34,10 @@ func taskProjection(t sqlite.MCPTaskSnapshot, detail bool) (object, error) {
 		}
 		if turn != nil && strings.TrimSpace(turn.Result) != "" {
 			task.Result = &turn.Result
+		} else if t.ReplyRecovered && t.Status == domain.TaskStatusUncertain && t.RunStatus == domain.RunAttemptUncertain &&
+			turn != nil && turn.Result == "" && !turn.FinalReply && t.Result != nil && strings.TrimSpace(*t.Result) != "" {
+			task.Result = t.Result
+			recovered = true
 		}
 	}
 	p, err := console.ProjectConsoleTask(task)
@@ -44,10 +49,11 @@ func taskProjection(t sqlite.MCPTaskSnapshot, detail bool) (object, error) {
 	if len(title) > 200 {
 		title = append(title[:200], '…')
 	}
+	progress := execution(t, time.Now())
 	out := object{"task_id": t.ID, "target": t.TargetAgentID, "version": t.Version, "intent": t.Intent, "status": t.Status,
 		"summary": string(title), "source": t.Source, "created_at": t.CreatedAt, "updated_at": t.UpdatedAt,
 		"completion_basis": p.CompletionBasis, "outcome_state": p.OutcomeState,
-		"execution": execution(t, time.Now()), "run_status": nil}
+		"execution": progress, "run_status": nil}
 	if t.RouteID != "" {
 		out["route_id"] = t.RouteID
 	}
@@ -64,12 +70,18 @@ func taskProjection(t sqlite.MCPTaskSnapshot, detail bool) (object, error) {
 	if truncated && task.IsTerminal() {
 		out["outcome_state"] = "truncated"
 	}
-	out["delivery"] = object{
+	recovered = recovered && !truncated
+	delivery := object{
 		"has_result":           p.Result != nil && strings.TrimSpace(*p.Result) != "",
 		"has_error":            hasError,
-		"final_reply_received": turn != nil && turn.FinalReply && !truncated,
+		"final_reply_received": recovered || turn != nil && turn.FinalReply && !truncated,
 		"result_truncated":     truncated,
 	}
+	if recovered {
+		delivery["reply_recovered"] = true
+		progress["summary"] = "已从原会话找回答复，保留原执行状态"
+	}
+	out["delivery"] = delivery
 	if detail {
 		out["content"] = content
 		out["result"] = p.Result
@@ -85,6 +97,9 @@ func taskProjection(t sqlite.MCPTaskSnapshot, detail bool) (object, error) {
 			"observed_at": term.ObservedAt.UTC(), "evidence": term.Evidence}
 	}
 	if d := errorDetail(task, kind, hasError, state == "invalid"); d != nil {
+		if recovered {
+			d["message"] = "原执行回执未获确认，已从原会话找回答复。涉及实际操作时仍需核对效果。"
+		}
 		out["error_detail"] = d
 		if detail {
 			out["error"] = d["message"]

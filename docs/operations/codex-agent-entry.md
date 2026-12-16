@@ -166,7 +166,15 @@ openagentx agent open research --native
 
 ## 故障后恢复接单
 
-`openagentx agent recover <id>` 显示上次不确定的 Task、Run、thread，以及旧进程或 writer 是否仍在。核实旧执行已经停止后，使用 `openagentx agent recover <id> --confirm`。确认会留下回执，旧任务保留原状态。后台重建后，用 `openagentx agent open <id> --native` 回到原 thread。
+Codex 可能先整理历史上下文，再确认本轮输入。此时指挥台会显示进度，Worker 保留原派单并等待确认。无需重发。
+
+若原生窗口已有答复，指挥台仍显示“结果待核对”，先在本机以 owner 身份执行 `openagentx agent recover <id>`。预览会显示原 Task、Run、thread 和恢复条件，不会派单。
+
+- 对共享 Codex 服务，须原进程和原会话仍在，且会话空闲、无排队输入或后台终端。系统按原 Run、完整输入和唯一轮次核验最终答复，不能用窗口里最后一条消息代替。
+- 确认预览指向原任务并显示已核实答复后，执行 `openagentx agent recover <id> --confirm`。控制中枢会独立复核并补回答复，指挥台显示“答复已找回”。原异常与 Task、Run 的 `uncertain` 状态保留，实际操作效果需另行核对。已中断或失败的轮次只能恢复后续接单。
+- 若无法核实归属或执行仍在进行，保持隔离，勿停止共享服务或删除锁。独立进程仍按原进程、进程组及 writer 释放条件核验。
+
+用 `openagentx agent status <id>` 核对是否可开始工作。若 Worker 已换代且网络尚未就绪，再执行 `openagentx agent resume <id> --no-open` 复核本代网络。需要原生窗口时用 `openagentx agent open <id> --native`。
 
 ## 日常观察与边界
 

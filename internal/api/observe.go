@@ -79,6 +79,7 @@ type TaskListPage struct {
 // TaskReadModelTask is the browser-safe subset of a Task. Idempotency keys,
 // sender principals and cancellation actors remain control-plane data.
 type TaskReadModelTask struct {
+	ReplyRecovered  bool                       `json:"reply_recovered,omitempty"`
 	ParentTaskID    *string                    `json:"parent_task_id,omitempty"`
 	CompletionBasis domain.TaskCompletionBasis `json:"completion_basis"`
 	ID              string                     `json:"id"`

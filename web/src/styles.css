@@ -418,6 +418,12 @@ svg {
 .task-state.uncertain i {
   background: #b18338;
 }
+.task-state.recovered {
+  color: #235d82;
+}
+.task-state.recovered i {
+  background: currentColor;
+}
 .markdown-body,
 .markdown-source {
   line-height: 1.65;

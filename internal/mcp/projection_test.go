@@ -65,6 +65,19 @@ func TestMCPDeliveryEvidence(t *testing.T) {
 	if out["delivery"].(object)["final_reply_received"] != true || out["error_detail"].(object)["code"] != "BUSINESS_EFFECT_UNVERIFIED" || out["status"] != domain.TaskStatusUncertain {
 		t.Fatal("unverified mutation lost its distinct delivery evidence")
 	}
+	row.RunStatus = domain.RunAttemptUncertain
+	row.ResultJSON = `{"status":"uncertain","error":"dispatch not confirmed"}`
+	row.Result = &previous
+	if d := project()["delivery"].(object); d["has_result"] != false || d["final_reply_received"] != false {
+		t.Fatal("previous reply escaped without receipt")
+	}
+	row.ReplyRecovered = true
+	out = project()
+	d := out["delivery"].(object)
+	if d["reply_recovered"] != true || d["final_reply_received"] != true || d["has_error"] != true || out["status"] != domain.TaskStatusUncertain || *out["result"].(*string) != previous {
+		t.Fatal("verified late reply lost or execution incorrectly confirmed")
+	}
+	row.ReplyRecovered, row.Result = false, nil
 	row.Status, row.RunStatus = domain.TaskStatusCanceled, domain.RunAttemptCanceled
 	row.Error = nil
 	term := openruntime.NewTermination(openruntime.TerminationControlCancel, now)

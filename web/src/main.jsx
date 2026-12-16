@@ -498,6 +498,7 @@ const eventNames = {
   'task.created': '收到指令',
   'task.running': '开始执行',
   'task.settled': '执行已结束',
+  'task.reply_recovered': '已核实原会话并找回答复',
   'task.waiting_input': '等待补充',
   'task.waiting_approval': '请求审批',
   'task.succeeded': '任务完成',
@@ -510,6 +511,7 @@ const eventNames = {
   'runtime.agy.step_update': '执行步骤',
   'runtime.agy.result': '生成回复',
   'runtime.turn.output': '收到执行输出',
+  'runtime.turn.heartbeat': '核对执行进度',
   'message.created': '收到补充',
   'approval.decided': '审批已处理',
   'runtime.approval.requested': '请求执行许可',
@@ -543,7 +545,7 @@ function Steps({ detail, load, disabled }) {
           <li key={e.sequence}>
             <time>{stamp(e.created_at)}</time>
             <span>
-              {eventNames[e.event_type] || '状态更新'}
+              {admissionStage(e) || eventNames[e.event_type] || '状态更新'}
               {e.output?.text && <pre>{e.output.text}</pre>}
             </span>
           </li>
@@ -574,10 +576,22 @@ function Steps({ detail, load, disabled }) {
     </details>
   )
 }
+function admissionStage(event) {
+  if (event?.event_type !== 'runtime.turn.heartbeat') return ''
+  return ({
+    context_compaction: '正在整理历史上下文',
+    confirming_input: '正在确认本轮输入',
+    checking_result: '正在核对执行结果',
+  })[event.output?.stage] || ''
+}
 function taskStage(detail, run) {
   if (detail.task.status === 'queued') return '指令已入队，等待专家领取。'
   if (detail.task.status === 'dispatching') return '正在将指令交给专家。'
   if (detail.task.status !== 'running') return ''
+  if (run?.status === 'starting') {
+    const phase = detail.events?.findLast(e => e.aggregate_id === run.run_id && admissionStage(e))
+    if (phase) return admissionStage(phase)
+  }
   const latest = detail.events?.findLast((e) =>
     e.aggregate_id === run?.run_id && ['init', 'step_update', 'output', 'result'].includes(e.output?.stage),
   )
@@ -1532,10 +1546,12 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
               t = d.task,
               r = latestTaskRun(d.run_attempts)
             const initFailed = row.last && agyInitializationFailure(t, r)
+            const recovered = row.last && t.reply_recovered && t.status === 'uncertain' && !!row.text
             const reviewing = row.last && !initFailed && terminalTask(t.status) && t.status !== 'canceled' && r?.status === 'succeeded'
             const stage = row.last && taskStage(d, r)
             const state =
-              initFailed ? 'AGY 初始化失败'
+              recovered ? '答复已找回'
+              : initFailed ? 'AGY 初始化失败'
               : t.status === 'uncertain' && r?.status === 'succeeded'
                 ? '执行已返回，效果待核对'
                 : statusName(t.status)
@@ -1556,7 +1572,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                   </div>
                   <div className="bubble">
                     {row.last && (
-                      <div className={'task-state ' + (initFailed ? 'failed' : t.status)}>
+                      <div className={'task-state ' + (recovered ? 'recovered' : initFailed ? 'failed' : t.status)}>
                         <i />
                         {state}
                       </div>
@@ -1570,6 +1586,11 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                     {row.last && (
                       <>
                         {d.summaryOnly && <p className="outcome-note">正在读取完整对话…</p>}
+                        {recovered && (
+                          <p className="outcome-note">
+                            已从原会话核实答复，任务未重复执行。{t.intent === 'mutation' && '如涉及实际操作，效果仍需核对。'}
+                          </p>
+                        )}
                         {!initFailed && !row.text && !d.summaryOnly && t.status === 'uncertain' && (
                           <p className="outcome-note">尚未收到已确认的结果，可展开步骤查看执行记录。</p>
                         )}

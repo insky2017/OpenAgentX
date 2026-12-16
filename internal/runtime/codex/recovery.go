@@ -27,6 +27,8 @@ type RecoveryTarget struct {
 
 type RecoveryReceipt struct {
 	RecoveryTarget
+	InputSHA256 string    `json:"input_sha256,omitempty"`
+	ReplySHA256 string    `json:"reply_sha256,omitempty"`
 	AgentID     string    `json:"agent_id"`
 	BackendID   string    `json:"backend_id"`
 	WorkerID    string    `json:"worker_id"`
@@ -39,6 +41,8 @@ type RecoveryReceipt struct {
 
 type RecoveryObservation struct {
 	RecoveryTarget
+	InputSHA256  string           `json:"input_sha256,omitempty"`
+	ReplySHA256  string           `json:"reply_sha256,omitempty"`
 	Busy         bool             `json:"busy"`
 	Unresolved   bool             `json:"unresolved"`
 	PID          int              `json:"pid,omitempty"`
@@ -104,7 +108,23 @@ func (a *Adapter) inspectRecoveryLocked(ctx context.Context) RecoveryObservation
 	}
 	if a.config.Endpoint != "" {
 		o.Process = "external"
-		o.Reason = "无法核验外部 app-server 的进程所有权"
+		if !isDaemonEndpoint(a.config.Endpoint) || s.Endpoint != a.config.Endpoint || s.AgentID == "" || s.AgentID != a.config.AgentID || s.ThreadID != s.JoinedThreadID || s.ThreadID != a.joinedID || s.RecoveryProbeFailed || len(s.RecoveryChildren) != 0 {
+			o.Reason = "无法核验外部 app-server 的进程所有权"
+			return o
+		}
+		o.Process = "shared"
+		proof, err := ReadSharedReceipt(ctx, a.config.WorkingDir, s.PID, o.RecoveryTarget)
+		if err != nil {
+			o.Reason = err.Error()
+			return o
+		}
+		if s.InputSHA256 != "" && s.InputSHA256 != proof.InputSHA256 {
+			o.Reason = "原输入与本地派单摘要不一致"
+			return o
+		}
+		o.Thread, o.TurnID = "idle", proof.TurnID
+		o.InputSHA256, o.ReplySHA256 = proof.InputSHA256, proof.ReplySHA256
+		o.Eligible = true
 		return o
 	}
 	if s.PID <= 0 {
@@ -173,15 +193,9 @@ func (a *Adapter) inspectRecoveryLocked(ctx context.Context) RecoveryObservation
 	}
 	// An idle thread can still own tool terminals or an input queued for a
 	// later turn. An absent data field or a continuation is not an empty list.
-	for _, method := range []string{"thread/backgroundTerminals/list", "thread/queue/list"} {
-		var list struct {
-			Data       *[]json.RawMessage `json:"data"`
-			NextCursor *string            `json:"nextCursor"`
-		}
-		if err := a.client.Call(probe, method, map[string]any{"threadId": s.ThreadID, "limit": 1}, &list); err != nil || list.Data == nil || len(*list.Data) != 0 || list.NextCursor != nil {
-			o.Reason = "原 thread 的后台终端或待执行队列尚未确认清空"
-			return o
-		}
+	if !threadQueuesEmpty(probe, a.client, s.ThreadID) {
+		o.Reason = "原 thread 的后台终端或待执行队列尚未确认清空"
+		return o
 	}
 	o.Eligible = true
 	return o
@@ -241,7 +255,8 @@ func (a *Adapter) ConfirmRecovery(ctx context.Context, receipt RecoveryReceipt) 
 	if !current.Unresolved && current.LastRecovery != nil && current.LastRecovery.RecoveryTarget == receipt.RecoveryTarget {
 		return current, nil
 	}
-	if !current.Unresolved || !current.Eligible || current.RecoveryTarget != receipt.RecoveryTarget {
+	if !current.Unresolved || !current.Eligible || current.RecoveryTarget != receipt.RecoveryTarget ||
+		current.InputSHA256 != receipt.InputSHA256 || current.ReplySHA256 != receipt.ReplySHA256 {
 		return current, errors.New("恢复条件已变化，请重新预览")
 	}
 	if err := ctx.Err(); err != nil {
@@ -269,6 +284,9 @@ func (a *Adapter) ConfirmRecovery(ctx context.Context, receipt RecoveryReceipt) 
 	// A missing TaskID deliberately bypasses per-task mirrors; all old
 	// Task/Run records, including private native handoff evidence, stay intact.
 	a.state = SessionState{ThreadID: old.ThreadID, State: "idle", Recovery: &receipt}
+	if current.Process == "shared" {
+		a.state.PID = old.PID
+	}
 	a.unresolved = false
 	if err := a.writeStateLocked(); err != nil {
 		a.unresolved = true

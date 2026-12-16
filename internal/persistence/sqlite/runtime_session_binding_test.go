@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"openagentx/internal/api"
 	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
 )
@@ -26,9 +27,19 @@ func sessionBindingFixture(t *testing.T, fault func(FaultPoint) error) (*Reposit
 	run := &domain.RunAttempt{ID: "run-early-session", TaskID: created.Task.ID, AgentID: f.agentID, Version: 1,
 		Status: domain.RunAttemptRunning, WorkerInstanceID: w.ID, FencingToken: w.FencingToken, LeaseUntil: repositoryTestTime.Add(time.Hour),
 		ExecutionSpecVersion: 1, RequestedExecutionJSON: `{}`, ResolvedExecutionJSON: string(resolved), AdapterID: d.AdapterID, BackendID: "local", Model: d.Models[0], ReasoningMode: domain.ReasoningBackendDefault}
+	started := journalEvent("event-early-run", "run_attempt.started", f.ownerPrincipal, f.organizationID)
+	messages, err := r.ListMessages(context.Background(), created.Task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := api.BeginInputDigest(messages, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started.Payload, _ = json.Marshal(api.BeginEvidence{TaskID: created.Task.ID, TaskVersion: created.Task.Version, MailboxID: created.MailboxItem.ID, InputDigest: digest})
 	if _, err := r.BeginRunAttempt(context.Background(), created.Task.Version, run,
 		journalEvent("event-early-task", "task.running", f.ownerPrincipal, f.organizationID),
-		journalEvent("event-early-run", "run_attempt.started", f.ownerPrincipal, f.organizationID)); err != nil {
+		started); err != nil {
 		t.Fatal(err)
 	}
 	return r, guard, run

@@ -25,3 +25,9 @@ func (c *Client) AdoptAGYSession(ctx context.Context, agentID string, req domain
 	_, err := c.do(ctx, http.MethodPost, "/api/control/v1/agents/"+url.PathEscape(agentID)+"/adopt-agy-session", nil, req, &result, true, "", false)
 	return &result, err
 }
+
+func (c *Client) ReconcileCodexReply(ctx context.Context, agentID string, req domain.CodexReceiptRequest) (*domain.CodexReceiptResult, error) {
+	var result domain.CodexReceiptResult
+	_, err := c.do(ctx, http.MethodPost, "/api/control/v1/agents/"+url.PathEscape(agentID)+"/reconcile-codex-reply", nil, req, &result, true, "", false)
+	return &result, err
+}

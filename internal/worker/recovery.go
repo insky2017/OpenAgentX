@@ -245,13 +245,27 @@ func (r *Runner) recoveryServer(session *api.WorkerSession, manager *ActiveRunMa
 			report.Busy = true
 			report.Eligible, report.Reason = false, "Worker 有活动 Run 或正在暂停"
 		}
+		if report.Unresolved && report.Process == "shared" && report.Eligible {
+			if input.Expected != nil && *input.Expected != report.RecoveryTarget {
+				http.Error(w, "确认的原轮次已变化", http.StatusConflict)
+				return
+			}
+			check, e := client.ReconcileCodexReply(ctx, id.AgentID, domain.CodexReceiptRequest{
+				WorkerID: id.WorkerID, Generation: id.Generation, BackendID: backendID,
+				TaskID: report.TaskID, RunID: report.RunID, ThreadID: report.ThreadID, TurnID: report.TurnID,
+				PID: report.PID, InputSHA256: report.InputSHA256, ReplySHA256: report.ReplySHA256, Confirm: input.Expected != nil,
+			})
+			if e != nil || check == nil || check.Version <= 0 || (input.Expected != nil && report.ReplySHA256 != "" && !check.Recorded) {
+				report.Eligible, report.Reason = false, "控制面未确认原派单、完整输入与答复，请重新预览"
+			}
+		}
 		if input.Expected != nil {
 			replay := !report.Unresolved && report.LastRecovery != nil && report.LastRecovery.RecoveryTarget == *input.Expected
 			if report.Busy || !replay && (!report.Eligible || report.RecoveryTarget != *input.Expected) {
 				http.Error(w, "确认的旧执行或可恢复条件已变化", http.StatusConflict)
 				return
 			}
-			receipt := codex.RecoveryReceipt{RecoveryTarget: *input.Expected, AgentID: id.AgentID, BackendID: backendID, WorkerID: id.WorkerID, Generation: id.Generation, PrincipalID: owner.Principal.PrincipalID}
+			receipt := codex.RecoveryReceipt{RecoveryTarget: *input.Expected, AgentID: id.AgentID, BackendID: backendID, WorkerID: id.WorkerID, Generation: id.Generation, PrincipalID: owner.Principal.PrincipalID, InputSHA256: report.InputSHA256, ReplySHA256: report.ReplySHA256}
 			report.RecoveryObservation, err = adapter.ConfirmRecovery(ctx, receipt)
 			if err != nil {
 				http.Error(w, "复核或持久写入恢复回执失败", http.StatusConflict)

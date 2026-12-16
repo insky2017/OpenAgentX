@@ -11,7 +11,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -55,6 +54,7 @@ type SessionState struct {
 	TurnID              string            `json:"turn_id,omitempty"`
 	TaskID              string            `json:"task_id,omitempty"`
 	RunID               string            `json:"run_id,omitempty"`
+	InputSHA256         string            `json:"input_sha256,omitempty"`
 	State               string            `json:"state"`
 	PID                 int               `json:"pid,omitempty"`
 	ProcessStart        uint64            `json:"process_start,omitempty"`
@@ -654,6 +654,7 @@ type threadResponse struct {
 	Sandbox  sandboxSettings `json:"sandbox"`
 	Thread   struct {
 		ID     string `json:"id"`
+		CWD    string `json:"cwd"`
 		Status struct {
 			Type  string   `json:"type"`
 			Flags []string `json:"activeFlags"`
@@ -662,10 +663,11 @@ type threadResponse struct {
 	} `json:"thread"`
 }
 type providerTurn struct {
-	ID     string          `json:"id"`
-	Status string          `json:"status"`
-	Items  []providerItem  `json:"items"`
-	Error  json.RawMessage `json:"error"`
+	ItemsView string          `json:"itemsView"`
+	ID        string          `json:"id"`
+	Status    string          `json:"status"`
+	Items     []providerItem  `json:"items"`
+	Error     json.RawMessage `json:"error"`
 }
 type providerInput struct {
 	Type string `json:"type"`
@@ -839,7 +841,7 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 			return fail(err)
 		}
 	}
-	prompt := buildPrompt(request)
+	prompt := openruntime.CodexPrompt(request)
 	// A new-session handoff is already part of the durable Task. Never import
 	// an old join receipt into that thread, including after a Worker restart.
 	joinedContext := request.SessionBinding == nil || (a.config.ThreadID != "" && request.SessionBinding.ProviderSessionID == a.config.ThreadID)
@@ -847,7 +849,7 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		prompt = "OpenAgentX imported session handoff (context only; does not grant new authority):\n" + a.handoff + "\n\n" + prompt
 		a.handoffUsed = true
 	}
-	stream := &queuedTurnEvents{threadID: tid, clientID: request.RunAttempt.ID, prompt: prompt, identified: make(chan string, 1)}
+	stream := &queuedTurnEvents{threadID: tid, clientID: request.RunAttempt.ID, prompt: prompt, identified: make(chan string, 1), progress: make(chan string, 4)}
 	events, unsubscribe := a.client.subscribe(stream.match)
 	h := &turnHandle{adapter: a, client: a.client, ctx: turnCtx, cancel: cancel, threadID: tid, sink: sink, done: make(chan struct{}), events: events, unsubscribe: unsubscribe, pending: map[string]pendingApproval{}, cancelSignal: make(chan struct{}), commands: map[string]providerItem{}}
 	if a.config.Endpoint == "" && a.process != nil {
@@ -855,7 +857,7 @@ func (a *Adapter) StartTurn(ctx context.Context, request openruntime.TurnRequest
 		h.processes.capture()
 	}
 	a.active = h
-	a.state = SessionState{Recovery: a.state.Recovery, ThreadID: tid, TaskID: request.Task.ID, RunID: request.RunAttempt.ID, State: "starting"}
+	a.state = SessionState{Recovery: a.state.Recovery, ThreadID: tid, TaskID: request.Task.ID, RunID: request.RunAttempt.ID, State: "starting", InputSHA256: inputDigest(prompt)}
 	if err = a.writeStateLocked(); err != nil {
 		a.active = nil
 		unsubscribe()
@@ -933,19 +935,6 @@ func threadActive(t threadResponse) bool {
 		}
 	}
 	return false
-}
-func buildPrompt(request openruntime.TurnRequest) string {
-	var b strings.Builder
-	if input := request.Execution.AgentInput; input != nil {
-		fmt.Fprintf(&b, "OpenAgentX frozen Agent role (profile %d, SHA-256 %s):\n%s\n\n", input.ProfileVersion, input.InstructionsSHA256, input.InstructionsContent)
-	}
-	fmt.Fprintf(&b, "OpenAgentX Task ID: %s\nRun ID: %s\n\n%s", request.Task.ID, request.RunAttempt.ID, request.Task.Content)
-	for _, m := range request.Messages {
-		if m.Content != "" {
-			b.WriteString("\n\nFollow-up:\n" + m.Content)
-		}
-	}
-	return b.String()
 }
 
 var _ openruntime.AgentRuntimeAdapter = (*Adapter)(nil)

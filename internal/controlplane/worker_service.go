@@ -626,7 +626,7 @@ func (s *WorkerService) AppendEvents(ctx context.Context, principalID string, to
 			continue
 		}
 		switch event.EventType {
-		case "runtime.execution.started", "runtime.turn.output", "runtime.agy.step_update", "runtime.approval.requested":
+		case "runtime.execution.started", "runtime.turn.output", "runtime.turn.heartbeat", "runtime.agy.step_update", "runtime.approval.requested":
 			s.broker.Publish(AgentProgressTopic(guard.AgentID))
 			return nil
 		}

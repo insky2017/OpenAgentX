@@ -15,6 +15,7 @@ type MCPTaskSnapshot struct {
 	domain.Task
 	Source, RouteID                 string
 	ContinueContext                 bool
+	ReplyRecovered                  bool
 	RunID                           string
 	RunVersion                      int64
 	RunStatus                       domain.RunAttemptStatus
@@ -108,7 +109,11 @@ const mcpOriginJoins = `
 func mcpLatestAttempts(ctx context.Context, tx *sql.Tx, byTask map[string]*MCPTaskSnapshot, args []any) error {
 	rows, err := tx.QueryContext(ctx, `SELECT t.task_id,COALESCE(m.client_id,'local'),COALESCE(m.route_id,''),
  p.task_id,COALESCE((`+mcpContinuation+`),0),
- COALESCE(r.run_id,''),COALESCE(r.version,0),COALESCE(r.status,''),COALESCE(r.result_json,'')
+ COALESCE(r.run_id,''),COALESCE(r.version,0),COALESCE(r.status,''),COALESCE(r.result_json,''),
+ CASE WHEN t.status='uncertain' AND t.result IS NOT NULL AND r.status='uncertain' THEN
+ (SELECT payload_json FROM event_journal e INDEXED BY idx_event_journal_aggregate
+   WHERE e.aggregate_type='task' AND e.aggregate_id=t.task_id AND e.organization_id=t.organization_id
+   AND e.event_type='task.reply_recovered' LIMIT 1) END
  FROM tasks t`+mcpOriginJoins+`
  LEFT JOIN run_attempts r ON r.run_id=(
    SELECT a.run_id FROM run_attempts a INDEXED BY idx_run_attempts_task
@@ -122,7 +127,8 @@ func mcpLatestAttempts(ctx context.Context, tx *sql.Tx, byTask map[string]*MCPTa
 	var seen int
 	for rows.Next() {
 		var t MCPTaskSnapshot
-		if err := rows.Scan(&t.ID, &t.Source, &t.RouteID, &t.ParentTaskID, &t.ContinueContext, &t.RunID, &t.RunVersion, &t.RunStatus, &t.ResultJSON); err != nil {
+		var receipt sql.NullString
+		if err := rows.Scan(&t.ID, &t.Source, &t.RouteID, &t.ParentTaskID, &t.ContinueContext, &t.RunID, &t.RunVersion, &t.RunStatus, &t.ResultJSON, &receipt); err != nil {
 			return err
 		}
 		s := byTask[t.ID]
@@ -133,6 +139,7 @@ func mcpLatestAttempts(ctx context.Context, tx *sql.Tx, byTask map[string]*MCPTa
 		s.ParentTaskID = t.ParentTaskID
 		s.Source, s.RouteID, s.ContinueContext = t.Source, t.RouteID, t.ContinueContext
 		s.RunID, s.RunVersion, s.RunStatus, s.ResultJSON = t.RunID, t.RunVersion, t.RunStatus, t.ResultJSON
+		s.ReplyRecovered = receipt.Valid && matchReplyAudit(receipt.String, t.RunID, s.Result)
 		seen++
 	}
 	if err := rows.Err(); err != nil {

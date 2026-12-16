@@ -2,10 +2,15 @@ package codex
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
+	"openagentx/internal/domain"
 	openruntime "openagentx/internal/runtime"
 )
 
@@ -106,10 +111,10 @@ func TestAutoConsumptionRequiresInitialClientMessage(t *testing.T) {
 		}
 		start("human")
 		user("human", "native-user", "human input")
-		start("human")                                     // replaying turn/started cannot reopen first-input eligibility
-		user("human", req.RunAttempt.ID, buildPrompt(req)) // a steer into this turn cannot establish ownership
+		start("human")                                                 // replaying turn/started cannot reopen first-input eligibility
+		user("human", req.RunAttempt.ID, openruntime.CodexPrompt(req)) // a steer into this turn cannot establish ownership
 		start("machine")
-		user("machine", req.RunAttempt.ID, buildPrompt(req))
+		user("machine", req.RunAttempt.ID, openruntime.CodexPrompt(req))
 		writeEvent(c, "item/completed", map[string]any{"threadId": "native-thread", "turnId": "machine", "item": map[string]any{"type": "agentMessage", "id": "final", "text": "queue answer", "phase": "final_answer"}})
 		writeEvent(c, "turn/completed", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "machine", "status": "completed"}})
 		return true
@@ -138,7 +143,7 @@ func TestQueueStartReceiptAloneDoesNotAdvanceRun(t *testing.T) {
 		writeEvent(c, "turn/started", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "wrong-input"}})
 		for _, client := range []string{"human", req.RunAttempt.ID} {
 			writeEvent(c, "item/completed", map[string]any{"threadId": "native-thread", "turnId": "wrong-input", "item": map[string]any{
-				"id": "input-" + client, "type": "userMessage", "clientId": client, "content": []providerInput{{Type: "text", Text: buildPrompt(req)}}}})
+				"id": "input-" + client, "type": "userMessage", "clientId": client, "content": []providerInput{{Type: "text", Text: openruntime.CodexPrompt(req)}}}})
 		}
 		writeResult(c, m.ID, map[string]any{"turn": map[string]any{"id": "wrong-input", "status": "inProgress"}})
 		writeEvent(c, "turn/completed", map[string]any{"threadId": "native-thread", "turn": map[string]any{"id": "wrong-input", "status": "completed"}})
@@ -157,5 +162,85 @@ func TestQueueStartReceiptAloneDoesNotAdvanceRun(t *testing.T) {
 	r, err := h.Wait(context.Background())
 	if err == nil || r.Status != openruntime.TurnResultUncertain || r.FinalReply {
 		t.Fatal("unverified input reported success")
+	}
+}
+
+// A shared Codex host can auto-consume the queue item, then compact the thread
+// before acknowledging the first userMessage. Cross the old 10s RPC deadline
+// with the same socket and the same queue ID. No real provider is invoked.
+func TestAutoConsumedTurnSurvivesContextCompaction(t *testing.T) {
+	f := newFake(t)
+	req := fixtureRequest()
+	compact := make(chan struct{})
+	f.queueGuard = func(c *websocket.Conn, m RPCMessage) bool {
+		_ = c.WriteJSON(RPCMessage{ID: m.ID, Error: &RPCError{Code: -32600, Message: "queued submission not found: queue-1"}})
+		tid, id := "native-thread", "compacting"
+		writeEvent(c, "turn/started", map[string]any{"threadId": tid, "turn": map[string]any{"id": id}})
+		item := func(method string, i map[string]any) {
+			writeEvent(c, method, map[string]any{"threadId": tid, "turnId": id, "item": i})
+		}
+		p := map[string]any{"type": "contextCompaction", "id": "summary"}
+		item("item/started", p)
+		close(compact)
+		time.Sleep(10500 * time.Millisecond)
+		item("item/completed", p)
+		item("item/completed", map[string]any{"type": "userMessage", "clientId": req.RunAttempt.ID, "id": "first", "content": []providerInput{{Type: "text", Text: openruntime.CodexPrompt(req)}}})
+		item("item/completed", map[string]any{"type": "agentMessage", "phase": "final_answer", "id": "final", "text": "verified after compaction"})
+		writeEvent(c, "turn/completed", map[string]any{"threadId": tid, "turn": map[string]any{"id": id, "status": "completed"}})
+		return true
+	}
+	a := f.adapter(t, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var stages []string
+	done := make(chan error, 1)
+	go func() {
+		h, err := a.StartTurn(ctx, req, openruntime.EventSinkFunc(func(_ context.Context, event openruntime.RuntimeEvent) error {
+			if event.Type == openruntime.ExecutionStartedEvent {
+				stages = append(stages, "running")
+			}
+			if event.Type == "turn.heartbeat" {
+				var p struct{ Stage string }
+				if e := json.Unmarshal(event.Payload, &p); e != nil {
+					return e
+				}
+				stages = append(stages, p.Stage)
+			}
+			return nil
+		}))
+		if err == nil {
+			r, e := h.Wait(ctx)
+			err = e
+			if e == nil && (!r.FinalReply || r.Result != "verified after compaction") {
+				err = errors.New("late final reply lost")
+			}
+		}
+		done <- err
+	}()
+	select {
+	case <-compact:
+	case <-ctx.Done():
+		t.Fatal("queue was never consumed")
+	}
+	lockFree := make(chan bool, 1)
+	go func() { lockFree <- a.State().State == "starting" && a.RuntimeAdmission() == domain.RuntimeBusy }()
+	select {
+	case ok := <-lockFree:
+		if !ok {
+			t.Error("compaction counted as execution or lost admission")
+		}
+	case <-time.After(time.Second):
+		t.Error("waiting for input prevented Worker health inspection")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(stages, "context_compaction") || slices.Index(stages, "running") <= slices.Index(stages, "context_compaction") {
+		t.Fatalf("stages=%v", stages)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if strings.Count(strings.Join(f.methods, " "), "thread/queue/add") != 1 || strings.Count(strings.Join(f.methods, " "), "thread/queue/start") != 1 {
+		t.Fatalf("resubmitted: %v", f.methods)
 	}
 }
