@@ -86,6 +86,10 @@ func (a *ACPAdapter) VerifyRuntimeIdentity(ctx context.Context, expected domain.
 	return a.base.VerifyRuntimeIdentity(ctx, expected)
 }
 
+func (a *ACPAdapter) NetworkProbeEnvironment(ctx context.Context, mode domain.NetworkMode) ([]string, string, error) {
+	return a.base.NetworkProbeEnvironment(ctx, mode)
+}
+
 func (a *ACPAdapter) CloneForNetworkProbe(policy domain.NetworkPolicy) (openruntime.AgentRuntimeAdapter, error) {
 	a.base.networkMu.RLock()
 	cfg := a.base.config

@@ -162,9 +162,11 @@ func TestRestartedInheritExecutionIgnoresOnlyLocalEvidence(t *testing.T) {
 	}
 	second := f.adapter(t, func(cfg *Config) { cfg.Network, cfg.RuntimeIdentity = frozen, identity })
 	rechecked, err := materializer.InheritEvidence(ctx, env, frozen, second.Health)
-	if err != nil || rechecked != proof {
-		t.Fatal("same-host recheck did not preserve signed evidence")
+	if err != nil || len(rechecked) != 64 || rechecked == proof {
+		t.Fatal("restart did not produce fresh evidence")
 	}
+	proof = rechecked
+	installed.InheritEvidence = rechecked
 	if err = second.ApplyNetworkPolicy(installed); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -331,6 +332,22 @@ func (a *Adapter) turnContext(request openruntime.TurnRequest) (string, time.Tim
 		return "", time.Time{}, domain.ErrInvalidInput("AGY execution deadline has expired")
 	}
 	return dir, deadline, nil
+}
+
+func (a *Adapter) NetworkProbeEnvironment(_ context.Context, mode domain.NetworkMode) ([]string, string, error) {
+	if mode != domain.NetworkInherit {
+		return nil, "", domain.ErrUnsupportedCapability
+	}
+	env, err := a.environment(a.configuredNetwork())
+	if err != nil {
+		return nil, "", err
+	}
+	// In graft mode the wrapper, not its child environment, chooses the
+	// proxy. A plain HEAD from the Worker could silently take another route.
+	if filepath.Base(a.config.Binary) == "agy-graft" && !slices.Contains(env, "AGY_GRAFT_NATIVE_PROXY=1") {
+		return nil, "", domain.ErrUnsupportedCapability
+	}
+	return env, "https://daily-cloudcode-pa.googleapis.com/", nil
 }
 
 func (a *Adapter) environment(policy domain.NetworkPolicy) ([]string, error) {

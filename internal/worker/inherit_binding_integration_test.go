@@ -61,7 +61,7 @@ func TestInheritNetworkRejectsReplacedCodexBeforeTestAndApply(t *testing.T) {
 	}
 }
 
-func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
+func TestInheritBindingRealCodexRechecksOriginalMode(t *testing.T) {
 	if os.Getenv("OAX_INHERIT_REAL_CODEX") != "1" {
 		t.Skip("set OAX_INHERIT_REAL_CODEX=1 for real app-server health without model turns")
 	}
@@ -113,40 +113,30 @@ func TestInheritBindingRealCodexRejectsLocalModeChange(t *testing.T) {
 	original := *ack.Policy
 	redacted := original
 	redacted.InheritEvidence = ""
-	binding.RecoveryStage, binding.InheritPolicy = domain.InheritProbe, &redacted
-	started := time.Now()
-	proof, err := pool.probeInheritRecovery(ctx, binding)
-	if err != nil || proof == "" || proof != original.InheritEvidence {
-		t.Fatalf("independent probe did not reproduce local fingerprint: %v", err)
+	binding.RecoveryStage, binding.InheritPolicy = domain.InheritApply, &redacted
+	proof, diagnostic := pool.recheckNetwork(ctx, binding)
+	if diagnostic != "" || proof == nil || proof.InheritEvidence == "" || proof.InheritEvidence == original.InheritEvidence {
+		t.Fatalf("fresh inherit check failed: %s", diagnostic)
 	}
 	_, observed, err := pool.Observe(ctx)
 	if err != nil || observed["codex"] != "healthy" || pool.HasAvailableBackend() {
 		t.Fatalf("raw health and admission mixed: %v, %v", observed, err)
 	}
-	binding.RecoveryStage, binding.InheritPolicy = domain.InheritApply, &original
-	if err = pool.RevalidateInheritBinding(ctx, binding); err != nil || !pool.HasAvailableBackend() {
-		t.Fatalf("published policy did not open gate: %v", err)
+	pool.confirmNetwork("codex")
+	if !pool.HasAvailableBackend() {
+		t.Fatal("confirmation did not open gate")
 	}
-	t.Logf("independent probe and apply complete; elapsed=%s", time.Since(started))
-	binding.RecoveryStage = ""
-	// The same Adapter proves actual inherit after the explicit switch. Changing
-	// local policy is then rejected before a prior binding can override it.
-	if _, err = adapter.InheritNetworkEnvironment(); err != nil {
-		t.Fatal(err)
-	}
-	if err = adapter.ApplyNetworkPolicy(domain.NetworkPolicy{Mode: domain.NetworkDirect}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = adapter.InheritNetworkEnvironment(); err == nil {
-		t.Fatal("hypothetical inherit environment exposed for direct Runtime")
-	}
-	pool.mu.Lock()
-	b := pool.backends["codex"]
-	b.Network = domain.NetworkPolicy{Mode: domain.NetworkDirect}
-	pool.backends["codex"] = b
-	pool.mu.Unlock()
 
-	if err = pool.RevalidateInheritBinding(ctx, binding); err == nil || pool.HasAvailableBackend() {
-		t.Fatal("changed local mode reused prior authorization")
+	binding.Mode, redacted.Mode = domain.NetworkDirect, domain.NetworkDirect
+	direct, diagnostic := pool.recheckNetwork(ctx, binding)
+	if diagnostic != "" || direct == nil || direct.Mode != domain.NetworkDirect || direct.InheritEvidence != "" {
+		t.Fatalf("direct recheck failed: %s", diagnostic)
+	}
+	if _, err := adapter.InheritNetworkEnvironment(); err == nil {
+		t.Fatal("direct policy did not reach the running adapter")
+	}
+	endpoint.Close()
+	if policy, reason := pool.recheckNetwork(ctx, binding); policy != nil || reason != domain.NetworkRecheckEndpointDiagnostic || pool.HasAvailableBackend() {
+		t.Fatalf("failed endpoint admitted: %s", reason)
 	}
 }
