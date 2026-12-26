@@ -55,7 +55,7 @@ func TestInheritEvidenceRequiresFreshRuntimeAndTransport(t *testing.T) {
 func TestEgressHonorsRuntimeProxyAndDirectMode(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	defer server.Close()
-	badProxy := []string{"http_proxy=http://127.0.0.1:1"}
+	badProxy := []string{"HTTP_PROXY=http://127.0.0.1:1"}
 	if ProbeEgress(context.Background(), badProxy, server.URL) == nil {
 		t.Fatal("unreachable inherited proxy bypassed")
 	}
