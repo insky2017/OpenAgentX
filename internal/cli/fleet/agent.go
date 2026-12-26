@@ -1110,21 +1110,17 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 		a["state"], a["registered"], a["ready"] = stage.State, stage.Registered, stage.Ready
 		a["can_start_now"], a["blocking_reason"], a["next_action"] = stage.CanStartNow, stage.BlockingReason, stage.NextAction
 		a["pending_task"] = attached.SuggestedTask
-		path := strings.Replace(consoleapi.AgentTasksPath, "{agentID}", url.PathEscape(id), 1) + "?limit=1"
-		var page openapi.ConsoleTaskPage
-		if err = api.call(ctx, http.MethodGet, path, nil, &page); err != nil {
-			return err
+		currentID, current := "", "无"
+		if attached.ActiveRun != nil {
+			currentID = attached.ActiveRun.TaskID
+			current = currentID + " · " + string(attached.ActiveRun.Status)
+		} else if attached.SuggestedTask != nil {
+			currentID = attached.SuggestedTask.TaskID
+			current = currentID + " · " + string(attached.SuggestedTask.Status)
 		}
-		var latest openapi.ConsoleTaskSnapshot
-		if len(page.Tasks) > 0 {
-			a["latest_task"] = page.Tasks[0]
-			taskPath := strings.Replace(strings.Replace(consoleapi.AgentTaskPath, "{agentID}", url.PathEscape(id), 1), "{taskID}", url.PathEscape(page.Tasks[0].TaskID), 1)
-			var task openapi.ConsoleTaskSnapshot
-			if err = api.call(ctx, http.MethodGet, taskPath, nil, &task); err != nil {
-				return err
-			}
-			a["latest_result"] = task
-			latest = task
+		result, err := recentAgentResult(ctx, api, id, currentID, o.jsonOutput, a)
+		if err != nil {
+			return err
 		}
 		a["active_run"] = attached.ActiveRun
 		a["open_command"] = "openagentx agent open " + id
@@ -1142,20 +1138,6 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 			if ready.Reason != "" {
 				reason = ready.Reason
 			}
-			current := "无"
-			if attached.ActiveRun != nil {
-				current = attached.ActiveRun.TaskID + " · " + string(attached.ActiveRun.Status)
-			} else if attached.SuggestedTask != nil {
-				current = attached.SuggestedTask.TaskID + " · " + string(attached.SuggestedTask.Status)
-			}
-			result := "暂无结果"
-			if latest.Task.Result != nil && strings.TrimSpace(*latest.Task.Result) != "" {
-				result = *latest.Task.Result
-			} else if latest.LatestRun != nil && latest.LatestRun.TurnResult != nil && latest.LatestRun.TurnResult.Body != "" {
-				result = latest.LatestRun.TurnResult.Body
-			} else if len(page.Tasks) > 0 {
-				result = page.Tasks[0].TaskID + " · " + string(page.Tasks[0].Status)
-			}
 			fmt.Fprintf(&frame, "%s (%s) · %s\n  当前：%s\n  最近：%s\n  打开：openagentx agent open %s\n  恢复：openagentx agent resume %s\n\n", statusSummary(name, 48), id, statusSummary(reason, 72), statusSummary(current, 100), statusSummary(result, 120), id, id)
 		}
 	}
@@ -1170,6 +1152,51 @@ func printAgentStatus(ctx context.Context, api *agentAPI, client consoleClient, 
 		outputTTY = term.IsTerminal(int(file.Fd()))
 	}
 	return writeAgentStatusFrame(deps.Out, frame.Bytes(), o.watch && !o.jsonOutput && outputTTY)
+}
+
+// JSON always describes the latest task. Text may look past the current
+// task for a completed result, without fetching every intervening snapshot.
+func recentAgentResult(ctx context.Context, api *agentAPI, id, currentID string, jsonOutput bool, agent map[string]any) (string, error) {
+	path := strings.Replace(consoleapi.AgentTasksPath, "{agentID}", url.PathEscape(id), 1)
+	query := "?limit=1"
+	if !jsonOutput && currentID != "" {
+		query = "?limit=20"
+	}
+	var skipCurrent bool
+	for {
+		var page openapi.ConsoleTaskPage
+		if err := api.call(ctx, http.MethodGet, path+query, nil, &page); err != nil {
+			return "", err
+		}
+		for _, item := range page.Tasks {
+			task := domain.Task{Status: item.Status}
+			if skipCurrent && (item.TaskID == currentID || !task.IsTerminal()) {
+				continue
+			}
+			var snapshot openapi.ConsoleTaskSnapshot
+			if err := api.call(ctx, http.MethodGet, path+"/"+url.PathEscape(item.TaskID), nil, &snapshot); err != nil {
+				return "", err
+			}
+			if jsonOutput {
+				agent["latest_task"], agent["latest_result"] = item, snapshot
+				return "", nil
+			}
+			if body := snapshot.Task.Result; body != nil && strings.TrimSpace(*body) != "" {
+				return *body, nil
+			}
+			if run := snapshot.LatestRun; run != nil && run.TurnResult != nil && strings.TrimSpace(run.TurnResult.Body) != "" {
+				return run.TurnResult.Body, nil
+			}
+			if item.TaskID != currentID {
+				return item.TaskID + " · " + string(item.Status), nil
+			}
+			skipCurrent = true
+		}
+		if !skipCurrent || !page.HasMore || page.NextCursor == "" {
+			return "暂无已完成结果", nil
+		}
+		query = "?cursor=" + url.QueryEscape(page.NextCursor)
+	}
 }
 
 func statusSummary(value string, limit int) string {

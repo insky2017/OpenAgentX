@@ -319,6 +319,53 @@ func TestAgentStatusIncludesReadinessLatestResultAndOpenAction(t *testing.T) {
 	}
 }
 
+func TestAgentStatusShowsCurrentProgressOnce(t *testing.T) {
+	client := ownerConsole(time.Now())
+	client.attached["quote"] = consoleapi.AttachResponse{AgentID: "quote", ActiveRun: &consoleapi.RunSnapshot{TaskID: "task-now", Status: "starting"}}
+	deps, _, out, _ := fixtureDeps(newFleetFixture(t), time.Now(), client)
+	history := false
+	api := fixtureAgentAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == openapi.ObserveOverviewPath:
+			fmt.Fprint(w, `{"agents":[{"agent_id":"quote","readiness":{"ready":true}}]}`)
+		case strings.HasSuffix(r.URL.Path, "/tasks"):
+			if r.URL.Query().Get("cursor") == "next" {
+				fmt.Fprint(w, `{"tasks":[{"task_id":"task-other","status":"queued"},{"task_id":"task-old","status":"succeeded"}]}`)
+				return
+			}
+			fmt.Fprintf(w, `{"tasks":[{"task_id":"task-now","status":"running"}],"has_more":%t,"next_cursor":"next"}`, history)
+		case strings.HasSuffix(r.URL.Path, "/task-now"):
+			fmt.Fprint(w, `{"task":{"task_id":"task-now","status":"running"}}`)
+		case strings.HasSuffix(r.URL.Path, "/task-old"):
+			fmt.Fprint(w, `{"task":{"task_id":"task-old","result":"上一条答复"}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	for _, want := range []string{"暂无已完成结果", "上一条答复"} {
+		out.Reset()
+		if err := printAgentStatus(context.Background(), api, client, agentOptions{id: "quote"}, deps); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(out.String(), "task-now") != 1 || !strings.Contains(out.String(), "当前：task-now · starting") || !strings.Contains(out.String(), "最近："+want) {
+			t.Fatal(out.String())
+		}
+		history = true
+	}
+	out.Reset()
+	if err := printAgentStatus(context.Background(), api, client, agentOptions{id: "quote", jsonOutput: true}, deps); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Latest openapi.ConsoleTaskOption   `json:"latest_task"`
+		Result openapi.ConsoleTaskSnapshot `json:"latest_result"`
+		Active consoleapi.RunSnapshot      `json:"active_run"`
+	}
+	if json.Unmarshal(out.Bytes(), &got) != nil || got.Latest.TaskID != "task-now" || got.Result.Task.Status != "running" || got.Active.Status != "starting" {
+		t.Fatal(out.String())
+	}
+}
+
 func TestAgentUnitInstallRefusesExistingConflict(t *testing.T) {
 	f := newFleetFixture(t)
 	deps, _, _, _ := fixtureDeps(f, time.Now(), ownerConsole(time.Now()))
