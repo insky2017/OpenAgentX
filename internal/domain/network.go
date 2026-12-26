@@ -24,7 +24,7 @@ func (m NetworkMode) Valid() bool {
 // references and non-sensitive paths only; proxy credentials must live in a
 // worker-owned 0600 file and are never represented here.
 type NetworkPolicy struct {
-	// InheritEvidence is a Worker-keyed digest of the effective network and host.
+	// InheritEvidence is a fresh Worker receipt, not a host fingerprint.
 	// It is recorded only after a fresh endpoint and Runtime health probe.
 	InheritEvidence       string          `json:"inherit_evidence,omitempty" yaml:"-"`
 	Mode                  NetworkMode     `json:"mode,omitempty" yaml:"mode,omitempty"`

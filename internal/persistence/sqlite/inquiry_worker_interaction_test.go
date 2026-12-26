@@ -2,12 +2,11 @@ package sqlite
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	workerclient "openagentx/internal/client/worker"
 	"openagentx/internal/controlplane"
 	"openagentx/internal/domain"
+	"openagentx/internal/network/secretstore"
 	openruntime "openagentx/internal/runtime"
 	"openagentx/internal/runtime/fake"
 	"openagentx/internal/worker"
@@ -155,7 +155,16 @@ func TestInquiryClaimedTimeoutLeavesResidentWorkerAcceptingWork(t *testing.T) {
 	clock := func() time.Time { return repositoryTestTime }
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	svc, err := controlplane.NewWorkerService(r, nil, controlplane.WorkerServiceOptions{Now: clock})
+	secrets, err := secretstore.Open(filepath.Join(t.TempDir(), "secrets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow, err := controlplane.NewNetworkWorkflowService(r, secrets, nil, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tested, applied := make(chan struct{}, 1), make(chan struct{}, 1)
+	svc, err := controlplane.NewWorkerService(r, nil, controlplane.WorkerServiceOptions{Now: clock, NetworkWorkflow: workflow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +193,13 @@ func TestInquiryClaimedTimeoutLeavesResidentWorkerAcceptingWork(t *testing.T) {
 		}
 		out := httptest.NewRecorder()
 		handler.ServeHTTP(out, q)
+		if strings.HasPrefix(path, "/api/v1/network-work/") && strings.HasSuffix(path, "/ack") && out.Code/100 == 2 {
+			if strings.Contains(path, "/network-mode-apply-") {
+				applied <- struct{}{}
+			} else {
+				tested <- struct{}{}
+			}
+		}
 		if path == api.WorkerRegisterPath {
 			var s api.WorkerSession
 			if err := json.Unmarshal(out.Body.Bytes(), &s); err != nil {
@@ -267,9 +283,24 @@ func TestInquiryClaimedTimeoutLeavesResidentWorkerAcceptingWork(t *testing.T) {
 		t.Fatal("registration timeout")
 	}
 	wait(polling, "initial heartbeat")
-	guard := domain.WorkerWriteGuard{WorkerInstanceID: s.Worker.ID, AgentID: f.agentID, PrincipalID: f.agentPrincipal, Generation: s.Worker.Generation,
-		FencingToken: s.Worker.FencingToken, SessionTokenDigest: fmt.Sprintf("%x", sha256.Sum256([]byte(s.SessionToken))), CheckedAt: repositoryTestTime}
-	applyMessageWorkerNetwork(t, r, f, &s.Worker, guard, "inquiry", 0)
+	// Have the resident Worker process both network jobs. A server-only
+	// receipt cannot open its local admission gate.
+	result, err := workflow.StartModeTest(ctx, f.ownerPrincipal, api.TestNetworkModeRequest{
+		Meta: api.CommandMeta{IdempotencyKey: "test-inquiry"}, AgentID: f.agentID, BackendID: "local", Mode: domain.NetworkInherit, WorkerInstanceID: s.Worker.ID, Generation: s.Worker.Generation,
+	})
+	var test struct {
+		TestID string `json:"test_id"`
+	}
+	if err != nil || json.Unmarshal(result, &test) != nil || test.TestID == "" {
+		t.Fatalf("start network test: %v", err)
+	}
+	wait(tested, "network test")
+	if _, err = workflow.PublishMode(ctx, f.ownerPrincipal, api.PublishNetworkModeRequest{
+		Meta: api.CommandMeta{IdempotencyKey: "publish-inquiry"}, TestID: test.TestID, WorkerInstanceID: s.Worker.ID, Generation: s.Worker.Generation,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wait(applied, "network application")
 	commands := nativeTaskCommand(t, r)
 	warm := nativeTaskRequest(f, "warm", "anchor")
 	warm.RuntimeSession.BackendID = "local"
