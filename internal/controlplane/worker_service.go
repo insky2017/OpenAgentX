@@ -64,7 +64,6 @@ type TurnPlanner interface {
 }
 
 type WorkerServiceOptions struct {
-	RecoverInherit  map[string]bool
 	Now             func() time.Time
 	NewID           func(prefix string) string
 	NewSessionToken func() (string, error)
@@ -80,7 +79,6 @@ type WorkerServiceOptions struct {
 }
 
 type WorkerService struct {
-	recoverInherit  map[string]bool
 	state           WorkerState
 	broker          WakeupBroker
 	now             func() time.Time
@@ -137,7 +135,7 @@ func NewWorkerService(state WorkerState, broker WakeupBroker, options WorkerServ
 		state: state, broker: broker, now: options.Now, newID: options.NewID,
 		newSessionToken: options.NewSessionToken, workerLease: options.WorkerLease,
 		tokenLifetime: options.TokenLifetime, mailboxLease: options.MailboxLease,
-		recoverInherit: options.RecoverInherit, runLease: options.RunLease, planner: options.Planner, networkWorkflow: options.NetworkWorkflow,
+		runLease: options.RunLease, planner: options.Planner, networkWorkflow: options.NetworkWorkflow,
 		stopClaims: options.StopClaims,
 	}, nil
 }
@@ -205,9 +203,6 @@ func (s *WorkerService) Register(ctx context.Context, principalID string, reques
 		LeaseUntil: now.Add(s.workerLease),
 	}
 	local := request.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx)
-	if local {
-		registration.RecoverInherit = s.recoverInherit
-	}
 	event := s.event("worker", "worker.registered", principalID, "", request.WorkerInstanceID, map[string]any{
 		"agent_id": request.AgentID, "transport": request.Transport, "verified_local": local,
 	})
@@ -229,6 +224,11 @@ func (s *WorkerService) Register(ctx context.Context, principalID string, reques
 				session.PublishedSessions = append(session.PublishedSessions, *published)
 			}
 		}
+	}
+	// New and unbound backends also need a successful network application
+	// before the Worker opens its local mailbox.
+	for _, backend := range request.Backends {
+		session.ManagedNetworkBackends = append(session.ManagedNetworkBackends, backend.BackendID)
 	}
 	for i := range bindings {
 		if registeredBackendSupportsNetwork(request.Backends, bindings[i].BackendID, bindings[i].Mode) &&
@@ -256,6 +256,9 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 		diagnostic := ""
 		if ack.State == "failed" {
 			diagnostic = domain.NetworkApplyFailedDiagnostic
+			if ack.Policy != nil && domain.ValidNetworkRecheckDiagnostic(ack.Diagnostic) {
+				diagnostic = ack.Diagnostic
+			}
 		}
 		application := domain.NetworkBindingApplication{RecoveryStage: ack.RecoveryStage,
 			BackendID: backendID, ProfileID: ack.ProfileID, ProfileVersion: ack.ProfileVersion,
@@ -270,7 +273,7 @@ func (s *WorkerService) Heartbeat(ctx context.Context, principalID string, token
 			"source_worker_id": ack.SourceWorkerID, "source_generation": ack.SourceGeneration, "recovery_stage": ack.RecoveryStage,
 		})
 		if ack.Policy != nil {
-			application.Event.EventType = "network_binding.inherit_revalidated." + ack.State
+			application.Event.EventType = "network_binding." + string(ack.Policy.Mode) + "_revalidated." + ack.State
 		}
 		applications = append(applications, application)
 	}
@@ -301,9 +304,7 @@ func (s *WorkerService) heartbeatGuard(ctx context.Context, principalID, token s
 		return domain.WorkerWriteGuard{}, err
 	}
 	guard.Operation = api.WorkerOperationFrom(ctx)
-	if credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx) {
-		guard.RecoverInherit = s.recoverInherit
-	}
+	guard.VerifiedLocal = credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx)
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }
@@ -344,15 +345,14 @@ func registeredBackendSupportsNetwork(backends []openruntime.BackendRegistration
 }
 
 func networkBindingNeedsApply(binding domain.NetworkBinding, workerID string, generation int64) bool {
-	if binding.Mode == domain.NetworkInherit {
-		return binding.InheritPolicy != nil && binding.DesiredStatus == "applied" && binding.AppliedWorkerID != workerID && binding.AppliedGeneration+1 == generation
+	if binding.Mode == domain.NetworkInherit || binding.Mode == domain.NetworkDirect {
+		return binding.RecoveryStage == domain.InheritApply && binding.InheritPolicy != nil && binding.DesiredStatus == "applied" &&
+			binding.AppliedWorkerID != workerID && binding.AppliedGeneration < generation
 	}
-	if binding.DesiredStatus == "pending" || binding.DesiredStatus == "failed" {
-		return true
-	}
-	return binding.DesiredStatus == "applied" &&
-		(binding.AppliedWorkerID != workerID || binding.AppliedGeneration != generation ||
-			binding.AppliedBindingRevision != binding.Version)
+	// Published profiles must use generation-bound work with transient secrets.
+	// Never replay an applied profile across generations via heartbeat.
+	return binding.Mode == domain.NetworkNamedProfile && binding.ManifestDigest == "" &&
+		(binding.DesiredStatus == "pending" || binding.DesiredStatus == "failed")
 }
 
 func (s *WorkerService) Release(ctx context.Context, principalID string, token string, request api.WorkerReleaseRequest) error {
@@ -958,9 +958,7 @@ func (s *WorkerService) guard(ctx context.Context, principalID string, token str
 		return domain.WorkerWriteGuard{}, domain.ErrForbidden("Worker is not bound to requested Agent")
 	}
 	guard.Operation = api.WorkerOperationFrom(ctx)
-	if credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx) {
-		guard.RecoverInherit = s.recoverInherit
-	}
+	guard.VerifiedLocal = credential.Worker.Transport == domain.WorkerTransportUnix && localpeer.Authenticated(ctx)
 	diagnostics.Worker(ctx, guard.WorkerInstanceID, credential.Worker.LeaseUntil.Sub(guard.CheckedAt))
 	return guard, nil
 }

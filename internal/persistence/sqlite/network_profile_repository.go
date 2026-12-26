@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"openagentx/internal/domain"
-	openruntime "openagentx/internal/runtime"
 )
 
 func (r *Repository) CreateProxyProfile(ctx context.Context, profile *domain.ProxyProfile) error {
@@ -230,59 +229,34 @@ func (r *Repository) ListWorkerNetworkBindings(ctx context.Context, guard domain
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT backend_id, descriptor_json FROM runtime_backend_registrations WHERE worker_instance_id=?`, guard.WorkerInstanceID)
-	if err != nil {
-		return nil, fmt.Errorf("list Worker network-capable Backends: %w", err)
-	}
-	capable := make(map[string]bool)
-	for rows.Next() {
-		var backendID, descriptorJSON string
-		if err := rows.Scan(&backendID, &descriptorJSON); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		var descriptor openruntime.AdapterDescriptor
-		if err := json.Unmarshal([]byte(descriptorJSON), &descriptor); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("decode Worker network-capable Backend: %w", err)
-		}
-		for _, mode := range descriptor.NetworkModes {
-			if mode == string(domain.NetworkNamedProfile) || mode == string(domain.NetworkInherit) {
-				capable[backendID] = true
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
 	result := make([]domain.NetworkBinding, 0, len(bindings))
 	for _, binding := range bindings {
-		if capable[binding.BackendID] && inheritBindingEligible(ctx, tx, credential.Worker, binding) {
-			result = append(result, binding)
-			continue
-		}
-		if capable[binding.BackendID] && binding.Mode == domain.NetworkInherit {
-			stage, err := recoveryOffer(ctx, tx, credential.Worker, guard, binding)
-			if err != nil {
+		if binding.Mode == domain.NetworkNamedProfile {
+			// Only legacy path-based configuration is delivered via heartbeat.
+			if binding.Profile == nil || binding.ManifestDigest != "" || binding.DesiredStatus == "applied" {
+				continue
+			}
+			var capable bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM runtime_backend_registrations r,
+				json_each(r.descriptor_json, '$.network_modes') m WHERE r.worker_instance_id=? AND r.backend_id=? AND m.value='named_profile')`,
+				guard.WorkerInstanceID, binding.BackendID).Scan(&capable); err != nil {
 				return nil, err
 			}
-			if stage != "" {
-				binding.RecoveryStage = stage
-				if stage == domain.InheritProbe {
-					binding.InheritPolicy.InheritEvidence = ""
-				}
+			if capable {
 				result = append(result, binding)
 			}
 			continue
 		}
-		// Manifest-backed bindings are delivered through immutable network
-		// work items together with their transient secret payload. The legacy
-		// heartbeat path cannot safely materialize them.
-		if capable[binding.BackendID] && binding.Profile != nil && binding.Profile.ManifestDigest == "" {
+		if !guard.VerifiedLocal || !canRevalidateNetwork(credential.Worker.Status) {
+			continue
+		}
+		policy, err := networkRecoveryPolicy(ctx, tx, guard.WorkerInstanceID, guard.Generation, binding)
+		if err != nil {
+			return nil, err
+		}
+		if policy != nil {
+			binding.RecoveryStage, binding.InheritPolicy = domain.InheritApply, policy
+			binding.RuntimeIdentity = policy.RuntimeIdentity
 			result = append(result, binding)
 		}
 	}
@@ -297,9 +271,8 @@ func listNetworkBindings(ctx context.Context, queryer networkBindingQueryer, age
 	rows, err := queryer.QueryContext(ctx, `SELECT b.agent_id,b.backend_id,b.mode,COALESCE(b.profile_id,''),COALESCE(b.profile_version,0),COALESCE(b.policy_version,0),COALESCE(b.test_id,''),b.version,b.desired_status,
 		COALESCE(b.applied_worker_id,''),COALESCE(b.applied_generation,0),COALESCE(b.applied_mode,''),COALESCE(b.applied_profile_id,''),COALESCE(b.applied_profile_version,0),COALESCE(b.applied_policy_version,0),COALESCE(b.applied_binding_revision,0),
 		COALESCE(b.diagnostic,''),COALESCE(b.manifest_digest,''),COALESCE(b.runtime_identity_json,''),b.updated_at,
-		p.status,p.mode,p.host,p.port,COALESCE(p.config_file,''),COALESCE(b.secret_version,p.secret_ref,''),COALESCE(p.direct_ips_json,'[]'),p.created_by,p.created_at,p.updated_at,COALESCE(previous.network_json,'')
+		p.status,p.mode,p.host,p.port,COALESCE(p.config_file,''),COALESCE(b.secret_version,p.secret_ref,''),COALESCE(p.direct_ips_json,'[]'),p.created_by,p.created_at,p.updated_at
 		FROM network_profile_bindings b LEFT JOIN network_profiles p ON p.profile_id=b.profile_id AND p.version=b.profile_version
-		LEFT JOIN runtime_backend_registrations previous ON previous.worker_instance_id=b.applied_worker_id AND previous.backend_id=b.backend_id
 		WHERE (?='' OR b.agent_id=?) ORDER BY b.agent_id,b.backend_id`, agentID, agentID)
 	if err != nil {
 		return nil, err
@@ -308,12 +281,12 @@ func listNetworkBindings(ctx context.Context, queryer networkBindingQueryer, age
 	result := make([]domain.NetworkBinding, 0)
 	for rows.Next() {
 		var b domain.NetworkBinding
-		var updated, diagnostic, identityJSON, previousNetworkJSON string
+		var updated, diagnostic, identityJSON string
 		var profileStatus, profileMode, profileHost, profileConfig, profileSecret, profileCreatedBy, directJSON, profileCreated, profileUpdated sql.NullString
 		var profilePort sql.NullInt64
 		if err := rows.Scan(&b.AgentID, &b.BackendID, &b.Mode, &b.ProfileID, &b.ProfileVersion, &b.PolicyVersion, &b.TestID, &b.Version, &b.DesiredStatus,
 			&b.AppliedWorkerID, &b.AppliedGeneration, &b.AppliedMode, &b.AppliedProfileID, &b.AppliedProfileVersion, &b.AppliedPolicyVersion, &b.AppliedBindingRevision,
-			&diagnostic, &b.ManifestDigest, &identityJSON, &updated, &profileStatus, &profileMode, &profileHost, &profilePort, &profileConfig, &profileSecret, &directJSON, &profileCreatedBy, &profileCreated, &profileUpdated, &previousNetworkJSON); err != nil {
+			&diagnostic, &b.ManifestDigest, &identityJSON, &updated, &profileStatus, &profileMode, &profileHost, &profilePort, &profileConfig, &profileSecret, &directJSON, &profileCreatedBy, &profileCreated, &profileUpdated); err != nil {
 			return nil, err
 		}
 		b.UpdatedAt, err = parseTime(updated)
@@ -343,12 +316,6 @@ func listNetworkBindings(ctx context.Context, queryer networkBindingQueryer, age
 				return nil, domain.ErrInvalidManifest
 			}
 			b.Profile = &domain.ProxyProfile{ID: b.ProfileID, Version: b.ProfileVersion, Status: domain.NetworkProfileStatus(profileStatus.String), Mode: profileMode.String, Host: profileHost.String, Port: int(profilePort.Int64), ConfigFile: profileConfig.String, SecretRef: profileSecret.String, DirectIPs: direct, ManifestDigest: b.ManifestDigest, RuntimeIdentity: b.RuntimeIdentity, CreatedBy: profileCreatedBy.String, CreatedAt: createdAt, UpdatedAt: profileUpdatedAt}
-		}
-		if b.Mode == domain.NetworkInherit && b.DesiredStatus == "applied" && b.AppliedMode == b.Mode && b.AppliedBindingRevision == b.Version && b.AppliedPolicyVersion == b.PolicyVersion {
-			var previous domain.NetworkPolicy
-			if json.Unmarshal([]byte(previousNetworkJSON), &previous) == nil && previous.Validate() == nil && previous.InheritEvidence != "" && previous.Mode == b.Mode && previous.PolicyVersion == b.PolicyVersion && previous.BindingRevision == b.Version && previous.ManifestDigest == b.ManifestDigest && previous.RuntimeIdentity == b.RuntimeIdentity {
-				b.InheritPolicy = &previous
-			}
 		}
 		b.Diagnostic = diagnostic
 		if b.Profile != nil {

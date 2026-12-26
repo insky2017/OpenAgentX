@@ -133,7 +133,7 @@ openagentx 用于本机控制，oaxctl 是远程零依赖脚本（Python 3 标�
   openagentx console [login|logout|attach]
   openagentx init [--db PATH]
   openagentx agent apply --file IDENTITY.yaml
-  openagentx serve [--db PATH] [--socket PATH] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers] [--recover-inherit AGENT/BACKEND] [--mcp-issuer HTTPS_ORIGIN]
+  openagentx serve [--db PATH] [--socket PATH] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers] [--mcp-issuer HTTPS_ORIGIN]
   openagentx worker run --config AGENT.yaml
   openagentx schema verify [--db PATH] | schema migrate --db PATH  (仅离线备份副本)
   openagentx admin compact-journal [--db PATH] [--confirm] [--vacuum] [--json]  离线预览或压缩心跳日志
@@ -227,7 +227,7 @@ func runDaemon(args []string) int {
 		fmt.Fprintf(os.Stderr, "create network workflow service: %v\n", err)
 		return 1
 	}
-	service, err := controlplane.NewWorkerService(repository, broker, controlplane.WorkerServiceOptions{RecoverInherit: options.recoverInherit, NetworkWorkflow: networkWorkflow, StopClaims: ctx.Done()})
+	service, err := controlplane.NewWorkerService(repository, broker, controlplane.WorkerServiceOptions{NetworkWorkflow: networkWorkflow, StopClaims: ctx.Done()})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create Worker service: %v\n", err)
 		return 1
@@ -455,7 +455,6 @@ func newWebMux(authentication, admin, console, panelHandler, static http.Handler
 }
 
 type serveOptions struct {
-	recoverInherit                                               map[string]bool
 	mcpIssuer, mcpClients, routerConfig                          string
 	dbPath, networkSecretDir, socketPath, httpAddr, webDir       string
 	trustProxyHeaders                                            bool
@@ -482,17 +481,6 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 	flags.StringVar(&options.workerMTLSCA, "worker-mtls-ca", "", "Remote Worker mTLS client CA PEM")
 	flags.StringVar(&options.workerMTLSCert, "worker-mtls-cert", "", "Remote Worker mTLS server certificate PEM")
 	flags.StringVar(&options.workerMTLSKey, "worker-mtls-key", "", "Remote Worker mTLS server private key")
-	flags.Func("recover-inherit", "Allow verified same-host lease-loss recovery for one agent/backend (repeatable)", func(value string) error {
-		agent, backend, ok := strings.Cut(value, "/")
-		if !ok || domain.ValidateIdentifier("agent_id", agent) != nil || domain.ValidateIdentifier("backend_id", backend) != nil || strings.ContainsAny(value, "*") {
-			return fmt.Errorf("expected an explicit agent/backend pair")
-		}
-		if options.recoverInherit == nil {
-			options.recoverInherit = make(map[string]bool)
-		}
-		options.recoverInherit[value] = true
-		return nil
-	})
 	flags.Var(&options.workerBindings, "worker-mtls-binding", "mTLS principal to Agent binding (principal=agent[,agent...]); repeatable")
 	if err := flags.Parse(args); err != nil {
 		return serveOptions{}, err
@@ -521,7 +509,7 @@ func parseServeOptions(args []string, output io.Writer) (serveOptions, error) {
 }
 
 func serveUsage(writer io.Writer) {
-	fmt.Fprintln(writer, "Usage: openagentx serve [--db <path>] [--socket <path>] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers] [--recover-inherit AGENT/BACKEND]")
+	fmt.Fprintln(writer, "Usage: openagentx serve [--db <path>] [--socket <path>] [--http-addr 127.0.0.1:18100] [--web-dir web/dist] [--trust-proxy-headers]")
 	fmt.Fprintln(writer, "Optional remote commands: --mcp-issuer https://HOST [--mcp-clients /private/clients.json] [--router-config /private/router.json]")
 	fmt.Fprintf(writer, "Default database source: $%s > $%s > ~/.openagentx/data/openagentx.db\n", localprofile.EnvDatabasePath, localprofile.EnvHome)
 	fmt.Fprintf(writer, "Default socket source: $%s > $%s > ~/.openagentx/run/openagentx.sock\n", localprofile.EnvSocketPath, localprofile.EnvHome)

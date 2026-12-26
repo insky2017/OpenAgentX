@@ -6,7 +6,6 @@ import (
 )
 
 type WorkerRegistration struct {
-	RecoverInherit     map[string]bool `json:"-"` // daemon policy, only on verified local connections
 	WorkerInstanceID   string
 	AgentID            string
 	Transport          WorkerTransport
@@ -114,8 +113,8 @@ const (
 )
 
 type WorkerWriteGuard struct {
+	VerifiedLocal      bool                        `json:"-"` // same-UID Unix peer on this request, set by the daemon
 	RuntimeAdmission   map[string]RuntimeAdmission `json:"-"`
-	RecoverInherit     map[string]bool             `json:"-"` // daemon policy, only on verified local connections
 	Operation          *WorkerOperation            `json:"-"`
 	WorkerInstanceID   string
 	AgentID            string

@@ -67,11 +67,12 @@ func (r RegisterRequest) Validate() error {
 }
 
 type WorkerSession struct {
-	PublishedSessions []domain.AgentSession   `json:"published_sessions,omitempty"`
-	Worker            domain.WorkerInstance   `json:"worker"`
-	SessionToken      string                  `json:"session_token"`
-	TokenExpiresAt    time.Time               `json:"token_expires_at"`
-	NetworkBindings   []domain.NetworkBinding `json:"network_bindings,omitempty"`
+	ManagedNetworkBackends []string                `json:"managed_network_backends,omitempty"`
+	PublishedSessions      []domain.AgentSession   `json:"published_sessions,omitempty"`
+	Worker                 domain.WorkerInstance   `json:"worker"`
+	SessionToken           string                  `json:"session_token"`
+	TokenExpiresAt         time.Time               `json:"token_expires_at"`
+	NetworkBindings        []domain.NetworkBinding `json:"network_bindings,omitempty"`
 }
 
 type NetworkBindingAck struct {
@@ -282,7 +283,7 @@ func (r HeartbeatRequest) Validate() error {
 		if err := domain.ValidatePositiveVersion("network binding revision", binding.BindingRevision); err != nil {
 			return err
 		}
-		if binding.State != "applied" && binding.State != "failed" && !(binding.RecoveryStage == domain.InheritProbe && binding.Policy != nil && binding.State == "verified") {
+		if binding.State != "applied" && binding.State != "failed" {
 			return domain.ErrInvalidInput("unsupported network binding acknowledgement state")
 		}
 		if len(binding.Diagnostic) > 4096 {
