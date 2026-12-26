@@ -191,7 +191,8 @@ supports_websockets = false
         events = [row["event_type"] for row in detail["events"]]
         evidence = dict(task_id=tid, status=task["status"], events=events, mail=self.mail(tid))
         self.report["tasks"].append(evidence)
-        binding, = self.rows("SELECT provider_session_id,version FROM session_bindings WHERE state='active'")
+        binding, = self.rows("""SELECT provider_session_id,version FROM session_bindings
+            WHERE state='active' AND context_id=? AND agent_id=? AND backend_id='codex'""", tid, self.aid)
         check(binding["provider_session_id"], "missing active session")
         evidence["session_sha256"] = hashlib.sha256(binding["provider_session_id"].encode()).hexdigest()
         evidence["session_version"] = binding["version"]
@@ -261,8 +262,8 @@ supports_websockets = false
               and any(r["operation"] == "heartbeat" and r["code"] == 204
                       and self.report["queued_at"] <= r["at"] <= self.report["restored_at"]
                       for r in self.responses), "Worker HTTP trace missing or contains 422")
-        check(len({t["session_sha256"] for t in self.report["tasks"]}) == 1,
-              "session changed across generations")
+        check(self.rows("SELECT COUNT(*) n FROM session_bindings WHERE state='active'") == [{"n": 3}],
+              "expected one active session binding per independent Task")
         check(sum(r.get("answer") == "QUEUE_FINISHED" for r in model.records) == 3
               and not any("error" in r for r in model.records), "unexpected model activity")
 
