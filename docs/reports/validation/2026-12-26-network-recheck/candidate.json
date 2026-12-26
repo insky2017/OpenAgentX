@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "schema_version": 8,
+  "source_commit": "42f1f80699f62daa8c6861738ca71ecf98ac7924",
+  "source_sha256": "9eb1db57768e8070746220ec42f7258fe6242c95744ea33b3d1c47033fb1fd58",
+  "files": {
+    "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+    "oax-deploy": "1fb14cac3ed5abd49827d64a2197b9f1677e52370130f47ab205e7fbdbbf32e7",
+    "openagentx": "69c32f3d4b70bb60198cd885b2c3d920e0b9fc77ebf9e7bebfad0c910c4c7fdc",
+    "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+    "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+    "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+    "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+    "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+    "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+    "web/assets/app.js": "f432c1c1f5a8d7ec77e7c1c4eb241fa718922f5be30fbe726de1b1ee895dafae",
+    "web/assets/app.css": "def5944f2fcb6e0fe052d5efe8d4481f1abea46652f9a3d243bc03e078637893"
+  }
+}

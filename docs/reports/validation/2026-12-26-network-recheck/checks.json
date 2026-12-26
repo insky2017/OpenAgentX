@@ -1,0 +1,195 @@
+{
+  "commit": "42f1f80699f62daa8c6861738ca71ecf98ac7924",
+  "tree": "7260017f0732d107813d6d1e00b10bf33738ec83",
+  "gates": [
+    {
+      "mask": "0002",
+      "command": "go test -count=1 ./...",
+      "exit": 0,
+      "summary": {
+        "ok": 44,
+        "fail": 0,
+        "no_tests": 8
+      },
+      "log": "go-recheck-hd24576c/0002-go-test.log",
+      "sha256": "dc4eb907dcd3996fca023ce0431532b5f9643c4db47e6dbc223bb8d5734dd123"
+    },
+    {
+      "mask": "0002",
+      "command": "go vet ./...",
+      "exit": 0,
+      "summary": {
+        "bytes": 0
+      },
+      "log": "go-recheck-hd24576c/0002-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "mask": "0002",
+      "command": "./scripts/check-legacy-control-paths.sh --release",
+      "exit": 0,
+      "summary": {
+        "clean": 13
+      },
+      "log": "go-recheck-hd24576c/0002-legacy.log",
+      "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    {
+      "mask": "0002",
+      "command": "npm --prefix web test",
+      "exit": 0,
+      "summary": {
+        "passed": [
+          "26",
+          "7"
+        ],
+        "failed": [
+          "0",
+          "0"
+        ],
+        "pwa": true
+      },
+      "log": "gates-_pbf1718/0002-web.log",
+      "sha256": "a6892d5cec364a7dbc3c89f132b2b6bb91e540453053ad493737ed53bc3891b7"
+    },
+    {
+      "mask": "0002",
+      "command": "bwrap --bind / / --unshare-net --die-with-parent -- python3 -m unittest tests/operations/test_oaxops.py",
+      "exit": 0,
+      "summary": {
+        "tests": 11,
+        "outcome": "OK"
+      },
+      "log": "isolated-ops-1963x51n/0002-ops.log",
+      "sha256": "ca3b818e0e6111a1dca380addc9601f2b2a7652e971a95d8a57ee08d10d997df"
+    },
+    {
+      "mask": "0002",
+      "command": "python3 -m unittest tests/operations/test_oax_deploy.py",
+      "exit": 0,
+      "summary": {
+        "tests": 55,
+        "outcome": "OK"
+      },
+      "log": "gates-_pbf1718/0002-deploy.log",
+      "sha256": "41523814b5265490b3be39933c95bce620cf52d371ed372819b0e8aa4cda26a9"
+    },
+    {
+      "mask": "0002",
+      "command": "python3 tests/client/oaxctl_http_test.py",
+      "exit": 0,
+      "summary": {
+        "tests": 9,
+        "outcome": "OK"
+      },
+      "log": "gates-_pbf1718/0002-client.log",
+      "sha256": "bd635d21aa5ca2321e04d4bf55c4f133a80580231c23edcc0978096165441dde"
+    },
+    {
+      "mask": "0077",
+      "command": "go test -count=1 ./...",
+      "exit": 0,
+      "summary": {
+        "ok": 44,
+        "fail": 0,
+        "no_tests": 8
+      },
+      "log": "go-recheck-hd24576c/0077-go-test.log",
+      "sha256": "b3c1c71327108f09399ea159c1b68b8ca6221151d748b00f3cecce80c6387a77"
+    },
+    {
+      "mask": "0077",
+      "command": "go vet ./...",
+      "exit": 0,
+      "summary": {
+        "bytes": 0
+      },
+      "log": "go-recheck-hd24576c/0077-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "mask": "0077",
+      "command": "./scripts/check-legacy-control-paths.sh --release",
+      "exit": 0,
+      "summary": {
+        "clean": 13
+      },
+      "log": "go-recheck-hd24576c/0077-legacy.log",
+      "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    {
+      "mask": "0077",
+      "command": "npm --prefix web test",
+      "exit": 0,
+      "summary": {
+        "passed": [
+          "26",
+          "7"
+        ],
+        "failed": [
+          "0",
+          "0"
+        ],
+        "pwa": true
+      },
+      "log": "isolated-py-2_u9qpwm/0077-web.log",
+      "sha256": "5cb161b98dff843ef3c6f0b55eca18ee02a83c69590b9d40419f27682d0e6fac"
+    },
+    {
+      "mask": "0077",
+      "command": "bwrap --bind / / --unshare-net --die-with-parent -- python3 -m unittest tests/operations/test_oaxops.py",
+      "exit": 0,
+      "summary": {
+        "tests": 11,
+        "outcome": "OK"
+      },
+      "log": "isolated-ops-1963x51n/0077-ops.log",
+      "sha256": "6992f306028aa5e728d15a74966beed29ec7f33d8337096929421ae8de923613"
+    },
+    {
+      "mask": "0077",
+      "command": "python3 -m unittest tests/operations/test_oax_deploy.py",
+      "exit": 0,
+      "summary": {
+        "tests": 55,
+        "outcome": "OK"
+      },
+      "log": "isolated-py-2_u9qpwm/0077-deploy.log",
+      "sha256": "43dd939298ed53b9e6249532d49191ce3dbe8a26b588417ee09ae7a81ddfc819"
+    },
+    {
+      "mask": "0077",
+      "command": "python3 tests/client/oaxctl_http_test.py",
+      "exit": 0,
+      "summary": {
+        "tests": 9,
+        "outcome": "OK"
+      },
+      "log": "isolated-py-2_u9qpwm/0077-client.log",
+      "sha256": "835f950ef0b64a72d6e5cb78e25b6c6e740f10fe6e8ab876410a313ce6d4038b"
+    }
+  ],
+  "evidence_sha256": {
+    "final-e2e/result.json": "a14f067d9a10f61783080e6280e955e913b21afefb893576aa48533fb3e6bdd3",
+    "final-e2e/worker-http.json": "95e96f796dfd0cdd0e8b52d064898c48aff5ec3586db33440a13140fd135c073",
+    "final-e2e/cleanup.json": "a25365410957819c3c2e601fb1baa33620126491c633cab6574d045c9467a516",
+    "final-e2e/model.json": "50c0629eed755f117e6e8817807f5ff6ea874b33230f4199f772569ce8da18ff",
+    "restart-evidence-2/result.json": "d8dcd992db2d2ec64754209440fc7699154aa45c9a239515af73b96127d01d7c",
+    "restart-evidence-2/cleanup.json": "a10004039424d0d45f670f0fe1b7b3dd05fd4d8e5b02acdb991a751c609d3eb2",
+    "candidate/manifest.json": "c94e71d58df3c2365c8d18a0cc9477535f5f1e35dff14514c4534de5efe86dce",
+    "netverify-candidate.py": "6cd49f047f46eacb6f34046a9f07d323676559935bd797a2b496bd56ec11769d",
+    "netverify-summary.json": "639fc0942ca686d45b55fb1c7a869649c6b5b02eaecb1508c51e53742a3eae03",
+    "netverify-SHA256SUMS": "d9dcac537c3f52a706ef19a8b7df662c54f9e2353ad7b007215ce940d4dc85fc",
+    "netverify-candidate.json": "d7df8c55d2f73ebba5f401b47b144f491f8edf81bc87f324a0793e870ed8b4f4",
+    "merged-race.log": "5c5b404382f6f92ccdb7fe38cd42fe35ed89f2f6ae2b53e51b68d332d3d3fe23",
+    "real-codex.log": "866085042a65aeab0149b84065412516e911fc21ad103ce5449936a92e8f8ce9",
+    "baseline.json": "03896ae54ee2f03315bc28e07d98bfdeb78cdb07e7b5c08be18b996932a913e5",
+    "after.json": "03896ae54ee2f03315bc28e07d98bfdeb78cdb07e7b5c08be18b996932a913e5",
+    "direct.py": "56dde5de454835fd65de358e2083845668640f11d76fcf6266e713165a08baf1",
+    "direct-e2e/result.json": "0e2eda6ac7bd64e1ea54337eaf0b81fcb028f5b3aef56e7eb9f25419de94e7ab",
+    "direct-e2e/worker-http.json": "dab3df34e4834bdea7f0f9613f036d18da9687cfff6997fa0a81721691c3b709",
+    "direct-e2e/cleanup.json": "6f4fc2d600b3a860e87ae1022f8aa7c6e62b494ede56ac2c80b759f66c2ab111",
+    "base-1/result.json": "0cb570d8f163225b65036f7965ee179f085fd130a50a042504aac3b3ea6f485a",
+    "trial-e2e/result.json": "a711b57593f2adc97d03237fc56168300cc70c11a5f632d7428643131e75a1d8"
+  }
+}
