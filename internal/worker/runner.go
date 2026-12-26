@@ -354,6 +354,9 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 		}
 		if canPull && !r.draining.Load() {
 			if err := r.pullBindings(ctx, session, puller, retries); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
 				return fmt.Errorf("pull Worker network bindings: %w", err)
 			}
 			if err := r.lease.wait(ctx); err != nil {
