@@ -75,15 +75,6 @@ func (r *Repository) RegisterWorker(
 	if validActive != 0 {
 		return nil, nil, domain.ErrConflict("logical Agent already has a valid Active Worker")
 	}
-	var expiredID string
-	if len(registration.RecoverInherit) > 0 {
-		// Register can beat the periodic lease reaper. Distinguish an expired
-		// online Worker from an explicitly fenced, drained or released one.
-		err := tx.QueryRowContext(ctx, `SELECT worker_instance_id FROM worker_instances WHERE agent_id=? AND status='online' AND lease_until<=? ORDER BY generation DESC LIMIT 1`, registration.AgentID, formatTime(now)).Scan(&expiredID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, err
-		}
-	}
 	if _, err := tx.ExecContext(ctx, `UPDATE worker_instances
 		SET status='offline', fencing_token=fencing_token+1, updated_at=?
 		WHERE agent_id=? AND status IN ('bootstrapping','online','degraded','draining')
@@ -183,12 +174,17 @@ func (r *Repository) RegisterWorker(
 	if err != nil {
 		return nil, nil, fmt.Errorf("load initial Worker network bindings: %w", err)
 	}
-	for i := range bindings {
-		if !inheritBindingEligible(ctx, tx, *worker, bindings[i]) {
-			if err := requestInheritRecovery(ctx, tx, *worker, bindings[i], registration.RecoverInherit, expiredID); err != nil {
+	for _, b := range bindings {
+		policy, err := networkRecoveryPolicy(ctx, tx, worker.ID, worker.Generation, b)
+		if err != nil {
+			return nil, nil, err
+		}
+		if policy != nil {
+			payload := networkRecoveryPayload(*worker, b, *policy, "requested", "")
+			if err := appendRecoveryEvent(ctx, tx, worker.AuthenticatedPrincipal, "", "network_binding", b.AgentID+":"+b.BackendID,
+				"network_binding.recovery_requested", payload, now); err != nil {
 				return nil, nil, err
 			}
-			bindings[i].InheritPolicy = nil
 		}
 	}
 	if err := r.inject(FaultBeforeCommit); err != nil {
@@ -379,10 +375,7 @@ func (r *Repository) HeartbeatWorker(
 	}
 	for _, application := range applications {
 		if application.Policy != nil {
-			if application.RecoveryStage != "" && (credential.Worker.Status != domain.WorkerStatusOnline || status != domain.WorkerStatusOnline) {
-				return nil, domain.ErrStaleVersion
-			}
-			if err := acknowledgeInheritBinding(ctx, tx, credential.Worker, guard, application); err != nil {
+			if err := acknowledgeNetworkRecovery(ctx, tx, credential.Worker, guard, application, status, backendHealth[application.BackendID]); err != nil {
 				return nil, err
 			}
 			continue
@@ -409,21 +402,21 @@ func (r *Repository) HeartbeatWorker(
 		if !supportsNamedProfile {
 			return nil, domain.ErrUnsupportedCapability
 		}
-		var bindingMode, profileID, desiredStatus, appliedWorkerID, appliedProfileID, diagnostic string
+		var bindingMode, profileID, desiredStatus, appliedWorkerID, appliedProfileID, diagnostic, manifest string
 		var profileVersion, revision, appliedGeneration, appliedProfileVersion, appliedRevision int64
 		err := tx.QueryRowContext(ctx, `SELECT mode,COALESCE(profile_id,''),COALESCE(profile_version,0),version,desired_status,
 			COALESCE(applied_worker_id,''), COALESCE(applied_generation,0),
-			COALESCE(applied_profile_id,''), COALESCE(applied_profile_version,0), COALESCE(applied_binding_revision,0), COALESCE(diagnostic,'')
+			COALESCE(applied_profile_id,''), COALESCE(applied_profile_version,0), COALESCE(applied_binding_revision,0), COALESCE(diagnostic,''), COALESCE(manifest_digest,'')
 			FROM network_profile_bindings WHERE agent_id=? AND backend_id=?`, guard.AgentID, application.BackendID).
 			Scan(&bindingMode, &profileID, &profileVersion, &revision, &desiredStatus, &appliedWorkerID,
-				&appliedGeneration, &appliedProfileID, &appliedProfileVersion, &appliedRevision, &diagnostic)
+				&appliedGeneration, &appliedProfileID, &appliedProfileVersion, &appliedRevision, &diagnostic, &manifest)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrInvalidInput("heartbeat references an unbound network Backend")
 		}
 		if err != nil {
 			return nil, fmt.Errorf("load network binding acknowledgement target: %w", err)
 		}
-		if bindingMode != string(domain.NetworkNamedProfile) || profileID != application.ProfileID || profileVersion != application.ProfileVersion || revision != application.BindingRevision {
+		if manifest != "" || (desiredStatus == "applied" && appliedGeneration != guard.Generation) || bindingMode != string(domain.NetworkNamedProfile) || profileID != application.ProfileID || profileVersion != application.ProfileVersion || revision != application.BindingRevision {
 			// A legitimate Worker may race a rebind. Its old acknowledgement is
 			// rejected without rolling back the heartbeat or stopping the control loop.
 			continue
@@ -532,11 +525,20 @@ func (r *Repository) TryClaimMailbox(
 		claimUntil = credential.Worker.LeaseUntil
 	}
 
+	// Control must stay available even while a previous work lease is
+	// outstanding. Gate both new work and re-delivery in this transaction.
+	allowWork, err := networkAllowsMailboxWork(ctx, tx, credential.Worker)
+	if err != nil {
+		return nil, err
+	}
+	if !allowWork {
+		workCapacity = 0
+	}
 	item, err := scanMailbox(tx.QueryRowContext(ctx, `SELECT `+mailboxColumns+`
 		FROM mailbox_items WHERE target_agent_id=? AND state='claimed'
-		AND worker_instance_id=? AND fencing_token=? AND lease_until>?
+		AND worker_instance_id=? AND fencing_token=? AND lease_until>? AND (lane='control' OR ?)
 		ORDER BY CASE lane WHEN 'control' THEN 0 ELSE 1 END ASC, sequence ASC LIMIT 1`,
-		guard.AgentID, guard.WorkerInstanceID, guard.FencingToken, formatTime(guard.CheckedAt)))
+		guard.AgentID, guard.WorkerInstanceID, guard.FencingToken, formatTime(guard.CheckedAt), allowWork))
 	if err == nil {
 		if guard.Operation != nil {
 			if err := commitWorker(ctx, tx, guard, domain.OpMailboxClaim, item.ID); err != nil {

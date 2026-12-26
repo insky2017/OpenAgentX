@@ -65,11 +65,7 @@ func ProjectAgentReadiness(agentID string, worker *domain.WorkerInstance, tasks 
 		state.ReasonCode = backend.ReadinessCode
 		switch backend.ReadinessCode {
 		case openruntime.NetworkRevalidating:
-			if now.Before(worker.StartedAt.Add(domain.InheritRecoveryWindow)) {
-				state.Reason, state.NextAction = "正在重新核验网络配置", ""
-			} else {
-				state.ReasonCode, state.Reason = openruntime.NetworkOwnerRequired, "网络核验已超时，需要管理员确认"
-			}
+			state.Reason, state.NextAction = "正在重新核验网络配置，失败后自动重试", ""
 		case openruntime.NetworkGenerationMismatch:
 			state.Reason = "网络配置尚未在当前后台实例生效"
 		case openruntime.NetworkMissing:

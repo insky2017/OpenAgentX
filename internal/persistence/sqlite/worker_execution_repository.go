@@ -100,16 +100,10 @@ func listWorkerBackends(ctx context.Context, tx *sql.Tx, workerID string) ([]ope
 		if binding.AppliedWorkerID != workerID || binding.AppliedGeneration != generation {
 			registration.Health = openruntime.BackendUnavailable
 			registration.ReadinessCode = openruntime.NetworkGenerationMismatch
-			if binding.Mode == domain.NetworkInherit {
-				stage, err := inheritRecoveryStage(ctx, tx, workerID, generation, binding)
-				if err != nil {
-					return nil, err
-				}
-				if stage == domain.InheritProbe || stage == domain.InheritApply {
-					registration.ReadinessCode = openruntime.NetworkRevalidating
-				} else if stage == recoveryRejected {
-					registration.ReadinessCode = openruntime.NetworkOwnerRequired
-				}
+			if policy, err := networkRecoveryPolicy(ctx, tx, workerID, generation, binding); err != nil {
+				return nil, err
+			} else if policy != nil {
+				registration.ReadinessCode = openruntime.NetworkRevalidating
 			}
 			continue
 		}
