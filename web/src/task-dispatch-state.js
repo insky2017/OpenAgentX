@@ -60,6 +60,16 @@ export const agyInitializationFailure = (task, run) => {
     (result?.error || task.error || '').startsWith('AGY 无法初始化执行器，')
 }
 
+// A reply is evidence of returned text only. Keep the recorded outcome for diagnostics.
+export const replyBadge = (task, run, hasText) => {
+  if (agyInitializationFailure(task, run)) return 'initFailed'
+  if (task.status === 'uncertain' && hasText) {
+    if (task.reply_recovered) return 'recovered'
+    if (run?.status === 'succeeded') return 'replied'
+  }
+  return task.status
+}
+
 // The official create response is a receipt, not a Task snapshot.
 export const createdTaskID = (response) => {
   if (!response || typeof response.task_id !== 'string' || !response.task_id ||

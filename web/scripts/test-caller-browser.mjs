@@ -27,6 +27,7 @@ function addTask(agent, status, content, intent = 'query') {
   const id = 'fixture-' + (tasks.length + 1)
   const time = new Date(Date.now() + tasks.length * 1000).toISOString()
   const task = { id, version: 2, target_agent_id: agent, status, content, summary: content, intent, created_at: time, updated_at: time }
+  if (status === 'succeeded') task.result = '已回复 ' + agent
   tasks.push(task)
   return task
 }
@@ -109,7 +110,7 @@ const server = http.createServer(async (req, res) => {
   const task = tasks.find(t => p === '/api/observe/v1/tasks/' + t.id)
   if (p.startsWith('/api/observe/v1/tasks/') && task) {
     const runs = task.status === 'succeeded' ? [{ run_id: 'run-' + task.id, status: 'succeeded', started_at: task.created_at }] : []
-    return json({ task, run_attempts: runs, messages: [], events: [], live_after_sequence: 0 })
+    return json({ task, review: runs.length ? { decision: 'accepted', note: '历史验收备注' } : null, run_attempts: runs, messages: [], events: [], live_after_sequence: 0 })
   }
   if (req.method === 'POST' && p.startsWith('/api/control/')) {
     const idempotent = Boolean(body.meta?.idempotency_key) && req.headers['idempotency-key'] === body.meta.idempotency_key
@@ -171,6 +172,11 @@ try {
     await activate(button('登录'))
     await page.getByText('已连接', { exact: true }).waitFor()
     await page.locator('.entry.expert').first().waitFor()
+    const completed = page.locator('.entry.expert').filter({ has: page.locator('.task-state.succeeded') }).first()
+    await completed.waitFor()
+    check(role + ' terminal bubble has no action row or review UI',
+      !await completed.locator('.actions, .reviewed, .review-note').count() &&
+      !/接受结果|需修改|添加验收备注|继续追问|你已接受结果|历史验收备注/.test(await completed.textContent()))
     if (role === 'caller') {
       check('caller authenticated in orchestrator channel', await compose.isEnabled())
       check('caller has send with active tasks', await button('发送').isVisible() && await button('停止').count() === 0)
@@ -192,7 +198,7 @@ try {
         check(channel + ' caller settings read-only', !(await button(settingsControl).count()) && !(await page.getByRole('radio').count()))
         await activate(button('关闭抽屉'))
       }
-      check('other channel denies compose, supplement, continuation', await compose.isDisabled() && await button('发送').isDisabled() && !(await button('补充信息').count()) && !(await button('继续追问').count()))
+      check('other channel denies compose, supplement, continuation', await compose.isDisabled() && await button('发送').isDisabled() && !(await button('补充信息').count()) && !await page.locator('.markdown-tools button').filter({hasText:'引用此消息'}).count())
       await page.getByText('当前账号仅可向总指挥派单', { exact: true }).waitFor()
       await page.screenshot({ path: path.join(output, 'caller-other-mobile.png') })
       await activate(button('历史记录'))
@@ -223,7 +229,10 @@ try {
       await activate(page.locator('.pinned-todo').getByRole('button', { name: '补充信息' }))
       await compose.fill('fixture supplement')
       await post('caller sends task supplement', () => activate(button('发送')))
-      await activate(button('继续追问'))
+      check('reference hidden until expanded', !await button('引用此消息').count())
+      await activate(completed.locator('.markdown-tools > summary'))
+      await activate(button('引用此消息'))
+      check('reference context in composer', (await page.locator('.context').innerText()).includes('引用 · orchestrator succeeded'))
       await compose.fill('fixture followup')
       await post('caller continues terminal task', () => activate(button('发送')))
       const [direct, supplement, followup] = writes
@@ -240,11 +249,11 @@ try {
     } else {
       await switchTo('行情')
       if (role === 'viewer') {
-        check('viewer has no compose or task controls', await compose.count() === 0 && await button(matchedControl).count() === 0 && await page.locator('.mode').count() === 0)
+        check('viewer has no compose or task controls', await compose.count() === 0 && await button(matchedControl).count() === 0 && await page.locator('.mode').count() === 0 && !await page.locator('.markdown-tools button').filter({hasText:'引用此消息'}).count())
       } else {
         check(role + ' retains approval prompt', await page.locator('.task-state.waiting_approval').first().innerText() === '等待你审批')
         check(role + ' can control other-channel tasks', await compose.isEnabled() && await button('批准').isEnabled() &&
-          await button('接受结果').isEnabled() && await button('停止').isEnabled())
+          await button('拒绝').isEnabled() && await button('停止此任务').first().isEnabled() && await button('停止').isEnabled())
         await compose.fill(role + ' fixture task')
         await post(role + ' sends to non-orchestrator', () => activate(button('发送')))
         check(role + ' request targets selected channel', writes.at(-1).target_agent_id === 'quote-service')
@@ -354,7 +363,7 @@ try {
         await page.getByText('已连接', { exact: true }).waitFor()
         check(label + ' sorting does not change URL selection', new URL(page.url()).searchParams.get('agent') === 'quote-service' && (await page.locator('.channel[aria-pressed=true]').innerText()).includes('行情'))
         if (role === 'viewer') {
-          check(label + ' viewer has no input or write controls', !await page.locator('.compose').count() && !await button(matchedControl).count() && !await button('补充信息').count() && !await button('继续追问').count())
+          check(label + ' viewer has no input or write controls', !await page.locator('.compose').count() && !await button(matchedControl).count() && !await button('补充信息').count() && !await page.locator('.markdown-tools button').filter({hasText:'引用此消息'}).count())
           await activate(button('网络设置'))
           await page.getByText('实际生效:').waitFor()
           check(label + ' viewer network read only', !await button(settingsControl).count() && !await page.getByRole('radio').count())

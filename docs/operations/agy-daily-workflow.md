@@ -50,8 +50,8 @@ openagentx agent adopt-session "$agent" --conversation "$uuid" --apply \
 
 ## 派单、继续与停止
 
-- 在指挥台选“问答”或“执行”，完成后核实实际产物再验收。继续已有工作用“继续追问”或 Console 的 `/continue <内容>`。角色文件的修改从下一次运行生效。
-- ACP 仅在 AGY 请求权限时转交审批。可在指挥台或 Console 用 `/approve`、`/reject` 决定当次请求，不授予永久权限。结果验收用 `/accept [备注]` 或 `/result-reject [备注]`。
+- 在指挥台选“问答”或“执行”，直接在底部输入框继续对话。要关联旧任务，展开答复下的“原文与复制”，点“引用此消息”，或在 Console 用 `/continue <内容>`。“已回复”只表示收到正文，实际效果请核对产物或展开“执行步骤与输出”查看诊断详情。角色文件的修改从下一次运行生效。
+- ACP 仅在 AGY 请求权限时转交审批。可在指挥台点“批准”或“拒绝”，也可在 Console 用 `/approve`、`/reject` 决定当次请求，不授予永久权限。结果验收在 Console 用 `/accept [备注]` 或 `/result-reject [备注]`。
 - 取消当前任务和暂停接单相互独立。取消不会撤销已经发生的文件修改。连接中断、缺少终态或结果不明时先核对原任务，不自动重试。
 - 关闭浏览器或退出 Console 后，Worker 继续运行。每轮结束关闭本轮 ACP 会话句柄，短时复用协议进程，空闲 15 秒后开始回收。排查时用 `openagentx agent logs <agent-id> -n 100`。
 

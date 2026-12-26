@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { agyInitializationFailure, channelStatus, createdTaskID, dispatchTarget, taskProgress, latestTaskRun } from './task-dispatch-state.js'
+import { agyInitializationFailure, channelStatus, createdTaskID, dispatchTarget, taskProgress, latestTaskRun, replyBadge } from './task-dispatch-state.js'
 
 const now = Date.parse('2026-09-22T12:00:00Z')
 const agents = [
@@ -134,4 +134,19 @@ test('online orchestrator opens first and otherwise the first ready expert opens
   assert.equal(dispatchTarget([...agents].reverse(), both, '', now).id, 'orchestrator')
   assert.equal(dispatchTarget(agents, [quote, offline], '', now).id, 'quote-service')
   assert.match(taskProgress({status: 'waiting_input'}, {status:'succeeded'}, quote), /等待你的补充/)
+})
+
+test('reply badge separates returned text from verified effects and preserves exceptional outcomes', () => {
+  const task = Object.freeze({ status: 'uncertain', intent: 'mutation', error: 'business_effect_unverified' })
+  const run = { status: 'succeeded' }
+  assert.equal(replyBadge(task, run, true), 'replied')
+  assert.equal(replyBadge(task, run, false), 'uncertain')
+  assert.equal(replyBadge(task, null, true), 'uncertain')
+  assert.equal(replyBadge(task, { status: 'uncertain' }, true), 'uncertain')
+  assert.equal(replyBadge({ ...task, reply_recovered: true }, run, true), 'recovered')
+  assert.equal(replyBadge({ ...task, result: '⚠ failed to construct executor: failed to resolve components: unknown component: prompt section "IdentitySection"' },
+    { ...run, adapter_id: 'agy-acp' }, true), 'initFailed')
+  for (const status of ['failed', 'canceled', 'succeeded', 'waiting_input', 'running']) {
+    assert.equal(replyBadge({ status }, run, true), status)
+  }
 })

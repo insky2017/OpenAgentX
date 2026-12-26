@@ -6,7 +6,7 @@ import { sseResumeAfter } from './task-observation-state.js'
 import { useTaskIndex } from './use-task-index.js'
 import { useChannelFeed } from './use-channel-feed.js'
 import { ChannelFeedStore } from './channel-feed-store.js'
-import { agyInitializationFailure, channelStatus, createdTaskID, dispatchTarget, latestTaskRun } from './task-dispatch-state.js'
+import { channelStatus, createdTaskID, dispatchTarget, latestTaskRun, replyBadge } from './task-dispatch-state.js'
 import NetworkSettings from './NetworkSettings.jsx'
 import OwnerHandoffs from './OwnerHandoffs.jsx'
 import './styles.css'
@@ -106,7 +106,7 @@ function CodeBlock({ children }) {
   )
 }
 
-function MarkdownContent({ value, original, compact = false }) {
+function MarkdownContent({ value, original, compact = false, children }) {
   const [raw, setRaw] = useState(false)
   const [copyState, setCopyState] = useState('')
   const source = typeof value === 'string' && value ? value : '暂无内容'
@@ -149,6 +149,7 @@ function MarkdownContent({ value, original, compact = false }) {
         <button className="text-button" type="button" onClick={copySource}>
           复制原文
         </button>
+        {children}
         <span className={`copy-status ${copyState === '复制失败' ? 'failed' : ''}`} role="status">
           {copyState}
         </span>
@@ -248,6 +249,7 @@ const statuses = {
   canceled: '已停止',
   uncertain: '结果待核对',
 }
+const replyLabels = { initFailed: 'AGY 初始化失败', recovered: '答复已找回', replied: '已回复' }
 const callerStatuses = { ...statuses, waiting_approval: '等待审批' }
 const stamp = (date) =>
   date
@@ -554,10 +556,10 @@ function Steps({ detail, load, disabled }) {
       <details className="diagnostics">
         <summary>诊断详情</summary>
         <p>
-          任务 {detail.task.id} · 版本 {detail.task.version} · {detail.task.status}
+          任务 {detail.task.id} · 版本 {detail.task.version} · status: {detail.task.status}
         </p>
         <p>完成依据（completion_basis） {detail.task.completion_basis || '尚未记录'}</p>
-        {detail.task.error && <pre>{detail.task.error}</pre>}
+        {detail.task.error && <pre>error: {detail.task.error}</pre>}
         {detail.run_attempts.map((r) => (
           <p key={r.run_id}>
             运行 {r.run_id} · {r.status} · {r.adapter_id} / {r.model}
@@ -813,7 +815,6 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
   const [approvalFeedback, setApprovalFeedback] = useState(null)
-  const [reviewNotes, setReviewNotes] = useState({})
   const [network, setNetwork] = useState({
     profiles: [],
     versions: [],
@@ -1343,23 +1344,6 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
       deciding.current = false
     }
   }
-  const review = (d, decision, note = '') => {
-    const r = latestTaskRun(d.run_attempts)
-    writeControl(`/api/control/v1/tasks/${d.task.id}/review`, {
-      meta: { expected_version: d.task.version },
-      run_id: r.run_id,
-      run_version: r.version,
-      decision,
-      note,
-    })
-      .then((accepted) => {
-        if (accepted) {
-          feed.load('refresh', d.task.id)
-          if (decision === 'rejected') begin(d.task, 'continue')
-        }
-      })
-      .catch(() => {})
-  }
   const reloadNetwork = useCallback(async () => {
     if (!navigator.onLine) return
     setNetworkBusy(true)
@@ -1545,16 +1529,15 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
             const d = row.detail,
               t = d.task,
               r = latestTaskRun(d.run_attempts)
-            const initFailed = row.last && agyInitializationFailure(t, r)
-            const recovered = row.last && t.reply_recovered && t.status === 'uncertain' && !!row.text
-            const reviewing = row.last && !initFailed && terminalTask(t.status) && t.status !== 'canceled' && r?.status === 'succeeded'
+            const hasText = !!row.text?.trim()
+            const badge = row.last && replyBadge(t, r, hasText)
+            const initFailed = badge === 'initFailed'
+            const recovered = badge === 'recovered'
             const stage = row.last && taskStage(d, r)
-            const state =
-              recovered ? '答复已找回'
-              : initFailed ? 'AGY 初始化失败'
-              : t.status === 'uncertain' && r?.status === 'succeeded'
-                ? '执行已返回，效果待核对'
-                : statusName(t.status)
+            const detailed = row.last && !d.summaryOnly
+            const canQuote = detailed && canCompose && terminalTask(t.status)
+            const canReply = detailed && canCompose && ['waiting_input', 'running'].includes(t.status)
+            const canStop = detailed && canControlTasks && !terminalTask(t.status) && t.status !== 'cancel_requested'
             return (
               <React.Fragment key={row.key}>
                 {(i === 0 || day(rows[i - 1].at) !== day(row.at)) && (
@@ -1572,9 +1555,9 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                   </div>
                   <div className="bubble">
                     {row.last && (
-                      <div className={'task-state ' + (recovered ? 'recovered' : initFailed ? 'failed' : t.status)}>
+                      <div className={'task-state ' + (initFailed ? 'failed' : badge)}>
                         <i />
-                        {state}
+                        {replyLabels[badge] || statusName(t.status)}
                       </div>
                     )}
                     {initFailed ? (
@@ -1582,7 +1565,15 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                         <p className="outcome-note">当前会话的提示组件不兼容，未收到有效答复。请先核对 AGY 会话。</p>
                         {row.text && <details className="diagnostics"><summary>原始错误</summary><pre>{row.text}</pre></details>}
                       </>
-                    ) : row.text && <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined} />}
+                    ) : hasText && (
+                      <MarkdownContent value={row.text} original={row.key === t.id ? t.content : undefined}>
+                        {canQuote && (
+                          <button className="text-button" type="button" disabled={!canSend} onClick={() => begin(t, 'continue')}>
+                            引用此消息
+                          </button>
+                        )}
+                      </MarkdownContent>
+                    )}
                     {row.last && (
                       <>
                         {d.summaryOnly && <p className="outcome-note">正在读取完整对话…</p>}
@@ -1591,14 +1582,8 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                             已从原会话核实答复，任务未重复执行。{t.intent === 'mutation' && '如涉及实际操作，效果仍需核对。'}
                           </p>
                         )}
-                        {!initFailed && !row.text && !d.summaryOnly && t.status === 'uncertain' && (
+                        {!initFailed && !hasText && !d.summaryOnly && t.status === 'uncertain' && (
                           <p className="outcome-note">尚未收到已确认的结果，可展开步骤查看执行记录。</p>
-                        )}
-                        {d.review && (
-                          <p className="reviewed">
-                            {d.review.decision === 'accepted' ? '你已接受结果' : '你已提出修改'}
-                            {d.review.note && ' · ' + d.review.note}
-                          </p>
                         )}
                         {t.status === 'waiting_input' && (
                           <p className="outcome-note">{!canCompose ? '专家正在等待补充信息。' : '专家需要你补充信息。点「补充信息」回复这项任务。'}</p>
@@ -1621,54 +1606,18 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
                             ))}
                           </div>
                         )}
-                        {canControlTasks && reviewing && !d.review && (
-                          <details className="review-note">
-                            <summary>添加验收备注</summary>
-                            <textarea
-                              aria-label="验收备注"
-                              rows={2}
-                              maxLength={4096}
-                              disabled={!canControl}
-                              value={reviewNotes[t.id] || ''}
-                              onChange={(e) =>
-                                setReviewNotes((notes) => ({ ...notes, [t.id]: e.target.value }))
-                              }
-                            />
-                          </details>
-                        )}
                         <Steps detail={d} load={feed.load} disabled={feed.loading || !online || d.summaryOnly} />
                       </>
                     )}
                   </div>
-                  {row.last && (
+                  {(canReply || canStop) && (
                     <div className="actions">
-                      {!initFailed && !d.summaryOnly && canCompose && terminalTask(t.status) && (
-                        <button disabled={!canSend} onClick={() => begin(t, 'continue')}>
-                          继续追问
-                        </button>
-                      )}
-                      {!d.summaryOnly && canCompose && ['waiting_input', 'running'].includes(t.status) && (
+                      {canReply && (
                         <button disabled={!canSend} onClick={() => begin(t, 'reply')}>
                           补充信息
                         </button>
                       )}
-                      {canControlTasks && reviewing && !d.review && (
-                        <>
-                          <button
-                            disabled={!canControl}
-                            onClick={() => review(d, 'accepted', reviewNotes[t.id])}
-                          >
-                            接受结果
-                          </button>
-                          <button
-                            disabled={!canControl}
-                            onClick={() => review(d, 'rejected', reviewNotes[t.id])}
-                          >
-                            需修改
-                          </button>
-                        </>
-                      )}
-                      {!d.summaryOnly && canControlTasks && !terminalTask(t.status) && t.status !== 'cancel_requested' && (
+                      {canStop && (
                         <button disabled={!canControl} onClick={() => cancel(t)}>
                           停止此任务
                         </button>
@@ -1698,7 +1647,7 @@ function CommandCenter({ session, dialogueStore, onLogout, online, installState,
           {context && (
             <div className="context">
               <span>
-                {context.mode === 'reply' ? '补充信息' : '继续追问'} ·{' '}
+                {context.mode === 'reply' ? '补充信息' : '引用'} ·{' '}
                 {question(currentTask?.content)}
               </span>
               <button
