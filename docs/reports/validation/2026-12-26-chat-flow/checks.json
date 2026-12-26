@@ -1,0 +1,196 @@
+{
+  "path": "~/.local/state/openagentx/validation/2026-12-26-chat-flow",
+  "manifest": {
+    "format_version": 1,
+    "schema_version": 8,
+    "source_commit": "bdeb307086ef7cd1ccdd1c8fb2d0c7e2bec2dedb",
+    "source_sha256": "11ff202f64dee1c79bace21b4d4fd0f82085f73d3e958ba24c240536f93ec785",
+    "files": {
+      "verify_agent_readiness.py": "15fe9306ed7a7e0009f8cc4794ce0f785975391ff0b29bb090db0c69e6e6d2c3",
+      "oax-deploy": "1fb14cac3ed5abd49827d64a2197b9f1677e52370130f47ab205e7fbdbbf32e7",
+      "openagentx": "69c32f3d4b70bb60198cd885b2c3d920e0b9fc77ebf9e7bebfad0c910c4c7fdc",
+      "web/manifest.webmanifest": "9bd7e02593324f4a7783293fd12e365d7c0bc141c8d87306e16254adc7f5efdc",
+      "web/index.html": "335db03dcc79d98711bf269ec9fcfa4e85b72c2fd86dfce89608e699b755d871",
+      "web/icon.svg": "631c555ca1307d6cfde05eb264a37f3fadb0c8997503668a6d2c0e4f41c44175",
+      "web/sw.js": "5cc4d977d04d9c42ac50beae4c86e09380166efa982cacfd2d71404044c5d577",
+      "web/icon-192.png": "b2588d691abf88bc69d91e5cc9cb1f830c2b7298893843903c0f4c256639e309",
+      "web/icon-512.png": "0b3f05577594f0863240efc3d190eae1a332c0edaa2cbf25cce003e714dd6cb3",
+      "web/assets/app.js": "ef9b477000c15ea93ab413ae4a7902460c6c2eb1f99c3d40e226e2ca25d38b16",
+      "web/assets/app.css": "8596f28c92f9a61dfee145d2241be17b93ac7087171de97c70d09642d9d308ae"
+    }
+  },
+  "manifest_sha256": "1982d3ee414bb90424fb946d4fb6281dca098519874894deebbd8a859536653f",
+  "gates": [
+    {
+      "umask": "0002",
+      "cmd": "npm --prefix web test",
+      "exit": 0,
+      "seconds": 1.42,
+      "file": "0002-0.log",
+      "sha256": "b77237a57a9c45784b37b46642b4704173850661e26d345b2ca841be8e62a2b5"
+    },
+    {
+      "umask": "0002",
+      "cmd": "npm --prefix web run build",
+      "exit": 0,
+      "seconds": 2.02,
+      "file": "0002-1.log",
+      "sha256": "4ee6d1ed52193f71e75c392c21ac6b6e9ad54dfdc9a2d5d76f8429a9697422d8"
+    },
+    {
+      "umask": "0002",
+      "cmd": "go test -count=1 ./internal/api/panel",
+      "exit": 0,
+      "seconds": 33.83,
+      "file": "0002-2.log",
+      "sha256": "98d97a7901804b2f57f1bb891f89db05de1a31ee2da85ae17e83592d8fecddc7"
+    },
+    {
+      "umask": "0002",
+      "cmd": "go vet ./...",
+      "exit": 0,
+      "seconds": 5.59,
+      "file": "0002-3.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "umask": "0002",
+      "cmd": "./scripts/check-legacy-control-paths.sh --release",
+      "exit": 0,
+      "seconds": 0.22,
+      "file": "0002-4.log",
+      "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    },
+    {
+      "umask": "0077",
+      "cmd": "npm --prefix web test",
+      "exit": 0,
+      "seconds": 1.42,
+      "file": "0077-0.log",
+      "sha256": "5fa5a67095aa2ba0354fae78478d5ad4295adabfb19f9432965a0ac66c2f1973"
+    },
+    {
+      "umask": "0077",
+      "cmd": "npm --prefix web run build",
+      "exit": 0,
+      "seconds": 1.87,
+      "file": "0077-1.log",
+      "sha256": "5c2f7c0d76ef57eec2421ed06163911ed884c97d0cb28d6821d48b1fad75e32e"
+    },
+    {
+      "umask": "0077",
+      "cmd": "go test -count=1 ./internal/api/panel",
+      "exit": 0,
+      "seconds": 29.17,
+      "file": "0077-2.log",
+      "sha256": "bd5a19fe25741a29ff4d76389b36773e17d8c9dda1b4a6861d08d862bf5ba0b3"
+    },
+    {
+      "umask": "0077",
+      "cmd": "go vet ./...",
+      "exit": 0,
+      "seconds": 1.52,
+      "file": "0077-3.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "umask": "0077",
+      "cmd": "./scripts/check-legacy-control-paths.sh --release",
+      "exit": 0,
+      "seconds": 0.22,
+      "file": "0077-4.log",
+      "sha256": "bdc1b3d4eeee66233b010d7f2fc553f98b5e2c05aa53287eab0a0f7c62726362"
+    }
+  ],
+  "https": {
+    "desktop": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "version": "153.0.8010.12",
+      "writes": [
+        {
+          "role": "operator",
+          "route": "approvals/approval-test/decisions",
+          "status": 200,
+          "decision": "reject"
+        },
+        {
+          "role": "operator",
+          "route": "tasks/input/messages",
+          "status": 200
+        },
+        {
+          "role": "operator",
+          "route": "tasks/live/cancel",
+          "status": 200
+        },
+        {
+          "role": "operator",
+          "route": "tasks",
+          "status": 200,
+          "continue_context": true,
+          "parent_task_id": "answer"
+        }
+      ],
+      "checks": 24
+    },
+    "mobile": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "version": "153.0.8010.12",
+      "writes": [
+        {
+          "role": "owner",
+          "route": "approvals/approval-test/decisions",
+          "status": 200,
+          "decision": "approve"
+        },
+        {
+          "role": "owner",
+          "route": "tasks/input/messages",
+          "status": 200
+        },
+        {
+          "role": "owner",
+          "route": "tasks/live/cancel",
+          "status": 200
+        },
+        {
+          "role": "owner",
+          "route": "tasks",
+          "status": 200,
+          "continue_context": true,
+          "parent_task_id": "answer"
+        }
+      ],
+      "checks": 24
+    },
+    "mobile-errors": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "version": "153.0.8010.12",
+      "writes": [],
+      "checks": 4
+    },
+    "desktop-errors": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "version": "153.0.8010.12",
+      "writes": [],
+      "checks": 4
+    }
+  },
+  "fixture_checks": {
+    "caller01": 52,
+    "engineering01": 160
+  },
+  "evidence_sha256": "eef965c6bb6c01bf0484ac02f335b30827fd259895013947ee6b3ba43ff67acc"
+}
