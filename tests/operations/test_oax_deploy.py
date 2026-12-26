@@ -251,6 +251,15 @@ class FixtureHTTP(http.server.BaseHTTPRequestHandler):
             obj = {'agent_id': a, 'worker_status': 'online' if unit['active'] or lease_active else 'offline', 'worker_instance_id': a + '-' + str(unit['generation']) if unit['generation'] else '', 'generation': unit['generation'], 'readiness': {'ready': unit['active'] and not bad and network_ready, 'can_start_now': unit['active'] and not bad and network_ready, 'reason': '可开始工作'}, 'backend_health': {'codex': 'healthy' if not bad and network_ready else 'unavailable'}}
             if unit['active']:
                 obj['lease_until'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 30))
+                if not network_ready and state.get('auto_recheck'):
+                    obj['readiness'].update(reason_code='NETWORK_REVALIDATING')
+                    # Complete on the next attach, retaining the old policy revision.
+                    if getattr(self.server, 'probing', None) == a:
+                        values = network_fixture(root)
+                        binding = next(b for b in values['bindings'] if b['agent_id'] == a)
+                        binding.update(applied_worker_id=obj['worker_instance_id'], applied_generation=unit['generation'])
+                        write(root / 'network.json', values)
+                    self.server.probing = a
                 if not network_ready and state.get('degraded'):
                     obj['worker_status'] = 'degraded'
                     obj['readiness'].update(reason_code='NETWORK_OWNER_CONFIRMATION_REQUIRED')
@@ -1298,6 +1307,14 @@ while True: time.sleep(0.05)
         starts = [x['unit'] for x in self.fixture.actions() if x['action'] == 'start']
         self.assertEqual(starts, ['openagentx.service', 'openagentx-worker@alpha.service', 'openagentx-worker@beta.service'])
         self.assertEqual([x['status'] for x in receipt['checks']['network_revalidations']], ['applied', 'applied'])
+
+    def test_worker_revalidation_avoids_second_publication(self):
+        write(self.root / 'control.json', {'network_recheck': True, 'auto_recheck': True})
+        receipt = self.assert_success(self.run_mode())
+        self.assertFalse(receipt['checks'].get('network_revalidations'))
+        values = network_fixture(self.root)
+        self.assertEqual(values['mode_tests'], [])
+        self.assertEqual([(b['version'], b['applied_generation']) for b in values['bindings']], [(1, 2), (1, 2)])
 
     def test_degraded_network_recovery_precedes_readiness(self):
         write(self.root / 'control.json', {'network_recheck': True, 'degraded': True})

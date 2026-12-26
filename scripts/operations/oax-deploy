@@ -1438,6 +1438,15 @@ class Deployment:
             self.handoffs[agent]['blockers'] = activity
             raise DeployError('batch process activity is unverified')
         identity = {key: view[key] for key in ('worker_instance_id', 'generation')}
+        # The Worker owns this probe. A simultaneous mode publication would
+        # supersede its binding revision and invalidate the in-flight result.
+        while (view.get('readiness') or {}).get('reason_code') == 'NETWORK_REVALIDATING':
+            require(time.monotonic() < deadline, 'automatic network revalidation timed out')
+            time.sleep(min(1, max(0, deadline - time.monotonic())))
+            view = self.api.attach(agent)
+            require_recovery_lease(view)
+            require(all(view.get(k) == v for k, v in identity.items()) and self.unit_info(agent) == unit,
+                    'Worker changed during automatic network revalidation')
         for backend in sorted(health):
             key = (agent, backend)
             baseline = self.network_baseline.get(key)
