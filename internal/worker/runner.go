@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,9 @@ func (r *Runner) Run(ctx context.Context) error {
 			return err
 		}
 	}
+	for _, id := range session.ManagedNetworkBackends {
+		r.backends.holdRecovery(id)
+	}
 	networkAcks := r.applyNetworkBindings(ctx, session.NetworkBindings)
 	initialStatus := workerStatusForHealth(health)
 	if session.Worker.Status == domain.WorkerStatusDraining {
@@ -90,6 +94,11 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	if err := r.renew(ctx, session, initialStatus, networkAcks); err != nil {
 		return fmt.Errorf("initial Worker heartbeat: %w", err)
+	}
+	for id, ack := range networkAcks {
+		if ack.State == "applied" {
+			r.backends.confirmNetwork(id)
+		}
 	}
 	manager, err := NewActiveRunManager(r.client, r.backends, r.resolver, *session,
 		&r.draining, r.config.ShutdownTimeout)
@@ -109,9 +118,6 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	group.Go(func() error { return r.heartbeatLoop(groupContext, session) })
 	group.Go(func() error { return r.healthLoop(groupContext) })
-	if puller, ok := r.client.(networkBindingPullClient); ok {
-		group.Go(func() error { return r.networkBindingLoop(groupContext, session, puller) })
-	}
 	group.Go(func() error { return r.networkWorkLoop(groupContext, session) })
 	group.Go(func() error { return r.mailboxPump(groupContext, session, manager) })
 	var managerErr error
@@ -267,61 +273,100 @@ func (r *Runner) healthLoop(ctx context.Context) error {
 	}
 }
 
-func (r *Runner) networkBindingLoop(ctx context.Context, session *api.WorkerSession, puller networkBindingPullClient) error {
-	ticker := time.NewTicker(r.config.HeartbeatInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
+type networkRetry struct {
+	revision int64
+	delay    time.Duration
+	next     time.Time
+}
+
+func (retry networkRetry) failed(now time.Time, revision int64) networkRetry {
+	if retry.revision != revision {
+		retry = networkRetry{revision: revision}
+	}
+	retry.delay = min(max(retry.delay*2, 15*time.Second), 5*time.Minute)
+	retry.next = now.Add(retry.delay)
+	return retry
+}
+
+func (r *Runner) pullBindings(ctx context.Context, session *api.WorkerSession, puller networkBindingPullClient, retries map[string]networkRetry) error {
+	requestCtx, cancel := r.lease.request(ctx)
+	bindings, err := puller.PullNetworkBindings(requestCtx, api.NetworkBindingPullRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken})
+	cancel()
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return r.lease.connectionError(err)
+	}
+	for _, binding := range bindings {
+		id := binding.BackendID
+		retry := retries[id]
+		if retry.revision == binding.Version && time.Now().Before(retry.next) {
+			continue
 		}
 		if err := r.lease.wait(ctx); err != nil {
 			return err
 		}
-		requestCtx, cancel := r.lease.request(ctx)
-		bindings, err := puller.PullNetworkBindings(requestCtx, api.NetworkBindingPullRequest{WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation, FencingToken: session.Worker.FencingToken})
-		cancel()
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			if err = r.lease.connectionError(err); err != nil {
-				return fmt.Errorf("pull Worker network bindings: %w", err)
-			}
+		acks := r.applyNetworkBindings(ctx, []domain.NetworkBinding{binding})
+		ack, ok := acks[id]
+		if !ok {
 			continue
 		}
-		if len(bindings) > 0 {
+		if ack.RecoveryStage == domain.InheritApply && ack.State == "failed" {
+			retries[id] = retry.failed(time.Now(), binding.Version)
+			slog.WarnContext(ctx, "Worker network recheck failed", "backend_id", id, "reason", ack.Diagnostic, "retry_after", retries[id].delay)
+		}
+		if err := r.heartbeat(ctx, session, r.status(), acks); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if errors.Is(err, domain.ErrStaleVersion) || workerclient.CanReconnect(err) {
+				// A newer publication wins. The next bare heartbeat must also
+				// rule out a stale generation before this Worker can resume.
+				r.lease.pause()
+				return nil
+			}
+			return fmt.Errorf("acknowledge Worker network bindings: %w", err)
+		}
+		if ack.State == "applied" {
+			delete(retries, id)
+			r.backends.confirmNetwork(id)
+		}
+	}
+	return nil
+}
+
+// Serialize automatic recovery and owner work through the same local writer.
+// Neither slow probes nor retry timers hold up lease renewal or control lanes.
+func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession) error {
+	puller, canPull := r.client.(networkBindingPullClient)
+	retries := make(map[string]networkRetry)
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-timer.C:
+		}
+		if err := r.lease.wait(ctx); err != nil {
+			return err
+		}
+		if canPull && !r.draining.Load() {
+			if err := r.pullBindings(ctx, session, puller, retries); err != nil {
+				return fmt.Errorf("pull Worker network bindings: %w", err)
+			}
 			if err := r.lease.wait(ctx); err != nil {
 				return err
 			}
-			acks := r.applyNetworkBindings(ctx, bindings)
-			if err := r.heartbeat(ctx, session, r.status(), acks); err != nil {
-				if ctx.Err() != nil {
-					return nil
-				}
-				if errors.Is(err, domain.ErrStaleVersion) || workerclient.CanReconnect(err) {
-					r.lease.pause()
-					continue
-				}
-				return fmt.Errorf("acknowledge Worker network bindings: %w", err)
+		}
+		wait := r.config.HeartbeatInterval
+		for _, retry := range retries {
+			if remaining := time.Until(retry.next); remaining > 0 {
+				wait = min(wait, remaining)
 			}
 		}
-	}
-}
-
-func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession) error {
-	ticker := time.NewTicker(r.config.HeartbeatInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-		if err := r.lease.wait(ctx); err != nil {
-			return err
-		}
+		timer.Reset(wait)
 		requestCtx, cancelRequest := r.lease.request(ctx)
 		work, err := r.client.PullNetworkWork(requestCtx, api.NetworkWorkPullRequest{
 			WorkerInstanceID: session.Worker.ID, Generation: session.Worker.Generation,
@@ -343,6 +388,9 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 		if err := r.lease.wait(ctx); err != nil {
 			return err
 		}
+		if work.Work.Kind == domain.NetworkWorkApply {
+			r.backends.holdRecovery(work.Work.BackendID)
+		}
 		workContext, cancel := context.WithTimeout(ctx, networkWorkTimeout)
 		ack := r.backends.ProcessNetworkWork(workContext, work)
 		cancel()
@@ -363,6 +411,10 @@ func (r *Runner) networkWorkLoop(ctx context.Context, session *api.WorkerSession
 				continue
 			}
 			return fmt.Errorf("acknowledge Worker network work: %w", err)
+		}
+		if work.Work.Kind == domain.NetworkWorkApply && ack.State == "succeeded" {
+			delete(retries, work.Work.BackendID)
+			r.backends.confirmNetwork(work.Work.BackendID)
 		}
 	}
 }
@@ -389,22 +441,18 @@ func (r *Runner) heartbeat(ctx context.Context, session *api.WorkerSession, stat
 func (r *Runner) applyNetworkBindings(ctx context.Context, bindings []domain.NetworkBinding) map[string]api.NetworkBindingAck {
 	acks := make(map[string]api.NetworkBindingAck, len(bindings))
 	for _, binding := range bindings {
-		if binding.Mode == domain.NetworkInherit && binding.InheritPolicy != nil {
-			ack := api.NetworkBindingAck{RecoveryStage: binding.RecoveryStage, BackendID: binding.BackendID, BindingRevision: binding.Version, State: "applied", Policy: binding.InheritPolicy, SourceWorkerID: binding.AppliedWorkerID, SourceGeneration: binding.AppliedGeneration}
+		if binding.RecoveryStage == domain.InheritApply && binding.InheritPolicy != nil {
+			ack := api.NetworkBindingAck{RecoveryStage: binding.RecoveryStage, BackendID: binding.BackendID, BindingRevision: binding.Version, State: "applied", SourceWorkerID: binding.AppliedWorkerID, SourceGeneration: binding.AppliedGeneration}
 			probeCtx, cancel := context.WithTimeout(ctx, networkWorkTimeout)
-			var err error
-			if binding.RecoveryStage == domain.InheritProbe {
-				policy := *binding.InheritPolicy
-				policy.InheritEvidence, err = r.backends.probeInheritRecovery(probeCtx, binding)
-				ack.Policy = &policy
-				ack.State = "verified"
-			} else {
-				err = r.backends.RevalidateInheritBinding(probeCtx, binding)
-			}
+			ack.Policy, ack.Diagnostic = r.backends.recheckNetwork(probeCtx, binding)
 			cancel()
-			if err != nil {
+			if ack.Diagnostic != "" {
 				ack.State = "failed"
-				ack.Diagnostic = domain.NetworkApplyFailedDiagnostic
+				ack.Policy = binding.InheritPolicy
+			} else {
+				r.statusMu.Lock()
+				r.health[binding.BackendID] = openruntime.BackendHealthy
+				r.statusMu.Unlock()
 			}
 			acks[binding.BackendID] = ack
 			continue
@@ -412,6 +460,7 @@ func (r *Runner) applyNetworkBindings(ctx context.Context, bindings []domain.Net
 		if binding.Mode != domain.NetworkNamedProfile || binding.ProfileID == "" || binding.Profile == nil {
 			continue
 		}
+		r.backends.holdRecovery(binding.BackendID)
 		ack := api.NetworkBindingAck{BackendID: binding.BackendID, ProfileID: binding.ProfileID, ProfileVersion: binding.ProfileVersion, BindingRevision: binding.Version, State: "applied"}
 		if err := r.backends.ApplyNetworkBinding(binding); err != nil {
 			ack.State = "failed"
@@ -438,10 +487,12 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 		}
 		workCapacity := manager.WorkCapacity()
 		wait := r.config.MailboxWait
-		// A claim can commit while its HTTP response is in flight. Let that
-		// request finish; sample capacity again at least once per second while
-		// no work can be accepted.
-		if workCapacity == 0 {
+		// Never cancel a potentially committed claim. While the network
+		// gate is closed, poll control only and wait locally for admission.
+		waitForNetwork := workCapacity == 0 && r.backends.networkPending()
+		if waitForNetwork {
+			wait = 0
+		} else if workCapacity == 0 {
 			wait = min(wait, time.Second)
 		}
 		claimContext, cancelClaim, seconds := r.lease.poll(ctx, wait)
@@ -462,7 +513,17 @@ func (r *Runner) mailboxPump(ctx context.Context, session *api.WorkerSession, ma
 			continue
 		}
 		if item == nil {
-			r.lease.waitAfterEmpty(ctx, seconds)
+			if waitForNetwork {
+				timer := time.NewTimer(min(time.Second, r.lease.ttl/3))
+				select {
+				case <-ctx.Done():
+				case <-timer.C:
+				case <-r.backends.admissionChanged:
+				}
+				timer.Stop()
+			} else {
+				r.lease.waitAfterEmpty(ctx, seconds)
+			}
 			continue
 		}
 		if err := r.lease.wait(ctx); err != nil {
