@@ -22,15 +22,19 @@ import (
 	workerclient "openagentx/internal/client/worker"
 	"openagentx/internal/controlplane"
 	"openagentx/internal/domain"
+	"openagentx/internal/network/secretstore"
 	"openagentx/internal/persistence/sqlite"
+	openruntime "openagentx/internal/runtime"
+	"openagentx/internal/runtime/fake"
 )
 
 // All requests pass through the production HTTP handler, WorkerService and
 // SQLite transactions. The hook can interrupt the wire after a real commit.
 type reconnectFixture struct {
-	runner *Runner
-	db     *sqlite.Repository
-	socket string
+	runner   *Runner
+	db       *sqlite.Repository
+	socket   string
+	workflow *controlplane.NetworkWorkflowService
 }
 
 func newReconnectFixture(t *testing.T, transport string, ttl time.Duration, hook func(http.ResponseWriter, *http.Request, http.Handler)) *reconnectFixture {
@@ -62,7 +66,15 @@ func newReconnectFixture(t *testing.T, transport string, ttl time.Duration, hook
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := controlplane.NewWorkerService(db, nil, controlplane.WorkerServiceOptions{WorkerLease: ttl})
+	secrets, err := secretstore.Open(filepath.Join(t.TempDir(), "secrets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow, err := controlplane.NewNetworkWorkflowService(db, secrets, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := controlplane.NewWorkerService(db, nil, controlplane.WorkerServiceOptions{WorkerLease: ttl, NetworkWorkflow: workflow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +115,7 @@ func newReconnectFixture(t *testing.T, transport string, ttl time.Duration, hook
 	runner, _, _ := newRunnerFixture(t, true)
 	runner.client = client
 	runner.config.HeartbeatInterval = 100 * time.Millisecond
-	return &reconnectFixture{runner, db, socket}
+	return &reconnectFixture{runner, db, socket, workflow}
 }
 
 func queueHealthCheck(ctx context.Context, db *sqlite.Repository) error {
@@ -397,6 +409,7 @@ func TestWorkerReconnectRejectsChangedCredential(t *testing.T) {
 type observedBeginClient struct {
 	*workerclient.UnixHTTPWorkerClient
 	received chan error
+	finished chan error
 }
 
 func (c observedBeginClient) BeginAttempt(ctx context.Context, id string, req api.BeginAttemptRequest) (*api.BeginAttemptResponse, error) {
@@ -405,8 +418,16 @@ func (c observedBeginClient) BeginAttempt(ctx context.Context, id string, req ap
 	return result, err
 }
 
+func (c observedBeginClient) FinishRun(ctx context.Context, id string, req api.FinishRunRequest) error {
+	err := c.UnixHTTPWorkerClient.FinishRun(ctx, id, req)
+	c.finished <- err
+	return err
+}
+
 func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) {
 	claimed, sendReceipt := make(chan struct{}), make(chan struct{})
+	held, networkTested := make(chan struct{}, 1), make(chan struct{}, 1)
+	var applied atomic.Bool
 	recovering, allowRecovery := make(chan struct{}), make(chan struct{})
 	receiptSent, begin := make(chan struct{}), make(chan struct{}, 1)
 	var claims, reads, starts atomic.Int32
@@ -416,7 +437,25 @@ func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) 
 	defer cancel()
 	f := newReconnectFixture(t, "unix", 5*time.Second, func(w http.ResponseWriter, r *http.Request, h http.Handler) {
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/mailbox/claim") && claims.Add(1) == 1:
+		case strings.HasPrefix(r.URL.Path, "/api/v1/network-work/") && strings.HasSuffix(r.URL.Path, "/ack"):
+			h.ServeHTTP(w, r)
+			if strings.Contains(r.URL.Path, "/network-mode-apply-") {
+				applied.Store(true)
+			} else {
+				signal(networkTested)
+			}
+			return
+		case strings.HasSuffix(r.URL.Path, "/mailbox/claim") && !applied.Load():
+			data, err := io.ReadAll(r.Body)
+			var request api.ClaimRequest
+			if err != nil || json.Unmarshal(data, &request) != nil || request.WorkCapacity != 0 {
+				t.Error("work requested before network application")
+			}
+			r.Body = io.NopCloser(bytes.NewReader(data))
+			h.ServeHTTP(w, r)
+			signal(held)
+			return
+		case strings.HasSuffix(r.URL.Path, "/mailbox/claim") && starts.Load() == 0 && claims.Add(1) == 1:
 			out := httptest.NewRecorder()
 			h.ServeHTTP(out, r)
 			var got api.ClaimResponse
@@ -434,7 +473,7 @@ func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) 
 			w.Write(out.Body.Bytes())
 			close(receiptSent)
 			return
-		case strings.HasSuffix(r.URL.Path, "/network-bindings/pull") && reads.Add(1) == 1:
+		case strings.HasSuffix(r.URL.Path, "/network-bindings/pull") && applied.Load() && reads.Add(1) == 1:
 			select {
 			case <-claimed:
 			case <-r.Context().Done():
@@ -482,17 +521,39 @@ func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) 
 		h.ServeHTTP(w, r)
 	})
 	runner = f.runner
-	seen := make(chan error, 1)
-	runner.client = observedBeginClient{runner.client.(*workerclient.UnixHTTPWorkerClient), seen}
+	adapter, err := fake.NewAutoAdapter(runnerTestDescriptor([]string{"inherit"}), openruntime.TurnResult{Status: openruntime.TurnResultSucceeded, Result: "done", SideEffectsKnown: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.backends, err = NewBackendPool([]RuntimeBackend{{ID: "local", Adapter: adapter}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, finished := make(chan error, 1), make(chan error, 1)
+	runner.client = observedBeginClient{runner.client.(*workerclient.UnixHTTPWorkerClient), seen, finished}
 	task := &domain.Task{ID: "task-held", SenderPrincipalID: "owner", TargetAgentID: "quote", OrganizationID: "org",
 		DispatchMode: domain.DispatchModeDirect, IdempotencyKey: "held", Content: "held work"}
-	_, err := f.db.CreateTask(ctx, task, &domain.Message{ID: "message-held", TaskID: task.ID, Content: task.Content}, &domain.MailboxItem{ID: "mailbox-held"},
+	_, err = f.db.CreateTask(ctx, task, &domain.Message{ID: "message-held", TaskID: task.ID, Content: task.Content}, &domain.MailboxItem{ID: "mailbox-held"},
 		&domain.JournalEvent{ID: "create-held", OrganizationID: "org", EventType: "task.created", ActorPrincipalID: "owner", Payload: json.RawMessage(`{}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- runner.Run(ctx) }()
+	waitSignal(t, held, "control-only poll before owner approval")
+	result, err := f.workflow.StartModeTest(ctx, "owner", api.TestNetworkModeRequest{
+		Meta: api.CommandMeta{IdempotencyKey: "test-held"}, AgentID: "quote", BackendID: "local", Mode: domain.NetworkInherit, WorkerInstanceID: "worker-1", Generation: 1,
+	})
+	var test struct {
+		TestID string `json:"test_id"`
+	}
+	if err != nil || json.Unmarshal(result, &test) != nil || test.TestID == "" {
+		t.Fatalf("start network test: %v", err)
+	}
+	waitSignal(t, networkTested, "mode test acknowledgement")
+	if _, err = f.workflow.PublishMode(ctx, "owner", api.PublishNetworkModeRequest{Meta: api.CommandMeta{IdempotencyKey: "publish-held"}, TestID: test.TestID, WorkerInstanceID: "worker-1", Generation: 1}); err != nil {
+		t.Fatal(err)
+	}
 	waitSignal(t, claimed, "committed mailbox item")
 	signal(runner.backends.admissionChanged)
 	waitSignal(t, recovering, "read-only EOF recovery")
@@ -507,11 +568,19 @@ func TestWorkerReconnectHoldsCommittedMailboxClaimThroughReadLoss(t *testing.T) 
 	waitSignal(t, begin, "attempt using original acknowledged claim")
 	select {
 	case err := <-seen:
-		if !errors.Is(err, domain.ErrUnsupportedCapability) {
-			t.Fatalf("fixture expected unconfigured backend rejection after admission: %v", err)
+		if err != nil {
+			t.Fatalf("verified attempt rejected: %v", err)
 		}
 	case <-ctx.Done():
 		t.Fatal("client did not receive BeginAttempt result")
+	}
+	select {
+	case err := <-finished:
+		if err != nil {
+			t.Fatalf("finish verified attempt: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("client did not receive FinishRun result")
 	}
 	cancel()
 	if err := waitWorkerExit(t, done); err != nil {
