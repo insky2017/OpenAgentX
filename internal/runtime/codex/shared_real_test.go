@@ -27,6 +27,7 @@ func TestRealSharedDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("CODEX_HOME", home)
+	t.Setenv("OPENAI_BASE_URL", "http://127.0.0.1:2")
 	// Run the official server as a child so no persistent updater is installed.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -90,7 +91,7 @@ func TestRealSharedDaemon(t *testing.T) {
 		if err = VerifyManagedSocket(ctx, a.config.StateDir, endpoint, a.State().PID+1); err == nil {
 			t.Fatal("accepted stale PID")
 		}
-		if env, err := a.InheritNetworkEnvironment(); err != nil || !slices.Contains(env, "OPENAGENTX_CODEX_DAEMON_ENDPOINT="+endpoint) {
+		if env, target, err := a.NetworkProbeEnvironment(ctx, domain.NetworkInherit); err != nil || target != "http://127.0.0.1:1" || !slices.Contains(env, "OPENAGENTX_CODEX_DAEMON_ENDPOINT="+endpoint) {
 			t.Fatal("missing shared daemon network evidence", err)
 		}
 		if _, err = a.CloneForNetworkProbe(domain.NetworkPolicy{Mode: domain.NetworkDirect}); err == nil {

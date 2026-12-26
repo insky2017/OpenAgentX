@@ -87,10 +87,7 @@ func (p ProxyProfile) Validate() error {
 	return nil
 }
 
-const (
-	InheritProbe = "probe"
-	InheritApply = "apply"
-)
+const InheritApply = "apply"
 
 type NetworkBinding struct {
 	RecoveryStage          string          `json:"recovery_stage,omitempty"`

@@ -26,9 +26,9 @@
 
 先查 `openagentx agent status <id> --json`。核对当前实例、代次、执行底座、未决任务、网络和控制命令。排除活跃执行与未决副作用后，本机管理员可对单域执行 `openagentx agent resume <id> --no-open` 并回读。若有未核实执行，先预览 `openagentx agent recover <id>`，避免误放行。
 
-控制中枢默认为人工处理。按领域、后端逐项授权 `serve --recover-inherit AGENT/BACKEND` 可开启[受控重核](../../internal/persistence/sqlite/inherit_recovery.go)。仅限本机同 UID、原登记可证、同主体、相邻代次、原实例已失租且没有正常释放、Codex 后端身份与继承策略一致。活跃或未决执行、待处理控制、外部接管、代次跳跃等均阻断。新代先在隔离探针验证环境和网络，再发布到本代实际底座复核。绑定及策略版本均须匹配，60 秒后仍未完成转为人工确认。
+同 UID 本机 Worker 换代后自动按已有的 `inherit` 或 `direct` 选择[重新核验](../../internal/persistence/sqlite/network_recovery.go)。正常重启、失租、跳代、执行程序更新均需当代执行底座与出口探测通过。中枢在事务中校验原策略、绑定版本、实例、代次、租约与 fencing，再记录本代网络状态。管理员并发更新的绑定优先。命名配置的凭据仍按显式流程下发。
 
-查看 `readiness.reason_code` 区分未绑定、代次不匹配、正在核验、需要确认、执行结果未决等状态。`ready` 表示能接单，`can_start_now` 才表示能立即开始。AGY 与其他未具备同等证明的底座仍须管理员操作。
+`NETWORK_REVALIDATING` 期间业务任务保留在队列，控制指令继续投递。失败后后台按 15 秒、30 秒、60 秒递增退避，最长 5 分钟。核对审计中的来源代次、目标代次、运行身份变化及失败原因。`ready` 表示能接单，`can_start_now` 表示能立即开始。
 
 ## 4. 如何跨端查询和续办
 

@@ -88,7 +88,7 @@ class Run(Setup):
         identity=config.parent/'identities'/(self.aid+'.yaml')
         self.cli('03-identity',['agent','apply','--file',str(identity)])
         # Generated file has no active thread; health only starts app-server.
-        self.daemon=self.start('daemon',[str(self.a.binary),'serve','--recover-inherit',self.aid+'/codex','--http-addr','127.0.0.1:'+str(self.port),'--web-dir',str(self.a.web)])
+        self.daemon=self.start('daemon',[str(self.a.binary),'serve','--http-addr','127.0.0.1:'+str(self.port),'--web-dir',str(self.a.web)])
         self.wait(lambda:self.socket.exists())
         login=self.api('/api/auth/v1/login',{'username':'owner','password':self.password},auth=True);self.csrf=login['csrf_token']
         for line in config.with_suffix('.env').read_text().splitlines():
@@ -129,24 +129,27 @@ class Run(Setup):
         generations.append(current['generation'])
         self.status('revalidated-after-lease-loss',True)
         write(self.out/'recovered.json',current)
-        # The same endpoint stays reachable, but a changed bypass policy must
-        # invalidate inheritance. No explicit test/publish occurs on restarts.
+        # A changed bypass list with a still-reachable endpoint requires a
+        # fresh probe. The selected policy and its revision must be preserved.
+        original=self.api('/api/observe/v1/network-profiles?agent_id='+self.aid)['bindings'][0]
         self.worker.send_signal(signal.SIGTERM);self.worker.wait(timeout=40)
         for key in ['NO_PROXY','no_proxy']:self.env[key]=self.env.get(key,'')+',changed.invalid'
         self.worker=self.start('worker-changed',[str(self.a.binary),'worker','run','--config',str(config)])
-        changed=self.wait(lambda:(a if (a:=attach())['worker_status']=='online' and a['generation']>generations[-1] else None))
-        self.wait(lambda:any(b['desired_status']=='failed' for b in self.api('/api/observe/v1/network-profiles?agent_id='+self.aid)['bindings']))
-        changed=attach()
-        if changed['readiness']['ready']:raise RuntimeError('changed network falsely ready')
+        changed=self.wait(lambda:(a if (a:=attach())['readiness']['ready'] and a['generation']>generations[-1] else None))
+        binding=self.api('/api/observe/v1/network-profiles?agent_id='+self.aid)['bindings'][0]
+        if (binding['applied_generation']!=changed['generation'] or binding['applied_worker_id']!=changed['worker_instance_id']
+                or any(original[key]!=binding[key] for key in ('mode','version','policy_version'))):
+            raise RuntimeError('changed environment lost the selected policy or current proof')
         write(self.out/'changed-environment-attach.json',changed)
-        self.status('changed-status',False)
+        self.status('changed-status',True)
         db=sqlite3.connect('file:'+str(self.root/'profile/data/openagentx.db')+'?mode=ro',uri=True)
         try:
             schema=db.execute('SELECT version FROM schema_meta').fetchone()[0]
             tasks=db.execute('SELECT COUNT(*) FROM tasks').fetchone()[0]
             rows=db.execute("SELECT event_type,payload_json FROM event_journal WHERE event_type LIKE 'network_binding.inherit_revalidated.%' OR event_type LIKE 'network_binding.recovery_%' ORDER BY sequence").fetchall()
             evidence=[{'event_type':k,'payload':json.loads(v)} for k,v in rows]
-            if schema!=8 or tasks or [k for k,_ in rows]!=['network_binding.inherit_revalidated.applied']*2+['network_binding.recovery_requested','network_binding.recovery_published','network_binding.inherit_revalidated.applied','network_binding.inherit_revalidated.failed']:
+            applied=[json.loads(v)['worker_generation'] for k,v in rows if k=='network_binding.inherit_revalidated.applied']
+            if schema!=8 or tasks or applied!=generations[1:]+[changed['generation']] or any(k.endswith('.failed') for k,_ in rows):
                 raise RuntimeError('unexpected schema, task or audit count')
         finally:db.close()
         write(self.out/'result.json',{'status':'PASS','generations':generations,'changed_generation':changed['generation'],'schema':schema,'recovery_seconds':elapsed,'model_tasks':tasks,'audit':evidence,'scope':'real daemon, real Worker generations, real Codex app-server health, loopback HTTP health endpoint; zero model turns; isolated profile','binary_sha256':__import__('hashlib').sha256(self.a.binary.read_bytes()).hexdigest()})
