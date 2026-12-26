@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -343,31 +344,68 @@ func (a *Adapter) ApplyNetworkPolicy(p domain.NetworkPolicy) error {
 	return nil
 }
 func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
+	return a.networkEnvironment(domain.NetworkInherit)
+}
+
+func (a *Adapter) networkEnvironment(mode domain.NetworkMode) ([]string, error) {
 	a.mu.Lock()
-	cfg := a.config
-	client := a.client
+	cfg, client := a.config, a.client
 	a.mu.Unlock()
-	if cfg.Network.Mode != "" && cfg.Network.Mode != domain.NetworkInherit {
+	if cfg.Network.Mode == "" {
+		cfg.Network.Mode = domain.NetworkInherit
+	}
+	if cfg.Network.Mode != mode {
 		return nil, domain.ErrUnsupportedCapability
 	}
-	env, err := runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
-	if err != nil {
-		return nil, err
+	if cfg.Endpoint == "" {
+		return runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
 	}
-	if cfg.Endpoint != "" {
-		// The host probe runs in the Worker CLI environment. The independent
-		// daemon owns its own transport; Health verifies the live RPC connection.
-		if client == nil || client.daemonPID <= 0 {
-			return nil, domain.ErrUnsupportedCapability
+	// A shared daemon is not our child. Never use Worker proxy settings to
+	// attest to a different process. Read only from the verified Unix peer.
+	if client == nil || client.daemonPID <= 0 || mode != domain.NetworkInherit {
+		return nil, domain.ErrUnsupportedCapability
+	}
+	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", client.daemonPID))
+	if err != nil {
+		return nil, domain.ErrUnsupportedCapability
+	}
+	select {
+	case <-client.Done():
+		return nil, domain.ErrAgentNotReady
+	default:
+	}
+	env := []string{"OPENAGENTX_CODEX_DAEMON_ENDPOINT=" + cfg.Endpoint}
+	for _, entry := range strings.Split(string(raw), "\x00") {
+		name, _, _ := strings.Cut(entry, "=")
+		switch name {
+		case "OPENAI_BASE_URL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE":
+			env = append(env, entry)
 		}
-		select {
-		case <-client.Done():
-			return nil, domain.ErrAgentNotReady
-		default:
-		}
-		env = append(env, "OPENAGENTX_CODEX_DAEMON_ENDPOINT="+cfg.Endpoint)
 	}
 	return env, nil
+}
+
+func (a *Adapter) NetworkProbeEnvironment(ctx context.Context, mode domain.NetworkMode) ([]string, string, error) {
+	a.mu.Lock()
+	client, joined := a.client, a.joinedID
+	a.mu.Unlock()
+	if client == nil {
+		return nil, "", domain.ErrAgentNotReady
+	}
+	// Health reads the joined thread. For an unjoined server require a fresh
+	// protocol response even if the initial handshake is already cached.
+	if joined == "" {
+		var response struct {
+			Data []struct {
+				Model string `json:"model"`
+			} `json:"data"`
+		}
+		if err := client.Call(ctx, "model/list", map[string]any{"limit": 1}, &response); err != nil || len(response.Data) == 0 || response.Data[0].Model == "" {
+			return nil, "", domain.ErrAgentNotReady
+		}
+	}
+	env, err := a.networkEnvironment(mode)
+	return env, runtimenetwork.CodexEndpoint(env), err
 }
 
 func (a *Adapter) CloneForNetworkProbe(p domain.NetworkPolicy) (openruntime.AgentRuntimeAdapter, error) {

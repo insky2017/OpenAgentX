@@ -334,6 +334,12 @@ type InheritNetworkEnvironment interface {
 	InheritNetworkEnvironment() ([]string, error)
 }
 
+// NetworkProbeSource provides the current outbound transport inputs for a
+// live, no-turn probe. Values are private to the Worker and never persisted.
+type NetworkProbeSource interface {
+	NetworkProbeEnvironment(context.Context, domain.NetworkMode) (env []string, endpoint string, err error)
+}
+
 // NetworkProbeCloner creates an isolated Adapter for candidate diagnostics.
 type NetworkProbeCloner interface {
 	CloneForNetworkProbe(domain.NetworkPolicy) (AgentRuntimeAdapter, error)
