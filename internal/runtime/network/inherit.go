@@ -24,11 +24,23 @@ func ProbeEgress(ctx context.Context, env []string, endpoint string) error {
 	// -q must be first so curlrc cannot inject credentials or side effects.
 	cmd := exec.CommandContext(ctx, "curl", "-q", "--silent", "--head", "--globoff", "--output", "/dev/null", "--write-out", "%{http_code}", "--connect-timeout", "5", "--max-time", "10", "--proto", "=https,http", "--", target)
 	cmd.Env = []string{}
+	var upperHTTP string
+	var lowerHTTP bool
 	for _, entry := range env {
-		name, _, _ := strings.Cut(entry, "=")
+		name, value, _ := strings.Cut(entry, "=")
+		if name == "HTTP_PROXY" {
+			upperHTTP = value
+		} else if name == "http_proxy" {
+			lowerHTTP = true
+		}
 		if _, proxy := proxyKeys[name]; proxy || name == "SSL_CERT_FILE" || name == "SSL_CERT_DIR" || name == "CURL_CA_BUNDLE" {
 			cmd.Env = append(cmd.Env, entry)
 		}
+	}
+	// curl ignores uppercase HTTP_PROXY. Use the Runtime's setting in this
+	// non-CGI process even when the lowercase spelling is absent.
+	if !lowerHTTP && upperHTTP != "" {
+		cmd.Env = append(cmd.Env, "http_proxy="+upperHTTP)
 	}
 	output, err := cmd.Output()
 	status, parseErr := strconv.Atoi(string(output))

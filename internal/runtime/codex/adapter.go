@@ -349,7 +349,7 @@ func (a *Adapter) InheritNetworkEnvironment() ([]string, error) {
 
 func (a *Adapter) networkEnvironment(mode domain.NetworkMode) ([]string, error) {
 	a.mu.Lock()
-	cfg, client := a.config, a.client
+	cfg, client, process := a.config, a.client, a.process
 	a.mu.Unlock()
 	if cfg.Network.Mode == "" {
 		cfg.Network.Mode = domain.NetworkInherit
@@ -358,6 +358,11 @@ func (a *Adapter) networkEnvironment(mode domain.NetworkMode) ([]string, error) 
 		return nil, domain.ErrUnsupportedCapability
 	}
 	if cfg.Endpoint == "" {
+		if process != nil {
+			// Use the actual launch environment rather than reconstructing
+			// it from potentially changed Worker environment variables.
+			return slices.Clone(process.Env), nil
+		}
 		return runtimenetwork.Environment(append(os.Environ(), cfg.Environment...), cfg.Network, AdapterID, cfg.Binary)
 	}
 	// A shared daemon is not our child. Never use Worker proxy settings to
@@ -605,9 +610,8 @@ func sameNetworkEnvironment(left, right domain.NetworkPolicy, binary string) boo
 }
 
 func sameExecutionNetworkPolicy(frozen, installed domain.NetworkPolicy) bool {
-	// Restart evidence authenticates the local Worker/host binding. The daemon
-	// deliberately omits it from the frozen execution projection. Compare every
-	// execution/authorization field while retaining the installed local proof.
+	// The daemon deliberately omits the fresh probe receipt from the frozen
+	// execution projection. Compare all execution and authorization fields.
 	if frozen.Mode == domain.NetworkInherit && installed.Mode == domain.NetworkInherit && frozen.InheritEvidence == "" {
 		installed.InheritEvidence = ""
 	}
